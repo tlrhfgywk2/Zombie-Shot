@@ -1,6 +1,7 @@
 import { BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { EXPLOSION_BALANCE, heatDamageMultiplier } from './combatBalance';
+import { mountAmmoSort } from './AmmoSort';
 import { CombatController } from './CombatController';
 import { ammo, defaultScenario, isRound, P220 } from './rules';
 import type { DamageInstance, EchoHit, Frame, Round, Shot } from './rules';
@@ -101,7 +102,9 @@ export function mountCombat(root: HTMLElement) {
       <div class="planner-head"><h2>${P220.name} <small>탄창</small></h2><button type="button" data-reset>다시 시작</button></div>
       <div class="lab-slots" aria-label="발사 순서"></div>
       <div class="lab-edit"><span data-selected></span><button data-shift="-1" aria-label="앞 칸으로 이동">←</button><button data-shift="1" aria-label="뒤 칸으로 이동">→</button><button data-clear>칸 비우기</button></div>
-      <h3>탄약 선택</h3><div class="lab-choices">${choices.map(id => `<button data-round="${id}" data-family="${ammo[id].family}" title="${familyNames[ammo[id].family]} 계열">
+      <h3>탄약 선택</h3>
+      <div class="lab-sort-tabs" role="tablist" aria-label="탄약 정렬"></div>
+      <div class="lab-choices" id="ammo-choices" role="tabpanel">${choices.map(id => `<button data-round="${id}" data-family="${ammo[id].family}" title="${familyNames[ammo[id].family]} 계열">
         <i class="round-mark"></i><b class="lab-ammo-name">${ammo[id].name}</b><small>${notes[id]}</small>
         <strong aria-label="${id === 'copy' ? '직전 탄 피해' : 'hits' in ammo[id] ? '타격당 기본 피해 ' + ammo[id].base : '기본 피해 ' + ammo[id].base}">${id === 'copy' ? '↶' : ammo[id].base}</strong>
         <span class="lab-ammo-heat">열 <b>+${ammo[id].heat}</b></span>
@@ -121,6 +124,7 @@ export function mountCombat(root: HTMLElement) {
       <button>적용 후 다시 시작</button></form></details>
   </main>`;
   const element = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  mountAmmoSort(element('.lab-sort-tabs'), element('.lab-choices'));
   const scene = new GamePresentation(element('.lab-scene'));
   let selected = 0;
   const game = new CombatController(render);
@@ -149,7 +153,7 @@ export function mountCombat(root: HTMLElement) {
   form.addEventListener('input', e => (e.target as HTMLInputElement).setCustomValidity(''));
   root.addEventListener('click', e => {
     const button = (e.target as HTMLElement).closest('button');
-    if (!button || button.disabled) return;
+    if (!button || button.disabled || button.getAttribute('role') === 'tab') return;
     const { slot, round, shift } = button.dataset;
     if (button.hasAttribute('data-reset')) { game.reset(); return; }
     if (button.hasAttribute('data-fire')) { game.fire(); return; }
