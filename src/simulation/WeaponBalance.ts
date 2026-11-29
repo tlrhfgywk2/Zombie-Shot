@@ -37,8 +37,6 @@ export function simulateWeaponBalance(loadout: LoadoutSnapshot = {}, spin = fals
         explosion: mean(results.map(result => result.totalExplosiveApplied)),
         detonated: mean(results.map(result => result.shots.reduce((sum, shot) => sum + shot.explosiveConsumed, 0))),
         impact: mean(results.map(result => result.totalActionShockApplied)),
-        penalizedShots: mean(results.map(result => result.shots.filter(shot => shot.breakdown.recoilPenalty > 0).length)),
-        recoilLoss: mean(results.map(result => result.firepowerBreakdown.recoilReduction)),
         bestDamage: Math.max(...results.map(result => result.totalHpDamage)),
         worstDamage: Math.min(...results.map(result => result.totalHpDamage)) };
     })));

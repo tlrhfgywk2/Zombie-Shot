@@ -1,7 +1,7 @@
 import { type WeaponId } from '../data/weaponDefinitions';
 import type { GameMode } from '../data/gameModes';
 import { spinCylinder } from '../combat/WeaponTraits';
-import { CombatResolver, getVisualKickScale, previewEnemyAction, tickPlayerEffects, type VolleyState } from '../combat/CombatResolver';
+import { CombatResolver, previewEnemyAction, tickPlayerEffects, type VolleyState } from '../combat/CombatResolver';
 import { Encounter } from '../combat/Encounter';
 import type { AmmoType, AttachmentSlot } from '../combat/types';
 import type { AttachmentId } from '../data/attachmentDefinitions';
@@ -115,7 +115,6 @@ export class Game {
   private selectTarget(id: string): void {
     if (this.busy || !['AMMO_SELECTION', 'AIMING', 'CYLINDER_CHOICE'].includes(this.state.phase) || !this.encounter.select(id)) return;
     this.sync();
-    if (this.volley) this.ui.showRecoilAfterShot(this.volley.cursor.recoil);
   }
 
   private chooseCylinder(spin: boolean): void {
@@ -243,7 +242,6 @@ export class Game {
     this.state.transition('AIMING');
     this.busy = false;
     this.sync();
-    this.ui.showRecoilAfterShot(this.volley?.cursor.recoil ?? 0);
   }
 
   private async fireNextShot(automatic = false): Promise<void> {
@@ -262,7 +260,6 @@ export class Game {
         if (this.presentation.isDestroyed()) return;
         this.player.fireRound(shot);
         this.encounter.applyShot(target.id, shot);
-        this.ui.showRecoilAfterShot(shot.breakdown.recoilAfter);
         if (shot.after.distance !== shot.shotDistance) await this.presentation.animateDistanceChange(shot.after.distance);
         if (shot.killed) {
           await this.presentation.animateDeath();
@@ -272,7 +269,7 @@ export class Game {
         } else this.syncEnemy();
         this.syncMagazine();
         if (this.encounter.complete || this.player.magazine.size === 0) break;
-        await this.presentation.animateReacquisition(shot.breakdown.recoilGenerated >= 3, getVisualKickScale(shot.before, this.combatContext()));
+        await this.presentation.animateReacquisition(AMMO_DEFINITIONS[shot.ammoType].recoil >= 3);
         if (!automatic) { this.readyNextShot(); return; }
       } while (automatic);
     } finally { this.presentation.setQuickFiring(false); }
@@ -474,10 +471,9 @@ export class Game {
     this.ui.updateEnemy(enemy, previewEnemyAction(enemy), this.exploration?.depth ?? this.waveIndex + 1, this.exploration ? RUN_LENGTH : ENCOUNTER_STAGES.length, this.encounter.defeated, this.encounter.total, context.loadout, context.playerState);
     this.ui.renderEncounter(this.encounter, this.volley ? this.plannedActorId : this.encounter.nextActorId, Boolean(this.volley), context.loadout, context.playerState);
     this.ui.renderWeapon(this.player.weapon);
-    this.ui.updateRecoilThreshold(this.resolver.getRecoilThreshold(context), context.playerState.heavyKickPenaltyBonus);
     this.ui.renderPlayerDebuffs(context.playerState);
     this.ui.renderLoadout(context.loadout, context.playerState, this.player.magazine.capacity, this.player.getOwnedAttachments());
-    this.presentation.setAttachments(context.loadout, context.playerState);
+    this.presentation.setAttachments(context.loadout);
     this.presentation.setEnemies(this.encounter.living.map(target => ({ id: target.id, lane: target.lane, state: target.zombie.snapshot() })), this.encounter.selected.id, this.encounter.total > 1);
   }
 

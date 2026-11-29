@@ -1,4 +1,4 @@
-import type { AttachmentSlot, RangeBand } from '../combat/types';
+import type { AttachmentSlot } from '../combat/types';
 
 import { WEAPON_ORDER, type WeaponId } from './weaponDefinitions';
 export type { WeaponId } from './weaponDefinitions';
@@ -8,57 +8,77 @@ export const ATTACHMENT_RARITY_NAMES: Record<AttachmentRarity, string> = {
   common: '일반', advanced: '고급', rare: '희귀', epic: '영웅',
 };
 export const ATTACHMENT_REWARD_WEIGHTS: Record<AttachmentRarity, number> = { common: 65, advanced: 35, rare: 0, epic: 0 };
-export type AttachmentId = 'extendedBarrel' | 'compensator' | 'muzzleBrake' | 'extendedMagazine' | 'highCapacityMagazine'
-  | 'reflexSight' | 'pistolScope' | 'laserSight' | 'tacticalLight' | 'laserLightModule'
-  | 'texturedGrip' | 'ergonomicGrip';
-export interface ModifierCondition { range?: RangeBand }
-export type AttachmentModifier =
-  | { kind: 'capacity' | 'recoilThreshold' | 'recoilReduction' | 'highRecoilReduction'
-      | 'vulnerableEffect' | 'followUpEffect' | 'impact'; value: number; condition?: ModifierCondition }
-  | { kind: 'rangePenaltyReductionPercent'; value: number; condition?: ModifierCondition };
-export interface AttachmentDefinition {
-  id: AttachmentId; name: string; slot: AttachmentSlot; rarity: AttachmentRarity;
-  compatibleWeapons: readonly WeaponId[]; summary: string; modifiers: readonly AttachmentModifier[];
-}
-const item = (id: AttachmentId, name: string, slot: AttachmentSlot, rarity: AttachmentRarity,
-  summary: string, modifiers: readonly AttachmentModifier[]): AttachmentDefinition =>
-  ({ id, name, slot, rarity, compatibleWeapons: slot === 'magazine' ? WEAPON_ORDER.filter(weapon => weapon !== 'm500') : WEAPON_ORDER, summary, modifiers });
 export const ATTACHMENT_SLOT_ORDER: readonly AttachmentSlot[] = ['barrel', 'muzzle', 'magazine', 'optic', 'rail', 'grip'];
 export const ATTACHMENT_SLOT_NAMES: Record<AttachmentSlot, string> = {
   barrel: '총열', muzzle: '총구', magazine: '탄창', optic: '조준 장치', rail: '전술 레일', grip: '손잡이',
 };
-export const ATTACHMENT_DEFINITIONS: Record<AttachmentId, AttachmentDefinition> = {
-  extendedBarrel: item('extendedBarrel', '연장 총열', 'barrel', 'advanced', '원거리 화력 감소 10%p 완화',
-    [{ kind: 'rangePenaltyReductionPercent', value: 10, condition: { range: 'far' } }]),
-  compensator: item('compensator', '보정기', 'muzzle', 'common', '반동 허용치 +2',
-    [{ kind: 'recoilThreshold', value: 2 }]),
-  muzzleBrake: item('muzzleBrake', '총구 제퇴기', 'muzzle', 'advanced', '원래 반동 3 이상인 탄의 반동 -1',
-    [{ kind: 'highRecoilReduction', value: 1 }]),
-  extendedMagazine: item('extendedMagazine', '확장 탄창', 'magazine', 'common', '탄창 최대 +1발 · 휴대 탄약 그대로',
-    [{ kind: 'capacity', value: 1 }]),
-  highCapacityMagazine: item('highCapacityMagazine', '대용량 탄창', 'magazine', 'advanced', '탄창 최대 +2발 · 반동 임계치 -1 · 휴대 탄약 그대로',
-    [{ kind: 'capacity', value: 2 }, { kind: 'recoilThreshold', value: -1 }]),
-  reflexSight: item('reflexSight', '반사 조준기', 'optic', 'common', '중거리 화력 감소 10%p 완화',
-    [{ kind: 'rangePenaltyReductionPercent', value: 10, condition: { range: 'mid' } }]),
-  pistolScope: item('pistolScope', '저배율 권총 조준경', 'optic', 'advanced', '근거리 화력 -10% · 중·원거리 감소 10%p 완화',
-    [{ kind: 'rangePenaltyReductionPercent', value: -10, condition: { range: 'near' } },
-      { kind: 'rangePenaltyReductionPercent', value: 10, condition: { range: 'mid' } },
-      { kind: 'rangePenaltyReductionPercent', value: 10, condition: { range: 'far' } }]),
-  laserSight: item('laserSight', '레이저 조준기', 'rail', 'common', '취약 대상 추가 효과 +2',
-    [{ kind: 'vulnerableEffect', value: 2 }]),
-  tacticalLight: item('tacticalLight', '전술 조명', 'rail', 'common', '근거리 충격 +2',
-    [{ kind: 'impact', value: 2, condition: { range: 'near' } }]),
-  laserLightModule: item('laserLightModule', '레이저·라이트 모듈', 'rail', 'advanced', '취약 효과 +1 · 근거리 충격 +1',
-    [{ kind: 'vulnerableEffect', value: 1 }, { kind: 'impact', value: 1, condition: { range: 'near' } }]),
-  texturedGrip: item('texturedGrip', '텍스처 손잡이', 'grip', 'common', '모든 탄 반동 -1',
-    [{ kind: 'recoilReduction', value: 1 }]),
-  ergonomicGrip: item('ergonomicGrip', '인체공학 손잡이', 'grip', 'advanced', '다음 탄 화력·충격 강화 효과 +1',
-    [{ kind: 'followUpEffect', value: 1 }]),
+
+export type HitCondition = 'single' | 'afterFirst' | 'firstMulti' | 'lastMulti' | 'matchingEnds'
+  | 'edge' | 'firstAgainst' | 'repeatedTarget' | 'lowHealth' | 'highHealth' | 'consecutive'
+  | 'alternating' | 'afterStatus';
+
+export type AttachmentModifier =
+  | { kind: 'baseDamage'; condition: HitCondition; value: number; threshold?: number }
+  | { kind: 'heatOnShot'; positions: readonly number[]; value: number }
+  | { kind: 'capacity' | 'setCapacity' | 'cooling' | 'openingHeat' | 'vulnerabilityPercent'
+      | 'transferBps' | 'vulnerableTransferBps' | 'explosionConsumptionPercent' | 'inheritancePercent'; value: number };
+
+function item<I extends string>(id: I, englishName: string, name: string, slot: AttachmentSlot, rarity: AttachmentRarity,
+  summary: string, ...modifiers: AttachmentModifier[]) {
+  return { id, englishName, name, slot, rarity, summary, modifiers,
+    compatibleWeapons: slot === 'magazine' ? WEAPON_ORDER.filter(w => w !== 'm500') : WEAPON_ORDER };
+}
+
+export const ATTACHMENT_DEFINITIONS = {
+  extendedBarrel: item('extendedBarrel', 'Extended Barrel', '연장 총열', 'barrel', 'advanced', '단일 직접 타격 기본 피해 +3',
+    { kind: 'baseDamage', condition: 'single', value: 3 }),
+  matchBarrel: item('matchBarrel', 'Match Barrel', '정밀 총열', 'barrel', 'advanced', '다단 직접 타격의 2타부터 기본 피해 +2',
+    { kind: 'baseDamage', condition: 'afterFirst', value: 2 }),
+  heavyBarrel: item('heavyBarrel', 'Heavy Barrel', '중량 총열', 'barrel', 'advanced', '다단 직접 타격의 첫 타격 −2, 마지막 타격 +4',
+    { kind: 'baseDamage', condition: 'firstMulti', value: -2 }, { kind: 'baseDamage', condition: 'lastMulti', value: 4 }),
+  compensator: item('compensator', 'Compensator', '보정기', 'muzzle', 'common', '턴 종료 시 열 손실 1 감소',
+    { kind: 'cooling', value: -1 }),
+  muzzleBrake: item('muzzleBrake', 'Muzzle Brake', '제동기', 'muzzle', 'advanced', '매 턴 두 번째와 네 번째 발사 시 열 +1',
+    { kind: 'heatOnShot', positions: [2, 4], value: 1 }),
+  linearCompensator: item('linearCompensator', 'Linear Compensator', '선형 보정기', 'muzzle', 'advanced', '전투 첫 발사 직전 열 +3',
+    { kind: 'openingHeat', value: 3 }),
+  extendedMagazine: item('extendedMagazine', 'Extended Magazine', '확장 탄창', 'magazine', 'common', '탄창 용량 +1',
+    { kind: 'capacity', value: 1 }),
+  extraPowerSpringMagazine: item('extraPowerSpringMagazine', 'Extra-Power Spring Magazine', '강화 스프링 탄창', 'magazine', 'advanced', '양 끝 탄종이 같으면 마지막 탄의 첫 타격 +6',
+    { kind: 'baseDamage', condition: 'matchingEnds', value: 6 }),
+  lightweightMagazine: item('lightweightMagazine', 'Lightweight Magazine', '경량 탄창', 'magazine', 'advanced', '탄창 3칸 · 양 끝 탄의 첫 타격 +6',
+    { kind: 'setCapacity', value: 3 }, { kind: 'baseDamage', condition: 'edge', value: 6 }),
+  reflexSight: item('reflexSight', 'Reflex Sight', '리플렉스 사이트', 'optic', 'common', '매 턴 각 적에게 가하는 첫 직접 타격 +4',
+    { kind: 'baseDamage', condition: 'firstAgainst', value: 4 }),
+  pistolScope: item('pistolScope', 'Low-Power Pistol Scope', '저배율 권총 조준경', 'optic', 'advanced', '매 턴 같은 적을 향한 세 번째 발사부터 첫 타격 +3',
+    { kind: 'baseDamage', condition: 'repeatedTarget', threshold: 3, value: 3 }),
+  microRedDot: item('microRedDot', 'Micro Red Dot', '마이크로 레드닷', 'optic', 'common', '남은 체력 50% 이하 표적에 첫 타격 +3',
+    { kind: 'baseDamage', condition: 'lowHealth', threshold: 50, value: 3 }),
+  adjustableIronSight: item('adjustableIronSight', 'Adjustable Iron Sight', '조절식 가늠자', 'optic', 'common', '남은 체력 80% 이상 표적에 첫 타격 +4',
+    { kind: 'baseDamage', condition: 'highHealth', threshold: 80, value: 4 }),
+  laserSight: item('laserSight', 'Laser Sight', '레이저 사이트', 'rail', 'common', '부여하는 취약 증폭률 +10%p',
+    { kind: 'vulnerabilityPercent', value: 10 }),
+  tacticalLight: item('tacticalLight', 'Tactical Light', '전술 조명', 'rail', 'common', '충격 전이 발동 시 전이율 +10%p',
+    { kind: 'transferBps', value: 1000 }),
+  laserLightModule: item('laserLightModule', 'Laser-Light Module', '레이저·조명 모듈', 'rail', 'advanced', '취약한 적에게 발동한 충격 전이율 +20%p',
+    { kind: 'vulnerableTransferBps', value: 2000 }),
+  infraredAimingModule: item('infraredAimingModule', 'Infrared Aiming Module', '적외선 조준 모듈', 'rail', 'advanced', '기폭 후 폭발치 소모율 −10%p',
+    { kind: 'explosionConsumptionPercent', value: -10 }),
+  texturedGrip: item('texturedGrip', 'Textured Grip', '텍스처 그립', 'grip', 'common', '직전과 같은 탄종이면 첫 타격 +3',
+    { kind: 'baseDamage', condition: 'consecutive', value: 3 }),
+  ergonomicGrip: item('ergonomicGrip', 'Ergonomic Grip', '인체공학 그립', 'grip', 'advanced', '후속탄의 직전 피해 계승률 +15%p',
+    { kind: 'inheritancePercent', value: 15 }),
+  rubberGrip: item('rubberGrip', 'Rubber Grip', '고무 그립', 'grip', 'common', '앞서 발사한 탄종을 다른 탄종 직후에 발사하면 첫 타격 +4',
+    { kind: 'baseDamage', condition: 'alternating', value: 4 }),
+  slimGrip: item('slimGrip', 'Slim Grip', '슬림 그립', 'grip', 'common', '상태만 부여한 탄 다음 탄의 첫 타격 +5',
+    { kind: 'baseDamage', condition: 'afterStatus', value: 5 }),
 };
+export type AttachmentId = keyof typeof ATTACHMENT_DEFINITIONS;
 export const ATTACHMENT_ORDER = Object.keys(ATTACHMENT_DEFINITIONS) as AttachmentId[];
 export const isAttachmentCompatible = (id: AttachmentId, weapon: WeaponId, slot?: AttachmentSlot): boolean => {
+  if (!Object.hasOwn(ATTACHMENT_DEFINITIONS, id)) return false;
   const entry = ATTACHMENT_DEFINITIONS[id];
-  return Boolean(entry && entry.compatibleWeapons.includes(weapon) && (!slot || entry.slot === slot));
+  return entry.compatibleWeapons.includes(weapon) && (!slot || entry.slot === slot);
 };
 export type LoadoutSnapshot = Partial<Record<AttachmentSlot, AttachmentId>>;
 export const DEFAULT_LOADOUT: LoadoutSnapshot = {};

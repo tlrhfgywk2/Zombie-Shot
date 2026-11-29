@@ -17,10 +17,8 @@ describe('신규 충격 탄약', () => {
     const flat = resolver.resolveShot('flatNose', 0, target());
     const hammer = resolver.resolveShot('hammer', 0, target());
     expect(reduced.actionShockApplied).toBe(2);
-    expect(reduced.breakdown.recoilAfter).toBe(0);
     expect(reduced.actionShockApplied).toBeLessThan(flat.actionShockApplied);
     expect(hammer.actionShockApplied).toBe(6);
-    expect(hammer.breakdown.recoilAfter).toBe(3);
     expect(hammer.actionShockApplied).toBeGreaterThan(flat.actionShockApplied);
   });
 
@@ -33,9 +31,9 @@ describe('신규 충격 탄약', () => {
 
   it.each([
     [{}, [1, 4, 3]],
-    [{ grip: 'ergonomicGrip' as const }, [1, 5, 4]],
-    [{ rail: 'tacticalLight' as const }, [3, 6, 5]],
-    [{ rail: 'tacticalLight' as const, grip: 'ergonomicGrip' as const }, [3, 7, 6]],
+    [{ grip: 'ergonomicGrip' as const }, [1, 4, 3]],
+    [{ rail: 'tacticalLight' as const }, [1, 4, 3]],
+    [{ rail: 'tacticalLight' as const, grip: 'ergonomicGrip' as const }, [1, 4, 3]],
   ])('연쇄→연쇄→일반탄과 장착물 조합 %j', (loadout, expected) => {
     const result = resolver.resolveSequence(['impactRelay', 'impactRelay', 'ball'], target(), { loadout });
     expect(result.shots.map(shot => shot.actionShockApplied)).toEqual(expected);
@@ -69,12 +67,11 @@ describe('신규 충격 탄약', () => {
   it('증폭 계산은 이번 연쇄·조명 충격을 재투입하지 않고 취약·거리·반동 감쇠와 분리한다', () => {
     const sequence = resolver.resolveSequence(['impactRelay', 'resonance'], target({ actionShock: 3, vulnerableTurns: 2 }),
       { loadout: { rail: 'tacticalLight' } });
-    // 첫 발 충격 3으로 기존 3→6, 둘째 발은 기본 2 + 기존 충격 증폭 3 + 연쇄 3 + 조명 2.
-    expect(sequence.shots[1]!.actionShockApplied).toBe(10);
-    expect(sequence.shots[1]!.breakdown.shockScaleBonus).toBe(3);
+    expect(sequence.shots[1]!.actionShockApplied).toBe(7);
+    expect(sequence.shots[1]!.breakdown.shockScaleBonus).toBe(2);
     const far = resolver.resolveSequence(['plusP', 'plusP', 'resonance'], target({ distance: 11, actionShock: 4 }),
-      { playerState: { ...createPlayerCombatState(), heavyKickPenaltyBonus: 1 } });
-    expect(far.shots[2]!.breakdown.effectiveFirepower).toBe(0);
+      { playerState: { ...createPlayerCombatState() } });
+    expect(far.shots[2]!.breakdown.effectiveFirepower).toBe(1);
     expect(far.shots[2]!.actionShockApplied).toBe(4);
   });
 

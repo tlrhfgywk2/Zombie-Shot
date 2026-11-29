@@ -1,10 +1,13 @@
+import { AttachmentEffects, type Activation } from './attachmentEffects';
 import { EXPLOSION_BALANCE } from './combatBalance';
 import type { Encounter, Round } from './rules';
 
 export interface DamageInstance {
   source: DamageSource;
+  directIndex?: number;
   ownTransferBps: number;
   impactBonus: number;
+  appliedTransferBps: number;
   modifiedDamage: number;
   woundDamage: number;
   damage: number;
@@ -16,7 +19,8 @@ export interface DamageInstance {
 type DamageSource = Round | 'echo' | 'playerEffect' | 'environment' | 'explosion';
 
 // 보정이 끝난 독립 타격 한 건과 그 직후의 표적 상태를 함께 반환한다.
-export function resolveDamage(state: Encounter, source: DamageSource, modified: number, ownTransferBps = 0) {
+export function resolveDamage(state: Encounter, source: DamageSource, modified: number, ownTransferBps = 0,
+  effects?: AttachmentEffects, log: Activation[] = [], hitIndex?: number) {
   if (state.hp <= 0 || state.phase === 'victory' || state.phase === 'defeat' || !(modified > 0)) return;
   if (!Number.isInteger(modified)) throw new RangeError('보정 피해는 반올림이 끝난 정수여야 합니다.');
   if (!Number.isSafeInteger(ownTransferBps) || ownTransferBps < 0) throw new RangeError('전이율은 0 이상의 정수 베이시스 포인트여야 합니다.');
@@ -24,13 +28,18 @@ export function resolveDamage(state: Encounter, source: DamageSource, modified: 
   const qualifies = source !== 'environment' && source !== 'explosion';
   const previous = state.previousQualifyingHit;
   // 체력 입력 범위의 큰 정수에서도 곱셈 중간값의 반올림 없이 한 번만 내린다.
+  let appliedTransferBps = qualifies && previous ? Math.max(previous.ownTransferBps, ownTransferBps) : 0;
+  if (appliedTransferBps && effects) {
+    appliedTransferBps = effects.adjust('transferBps', appliedTransferBps, log, { hit: hitIndex });
+    if (state.vulnerable) appliedTransferBps = effects.adjust('vulnerableTransferBps', appliedTransferBps, log, { hit: hitIndex });
+  }
   const impactBonus = qualifies && previous
-    ? Number(BigInt(previous.finalDamage) * BigInt(Math.max(previous.ownTransferBps, ownTransferBps)) / 10_000n) : 0;
+    ? Number(BigInt(previous.finalDamage) * BigInt(appliedTransferBps) / 10_000n) : 0;
   const woundDamage = state.wound;
   const damage = modified + woundDamage + impactBonus;
   const after = Math.max(0, before - damage);
   const removed = before === Infinity ? 0 : before - after;
-  const hit: DamageInstance = { source, modifiedDamage: modified, ownTransferBps, impactBonus, woundDamage, damage, before, after, removed };
+  const hit: DamageInstance = { source, modifiedDamage: modified, ownTransferBps, appliedTransferBps, impactBonus, woundDamage, damage, before, after, removed };
   const next = { ...state, hp: after };
   if (after === 0) {
     next.wound = 0;
@@ -58,7 +67,8 @@ export interface ExplosionEvent {
 
 /** 배열 인덱스는 고정 차선이다. 사격 도중 사망해도 차선을 당기지 않는다. */
 export function resolveShotImpact(start: readonly Encounter[], origin: number, round: Round | null,
-  directDamage: readonly number[], transferBps = 0, payload?: ExplosionPayload) {
+  directDamage: readonly (number | ((target: Encounter) => number))[], transferBps = 0, payload?: ExplosionPayload,
+  effects?: AttachmentEffects, log: Activation[] = []) {
   const formation = [...start];
   const target = formation[origin];
   const hits: DamageInstance[] = [];
@@ -73,10 +83,11 @@ export function resolveShotImpact(start: readonly Encounter[], origin: number, r
   const power = target.explosionStack;
   for (const value of directDamage) {
     attemptedHits++;
-    const result = resolveDamage(formation[origin]!, round, value, transferBps);
+    const enemy = formation[origin]!;
+    const result = resolveDamage(enemy, round, typeof value === 'number' ? value : value(enemy), transferBps, effects, log, attemptedHits - 1);
     if (!result) continue;
-    hits.push(result.hit);
-    formation[origin] = result.state;
+    hits.push({ ...result.hit, directIndex: attemptedHits - 1 });
+    formation[origin] = { ...result.state, directHitsThisTurn: enemy.directHitsThisTurn + 1 };
     if (!result.state.hp) break;
   }
 
@@ -89,7 +100,9 @@ export function resolveShotImpact(start: readonly Encounter[], origin: number, r
       formation[lane] = result.state;
     }
   }
-  const remainingAtOrigin = Math.floor(power * (1 - (payload?.consumption ?? EXPLOSION_BALANCE.consumption)));
+  const baseConsumption = (payload?.consumption ?? EXPLOSION_BALANCE.consumption) * 100;
+  const consumption = power && effects ? effects.adjust('explosionConsumptionPercent', baseConsumption, log, { max: 100 }) : baseConsumption;
+  const remainingAtOrigin = Math.floor(power * (1 - consumption / 100));
   for (const lane of area) {
     const enemy = formation[lane]!;
     if (!enemy.hp) continue;

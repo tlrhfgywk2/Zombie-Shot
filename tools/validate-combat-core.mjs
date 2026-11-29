@@ -42,13 +42,18 @@ try {
       for (const [key, value] of Object.entries({ maxHp: hp, distance, approach })) await loc(`[name="${key}"]`).fill(String(value));
       await click('form button');
       await click('.lab-settings summary');
+      await loc('[data-slot="0"]').focus();
       await loc('.lab-head').scrollIntoViewIfNeeded();
     };
     await wait('planning');
     assert.equal(await loc('[data-slot]').count(), 4);
     assert.equal(await loc('[data-round]').count(), 24);
     assert.equal(await read('[data-hp]'), '∞');
-    assert.deepEqual(await loc('.lab-ammo-heat b').allTextContents(), ['+16', '+3', '+5', '+12', '+9', '+5', '+7', '+4', '+6', '+0', ...Array(14).fill('+5')]);
+    const heatByRound = { standard: 16, reinforced: 3, finisher: 12, execution: 9, pain: 7, resonance: 4, mixed: 6, copy: 0 };
+    for (const option of await loc('[data-round]').all()) {
+      const id = await option.getAttribute('data-round');
+      assert.equal(await option.locator('.lab-ammo-heat b').innerText(), `+${heatByRound[id] ?? 5}`, id);
+    }
     assert.equal(await read('[data-weapon-heat]'), '0');
     assert.equal(await read('[data-heat-multiplier]'), '×1.00');
     assert.equal(await loc('.presentation-debug').count(), 0);
@@ -263,6 +268,36 @@ try {
     assert.ok(await loc('.lab-explosion').isHidden());
     await loc('.lab-slots').scrollIntoViewIfNeeded();
     await capture('폭발탄미발사');
+
+    await scenario(300, 4);
+    await click('.lab-equipment summary');
+    assert.equal(await loc('[data-equipment] option').count(), 27);
+    const build = { barrel: 'matchBarrel', muzzle: 'compensator', magazine: 'extendedMagazine',
+      optic: 'reflexSight', rail: 'infraredAimingModule', grip: 'rubberGrip' };
+    for (const [slot, attachment] of Object.entries(build)) await loc(`[data-equipment="${slot}"]`).selectOption(attachment);
+    const alternating = ['explosive', 'split_round', 'explosive', 'split_round', 'explosive'];
+    await loc('[data-slot="0"]').focus();
+    await page.keyboard.press('Space');
+    for (const round of alternating) await click(`[data-round="${round}"]`);
+    await loc('[data-equipment="magazine"]').selectOption('lightweightMagazine');
+    assert.deepEqual(await magazine(), alternating.slice(0, 3));
+    await loc('[data-equipment="magazine"]').selectOption('extendedMagazine');
+    assert.deepEqual(await magazine(), alternating);
+    await click('.lab-settings summary');
+    await loc('[name="adjacentHp"]').fill('100');
+    await click('form button');
+    await click('.lab-preview summary');
+    const prediction = await loc('[data-preview] li').allTextContents();
+    assert.deepEqual(prediction.map(s => Number(s.match(/피해 (\d+)/)[1])), [9, 17, 12, 25, 14]);
+    await click('[data-fire]');
+    assert.ok(await loc('[data-equipment="magazine"]').isDisabled());
+    await wait('planning');
+    assert.equal(await read('[data-hp]'), '223 / 300');
+    assert.match(await read('[data-neighbor]'), /86 \/ 100/);
+    assert.equal(await read('[data-weapon-heat]'), '13.5');
+    await loc('.lab-shot-detail summary').nth(3).click();
+    assert.match(await read('[data-log] li:nth-child(4)'), /고무 그립/);
+    await capture('부착물판정');
 
     await page.goto(url + '?presentationDebug=1');
     await loc('.presentation-debug').waitFor();

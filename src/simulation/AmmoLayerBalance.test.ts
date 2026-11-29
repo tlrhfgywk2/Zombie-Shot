@@ -23,8 +23,7 @@ describe('대표 배열의 밸런스와 실제 적 상태', () => {
     const rows = [3, 7, 11].flatMap(distance => plans.map(plan => {
       const result = resolver.resolveSequence(plan.rounds, { ...createEnemyState('normal'), hp: 500, maxHp: 500, distance }, { magazineCapacity: plan.capacity });
       return { 배열: plan.name, 거리: distance, 피해: result.totalHpDamage, 상처: result.totalWoundApplied,
-        화상: result.totalBurnApplied, 충격: result.totalActionShockApplied, 폭발잔량: result.finalState.explosive,
-        반동: result.shots.at(-1)!.breakdown.recoilAfter };
+        화상: result.totalBurnApplied, 충격: result.totalActionShockApplied, 폭발잔량: result.finalState.explosive };
     }));
     console.table(rows);
     expect(rows.every(row => row.피해 <= (row.배열 === '네 발 경량' ? 34 : 32))).toBe(true);

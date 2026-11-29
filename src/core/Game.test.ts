@@ -86,20 +86,20 @@ describe('다수전 통합', () => {
     const game = groupGame();
     const [first, second] = game.encounter.living;
     first!.zombie.applyState({ ...first!.zombie.snapshot(), hp: 1 });
-    game.player.applyCombatState({ ...game.player.getCombatState(), rangePenaltyTurns: 2, rangePenaltySteps: 1 });
+    game.player.applyCombatState({ ...game.player.getCombatState(), disabledSlots: { rail: 2 } });
     callbacks().onAddAmmo('opening'); callbacks().onAddAmmo('ball');
     await game.beginCombat(); await game.fireNextShot();
     expect(game.encounter.selected.id).toBe(second!.id);
     expect(game.player.getStock().opening).toBe(0);
     expect(game.player.magazine.getRounds()).toEqual(['ball']);
-    expect(game.player.getCombatState().rangePenaltyTurns).toBe(2);
+    expect(game.player.getCombatState().disabledSlots.rail).toBe(2);
     expect(game.state.phase).toBe('AIMING');
     expect(animations.animateShot).toHaveBeenCalledTimes(1);
     second!.zombie.applyState({ ...second!.zombie.snapshot(), hp: 1 });
     await game.fireNextShot();
     expect(game.state.phase).toBe('ROUTE_SELECTION');
     expect(game.player.getStock()).toMatchObject(game.player.getBuild());
-    expect(game.player.getCombatState().rangePenaltyTurns).toBe(0);
+    expect(game.player.getCombatState().disabledSlots.rail).toBeUndefined();
   });
 
   it('예고한 적 처치 후 다른 근접 적이나 새 증원이 대신 공격하지 않는다', async () => {
@@ -121,10 +121,10 @@ describe('다수전 통합', () => {
 
   it('빈 턴도 한 마리만 행동하고 플레이어 효과는 한 번만 경과한다', async () => {
     const game = groupGame();
-    game.player.applyCombatState({ ...game.player.getCombatState(), heavyKickPenaltyBonus: 1, heavyKickPenaltyTurns: 2 });
+    game.player.applyCombatState({ ...game.player.getCombatState(), disabledSlots: { rail: 2 } });
     await Promise.all([game.beginCombat(), game.beginCombat()]);
     expect(game.encounter.living.map(enemy => enemy.zombie.distance)).toEqual([6, 8]);
-    expect(game.player.getCombatState().heavyKickPenaltyTurns).toBe(1);
+    expect(game.player.getCombatState().disabledSlots.rail).toBe(1);
     await game.beginCombat();
     expect(game.encounter.living.map(enemy => enemy.zombie.distance)).toEqual([6, 6]);
   });
@@ -255,10 +255,10 @@ describe('빈 탄창 턴 넘김', () => {
     const game = newGame();
     callbacks().onChooseMode('free'); callbacks().onChooseWeapon('p220');
     game.zombie.applyState({ ...game.zombie.snapshot(), trainingActions: ['approach'], vulnerableTurns: 2 });
-    game.player.applyCombatState({ ...game.player.getCombatState(), heavyKickPenaltyBonus: 1, heavyKickPenaltyTurns: 2 });
+    game.player.applyCombatState({ ...game.player.getCombatState(), disabledSlots: { rail: 2 } });
     await Promise.all([game.beginCombat(), game.beginCombat()]);
     expect(game.zombie.snapshot()).toMatchObject({ turnsElapsed: 1, distance: 6, vulnerableTurns: 1 });
-    expect(game.player.getCombatState().heavyKickPenaltyTurns).toBe(1);
+    expect(game.player.getCombatState().disabledSlots.rail).toBe(1);
   });
 
   it('M500도 근접에서 빈 턴을 넘기면 실린더 선택 없이 패배를 처리한다', async () => {

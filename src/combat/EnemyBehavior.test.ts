@@ -29,8 +29,8 @@ describe('행동 단계와 강한 초탄', () => {
   it('광란은 준비 노출 중 강한 연계로 적 행동 전에 처치할 수 있다', () => {
     const result = resolver.resolveSequence(['plusP', 'plusP', 'kickback', 'ball'], createEnemyState('frenzied'));
     expect(result.killed).toBe(true);
-    expect(result.shots).toHaveLength(3);
-    expect(result.unfiredRounds).toEqual(['ball']);
+    expect(result.shots).toHaveLength(4);
+    expect(result.unfiredRounds).toEqual([]);
   });
   it('방어 중 직접 화력은 감소하되 피해와 상태를 차단하지 않는다', () => {
     const enemy = createEnemyState('shieldCharger');
@@ -51,8 +51,7 @@ describe('행동 단계와 강한 초탄', () => {
       const shot = resolver.resolveVolleyShot(volley, current);
       expect(shot).toEqual(expected);
       const b = shot.breakdown;
-      expect(b.prePenaltyFirepower - b.recoilFirepowerReduction - b.playerDebuffFirepowerReduction
-        - b.distanceFirepowerReduction + b.behaviorDamageAdjustment).toBe(b.finalFirepower);
+      expect(b.prePenaltyFirepower + b.behaviorDamageAdjustment).toBe(b.finalFirepower);
       current = shot.after;
     }
   });
@@ -169,7 +168,7 @@ describe('중단·후퇴·치명 공격의 공정성', () => {
 });
 
 describe('장착물 교란과 복원', () => {
-  const loadout: LoadoutSnapshot = { muzzle: 'compensator', magazine: 'highCapacityMagazine', rail: 'tacticalLight' };
+  const loadout: LoadoutSnapshot = { muzzle: 'compensator', magazine: 'extendedMagazine', rail: 'tacticalLight' };
   it('최초 예고부터 실제 장착물과 1턴 지속시간을 알려 주며 준비 뒤에만 발동한다', () => {
     const enemy = createEnemyState('disruptor');
     expect(behaviorView(enemy, loadout)?.detail).toBe('총구 봉쇄 1턴');
@@ -187,25 +186,24 @@ describe('장착물 교란과 복원', () => {
     const action = resolver.resolveEnemyAction(prepared('disruptor'), undefined, loadout);
     expect(action.playerAfter.disabledSlots).toEqual({ muzzle: 1 });
     expect(getEnabledAttachmentIds(loadout, action.playerAfter)).not.toContain('compensator');
-    expect(getMagazineCapacity(loadout, action.playerAfter)).toBe(6);
+    expect(getMagazineCapacity(loadout, action.playerAfter)).toBe(5);
     const restored = resolver.resolveEnemyAction(action.after, action.playerAfter, loadout);
     expect(restored.playerAfter.disabledSlots).toEqual({});
     expect(getEnabledAttachmentIds(loadout, restored.playerAfter)).toContain('compensator');
     expect(loadout.muzzle).toBe('compensator');
   });
-  it('빈 장비·용량 장착물만 있음·호환되지 않음에서는 예고한 거리 교란으로 대체한다', () => {
-    for (const [equipment, weapon] of [[{}, 'p220'], [{ magazine: 'highCapacityMagazine' }, 'p220'], [{ magazine: 'extendedMagazine' }, 'm500']] as const) {
-      expect(disruptionText(equipment, undefined, weapon)).toBe('거리 교란 1턴');
+  it('빈 장비·용량 장착물만 있음·호환되지 않음에서는 봉쇄 대상을 만들지 않는다', () => {
+    for (const [equipment, weapon] of [[{}, 'p220'], [{ magazine: 'extendedMagazine' }, 'p220'], [{ magazine: 'extendedMagazine' }, 'm500']] as const) {
+      expect(disruptionText(equipment, undefined, weapon)).toBe('봉쇄 대상 없음');
       const action = resolver.resolveEnemyAction(prepared('disruptor'), undefined, equipment, weapon);
-      expect(action.playerAfter).toMatchObject({ disabledSlots: {}, rangePenaltySteps: 1, rangePenaltyTurns: 1 });
-      expect(resolver.resolveEnemyAction(action.after, action.playerAfter).playerAfter.rangePenaltySteps).toBe(0);
+      expect(action.playerAfter).toMatchObject({ disabledSlots: {} });
     }
   });
   it('이미 봉쇄된 장착물은 반복 봉쇄하지 않고 더 긴 기존 약화도 줄이지 않는다', () => {
-    const player = { ...createPlayerCombatState(), disabledSlots: { muzzle: 2 }, rangePenaltySteps: 2, rangePenaltyTurns: 4 };
+    const player = { ...createPlayerCombatState(), disabledSlots: { muzzle: 2 } };
     expect(disruptionTarget(loadout, player)).toBe('rail');
     const action = resolver.resolveEnemyAction(prepared('disruptor'), player, {});
-    expect(action.playerAfter).toMatchObject({ disabledSlots: { muzzle: 1 }, rangePenaltySteps: 2, rangePenaltyTurns: 3 });
+    expect(action.playerAfter).toMatchObject({ disabledSlots: { muzzle: 1 } });
   });
   it('후퇴로 교란 사거리를 벗어나면 접근하고 준비 완료 단계는 유지한다', () => {
     const enemy = prepared('disruptor');

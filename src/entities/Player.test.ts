@@ -41,16 +41,16 @@ describe('런 탄약 소유와 소비', () => {
     player.removeSupplyAmmo('flatNose');
     player.applyAmmoReward('mimic');
     player.upgradeAmmoCapacity();
-    player.claimAttachment('highCapacityMagazine'); player.equipAttachment('highCapacityMagazine');
+    player.claimAttachment('extendedMagazine'); player.equipAttachment('extendedMagazine');
     player.addAmmo('opening'); player.fireRound({ ammoType: 'opening' });
     player.addAmmo('flatNose');
     player.endEncounter();
     expect(player.getBuild()).toEqual(createAmmoBuild({ opening: 2, flatNose: 1, mimic: 1 }));
     expect(player.getStock()).toEqual({ ...player.getBuild(), ball: 'infinite' });
     expect(player.magazine.size).toBe(0);
-    expect(player.magazine.capacity).toBe(6);
+    expect(player.magazine.capacity).toBe(5);
     expect(player.getSpecialCapacity()).toBe(16);
-    expect(player.getOwnedAttachments()).toEqual(['highCapacityMagazine']);
+    expect(player.getOwnedAttachments()).toEqual(['extendedMagazine']);
   });
 
   it.each(WEAPON_ORDER)('재시작은 %s와 모드를 유지하며 최초 배분으로 초기화한다', weapon => {
@@ -105,32 +105,32 @@ describe('런 탄약 소유와 소비', () => {
 
   it('장착 부착물을 보유 목록에서 제거하면 용량과 장전 예약을 함께 갱신한다', () => {
     const player = new Player();
-    player.claimAttachment('highCapacityMagazine'); player.equipAttachment('highCapacityMagazine');
+    player.claimAttachment('extendedMagazine'); player.equipAttachment('extendedMagazine');
     for (let i = 0; i < 6; i++) player.addAmmo('ball');
-    expect(player.removeAttachment('highCapacityMagazine')).toBe(true);
+    expect(player.removeAttachment('extendedMagazine')).toBe(true);
     expect(player.getOwnedAttachments()).toEqual([]);
     expect(player.loadout.getSnapshot().magazine).toBeUndefined();
     expect(player.magazine.size).toBe(4);
-    expect(player.removeAttachment('highCapacityMagazine')).toBe(false);
-    expect(player.claimAttachment('highCapacityMagazine')).toBe(true);
+    expect(player.removeAttachment('extendedMagazine')).toBe(false);
+    expect(player.claimAttachment('extendedMagazine')).toBe(true);
   });
-  it('대용량과 확장 탄창을 교체하면 추가 용량이 중첩되지 않고 초과 장전만 해제한다', () => {
+  it('확장과 경량 탄창을 교체하면 추가 용량이 중첩되지 않고 초과 장전만 해제한다', () => {
     const player = new Player();
     player.supplyAmmo('wounding');
-    player.claimAttachment('highCapacityMagazine'); player.claimAttachment('extendedMagazine');
-    player.equipAttachment('highCapacityMagazine');
-    for (let i = 0; i < 5; i++) player.addAmmo('ball');
+    player.claimAttachment('extendedMagazine'); player.claimAttachment('lightweightMagazine');
+    player.equipAttachment('extendedMagazine');
+    for (let i = 0; i < 4; i++) player.addAmmo('ball');
     player.addAmmo('wounding');
-    expect(player.magazine.capacity).toBe(6);
-    expect(player.getAvailable('wounding')).toBe(0);
-    expect(player.equipAttachment('extendedMagazine')).toBe('highCapacityMagazine');
     expect(player.magazine.capacity).toBe(5);
-    expect(player.magazine.size).toBe(5);
+    expect(player.getAvailable('wounding')).toBe(0);
+    expect(player.equipAttachment('lightweightMagazine')).toBe('extendedMagazine');
+    expect(player.magazine.capacity).toBe(3);
+    expect(player.magazine.size).toBe(3);
     expect(player.getAvailable('wounding')).toBe(1);
     expect(player.getSpecialCapacity()).toBe(14);
     player.unequipAttachment('magazine');
     expect(player.magazine.capacity).toBe(4);
-    expect(player.magazine.size).toBe(4);
+    expect(player.magazine.size).toBe(3);
   });
   it('수동 제거는 배분과 잔량을 줄이고 장전 예약과 무제한 탄약을 보호한다', () => {
     const player = new Player();

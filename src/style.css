@@ -66,19 +66,6 @@ button:focus-visible { outline: 2px solid var(--acid); outline-offset: 3px; }
 .distance-card { display: grid; grid-template-columns: auto 1fr; align-items: baseline; width: 100%; gap: .5rem; padding-right: .8rem; border-right: 2px solid var(--acid); text-align: right; }
 .distance-card small { white-space: nowrap; }
 .distance-card strong { display: block; margin-top: 0; font-family: "Arial Narrow", sans-serif; font-size: 1.25rem; white-space: nowrap; }
-.recoil-gauge { display: grid; align-content: center; gap: .22rem; min-height: 36px; padding: .24rem .46rem; border: 1px solid var(--line); background: rgba(10, 15, 12, .84); backdrop-filter: blur(8px); }
-.recoil-gauge-head { display: flex; align-items: baseline; justify-content: space-between; min-width: 0; }
-.recoil-gauge-head span { color: #aebbb0; font-size: .62rem; font-weight: 800; }
-.recoil-gauge-head strong { color: #ffbd66; font-size: var(--combat-value-size); font-variant-numeric: tabular-nums; line-height: 1; }
-.recoil-next { display: flex; align-items: baseline; justify-content: space-between; gap: .25rem; }
-.recoil-next span { color: #aebbb0; font-size: var(--combat-label-size); font-weight: 800; white-space: nowrap; }
-.recoil-next strong { color: #ffbd66; font-size: var(--combat-value-size); font-variant-numeric: tabular-nums; line-height: 1; }
-.recoil-track { position: relative; height: 5px; background: rgba(255,189,102,.14); }
-.recoil-track i { display: block; width: 0; height: 100%; background: #ffbd66; box-shadow: 0 0 7px rgba(255,189,102,.55); transition: width .18s ease; }
-.recoil-gauge[data-full] { border-color: rgba(255,103,86,.65); background: rgba(52,18,15,.85); }
-.recoil-gauge[data-full] .recoil-gauge-head strong { color: #ff8b7e; }
-.recoil-gauge[data-full] .recoil-next strong { color: #ff8b7e; }
-.recoil-gauge[data-full] .recoil-track i { background: #ff6756; box-shadow: 0 0 8px rgba(255,103,86,.7); }
 .audio-controls { display: grid; grid-template-columns: 50px 1fr; min-height: 44px; border: 1px solid var(--line); background: rgba(10, 15, 12, .8); pointer-events: auto; backdrop-filter: blur(8px); }
 .audio-controls button { display: grid; place-content: center; min-width: 0; min-height: 44px; padding: .25rem; border: 0; border-right: 1px solid var(--line); background: transparent; cursor: pointer; touch-action: manipulation; }
 .audio-controls button span { color: var(--muted); font-size: .5rem; font-weight: 800; letter-spacing: .08em; }
@@ -297,9 +284,6 @@ button:focus-visible { outline: 2px solid var(--acid); outline-offset: 3px; }
 }
 .game-shell[data-layout="portrait"] .distance-card small { font-size: .5rem; letter-spacing: .1em; }
 .game-shell[data-layout="portrait"] .distance-card strong { margin-top: .08rem; font-size: .94rem; }
-.game-shell[data-layout="portrait"] .recoil-gauge { grid-column: 1 / -1; grid-row: 3; gap: .12rem; padding: .12rem .3rem; }
-.game-shell[data-layout="portrait"] .recoil-gauge-head span { font-size: .56rem; }
-.game-shell[data-layout="portrait"] .recoil-track { height: 4px; }
 .game-shell[data-layout="portrait"] .audio-controls { display: block; position: relative; min-height: 42px; overflow: visible; }
 .game-shell[data-layout="portrait"] .audio-controls button { width: 100%; min-height: 42px; border-right: 0; }
 .game-shell[data-layout="portrait"] .audio-controls > label { display: none; }
@@ -722,7 +706,6 @@ body:is([data-phase="LOADING"], [data-phase="FIRING"], [data-phase="ENEMY_ACTION
 .sequence-stat b { font-size: var(--combat-value-size); font-variant-numeric: tabular-nums; line-height: 1; }
 .sequence-wound { color: #e5799a; }
 .sequence-shock { color: #70e6d2; }
-.sequence-recoil { color: #ffbd66; }
 .sequence-move { color: #9cc8a2; font-size: var(--combat-value-size); font-weight: 800; white-space: nowrap; }
 .sequence-stat[data-modified] { color: #ffd68f; text-shadow: 0 0 8px rgba(255,190,96,.25); }
 .mag-slot.will-not-fire .round-visual, .mag-slot.will-not-fire .slot-content { opacity: .38; }
@@ -756,8 +739,6 @@ body:is([data-phase="LOADING"], [data-phase="FIRING"], [data-phase="ENEMY_ACTION
 .game-shell .ammo-tooltip.is-firepower > .firepower-breakdown { display: grid; grid-template-columns: 1fr; gap: 2px; margin-top: .3rem; }
 .game-shell .ammo-tooltip.is-firepower .firepower-breakdown > span { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .27rem .35rem; color: #b6c2b8; font-size: .65rem; font-weight: 750; }
 .game-shell .ammo-tooltip.is-firepower .firepower-breakdown b { display: inline; margin: 0; color: #e8efe9; font-size: var(--combat-value-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.game-shell .ammo-tooltip.is-firepower .firepower-breakdown > .distance-reduction b { color: #ffbd66; }
-.game-shell .ammo-tooltip.is-firepower .firepower-breakdown > .recoil-reduction b { color: #ff8b7e; }
 .game-shell[data-layout="portrait"] .ammo-tooltip.is-firepower { left: 8px; bottom: 48px; width: min(290px, calc(100% - 16px)); padding: .5rem .56rem; }
 .game-shell[data-layout="portrait"] .ammo-tooltip.is-firepower .firepower-breakdown > span { font-size: .61rem; }
 .game-shell[data-layout="portrait"] .ammo-tooltip.is-firepower .firepower-breakdown b { font-size: .82rem; }
@@ -1006,7 +987,6 @@ body:is([data-phase="LOADING"], [data-phase="FIRING"], [data-phase="ENEMY_ACTION
 .game-shell[data-layout="portrait"][data-mobile-tools] .enemy-action > em b { font-size: var(--combat-value-size); }
 .game-shell[data-layout="portrait"][data-mobile-tools] .utility-stack { width: 94px; height: 120px; grid-template-columns: 1fr; grid-template-rows: 30px 44px 38px; gap: 4px; }
 .game-shell[data-layout="portrait"][data-mobile-tools] .distance-card { grid-row: 1; }
-.game-shell[data-layout="portrait"][data-mobile-tools] .recoil-gauge { grid-row: 2; }
 .game-shell[data-layout="portrait"][data-mobile-tools] .ammo-utility-buttons { grid-row: 3; }
 .game-shell[data-layout="portrait"][data-mobile-tools] .inventory-open-button { min-height: 38px; }
 .game-shell[data-layout="portrait"][data-mobile-tools] .phase-panel { padding: 3px 5px; }
@@ -1025,7 +1005,6 @@ body:is([data-phase="LOADING"], [data-phase="FIRING"], [data-phase="ENEMY_ACTION
 .game-shell[data-layout="compact-landscape"][data-mobile-tools] .utility-stack { width: 94px; grid-template-columns: 1fr; gap: 4px; }
 .game-shell[data-layout="compact-landscape"][data-mobile-tools] .distance-card { padding-right: 5px; }
 .game-shell[data-layout="compact-landscape"][data-mobile-tools] .distance-card strong { font-size: 1rem; }
-.game-shell[data-layout="compact-landscape"][data-mobile-tools] .recoil-gauge { padding: 3px; }
 .game-shell[data-layout="compact-landscape"][data-mobile-tools] .ammo-utility-buttons { display: flex; gap: 4px; }
 .game-shell[data-layout="compact-landscape"][data-mobile-tools] .inventory-open-button { flex: 1; min-height: 36px; padding: 2px; }
 .game-shell[data-layout="compact-landscape"][data-mobile-tools] .inventory-open-button span { display: none; }
@@ -1089,7 +1068,6 @@ body:is([data-phase="LOADING"], [data-phase="FIRING"], [data-phase="ENEMY_ACTION
 .game-shell[data-multi-enemy][data-mobile-tools] .encounter-targets { grid-column: 1; }
 .game-shell[data-multi-enemy][data-mobile-tools] .utility-stack { grid-column: 1; grid-row: 2; position: static; display: flex; align-items: start; width: 190px; height: auto; gap: 5px; }
 .game-shell[data-multi-enemy][data-mobile-tools] .utility-stack > .distance-card { display: none; }
-.game-shell[data-multi-enemy][data-mobile-tools] .recoil-gauge { flex: 1; }
 .game-shell[data-multi-enemy][data-mobile-tools] .ammo-utility-buttons { display: flex; gap: 4px; }
 .game-shell[data-multi-enemy][data-mobile-tools] .target-card { padding: 6px; }
 .game-shell[data-multi-enemy][data-mobile-tools] .target-grid { gap: 5px; }

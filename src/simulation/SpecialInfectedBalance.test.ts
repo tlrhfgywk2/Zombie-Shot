@@ -18,7 +18,7 @@ describe('실제 탄약·행동 기회의 단계 밸런스', () => {
     const report = specialBehaviorReport();
     expect(report.scenarios.every(row => row.won && !row.breached)).toBe(true);
     expect(report.scenarios.find(row => row.label === '방패 · 강한 폭발 빌드')).toMatchObject({ turns: 1, shots: 5 });
-    expect(report.scenarios.find(row => row.label === '광란 · 노출 처치')).toMatchObject({ turns: 1, shots: 3 });
+    expect(report.scenarios.find(row => row.label === '광란 · 노출 처치')).toMatchObject({ turns: 1, shots: 4 });
     expect(report.scenarios.find(row => row.label === '방패 · 돌진 충격 중단')?.actions).toContain('shock-nullified');
     expect(report.scenarios.find(row => row.label === '방패 · 돌진 후퇴')?.actions).toContain('charge');
     expect(report.scenarios.find(row => row.label === '교란 · 수용 후 복원')?.actions).toContain('disrupt');

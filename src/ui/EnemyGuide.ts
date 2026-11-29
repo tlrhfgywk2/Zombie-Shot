@@ -13,7 +13,7 @@ export function enemyGuideRows() {
       : enemy.intent ? [`${enemy.intent.name} · 첫 행동 ${enemy.intent.initialCountdown}회째 / 재사용 ${enemy.intent.cooldown}회 · 사거리 ${ENEMY_RANGED_ACTIONS[enemy.intent.type].maxRange} m · 중단 ${ACTION_SHOCK_THRESHOLDS[enemy.intent.type] + enemy.shockResistance}`, enemy.intent.description]
       : ['접근 → 근접 치명 공격'];
     if (behavior?.guardBreak) patterns.push(`방어 붕괴: 압력 ${behavior.guardBreak.pressure} 또는 피해 명중 ${behavior.guardBreak.hits}회`);
-    if (enemy.behavior === 'disruptor') patterns.push('활성 장착물 하나 1턴 봉쇄 · 탄창 제외 · 대상 없으면 거리 교란 1턴');
+    if (enemy.behavior === 'disruptor') patterns.push('활성 장착물 하나 1턴 봉쇄 · 탄창 제외');
     return { ...enemy, growth: 0, wound: enemy.woundThreshold ?? COMBAT_BALANCE.woundThreshold,
       burn: enemy.burnThreshold ?? COMBAT_BALANCE.burnThreshold,
       approachShock: ACTION_SHOCK_THRESHOLDS.approach + enemy.shockResistance,

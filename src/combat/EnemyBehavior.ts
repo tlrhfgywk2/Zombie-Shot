@@ -46,8 +46,4 @@ export function disruptionTarget(loadout: LoadoutSnapshot, player: PlayerCombatS
 export function applyDisruption(player: PlayerCombatState, before: PlayerCombatState, loadout: LoadoutSnapshot, weapon: WeaponId): void {
   const slot = disruptionTarget(loadout, before, weapon);
   if (slot) player.disabledSlots[slot] = DISRUPTION_BALANCE.duration;
-  else {
-    player.rangePenaltySteps = Math.max(player.rangePenaltySteps, DISRUPTION_BALANCE.fallbackRangeSteps);
-    player.rangePenaltyTurns = Math.max(player.rangePenaltyTurns, DISRUPTION_BALANCE.duration);
-  }
 }

@@ -29,7 +29,6 @@ export function analyzeAmmoSynergies({ inventory, magazineCapacity }: SynergyCon
       if (producer) add(id, 1, [producer, consumer]);
     };
     if (def.actionShock > 0) link('detonation', id => definitions[id].explosive > 0);
-    if (def.recoilScale || def.recoilRecovery) link('recoil', id => definitions[id].recoil >= 3);
     if (def.shockScale) link('shock', id => definitions[id].actionShock >= def.shockScale!.divisor);
     if (def.burnScalePercent) link('heat-payoff', id => definitions[id].burn >= 4);
     if (def.vulnerableBonus || def.vulnerableDamagePercentBonus || def.vulnerableWoundBonus) {

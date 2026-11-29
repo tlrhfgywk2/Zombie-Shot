@@ -8,7 +8,7 @@ import type { WeaponId } from '../data/weaponDefinitions';
 
 export function disruptionText(loadout: LoadoutSnapshot = {}, player = createPlayerCombatState(), weapon: WeaponId = 'p220'): string {
   const slot = disruptionTarget(loadout, player, weapon);
-  return slot ? `${ATTACHMENT_SLOT_NAMES[slot]} 봉쇄 1턴` : '거리 교란 1턴';
+  return slot ? `${ATTACHMENT_SLOT_NAMES[slot]} 봉쇄 1턴` : '봉쇄 대상 없음';
 }
 export function behaviorView(enemy: EnemyState, loadout: LoadoutSnapshot = {}, player: PlayerCombatState = createPlayerCombatState(), weapon: WeaponId = 'p220', order = 1, activeCount = 1) {
   const state = enemy.behavior;

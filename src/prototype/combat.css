@@ -112,3 +112,14 @@
   .lab-record li { grid-template-columns: minmax(0,1fr); gap: 4px; }
   .lab-settings input { width: 90px; }
 }
+
+.lab-equipment, .lab-preview { margin-top: 10px; border-block-start: 1px solid #39433a; padding-top: 8px; }
+.lab-equipment summary, .lab-preview summary, .lab-shot-detail summary { cursor: pointer; }
+.lab-equipment summary span { color: #acb9a9; font-size: .85rem; }
+.lab-loadout-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.lab-loadout-grid label { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.lab-loadout-grid small { color: #acb9a9; word-break: keep-all; }
+.lab-loadout-grid select { width: 100%; background: #222a24; color: inherit; border: 1px solid #53604f; border-radius: 5px; padding: 7px 3px; font: inherit; }
+.lab-shot-detail { grid-column: 1 / -1; }
+.lab-shot-detail div { display: grid; gap: 3px; color: #c3d3b2; margin: 5px 12px; }
+.lab-neighbor { padding: 5px 16px; color: #ffd084; }
