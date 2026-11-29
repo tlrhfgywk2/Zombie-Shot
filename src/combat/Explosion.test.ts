@@ -40,11 +40,11 @@ describe('폭발 누적과 충격 명중 기폭', () => {
     }
   });
 
-  it('반동으로 직접 화력이 0이어도 명중한 충격탄은 기폭한다', () => {
+  it('고폭탄 두 발 뒤 명중한 충격탄은 직접 피해와 기폭 피해를 준다', () => {
     const result = resolver.resolveSequence(['highExplosive', 'highExplosive', 'flatNose'], target());
     const trigger = result.shots[2]!;
-    expect(trigger.breakdown.effectiveFirepower).toBe(0);
-    expect(trigger.hpDamage).toBe(12);
+    expect(trigger.breakdown.effectiveFirepower).toBe(1);
+    expect(trigger.hpDamage).toBe(13);
     expect(trigger.after.explosive).toBe(0);
   });
 
@@ -108,7 +108,7 @@ describe('폭발 누적과 충격 명중 기폭', () => {
     const b = result.firepowerBreakdown;
     expect(b.detonationDamage).toBe(14);
     expect(b.finalFirepower).toBe(result.totalHpDamage);
-    expect(b.prePenaltyFirepower - b.recoilReduction - b.playerDebuffReduction - b.distanceReduction).toBe(b.finalFirepower);
+    expect(b.prePenaltyFirepower).toBe(b.finalFirepower);
     resolver.previewAppendedAmmo(['stickyCharge'], ['flatNose', 'explosive'], enemy);
     expect(enemy).toEqual(saved);
   });

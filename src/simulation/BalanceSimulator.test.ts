@@ -13,10 +13,9 @@ describe('초기 밸런스 감사', () => {
   it('모든 탄약을 기본 권총의 세 거리에서 비교한다', () => {
     const rows = AMMO_ORDER.map(ammo => ({ ammo,
       near: shot(ammo, 3).hpDamage, mid: shot(ammo, 7).hpDamage, far: shot(ammo, 11).hpDamage,
-      wound: shot(ammo, 3).woundApplied, impact: shot(ammo, 3).actionShockApplied,
-      recoil: shot(ammo, 3).breakdown.recoilGenerated }));
+      wound: shot(ammo, 3).woundApplied, impact: shot(ammo, 3).actionShockApplied }));
     console.table(rows);
-    expect(rows.every(row => row.near >= row.mid && row.mid >= row.far)).toBe(true);
+    expect(rows.every(row => row.near === row.mid && row.mid === row.far)).toBe(true);
     expect(shot('lowRecoil').hpDamage).toBeLessThan(shot('ball').hpDamage);
     expect(shot('plusP').hpDamage).toBeGreaterThan(shot('ball').hpDamage);
     expect(shot('frangible').hpDamage).toBeLessThan(shot('ball').hpDamage);
@@ -42,20 +41,19 @@ describe('초기 밸런스 감사', () => {
         distance: result.finalState.distance };
     });
     console.table(rows);
-    expect(rows.find(row => row.name === '기본')?.hpDamage).toBe(16);
+    expect(rows.find(row => row.name === '기본')?.hpDamage).toBe(20);
     expect(rows.find(row => row.name === '상처 연계')?.wound).toBe(6);
     // 세 번째 탄에서 취약이 발동하므로 마지막 열상탄은 강화된 취약 피해를 준다.
-    expect(rows.find(row => row.name === '상처 연계')?.hpDamage).toBe(15);
+    expect(rows.find(row => row.name === '상처 연계')?.hpDamage).toBe(19);
     expect(rows.find(row => row.name === '반동 전환')?.killed).toBe(true);
     expect(rows.find(row => row.name === '기본')?.killed).toBe(false);
     expect(rows.find(row => row.name === '충격 제압')?.impact).toBeGreaterThan(0);
     expect(rows.find(row => row.name === '이동 연계')?.distance).toBe(8);
   });
-  it('저반동탄은 고압탄 뒤에 놓을 때 다음 탄의 피해를 회복한다', () => {
+  it('저반동탄은 고압탄 뒤에 놓을 때 다음 탄의 피해를 바꾸지 않는다', () => {
     const controlled = volley(['plusP', 'plusP', 'lowRecoil', 'ball']);
     const uncontrolled = volley(['plusP', 'plusP', 'ball', 'ball']);
-    expect(controlled.shots[2]?.breakdown.recoilAfter).toBeLessThan(uncontrolled.shots[2]!.breakdown.recoilAfter);
-    expect(controlled.shots[3]!.hpDamage).toBeGreaterThan(uncontrolled.shots[3]!.hpDamage);
+    expect(controlled.shots[3]!.hpDamage).toBe(uncontrolled.shots[3]!.hpDamage);
   });
   it('취약은 긴 표적전에서 후속 열상탄과 파쇄탄의 선택 가치를 만든다', () => {
     const enemy = { ...durable(3), wound: 5, vulnerableTurns: 1 };

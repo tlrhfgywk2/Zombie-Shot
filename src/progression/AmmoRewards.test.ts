@@ -23,12 +23,12 @@ describe('소유 탄약의 실질 연결', () => {
     expect(scores({ laceration: 1 }).get('hollowPoint')).toBe(0);
     expect([...scores({ wounding: 1 }, 0).values()].every(value => value === 0)).toBe(true);
   });
-  it('폭발·열·반동 연결을 양방향으로 발견한다', () => {
+  it('폭발·열 연결을 발견하며 반동은 보상 연계를 만들지 않는다', () => {
     expect(scores({ explosive: 1 }).get('flatNose')).toBeGreaterThan(0);
     expect(scores({ flatNose: 1 }).get('explosive')).toBeGreaterThan(0);
     expect(scores({ incendiary: 1 }).get('ignition')).toBeGreaterThan(0);
     expect(scores({ ignition: 1 }).get('incendiary')).toBeGreaterThan(0);
-    expect(scores({ plusP: 1 }).get('kickback')).toBeGreaterThan(0);
+    expect(scores({ plusP: 1 }).get('kickback')).toBe(0);
   });
   it('대표 연결은 실제 전투 계산에서도 발동하며 절개 1발은 취약을 만들지 못한다', () => {
     const enemy = { ...createEnemyState('normal'), hp: 1000, maxHp: 1000, distance: 3 };
@@ -38,7 +38,7 @@ describe('소유 탄약의 실질 연결', () => {
     expect(fire(['wounding', 'wounding', 'ball']).shots.at(-1)!.breakdown.vulnerableDamageBonus).toBeGreaterThan(0);
     expect(fire(['explosive', 'flatNose']).shots.at(-1)!.explosionDamage).toBeGreaterThan(0);
     expect(fire(['incendiary', 'ignition']).shots.at(-1)!.breakdown.burnScaleBonus).toBeGreaterThan(0);
-    expect(fire(['plusP', 'kickback']).shots.at(-1)!.breakdown.conditionalBonus).toBeGreaterThan(0);
+    expect(fire(['plusP', 'kickback']).shots.at(-1)!.breakdown.conditionalBonus).toBe(0);
     expect(fire(['relay', 'advance']).shots.at(-1)!.breakdown.followUpBonus).toBeGreaterThan(0);
   });
 });

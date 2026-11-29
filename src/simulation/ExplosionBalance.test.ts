@@ -20,8 +20,7 @@ describe('폭발 탄약 밸런스', () => {
     const rows = Object.entries(plans).flatMap(([name, rounds]) => [3, 7, 11].map(distance => {
       const enemy = { ...createEnemyState('normal'), hp: 1000, maxHp: 1000, distance };
       const result = resolver.resolveSequence(rounds, enemy);
-      return { name, distance, damage: result.totalHpDamage, explosion: result.firepowerBreakdown.detonationDamage,
-        recoil: result.shots.at(-1)!.breakdown.recoilAfter };
+      return { name, distance, damage: result.totalHpDamage, explosion: result.firepowerBreakdown.detonationDamage };
     }));
     console.table(rows);
     for (const distance of [3, 7, 11]) {
@@ -29,7 +28,7 @@ describe('폭발 탄약 밸런스', () => {
       const baseline = at.find(row => row.name === '표준탄')!.damage;
       for (const row of at.filter(row => row.explosion > 0)) {
         expect(row.damage).toBeGreaterThan(baseline);
-        expect(row.damage).toBeLessThanOrEqual(at.find(candidate => candidate.name === '반동 연계')!.damage * 1.3);
+        expect(row.damage).toBe(rows.find(candidate => candidate.name === row.name && candidate.distance === 3)!.damage);
       }
     }
   });

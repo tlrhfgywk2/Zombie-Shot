@@ -45,4 +45,4 @@ export const ENEMY_BEHAVIORS: Record<BehaviorArchetype, EnemyBehaviorDefinition>
     },
   },
 };
-export const DISRUPTION_BALANCE = { maxRange: 8, duration: 1, fallbackRangeSteps: 1 } as const;
+export const DISRUPTION_BALANCE = { maxRange: 8, duration: 1 } as const;

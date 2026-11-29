@@ -1,7 +1,7 @@
 import type { PlayerCombatState } from '../combat/types';
 import { ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 
-export type PlayerDebuffKind = 'recoil' | 'range' | 'attachment';
+export type PlayerDebuffKind = 'attachment';
 
 export interface PlayerDebuffView {
   kind: PlayerDebuffKind;
@@ -13,22 +13,6 @@ export interface PlayerDebuffView {
 /** 전투 계산 상태를 그대로 설명하는 플레이어 약화 효과 표시 모델. */
 export function playerDebuffEntries(state: PlayerCombatState): PlayerDebuffView[] {
   const entries: PlayerDebuffView[] = [];
-  if (state.heavyKickPenaltyTurns > 0 && state.heavyKickPenaltyBonus > 0) {
-    entries.push({
-      kind: 'recoil',
-      label: '반동 교란',
-      value: `반동 화력 감소 +${state.heavyKickPenaltyBonus}`,
-      turns: state.heavyKickPenaltyTurns,
-    });
-  }
-  if (state.rangePenaltyTurns > 0 && state.rangePenaltySteps > 0) {
-    entries.push({
-      kind: 'range',
-      label: '거리 교란',
-      value: `유효 거리 ${state.rangePenaltySteps}단계 악화`,
-      turns: state.rangePenaltyTurns,
-    });
-  }
   for (const slot of ATTACHMENT_SLOT_ORDER) {
     const turns = state.disabledSlots[slot] ?? 0;
     if (turns > 0) entries.push({

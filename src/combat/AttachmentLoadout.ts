@@ -2,17 +2,21 @@ import { ATTACHMENT_DEFINITIONS, ATTACHMENT_SLOT_ORDER, DEFAULT_LOADOUT, isAttac
 import { WEAPON_DEFINITIONS } from '../data/weaponDefinitions';
 import type { AttachmentSlot, PlayerCombatState } from './types';
 
-export const createPlayerCombatState = (): PlayerCombatState => ({ heavyKickPenaltyBonus: 0, heavyKickPenaltyTurns: 0, rangePenaltySteps: 0, rangePenaltyTurns: 0, disabledSlots: {} });
+export const createPlayerCombatState = (): PlayerCombatState => ({ disabledSlots: {} });
 
 export const getEnabledAttachmentIds = (loadout: LoadoutSnapshot, playerState: PlayerCombatState = createPlayerCombatState(), weapon: WeaponId = 'p220'): AttachmentId[] => ATTACHMENT_SLOT_ORDER.flatMap((slot) => {
   const id = loadout[slot];
-  return id && Object.hasOwn(ATTACHMENT_DEFINITIONS, id) && isAttachmentCompatible(id, weapon, slot) && !playerState.disabledSlots[slot] ? [id] : [];
+  return id && isAttachmentCompatible(id, weapon, slot) && !playerState.disabledSlots[slot] ? [id] : [];
 });
 
 export const getMagazineCapacity = (loadout: LoadoutSnapshot, playerState: PlayerCombatState = createPlayerCombatState(), weapon: WeaponId = 'p220'): number => {
-  const bonus = getEnabledAttachmentIds(loadout, playerState, weapon).flatMap((id) => ATTACHMENT_DEFINITIONS[id].modifiers).filter((modifier) => modifier.kind === 'capacity').reduce((sum, modifier) => sum + modifier.value, 0);
   const definition = WEAPON_DEFINITIONS[weapon];
-  return Math.min(definition.maximumMagazineCapacity, definition.baseMagazineCapacity + bonus);
+  const modifiers = getEnabledAttachmentIds(loadout, playerState, weapon).flatMap(id => ATTACHMENT_DEFINITIONS[id].modifiers);
+  const capacity = modifiers.reduce((current, mod) => {
+    if (mod.kind === 'setCapacity') return mod.value;
+    return mod.kind === 'capacity' ? current + mod.value : current;
+  }, definition.baseMagazineCapacity);
+  return Math.max(1, Math.min(definition.maximumMagazineCapacity, capacity));
 };
 
 export class AttachmentLoadout {

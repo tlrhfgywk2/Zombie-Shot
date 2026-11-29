@@ -1,3 +1,4 @@
+import { visualRecoil } from './visualRecoil';
 import { describe, expect, it } from 'vitest';
 import { ammo, defaultScenario, lockMagazine, resolveDamage, resolveVolley, startEncounter } from './rules';
 import type { Encounter, Round } from './rules';
@@ -19,9 +20,10 @@ describe('폭발 탄약의 장전과 발사', () => {
     ['dispersal', 3, 2, 1], ['residual', 8, 0, 1],
   ] as const)('%s 한 칸이 한 발의 피해, 반동, 열만 만든다', (round, damage, stack, recoil) => {
     expect(lockMagazine([round], 1)).toEqual([round]);
+    expect(visualRecoil(round)).toBe(recoil);
     const result = fire(enemy(), round);
     expect(result.shots).toHaveLength(1);
-    expect(result.shots[0]).toMatchObject({ damage, explosion: null, recoilGenerated: recoil, heatAfter: 5 });
+    expect(result.shots[0]).toMatchObject({ damage, explosion: null, heatAfter: 5 });
     expect(result.end.explosionStack).toBe(stack);
     expect(startEncounter(defaultScenario).explosionStack).toBe(0);
   });
@@ -70,22 +72,21 @@ describe('폭발 탄약의 장전과 발사', () => {
     expect(result.shots).toHaveLength(1);
     expect(result.shots[0]).toMatchObject({ hits: Array(3).fill({ modifiedDamage: 3, woundDamage: 4 }),
       explosion: { power: 5, hits: [{ hit: { woundDamage: 4, source: 'explosion' } }] }, damage: 30,
-      heatAfter: ammo.split_round.heat, recoilGenerated: 0 });
+      heatAfter: ammo.split_round.heat });
     expect(result.frames[0]?.state).toMatchObject({ hp: 70, wound: 4, explosionStack: 2, qualifyingHitCount: 3 });
     expect(result.end.wound).toBe(2);
   });
 
-  it('고반동 벌점은 직접 화력에만 적용하고 탄창 경계에서 초기화한다', () => {
+  it('고폭탄을 반복해도 직접 피해가 감소하지 않는다', () => {
     const result = fire(enemy(), 'highExplosive', 'highExplosive');
-    expect(result.shots[1]).toMatchObject({ recoilGenerated: 3, recoilPenalty: 1,
-      hits: [{ modifiedDamage: 5 }], explosion: { power: 6 } });
-    expect(fire(result.end, 'highExplosive').shots[0]?.recoilPenalty).toBe(0);
+    expect(result.shots.map(s => s.hits[0]?.modifiedDamage)).toEqual([6, 6]);
+    expect(result.shots[1]?.explosion?.power).toBe(6);
   });
 
   it('복제한 폭발 탄약은 원본 효과를 쓰고 실제 발사한 탄의 열과 반동을 낸다', () => {
     const result = fire(enemy(12), 'residual', 'copy', 'explosive', 'copy');
     expect(result.frames.slice(0, 4).map(f => f.state.explosionStack)).toEqual([9, 6, 7, 7]);
-    expect(result.shots.map(s => s.recoilGenerated)).toEqual([1, 0, 1, 0]);
+    expect(result.shots.map(s => visualRecoil(s.round))).toEqual([1, 0, 1, 0]);
     expect(result.shots.map(s => s.heatAfter)).toEqual([5, 5, 10, 10]);
   });
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { AmmoType, AttachmentSlot, EnemyState, EnemyType, PlayerCombatState } from '../combat/types';
+import type { AmmoType, AttachmentSlot, EnemyState, EnemyType } from '../combat/types';
 import { behaviorPhase } from '../combat/EnemyBehavior';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { AMMO_DEFINITIONS } from '../data/ammoDefinitions';
@@ -161,7 +161,7 @@ export class GamePresentation {
     return this.destroyed;
   }
 
-  setAttachments(loadout: LoadoutSnapshot, playerState: PlayerCombatState): void {
+  setAttachments(loadout: LoadoutSnapshot): void {
     for (const slot of Object.keys(this.pistolModel.attachmentSockets) as AttachmentSlot[]) {
       const id = loadout[slot];
       const current = this.attachmentVisuals[slot];
@@ -181,9 +181,8 @@ export class GamePresentation {
       }
     }
     // 봉쇄는 기능만 막으며 물리 부품은 그대로 남긴다.
-    void playerState;
     const muzzleId = loadout.muzzle;
-    this.pistolModel.muzzle.position.x = 1.13 + (muzzleId === 'muzzleBrake' ? 0.38 : muzzleId === 'compensator' ? 0.23 : 0);
+    this.pistolModel.muzzle.position.x = 1.13 + (muzzleId === 'compensator' ? 0.23 : muzzleId ? 0.38 : 0);
   }
 
   wait(milliseconds: number): Promise<void> {

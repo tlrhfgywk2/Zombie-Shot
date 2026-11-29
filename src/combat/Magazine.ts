@@ -1,6 +1,7 @@
 import { COMBAT_BALANCE } from '../data/ammoDefinitions';
 import { WEAPON_DEFINITIONS, type WeaponId } from '../data/weaponDefinitions';
 import type { AmmoType } from './types';
+import { getMagazineCapacity } from './AttachmentLoadout';
 import { commitMagazine } from './AmmoRules';
 
 export class Magazine {
@@ -18,7 +19,10 @@ export class Magazine {
   commit() { return commitMagazine(this.rounds, this.capacity); }
 
   setCapacity(capacity: number): AmmoType[] {
-    this.currentCapacity = Math.max(WEAPON_DEFINITIONS[this.weapon].baseMagazineCapacity, Math.min(WEAPON_DEFINITIONS[this.weapon].maximumMagazineCapacity, Math.floor(capacity)));
+    const minimum = getMagazineCapacity({ magazine: 'lightweightMagazine' }, undefined, this.weapon);
+    const definition = WEAPON_DEFINITIONS[this.weapon];
+    const requested = Number.isFinite(capacity) ? Math.floor(capacity) : definition.baseMagazineCapacity;
+    this.currentCapacity = Math.max(minimum, Math.min(definition.maximumMagazineCapacity, requested));
     return this.rounds.splice(this.currentCapacity);
   }
 

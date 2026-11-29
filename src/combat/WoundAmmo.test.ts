@@ -32,14 +32,13 @@ describe('상처계열 특수탄', () => {
     expect(resolver.resolveShot('rupture', 0, target({ woundThreshold: 1 })).ruptureDamage).toBe(4);
   });
 
-  it('파열 피해는 거리·취약 배율·반동 감점과 독립되며 계산 내역이 일치한다', () => {
+  it('파열 피해는 거리·취약 배율과 독립되며 계산 내역이 일치한다', () => {
     const sequence = resolver.resolveSequence(['plusP', 'plusP', 'rupture'], target({ wound: 3, distance: 11, vulnerableTurns: 1 }));
     const shot = sequence.shots[2]!;
     expect(shot.ruptureDamage).toBe(4);
-    expect(shot.breakdown.recoilFirepowerReduction).toBeGreaterThan(0);
     const total = sequence.firepowerBreakdown;
     expect(total.ruptureDamage).toBe(4);
-    expect(total.prePenaltyFirepower - total.recoilReduction - total.playerDebuffReduction - total.distanceReduction).toBe(total.finalFirepower);
+    expect(total.prePenaltyFirepower).toBe(total.finalFirepower);
     expect(total.finalFirepower).toBe(sequence.totalHpDamage);
   });
 

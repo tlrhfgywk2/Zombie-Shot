@@ -11,7 +11,7 @@ const option = name => { const index = args.indexOf(name); return index < 0 ? un
 const modules = option('--artifact-modules') ?? process.env.ZOMBIE_SHOT_ARTIFACT_MODULES;
 const require = createRequire(modules ? path.join(path.resolve(modules), '_resolver.cjs') : import.meta.url);
 const { Workbook, SpreadsheetFile } = await import(pathToFileURL(require.resolve('@oai/artifact-tool')).href);
-const server = await createServer({ root, server: { middlewareMode: true }, appType: 'custom' });
+const server = await createServer({ root, server: { middlewareMode: true }, optimizeDeps: { noDiscovery: true, include: [] }, appType: 'custom' });
 let spec;
 try { spec = await server.ssrLoadModule('/src/data/ammoSpec.ts'); } finally { await server.close(); }
 const rows = spec.ammoSpecRows();
@@ -46,14 +46,13 @@ formatTable(master, [[...spec.SPEC_HEADERS], ...rows], 'AmmoCatalog',
     12, 12, 13, 13, 13, 13, 13, 12, 13, 13, 13, 13, 13, 13, 13, 22, 13, 13, 12]);
 master.freezePanes.freezeColumns(2);
 master.tabColor = '#283D32';
-master.getRange(`H2:N${lastRow}`).setNumberFormat('0');
-master.getRange(`I2:I${lastRow}`).setNumberFormat('0%');
-master.getRange(`AE2:AS${lastRow}`).setNumberFormat('0');
-master.getRange(`AU2:AV${lastRow}`).setNumberFormat('0');
-master.getRange(`AX2:AX${lastRow}`).setNumberFormat('0');
-master.getRange(`H2:N${lastRow}`).format.horizontalAlignment = 'right';
-master.getRange(`AE2:AS${lastRow}`).format.horizontalAlignment = 'right';
-master.getRange(`AU2:AV${lastRow}`).format.horizontalAlignment = 'right';
+for (const [index, value] of rows[0].entries()) {
+  if (typeof value !== 'number') continue;
+  const letter = column(index);
+  const numeric = master.getRange(`${letter}2:${letter}${lastRow}`);
+  numeric.setNumberFormat(index === spec.SPEC_HEADERS.indexOf('현재 체력 비례율') ? '0%' : '0');
+  numeric.format.horizontalAlignment = 'right';
+}
 // 상세 텍스트 열은 수치 표를 읽는 데 필요한 높이만 확보한다.
 master.getRange(`A2:${endColumn}${lastRow}`).format.autofitRows();
 master.getRange(`D2:D${lastRow}`).conditionalFormats.add('containsText', { text: '초안', format: { fill: '#FFF0C7', font: { color: '#8A5900', bold: true } } });

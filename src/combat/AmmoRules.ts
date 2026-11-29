@@ -54,7 +54,7 @@ function applyModifier(payload: PrimaryEffectValues, keys: readonly PrimaryPaylo
 
 /** 값만 복사한다. 규칙·이동·반동·취약 발동 부가효과를 실행하거나 참조하지 않으므로 재귀가 없다. */
 export function resolveAmmoRules(definition: AmmoDefinition, initial: PrimaryEffectValues, context: RuleContext,
-  incoming: readonly PayloadModifier[] = [], followUpAttachmentBonus = 0) {
+  incoming: readonly PayloadModifier[] = []) {
   let payload = { ...initial };
   let keys = [...definition.primaryEffects];
   const activations = layerActivations(definition, context);
@@ -75,7 +75,7 @@ export function resolveAmmoRules(definition: AmmoDefinition, initial: PrimaryEff
         : rule.scaleBy === 'emptySlots' ? context.magazine.emptySlots : 1;
       const modifier = { target: action.target, mode: action.mode, amount: action.amount * factor };
       if (action.type === 'self') applyModifier(payload, keys, modifier);
-      else outgoing.push({ ...modifier, amount: modifier.amount + (modifier.mode === 'add' ? followUpAttachmentBonus : 0) });
+      else outgoing.push(modifier);
     }
   }
   // 다음 한 발에만 적용. 새 탄의 전달 규칙을 증폭하지 않으며 두 번째 후속 탄으로 이월하지 않는다.

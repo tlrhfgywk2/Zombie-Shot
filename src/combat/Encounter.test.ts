@@ -118,7 +118,7 @@ describe('동시 조우와 탄창 연계', () => {
     }
   });
 
-  it('재조준 후에도 직전 탄의 연계와 플레이어 반동은 유지한다', () => {
+  it('재조준 후에도 직전 탄의 연계는 유지한다', () => {
     const encounter = new Encounter(['normal', 'normal']);
     const first = encounter.selected;
     const second = encounter.living[1]!;
@@ -127,7 +127,6 @@ describe('동시 조우와 탄창 연계', () => {
     encounter.applyShot(first.id, shot1);
     encounter.select(second.id);
     const shot2 = resolver.resolveVolleyShot(volley, second.zombie.snapshot());
-    expect(shot2.breakdown.recoilBefore).toBe(shot1.breakdown.recoilAfter);
     expect(shot2.breakdown.followUpBonus).toBeGreaterThan(0);
     expect(shot2.before.wound).toBe(0);
     expect(volley.magazine.rounds).toEqual(['relay', 'plusP', 'mimic']);

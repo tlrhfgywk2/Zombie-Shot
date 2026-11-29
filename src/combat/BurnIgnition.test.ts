@@ -64,7 +64,7 @@ describe('점화와 적 행동', () => {
     expect(preview).toMatchObject({ selectedAction: 'approach', suppressedIntent: enemy.intent!.type, movement: enemy.advancePerTurn });
     const normal = resolver.resolveEnemyAction({ ...enemy, ignitedActions: 0 }, createPlayerCombatState(), { rail: 'laserSight' });
     expect(normal.intentResolved).toBe(enemy.intent!.type);
-    expect(normal.playerAfter).not.toEqual(createPlayerCombatState());
+    expect(normal.playerAfter.disabledSlots).toEqual(enemy.intent!.type === 'contaminate' ? { rail: 2 } : {});
     const action = resolver.resolveEnemyAction(enemy, createPlayerCombatState(), { rail: 'laserSight' });
     expect(action).toMatchObject({ selectedAction: 'approach', suppressedIntent: enemy.intent!.type, movement: enemy.advancePerTurn, interrupted: false });
     expect(action.intentResolved).toBeUndefined();
@@ -99,19 +99,16 @@ describe('점화와 적 행동', () => {
 });
 
 describe('화상 탄약 순서와 독립성', () => {
-  it('고열탄은 소이탄보다 강하게 축적하고 후속 직접 화력을 반동으로 감소시킨다', () => {
+  it('고열탄은 소이탄보다 강하게 축적하고 후속 직접 화력을 유지한다', () => {
     const hot = resolver.resolveSequence(['highHeat', 'highHeat', 'ball'], target());
     const base = resolver.resolveSequence(['incendiary', 'incendiary', 'ball'], target());
     expect(hot.totalBurnApplied).toBeGreaterThan(base.totalBurnApplied);
-    expect(hot.shots[2]!.breakdown.recoilPenalty).toBeGreaterThan(base.shots[2]!.breakdown.recoilPenalty);
-    expect(hot.shots[2]!.hpDamage).toBeLessThan(base.shots[2]!.hpDamage);
+    expect(hot.shots[2]!.hpDamage).toBe(base.shots[2]!.hpDamage);
   });
-  it('저열탄은 축적이 약하지만 반동이 없고 기존 반동 1도 회복한다', () => {
+  it('저열탄의 축적은 소이탄보다 작다', () => {
     const low = resolver.resolveSequence(['highHeat', 'lowHeat', 'highHeat'], target());
     const base = resolver.resolveSequence(['highHeat', 'incendiary', 'highHeat'], target());
     expect(low.shots[1]!.burnApplied).toBeLessThan(base.shots[1]!.burnApplied);
-    expect(low.shots[1]!.breakdown).toMatchObject({ recoilGenerated: 0, recoilAfter: 2 });
-    expect(low.shots[2]!.breakdown.recoilPenalty).toBeLessThan(base.shots[2]!.breakdown.recoilPenalty);
   });
   it('연소촉진탄은 바로 다음 한 발만 1.5배 버림으로 강화한다', () => {
     expect(resolver.resolveSequence(['accelerant', 'highHeat', 'incendiary'], target()).shots.map(shot => shot.burnApplied)).toEqual([2, 18, 8]);
@@ -152,15 +149,15 @@ describe('화상 탄약 순서와 독립성', () => {
     expect(result.shots[0]).toMatchObject({ explosiveConsumed: 4, explosionDamage: 8 });
     expect(result.shots[1]).toMatchObject({ actionShockApplied: 3, explosiveConsumed: 0, explosionDamage: 0, burnApplied: 8, burnDamage: 2 });
   });
-  it.each([3, 7, 11])('거리 %im의 피해 감쇠는 즉시 화상 피해에도 적용하지만 축적에는 적용하지 않는다', distance => {
+  it.each([3, 7, 11])('거리 %im의 즉시 화상과 축적을 보존한다', distance => {
     const result = resolver.resolveSequence(['highHeat', 'highHeat', 'highHeat'], target({ distance }));
     expect(result.totalBurnApplied).toBe(36);
     for (const shot of result.shots) {
       const b = shot.breakdown;
-      expect(b.finalFirepower).toBe(b.prePenaltyFirepower - b.recoilFirepowerReduction - b.playerDebuffFirepowerReduction - b.distanceFirepowerReduction);
+      expect(b.finalFirepower).toBe(b.prePenaltyFirepower);
       expect(b.finalFirepower).toBe(b.directFirepower + b.burnDamage + b.detonationDamage);
     }
-    if (distance === 11) expect(result.totalBurnDamage).toBeLessThan(9);
+    expect(result.totalBurnDamage).toBe(9);
     expect(result.finalState).not.toHaveProperty('armor');
   });
 });

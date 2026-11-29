@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CombatResolver, getEffectiveRangeBand, getRangeBand, isEnemyActionInRange, previewEnemyAction } from './CombatResolver';
+import { CombatResolver, getRangeBand, isEnemyActionInRange, previewEnemyAction } from './CombatResolver';
 import { createEnemyState, ENEMY_DEFINITIONS } from '../data/enemyDefinitions';
-import { WEAPON_DEFINITIONS, WEAPON_ORDER } from '../data/weaponDefinitions';
+import { WEAPON_ORDER } from '../data/weaponDefinitions';
 import type { EnemyState } from './types';
 
 const resolver = new CombatResolver(() => 0);
@@ -13,22 +13,12 @@ describe('1·4·8m 거리 경계', () => {
     expect(isEnemyActionInRange(target({ distance }), 'attack')).toBe(distance < 1);
     expect(isEnemyActionInRange(target({ distance }), 'sonicPulse')).toBe(distance >= 1);
   });
-  it.each(WEAPON_ORDER)('%s는 근접 기본 피해를 보존하고 4m·8m부터 다음 감쇠를 적용한다', weaponId => {
+  it.each(WEAPON_ORDER)('%s는 근접 기본 피해를 보존하고 물리적 거리 구간을 기록한다', weaponId => {
     for (const [distance, band] of [[0.5, 'melee'], [1, 'near'], [4, 'mid'], [8, 'far']] as const) {
       const shot = resolver.resolveShot('ball', 0, target({ distance }), { weaponId });
       expect(shot.breakdown.rangeBand).toBe(band);
-      expect(shot.breakdown.rangePenaltyPercent).toBe(WEAPON_DEFINITIONS[weaponId].rangePenaltyPercentages[band]);
+      expect(shot.hpDamage).toBe(resolver.resolveShot('ball', 0, target({ distance: 1 }), { weaponId }).hpDamage);
     }
-  });
-  it('거리 약화도 네 구간을 순서대로 이동하며 근접의 기존 근거리 장착물 효과를 보존한다', () => {
-    expect(getEffectiveRangeBand('melee', 1)).toBe('near');
-    expect(getEffectiveRangeBand('melee', 2)).toBe('mid');
-    expect(getEffectiveRangeBand('far', 1)).toBe('far');
-    const near = resolver.resolveShot('flatNose', 0, target({ distance: 1 }), { loadout: { rail: 'tacticalLight' } });
-    const melee = resolver.resolveShot('flatNose', 0, target({ distance: 0.5 }), { loadout: { rail: 'tacticalLight' } });
-    const bare = resolver.resolveShot('flatNose', 0, target({ distance: 0.5 }));
-    expect(melee.actionShockApplied).toBe(near.actionShockApplied);
-    expect(melee.actionShockApplied).toBe(bare.actionShockApplied + 2);
   });
 });
 

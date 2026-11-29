@@ -78,7 +78,7 @@ describe('상처 임계치와 취약 창', () => {
     expect(notTriggered.after.vulnerableTurns).toBe(1);
   });
 
-  it.each(['wounding', 'serrated', 'rupture', 'deepCut', 'scar', 'retreatCutter', 'flatNose', 'heavy'] as AmmoType[])('취약은 %s의 체력 피해만 증폭하고 상처·충격·이동·반동은 보존한다', ammo => {
+  it.each(['wounding', 'serrated', 'rupture', 'deepCut', 'scar', 'retreatCutter', 'flatNose', 'heavy'] as AmmoType[])('취약은 %s의 체력 피해만 증폭하고 상처·충격·이동은 보존한다', ammo => {
     const normal = resolver.resolveShot(ammo, 0, target());
     const vulnerable = resolver.resolveShot(ammo, 0, target({ vulnerableTurns: 1 }));
     expect(vulnerable.hpDamage).toBeGreaterThan(normal.hpDamage);
@@ -86,7 +86,6 @@ describe('상처 임계치와 취약 창', () => {
     expect(vulnerable.actionShockApplied).toBe(normal.actionShockApplied);
     expect(vulnerable.movement).toBe(normal.movement);
     expect(vulnerable.shotDistance).toBe(normal.shotDistance);
-    expect(vulnerable.breakdown.recoilAfter).toBe(normal.breakdown.recoilAfter);
   });
 
   it('상처로 적 행동을 막지 않고 충격으로 취약을 만들지 않는다', () => {
@@ -111,7 +110,7 @@ describe('상처 임계치와 취약 창', () => {
   it('레이저는 임계치 미만 상처에 취약 보너스를 주지 않는다', () => {
     const context = { loadout: { rail: 'laserSight' as const } };
     expect(resolver.resolveShot('frangible', 0, target({ wound: 5 }), context).hpDamage).toBe(4);
-    expect(resolver.resolveShot('frangible', 0, target({ vulnerableTurns: 1 }), context).hpDamage).toBe(12);
+    expect(resolver.resolveShot('frangible', 0, target({ vulnerableTurns: 1 }), context).hpDamage).toBe(9);
     expect(resolver.resolveShot('ball', 0, target({ vulnerableTurns: 1 }), context).hpDamage).toBe(8);
   });
 

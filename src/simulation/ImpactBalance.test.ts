@@ -23,20 +23,17 @@ describe('충격 탄약 밸런스 비교', () => {
     const rows = Object.entries(plans).flatMap(([name, rounds]) => [3, 7, 11].map(distance => {
       const result = resolver.resolveSequence(rounds, durable(distance));
       return { name, distance, damage: result.totalHpDamage, shock: result.totalActionShockApplied,
-        explosion: result.firepowerBreakdown.detonationDamage, recoil: result.shots.at(-1)!.breakdown.recoilAfter };
+        explosion: result.firepowerBreakdown.detonationDamage };
     }));
     console.table(rows);
     for (const distance of [3, 7, 11]) {
       const at = (name: string) => rows.find(row => row.name === name && row.distance === distance)!;
       expect(at('저충격 연사').shock).toBeLessThan(at('평두 연사').shock);
-      expect(at('저충격 연사').recoil).toBe(0);
       expect(at('강타 연사').shock).toBeGreaterThan(at('평두 연사').shock);
-      expect(at('강타 연사').recoil).toBeGreaterThan(at('평두 연사').recoil);
       expect(at('증폭 연사').shock).toBeLessThan(at('평두 연사').shock);
       expect(at('저반동 기폭').explosion).toBe(at('기존 폭발').explosion);
       expect(at('저반동 기폭').damage).toBeLessThanOrEqual(at('기존 폭발').damage);
       expect(at('저반동 기폭').shock).toBe(at('기존 폭발').shock);
-      expect(at('저반동 기폭').recoil).toBeLessThan(at('기존 폭발').recoil);
     }
   });
 
@@ -44,8 +41,7 @@ describe('충격 탄약 밸런스 비교', () => {
     const rows = [0, 2, 4, 6, 8].flatMap(actionShock => [4, 6].flatMap(slots =>
       (['flatNose', 'hammer', 'resonance'] as const).map(ammo => {
         const result = resolver.resolveSequence(Array<AmmoType>(slots).fill(ammo), durable(3, actionShock));
-        return { ammo, actionShock, slots, addedShock: result.totalActionShockApplied,
-          recoil: result.shots.at(-1)!.breakdown.recoilAfter };
+        return { ammo, actionShock, slots, addedShock: result.totalActionShockApplied };
       })));
     console.table(rows);
     const at = (ammo: string, actionShock: number, slots: number) => rows.find(row => row.ammo === ammo && row.actionShock === actionShock && row.slots === slots)!;
@@ -54,7 +50,6 @@ describe('충격 탄약 밸런스 비교', () => {
     expect(at('resonance', 0, 6).addedShock).toBe(27);
     for (const row of rows.filter(row => row.ammo === 'resonance')) {
       expect(row.addedShock).toBeLessThanOrEqual(at('hammer', row.actionShock, row.slots).addedShock);
-      expect(row.recoil).toBeLessThan(at('hammer', row.actionShock, row.slots).recoil);
     }
   });
 

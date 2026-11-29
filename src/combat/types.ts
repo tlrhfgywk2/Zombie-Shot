@@ -86,10 +86,6 @@ export interface EnemyState {
   excludedAction?: EnemyIntentType;
 }
 export interface PlayerCombatState {
-  heavyKickPenaltyBonus: number;
-  heavyKickPenaltyTurns: number;
-  rangePenaltySteps: number;
-  rangePenaltyTurns: number;
   disabledSlots: Partial<Record<AttachmentSlot, number>>;
 }
 export interface ShotBreakdown {
@@ -104,19 +100,9 @@ export interface ShotBreakdown {
   prePenaltyFirepower: number;
   effectiveFirepower: number;
   rangeBand: RangeBand;
-  effectiveRangeBand: RangeBand;
-  recoilBefore: number;
-  recoilGenerated: number;
-  recoilAfter: number;
-  recoilPenalty: number;
-  recoilFirepowerReduction: number;
-  playerDebuffFirepowerPenalty: number;
-  playerDebuffFirepowerReduction: number;
   followUpBonus: number;
   conditionalBonus: number;
   vulnerableDamageBonus: number;
-  rangePenaltyPercent: number;
-  distanceFirepowerReduction: number;
   shockFollowUpBonus: number;
   shockScaleBonus: number;
   projectedShock: number;
@@ -135,10 +121,6 @@ export interface ShotBreakdown {
 }
 export interface FirepowerBreakdown {
   prePenaltyFirepower: number;
-  recoilReduction: number;
-  playerDebuffReduction: number;
-  distanceReduction: number;
-  distancePenaltyPercents: number[];
   detonationDamage: number;
   ruptureDamage: number;
   finalFirepower: number;
@@ -170,21 +152,16 @@ export interface ShotResult {
 export interface RoundPreview {
   layerActivations?: LayerActivation[];
   traitBonus?: number;
-  recoilGenerated?: number;
   finalFirepower?: number;
   ammoType: AmmoType;
   index: number;
   effectiveFirepower: number;
-  recoilFirepowerReduction: number;
-  playerDebuffFirepowerReduction: number;
   wound: number;
   burn: number;
   burnDamage: number;
   burnBefore: number;
   directFirepower: number;
   burnAfter: number;
-  rangePenaltyPercent: number;
-  recoilPenalty: number;
   burnThreshold: number;
   ignitionTriggered: boolean;
   ignited: boolean;
@@ -193,7 +170,6 @@ export interface RoundPreview {
   explosive: number;
   effectiveActionShock: number;
   shockBonus: number;
-  recoil: number;
   followUpBonus: number;
   vulnerableDamageBonus: number;
   movement: number;

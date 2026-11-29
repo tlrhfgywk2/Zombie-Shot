@@ -80,10 +80,10 @@ describe('주효과 복사·재발동의 값 경계', () => {
   it('복사한 화상 축적은 기존 점화 규칙을 따른다', () => {
     expect(volley(['highHeat', 'mimic']).shots[1]).toMatchObject({ burnApplied: 12, burnDamage: 0, ignitionTriggered: true, after: { burn: 4 } });
   });
-  it('취약·거리·반동은 복사 수치에 들어가지 않고 현재 탄에서 다시 평가한다', () => {
+  it('취약은 복사 수치에 들어가지 않고 현재 탄에서 다시 평가한다', () => {
     const result = volley(['ball', 'mimic'], 4, { distance: 12, vulnerableTurns: 2 });
     expect(result.shots.map(shot => shot.breakdown.resolvedPrimary.firepower)).toEqual([5, 5]);
-    expect(result.shots.map(shot => shot.hpDamage)).toEqual([6, 7]);
+    expect(result.shots.map(shot => shot.hpDamage)).toEqual([8, 8]);
   });
   it('후퇴·취약 발동 부가효과·전달 규칙은 복사하지 않는다', () => {
     expect(volley(['retreat', 'mimic']).shots.map(shot => shot.movement)).toEqual([2, 0]);
@@ -155,8 +155,8 @@ describe('확정 탄창의 배열·구성', () => {
     }
   });
   it('경량장전은 봉쇄 후 실제 사용 가능한 용량으로 계산한다', () => {
-    expect(resolver.resolveSequence(['lightLoad'], enemy(), { loadout: { magazine: 'highCapacityMagazine' } }).shots[0]!.breakdown.resolvedPrimary.firepower).toBe(14);
-    expect(resolver.resolveSequence(['lightLoad'], enemy(), { loadout: { magazine: 'highCapacityMagazine' }, playerState: { heavyKickPenaltyBonus: 0, heavyKickPenaltyTurns: 0, rangePenaltySteps: 0, rangePenaltyTurns: 0, disabledSlots: { magazine: 1 } } }).shots[0]!.breakdown.resolvedPrimary.firepower).toBe(10);
+    expect(resolver.resolveSequence(['lightLoad'], enemy(), { loadout: { magazine: 'extendedMagazine' } }).shots[0]!.breakdown.resolvedPrimary.firepower).toBe(12);
+    expect(resolver.resolveSequence(['lightLoad'], enemy(), { loadout: { magazine: 'extendedMagazine' }, playerState: { disabledSlots: { magazine: 1 } } }).shots[0]!.breakdown.resolvedPrimary.firepower).toBe(10);
   });
   it.each([1, 2, 3, 4, 5, 6])('%i발 대칭 칸은 장전 길이에 반전하며 두 번 반전하면 원래 칸이다', count => {
     for (let index = 0; index < count; index++) {
@@ -218,11 +218,11 @@ describe('획득부터 발사와 초기화', () => {
     expect(seen.size).toBe(45);
     expect([...seen]).not.toContain('knockback');
   });
-  it('재장전·새 턴·새 표적·재시작은 복사 값과 다음 강화와 반동을 넘기지 않는다', () => {
+  it('재장전·새 턴·새 표적·재시작은 복사 값과 다음 강화를 넘기지 않는다', () => {
     const first = volley(['relay', 'mimic', 'afterimage', 'impactRelay']);
     const nextEnemy = resolver.resolveEnemyAction(first.finalState).after;
     const next = resolver.resolveSequence(['mimic', 'afterimage', 'ball'], nextEnemy);
-    expect(next.shots[0]!.breakdown).toMatchObject({ resolvedPrimary: emptyPayload(), recoilBefore: 0, followUpBonus: 0, shockFollowUpBonus: 0 });
+    expect(next.shots[0]!.breakdown).toMatchObject({ resolvedPrimary: emptyPayload(), followUpBonus: 0, shockFollowUpBonus: 0 });
     expect(next.shots[1]!.breakdown.resolvedPrimary.firepower).toBe(1);
     expect(volley(['mimic']).shots[0]!.breakdown.resolvedPrimary).toEqual(emptyPayload());
   });

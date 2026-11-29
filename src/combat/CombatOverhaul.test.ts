@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CombatResolver, getActionShockThreshold, isVulnerable } from './CombatResolver';
-import { createPlayerCombatState } from './AttachmentLoadout';
 import { createEnemyState, ENEMY_DEFINITIONS } from '../data/enemyDefinitions';
 import { AMMO_DEFINITIONS, AMMO_ORDER } from '../data/ammoDefinitions';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER } from '../data/attachmentDefinitions';
@@ -41,20 +40,6 @@ describe('새 탄약과 전투 상태', () => {
     expect(resolver.resolveSequence(['relay', 'ball', 'ball'], target()).shots.map(s => s.breakdown.followUpBonus)).toEqual([0, 4, 0]);
     expect(resolver.resolveSequence(['relay', 'relay', 'ball'], target()).shots.map(s => s.breakdown.followUpBonus)).toEqual([0, 4, 4]);
     expect(damage('relay')).toBeLessThan(damage('ball'));
-    expect(resolver.resolveSequence(['relay', 'relay', 'ball'], target()).shots.map(s => s.breakdown.recoilGenerated)).toEqual([0, 0, 0]);
-  });
-  it('반동탄은 누적 반동을 피해로 바꾸고 모두 소비한다', () => {
-    const sequence = resolver.resolveSequence(['plusP', 'plusP', 'kickback', 'ball'], target());
-    expect(sequence.shots[2]).toMatchObject({ hpDamage: 8, breakdown: { recoilBefore: 6, recoilAfter: 0, conditionalBonus: 6 } });
-    expect(sequence.shots[3]?.breakdown.recoilPenalty).toBe(0);
-    expect(damage('kickback')).toBe(2);
-  });
-  it('저반동탄은 피해를 지불하고 누적 반동을 회복한다', () => {
-    const sequence = resolver.resolveSequence(['plusP', 'plusP', 'lowRecoil', 'ball'], target());
-    expect(sequence.shots[2]?.breakdown.recoilAfter).toBe(4);
-    expect(sequence.shots[2]?.breakdown.recoilPenalty).toBe(0);
-    expect(sequence.shots[3]?.breakdown.recoilPenalty).toBe(0);
-    expect(resolver.resolveSequence(['plusP', 'plusP', 'ball', 'ball'], target()).shots[3]?.breakdown.recoilPenalty).toBe(1);
   });
   it('취약은 지속 시간으로 판정하고, 제압은 기존 충격 중단 조건을 사용한다', () => {
     const enemy = target();
@@ -93,77 +78,30 @@ describe('새 탄약과 전투 상태', () => {
 });
 
 describe('최종 부착물과 런 진행', () => {
-  it('대용량 탄창과 휴대 용량 강화는 각각 별개 값을 바꾸며 런 종료 시 초기화된다', () => {
+  it('확장 탄창과 휴대 용량 강화는 각각 별개 값을 바꾸며 런 종료 시 초기화된다', () => {
     const player = new Player();
     expect(player.magazine.capacity).toBe(4);
     expect(player.getSpecialCapacity()).toBe(14);
-    player.claimAttachment('highCapacityMagazine'); player.equipAttachment('highCapacityMagazine');
-    expect(player.magazine.capacity).toBe(6);
+    player.claimAttachment('extendedMagazine'); player.equipAttachment('extendedMagazine');
+    expect(player.magazine.capacity).toBe(5);
     expect(player.getSpecialCapacity()).toBe(14);
     player.upgradeAmmoCapacity();
     expect(player.getSpecialCapacity()).toBe(16);
-    expect(player.magazine.capacity).toBe(6);
+    expect(player.magazine.capacity).toBe(5);
     player.unequipAttachment('magazine');
     expect(player.getSpecialCapacity()).toBe(16);
     player.reset();
     expect(player.getSpecialCapacity()).toBe(14);
   });
-  it('중거리 반사 조준기와 근거리 손해가 있는 권총 조준경은 거리별로 구분된다', () => {
-    const mid = target(100, 7), near = target(), far = target(100, 11);
-    expect(damage('plusP', mid, { optic: 'reflexSight' })).toBeGreaterThan(damage('plusP', mid));
-    expect(damage('plusP', mid, { optic: 'pistolScope' })).toBe(8);
-    expect(damage('plusP', near, { optic: 'pistolScope' })).toBeLessThan(damage('plusP', near));
-    expect(damage('plusP', far, { optic: 'pistolScope' })).toBeGreaterThan(damage('plusP', far));
-    expect(damage('plusP', far, { barrel: 'extendedBarrel' })).toBeGreaterThan(damage('plusP', far));
-  });
-  it('반동 임계치와 거리 감쇠는 부착물 봉쇄와 거리 교란을 포함한 실제 사격 기준을 따른다', () => {
-    const loadout = { muzzle: 'compensator' as const, optic: 'reflexSight' as const };
-    expect(resolver.getRecoilThreshold({ loadout })).toBe(6);
-    expect(resolver.resolveShot('plusP', 0, target(100, 7), { loadout }).breakdown.rangePenaltyPercent).toBe(0);
-    const disrupted = { ...createPlayerCombatState(), rangePenaltySteps: 1, disabledSlots: { muzzle: 1 } };
-    const context = { loadout, playerState: disrupted };
-    expect(resolver.getRecoilThreshold(context)).toBe(4);
-    expect(resolver.resolveShot('plusP', 0, target(100, 7), context).breakdown.rangePenaltyPercent).toBe(20);
-  });
-  it('레이저는 취약 효과, 조명은 근거리 충격, 결합형은 각 효과가 약하다', () => {
-    const wounded = { ...target(), wound: 3, vulnerableTurns: 1 };
-    expect(damage('frangible', wounded, { rail: 'laserSight' })).toBe(12);
-    expect(damage('frangible', wounded, { rail: 'laserLightModule' })).toBe(11);
-    const impact = (rail: 'tacticalLight' | 'laserLightModule') =>
-      resolver.resolveShot('flatNose', 0, target(), { loadout: { rail } }).actionShockApplied;
-    expect(impact('tacticalLight')).toBe(6);
-    expect(impact('laserLightModule')).toBe(5);
-    expect(resolver.resolveShot('flatNose', 0, target(100, 7), { loadout: { rail: 'tacticalLight' } }).actionShockApplied).toBe(4);
-    expect(resolver.resolveShot('flatNose', 0, target(), { loadout: { rail: 'tacticalLight' },
-      playerState: { ...createPlayerCombatState(), rangePenaltySteps: 1 } }).actionShockApplied).toBe(6);
-  });
-  it('보정기·제퇴기·손잡이는 서로 다른 반동 역할을 갖는다', () => {
-    const rounds: AmmoType[] = ['plusP', 'plusP', 'ball'];
-    const base = resolver.resolveSequence(rounds, target()).shots[2]!;
-    const compensator = resolver.resolveSequence(rounds, target(), { loadout: { muzzle: 'compensator' } }).shots[2]!;
-    const brake = resolver.resolveSequence(rounds, target(), { loadout: { muzzle: 'muzzleBrake' } }).shots[2]!;
-    expect(compensator.breakdown.recoilGenerated).toBe(base.breakdown.recoilGenerated);
-    expect(compensator.breakdown.recoilPenalty).toBeLessThan(base.breakdown.recoilPenalty);
-    expect(brake.breakdown.recoilBefore).toBe(4);
-    expect(resolver.resolveSequence(['ball', 'ball'], target(), { loadout: { grip: 'texturedGrip' } }).shots[1]?.breakdown.recoilBefore).toBe(0);
-  });
-  it('인체공학 손잡이는 연계탄 후속 효과만 키운다', () => {
-    const base = resolver.resolveSequence(['relay', 'ball'], target()).shots[1]!.hpDamage;
-    const boosted = resolver.resolveSequence(['relay', 'ball'], target(), { loadout: { grip: 'ergonomicGrip' } }).shots[1]!.hpDamage;
-    expect(boosted).toBe(base + 1);
-    expect(damage('ball', target(), { grip: 'ergonomicGrip' })).toBe(5);
-  });
 });
 
 describe('데이터와 완성 탄창', () => {
-  it('최종 46종 탄약과 12종 부착물만 정의·보상에 포함한다', () => {
+  it('최종 46종 탄약과 21종 부착물만 정의·보상에 포함한다', () => {
     expect(AMMO_ORDER).toHaveLength(46);
-    expect(ATTACHMENT_ORDER).toHaveLength(12);
+    expect(ATTACHMENT_ORDER).toHaveLength(21);
     expect(new Set(AMMO_ORDER)).toEqual(new Set(Object.keys(AMMO_DEFINITIONS)));
     expect(new Set(ATTACHMENT_ORDER)).toEqual(new Set(Object.keys(ATTACHMENT_DEFINITIONS)));
-    const excluded = ['matchBarrel', 'threadedBarrel', 'heavyBarrel', 'flashSuppressor', 'linearCompensator',
-      'suppressor', 'extraPowerSpringMagazine', 'lightweightMagazine', 'microRedDot', 'adjustableIronSight',
-      'infraredAimingModule', 'laserRangefinder', 'rubberGrip', 'slimGrip', 'spareMagazineCarrier',
+    const excluded = ['threadedBarrel', 'flashSuppressor', 'suppressor', 'laserRangefinder', 'highCapacityMagazine',
       'armorPiercing', 'standard', 'wadcutter', 'bonded', 'match'];
     for (const id of excluded) {
       expect(AMMO_ORDER).not.toContain(id);
@@ -181,17 +119,17 @@ describe('데이터와 완성 탄창', () => {
   it('구 저장 ID를 보상·소유·장전으로 되살리지 않는다', () => {
     const player = new Player();
     expect(player.addAmmo('armorPiercing' as AmmoType)).toBe(false);
-    expect(player.claimAttachment('rubberGrip' as keyof typeof ATTACHMENT_DEFINITIONS)).toBe(false);
+    expect(player.claimAttachment('highCapacityMagazine' as keyof typeof ATTACHMENT_DEFINITIONS)).toBe(false);
     expect(player.applyAmmoReward('match' as keyof ReturnType<Player['getBuild']>)).toBe(false);
   });
-  it('취약→열상, 충격→제압, 전진→후속 탄은 반대 순서와 결과가 다르다', () => {
+  it('취약→열상, 충격→제압, 이동탄의 순서 효과를 구분한다', () => {
     const enemy = target(100, 5);
     expect(resolver.resolveSequence(['wounding', 'wounding', 'laceration'], enemy).totalHpDamage)
       .toBeGreaterThan(resolver.resolveSequence(['laceration', 'wounding', 'wounding'], enemy).totalHpDamage);
     expect(resolver.resolveSequence(['flatNose', 'suppression'], enemy).totalHpDamage)
       .toBeGreaterThan(resolver.resolveSequence(['suppression', 'flatNose'], enemy).totalHpDamage);
     expect(resolver.resolveSequence(['advance', 'plusP'], enemy).totalHpDamage)
-      .toBeGreaterThan(resolver.resolveSequence(['plusP', 'advance'], enemy).totalHpDamage);
+      .toBe(resolver.resolveSequence(['plusP', 'advance'], enemy).totalHpDamage);
   });
   it('처치 뒤 탄은 미발사로 반환되며 장전 전체 프리뷰는 유지한다', () => {
     const sequence = resolver.resolveSequence(['plusP', 'ball', 'wounding'], target(4));

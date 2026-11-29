@@ -20,8 +20,7 @@ describe('화상 계열 집중 밸런스', () => {
       const enemy = { ...createEnemyState('normal'), hp: 500, maxHp: 500, distance };
       const result = resolver.resolveSequence(rounds, enemy);
       return { name, distance, damage: result.totalHpDamage, immediate: result.totalBurnDamage,
-        burn: result.totalBurnApplied, remaining: result.finalState.burn, ignited: result.finalState.ignitedActions,
-        recoil: result.shots.at(-1)!.breakdown.recoilAfter };
+        burn: result.totalBurnApplied, remaining: result.finalState.burn, ignited: result.finalState.ignitedActions };
     }));
     console.table(rows);
     for (const distance of [3, 7, 11]) {

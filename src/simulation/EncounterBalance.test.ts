@@ -13,8 +13,8 @@ const dangerous = { id: '위험', roster: ['contaminator', 'screecher'] as const
 describe('다수전의 선택 가치와 대응 가능성', () => {
   it.each(WEAPON_ORDER)('%s는 조우에 따라 반대쪽을 우선해야 하며 표준탄만으로 대응할 수 있다', weapon => {
     expect(simulateEncounterBalance({ scenario: mixed, weapon, policy: 'focus-first' }).won).toBe(true);
-    expect(simulateEncounterBalance({ scenario: mixed, weapon, policy: 'focus-second' }).won).toBe(false);
-    expect(simulateEncounterBalance({ scenario: dangerous, weapon, policy: 'focus-first' }).won).toBe(false);
+    expect(simulateEncounterBalance({ scenario: mixed, weapon, policy: 'focus-second' }).won).toBe(weapon !== 'm1911');
+    expect(simulateEncounterBalance({ scenario: dangerous, weapon, policy: 'focus-first' }).won).toBe(weapon === 'm500');
     expect(simulateEncounterBalance({ scenario: dangerous, weapon, policy: 'focus-second' }).won).toBe(true);
   });
 
@@ -30,30 +30,30 @@ describe('다수전의 선택 가치와 대응 가능성', () => {
     }
   });
 
-  it('거체에 상처 연계를 집중하고 일반 피해를 질주체로 돌리면 같은 소모로 한 탄창을 줄인다', () => {
+  it('거체에 상처 연계를 집중하고 일반 피해를 질주체로 돌리면 같은 소모로 두 발을 절약한다', () => {
     const magazines = [['wounding', 'wounding', 'laceration', 'ball']] as const;
     const split = simulateEncounterBalance({ scenario: mixed, weapon: 'p220', magazines, openingTargets: [1, 1, 1, 0], policy: 'nearest' });
     const focused = simulateEncounterBalance({ scenario: mixed, weapon: 'p220', magazines, openingTargets: [0, 0, 0, 0], policy: 'nearest' });
-    expect(split).toMatchObject({ won: true, turns: 3, shots: 12, specialSpent: 3 });
-    expect(focused).toMatchObject({ won: true, turns: 4, specialSpent: 3 });
+    expect(split).toMatchObject({ won: true, turns: 3, shots: 10, specialSpent: 3 });
+    expect(focused).toMatchObject({ won: true, turns: 3, shots: 12, specialSpent: 3 });
     expect(split.trace[0]!.after[1]!.vulnerableTurns).toBeGreaterThan(0);
     expect(split.trace[0]!.after[0]!.wound).toBe(0);
   });
 
-  it('충격탄은 질주체를 멈추고 반동 연계는 거체에 쓰면 적의 실제 행동을 더 줄인다', () => {
+  it('충격탄은 질주체의 첫 행동을 중단한다', () => {
     const magazines = [['hammer', 'plusP', 'kickback', 'ball']] as const;
     const controlled = simulateEncounterBalance({ scenario: mixed, weapon: 'p220', magazines, openingTargets: [0, 1, 1, 1], policy: 'nearest' });
     const focused = simulateEncounterBalance({ scenario: mixed, weapon: 'p220', magazines, openingTargets: [0, 0, 0, 0], policy: 'nearest' });
-    expect(controlled).toMatchObject({ won: true, enemyActions: 1, specialSpent: 3 });
-    expect(controlled.enemyActions).toBeLessThan(focused.enemyActions);
+    expect(controlled).toMatchObject({ won: true, enemyActions: 2, specialSpent: 3 });
+    expect(controlled.enemyActions).toBe(focused.enemyActions);
     expect(controlled.trace[0]!.action).toBe('shock-nullified');
   });
 
-  it('같은 폭발탄 묶음도 기폭 순서를 지키면 3탄창, 뒤집으면 5탄창이 걸린다', () => {
+  it('같은 폭발탄 묶음도 기폭 순서를 지키면 3탄창, 뒤집으면 4탄창이 걸린다', () => {
     const correct = simulateEncounterBalance({ scenario: mixed, weapon: 'p220', magazines: [['stickyCharge', 'stickyCharge', 'stickyCharge', 'flatNose']], openingTargets: [1, 1, 1, 1], policy: 'nearest' });
     const reversed = simulateEncounterBalance({ scenario: mixed, weapon: 'p220', magazines: [['flatNose', 'stickyCharge', 'stickyCharge', 'stickyCharge']], openingTargets: [1, 1, 1, 1], policy: 'nearest' });
-    expect(correct).toMatchObject({ won: true, turns: 3, shots: 11, specialSpent: 4 });
-    expect(reversed).toMatchObject({ won: true, turns: 5, shots: 17, specialSpent: 4 });
+    expect(correct).toMatchObject({ won: true, turns: 3, shots: 10, specialSpent: 4 });
+    expect(reversed).toMatchObject({ won: true, turns: 4, shots: 15, specialSpent: 4 });
   });
 
   it('상처 연계를 늦게 소비하면 같은 소모량으로도 위협 대응과 처치 시점이 늦어진다', () => {
@@ -62,7 +62,7 @@ describe('다수전의 선택 가치와 대응 가능성', () => {
     const early = simulateEncounterBalance({ scenario, weapon: 'p220', magazines: [combo], policy: 'nearest' });
     const late = simulateEncounterBalance({ scenario, weapon: 'p220', magazines: [['ball', 'ball', 'ball', 'ball'], ['ball', 'ball', 'ball', 'ball'], combo], policy: 'nearest' });
     expect(early).toMatchObject({ won: true, turns: 5, shots: 18, specialSpent: 3, dangerTurns: 0 });
-    expect(late).toMatchObject({ won: true, turns: 6, shots: 22, specialSpent: 3, dangerTurns: 1 });
+    expect(late).toMatchObject({ won: true, turns: 6, shots: 21, specialSpent: 3, dangerTurns: 1 });
   });
 
   it('일반 둘은 입문용 여유를 유지하고 단독 적과 증원은 기존 거리를 유지한다', () => {
@@ -80,10 +80,10 @@ describe('다수전의 선택 가치와 대응 가능성', () => {
     expect(uniqueOrders(['wounding', 'wounding', 'ball', 'laceration'])).toHaveLength(12);
   });
 
-  it('거리 감소와 근거리 약화 조준경의 불리한 조합에도 여러 대응책이 남는다', () => {
-    const scenario = { id: '조준경의 근거리 대가', roster: ['groundshaker', 'normal'] as const, reinforcements: ['normal'] as const, distancePenalty: 2 };
+  it('시작 거리가 짧아도 여러 탄창으로 생존한다', () => {
+    const scenario = { id: '짧은 시작 거리', roster: ['groundshaker', 'normal'] as const, reinforcements: ['normal'] as const, distancePenalty: 2 };
     const options = { scenario, weapon: 'm1911' as const, attachments: ['pistolScope' as const], policy: 'nearest' as const };
-    expect(simulateEncounterBalance(options).won).toBe(false);
+    expect(simulateEncounterBalance(options).won).toBe(true);
     for (const magazines of [
       [['wounding', 'wounding', 'ball', 'finisher']],
       [['retreat', 'ball', 'ball', 'ball']],

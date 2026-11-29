@@ -223,7 +223,7 @@ export const createAttachmentModel = (id: AttachmentId): THREE.Group => {
     box(0.48, height, 0.38, 0, -height / 2, 0, advanced ? metal : dark);
     box(0.54, 0.055, 0.42, 0, -height, 0);
     if (advanced) for (const side of [-1, 1]) box(0.06, 0.17, 0.009, 0, -0.15, side * 0.196, port);
-  } else if (id === 'reflexSight') {
+  } else if (item.slot === 'optic' && id !== 'pistolScope') {
     box(0.12, 0.04, 0.17, 1.17, 0.02, 0);
     box(0.075, 0.12, 0.09, 1.17, 0.08, 0, green);
   } else if (id === 'pistolScope') {

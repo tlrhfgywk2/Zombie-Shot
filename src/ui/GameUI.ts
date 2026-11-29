@@ -8,7 +8,6 @@ import { ACTION_NAMES, getRangeBand, isIgnited, isSpecialAction, isVulnerable, p
 import { behaviorMarkup, behaviorView } from './EnemyBehaviorView';
 import { ENEMY_RANGED_ACTIONS } from '../data/enemyActionDefinitions';
 import { enemyActionPreviewText, enemyActionResultText } from './EnemyActionView';
-import { recoilFirepowerPenalty } from '../combat/RecoilPenalty';
 import type { AmmoFamily, AmmoType, AttachmentSlot, EnemyActionPreview, EnemyActionResult, EnemyState, FirepowerBreakdown, PlayerCombatState, RoundPreview, SequenceResult, ShotResult } from '../combat/types';
 import { BUILD_LABEL } from '../buildInfo';
 import type { GamePhase } from '../core/GameStateMachine';
@@ -67,12 +66,9 @@ const COMBAT_STAT_ICONS = {
   wound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l14 16M19 4L5 20"/></svg>',
   explosive: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-2 6-6-2 3 6-6 3 7 1 2 6 3-6 7-2-6-3 2-6-4 3Z"/></svg>',
   shock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.2 6.1L20 5.4l-2.7 5.4 4.7 1.3-5.2 2.2 2 5.7-5.1-3.2L12 22l-1.8-5.2L5.1 20l2-5.7L2 12.1l4.7-1.3L4 5.4l5.8 2.7L12 2Z"/></svg>',
-  recoil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 4-4 3 3 5-7 4 3"/></svg>',
 } as const;
 
 const PLAYER_DEBUFF_ICONS: Record<PlayerDebuffKind, string> = {
-  recoil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 4-4 3 3 5-7 4 3"/><path d="M5 20h14"/></svg>',
-  range: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M17 7l4-4M17 3h4v4"/></svg>',
   attachment: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14v10H5zM8 4v3M16 4v3M8 17v3M16 17v3"/><path d="m8 9 8 6M16 9l-8 6"/></svg>',
 };
 
@@ -91,10 +87,6 @@ export class GameUI {
   private readonly nextActionShock: HTMLElement;
   private readonly distanceText: HTMLElement;
   private readonly rangeBandText: HTMLElement;
-  private readonly recoilGauge: HTMLElement;
-  private readonly recoilValue: HTMLElement;
-  private readonly recoilNextPenalty: HTMLElement;
-  private readonly recoilFill: HTMLElement;
   private readonly levelText: HTMLElement;
   private readonly waveText: HTMLElement;
   private readonly phaseText: HTMLElement;
@@ -138,9 +130,6 @@ export class GameUI {
   private firepowerLeaveTimer?: number;
   private firepowerPointerType?: string;
   private nextActionPointerType?: string;
-  private recoilThreshold: number = COMBAT_BALANCE.recoilThreshold;
-  private recoilDebuffPenaltyBonus = 0;
-  private recoilAmount = 0;
   private readonly shell: HTMLElement;
   private readonly mobilePanel: HTMLElement;
   private readonly mobileBackgroundInert = new Map<HTMLElement, boolean>();
@@ -162,7 +151,7 @@ export class GameUI {
               <div class="enemy-stat enemy-impact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.2 6.1L20 5.4l-2.7 5.4 4.7 1.3-5.2 2.2 2 5.7-5.1-3.2L12 22l-1.8-5.2L5.1 20l2-5.7L2 12.1l4.7-1.3L4 5.4l5.8 2.7L12 2Z"/></svg><span><small>충격</small><strong><b id="impact-text">0</b><em id="impact-threshold">/5</em></strong></span><i><b id="impact-fill"></b></i></div>
               <button id="enemy-action" type="button" class="enemy-action" aria-controls="enemy-context" aria-describedby="enemy-context" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg><span><small>다음 행동</small><strong id="next-action-name">접근 2.0 m</strong></span><em id="next-action-shock" aria-label="중단 충격 4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.2 6.1L20 5.4l-2.7 5.4 4.7 1.3-5.2 2.2 2 5.7-5.1-3.2L12 22l-1.8-5.2L5.1 20l2-5.7L2 12.1l4.7-1.3L4 5.4l5.8 2.7L12 2Z"/></svg><b>4</b></em></button>
             </div><div id="enemy-status" class="enemy-status-list" aria-live="polite" hidden></div><div id="enemy-context" class="enemy-context" role="tooltip"></div></div>
-            <div class="utility-stack"><div class="distance-card"><small id="range-band-text">중거리</small><strong id="distance-text">8.0 m</strong></div><div id="recoil-gauge" class="recoil-gauge" role="meter" aria-label="예상 반동" aria-valuemin="0" aria-valuenow="0" aria-valuemax="3" aria-valuetext="반동 0, 임계치 3, 다음 탄 반동 화력 감소 없음" title="사격할 때 반동이 쌓입니다. 허용치를 넘으면 그다음 탄부터 화력이 감소합니다. 초과량이 커질수록 최대 3까지 감소합니다."><div class="recoil-gauge-head"><span>반동</span><strong id="recoil-value">0 / 3</strong></div><div class="recoil-track"><i id="recoil-fill"></i></div><div class="recoil-next"><span>다음 탄 화력</span><strong id="recoil-next-penalty">0</strong></div></div><div class="audio-controls" aria-label="오디오 설정"><button id="audio-mute" type="button" aria-pressed="false"><span>음향</span><strong id="audio-state">켜짐</strong></button><label><span class="sr-only">전체 음량</span><input id="audio-volume" type="range" min="0" max="1" step="0.05" value="0.65" aria-label="전체 음량" /></label></div><div class="ammo-utility-buttons"><button id="ammo-supply-button" class="inventory-open-button ammo-supply-open" type="button" aria-label="탄약 추가" aria-haspopup="dialog" aria-controls="ammo-inventory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg><span>탄약 추가</span></button><button id="inventory-button" class="inventory-open-button" type="button" data-open-ammo-inventory aria-label="보유 탄약" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z"/></svg><span>보유 탄약</span></button></div></div>
+            <div class="utility-stack"><div class="distance-card"><small id="range-band-text">중거리</small><strong id="distance-text">8.0 m</strong></div><div class="audio-controls" aria-label="오디오 설정"><button id="audio-mute" type="button" aria-pressed="false"><span>음향</span><strong id="audio-state">켜짐</strong></button><label><span class="sr-only">전체 음량</span><input id="audio-volume" type="range" min="0" max="1" step="0.05" value="0.65" aria-label="전체 음량" /></label></div><div class="ammo-utility-buttons"><button id="ammo-supply-button" class="inventory-open-button ammo-supply-open" type="button" aria-label="탄약 추가" aria-haspopup="dialog" aria-controls="ammo-inventory"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg><span>탄약 추가</span></button><button id="inventory-button" class="inventory-open-button" type="button" data-open-ammo-inventory aria-label="보유 탄약" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z"/></svg><span>보유 탄약</span></button></div></div>
           </header>
           <aside class="phase-panel"><span id="wave-text" class="eyebrow">조우 1/5 · 표적 1/1</span><strong id="phase-text">전투 준비</strong><section id="player-debuffs" class="player-debuffs" aria-label="플레이어 약화 효과" aria-live="polite" hidden></section></aside>
           <aside id="preview-outcome" class="combat-forecast" aria-label="발사 결과 예상" aria-live="polite" hidden>
@@ -181,7 +170,7 @@ export class GameUI {
           <div class="ammo-rack"><div class="section-label"><span>탄약</span><small id="ammo-capacity">보유 6</small></div><div class="ammo-options">
             ${AMMO_ORDER.map((ammo) => { const definition = AMMO_DEFINITIONS[ammo]; return `<button class="ammo-token ammo-${ammo}" style="--bullet:${definition.cssColor}" data-ammo="${ammo}" aria-label="${definition.name}: ${definition.role}"><span class="round-visual"><i></i></span><span><strong>${definition.name}</strong><small>${RARITY_NAMES[definition.rarity]} · ${BUILD_TAG_NAMES[definition.tags[0]!]}</small></span><b class="stock-count" data-stock="${ammo}"></b></button>`; }).join('')}
           </div></div>
-          <div class="magazine-panel"><details id="weapon-panel" class="weapon-panel"><summary><strong data-weapon-name>P220</strong><span data-weapon-trait>표준탄 반동 0</span></summary><p data-weapon-detail></p><div class="run-controls"><button type="button" data-restart-run>다시 시작</button><button type="button" data-return-to-menu>모드 선택</button></div></details><div class="section-label"><span>발사 순서</span></div><div class="magazine-row"><div class="magazine-slots" role="group" aria-label="탄창 슬롯">
+          <div class="magazine-panel"><details id="weapon-panel" class="weapon-panel"><summary><strong data-weapon-name>P220</strong><span data-weapon-trait>기본형</span></summary><p data-weapon-detail></p><div class="run-controls"><button type="button" data-restart-run>다시 시작</button><button type="button" data-return-to-menu>모드 선택</button></div></details><div class="section-label"><span>발사 순서</span></div><div class="magazine-row"><div class="magazine-slots" role="group" aria-label="탄창 슬롯">
             ${Array.from({ length: COMBAT_BALANCE.maximumMagazineCapacity }, (_, index) => `<button class="mag-slot" data-slot="${index}" aria-label="${index + 1}번 탄창 슬롯"><span class="slot-index">0${index + 1}</span><span class="slot-empty">+</span></button>`).join('')}
           </div><button id="load-button" class="load-button" disabled><span>탄창 장전</span></button></div><div id="cylinder-choice" class="cylinder-choice" hidden aria-label="실린더 시작 순서 선택"></div></div>
           <section id="attachment-bay" class="attachment-bay" aria-label="부착물 구성"><div class="section-label"><span>부착물</span><button id="attachment-supply-button" type="button" aria-haspopup="dialog" aria-controls="attachment-inventory">부착물 추가</button><small id="attachment-count">보유 0/${ATTACHMENT_ORDER.filter(id => isAttachmentCompatible(id, this.weapon.id)).length}</small></div><div class="attachment-workspace">
@@ -218,10 +207,6 @@ export class GameUI {
     this.nextActionShock = this.required(root, '#next-action-shock');
     this.distanceText = this.required(root, '#distance-text');
     this.rangeBandText = this.required(root, '#range-band-text');
-    this.recoilGauge = this.required(root, '#recoil-gauge');
-    this.recoilValue = this.required(root, '#recoil-value');
-    this.recoilNextPenalty = this.required(root, '#recoil-next-penalty');
-    this.recoilFill = this.required(root, '#recoil-fill');
     this.levelText = this.required(root, '#level-text');
     this.waveText = this.required(root, '#wave-text');
     this.phaseText = this.required(root, '#phase-text');
@@ -459,8 +444,6 @@ export class GameUI {
       return `<article class="weapon-option"><h3>${weapon.name}</h3><p>${weapon.role}</p><dl>
         <div><dt>탄창 ${rating.magazine}</dt><dd>${weapon.baseMagazineCapacity} / ${weapon.maximumMagazineCapacity}발</dd></div>
         <div><dt>화력 ${rating.firepower}</dt><dd title="탄약 기본 화력에 더하는 정수">기본 ${weapon.firepowerAdjustment >= 0 ? '+' : ''}${weapon.firepowerAdjustment}</dd></div>
-        <div><dt>거리 ${rating.range}</dt><dd>0 / −${weapon.rangePenaltyPercentages.mid} / −${weapon.rangePenaltyPercentages.far}%</dd></div>
-        <div><dt>반동 ${rating.recoil}</dt><dd title="원래 반동 0인 탄에는 추가 반동이 없습니다.">${weapon.recoilAdjustment ? `발생 +${weapon.recoilAdjustment} · ` : ''}허용 ${weapon.recoilThreshold}</dd></div>
         <div><dt>난도</dt><dd>${rating.difficulty}</dd></div>
       </dl><details><summary>${weapon.traitLabel}</summary><p>${weapon.traitDetail}</p></details>${this.startingAmmoMarkup(id)}<button type="button" data-choose-weapon="${id}">${weapon.name} 선택</button></article>`;
     }).join('')}</div></div>`;
@@ -494,8 +477,7 @@ export class GameUI {
     this.required(this.shell, '[data-weapon-name]').textContent = weapon.name;
     this.required(this.shell, '[data-mobile-weapon-name]').textContent = weapon.name;
     this.required(this.shell, '[data-weapon-trait]').textContent = weapon.traitLabel;
-    this.required(this.shell, '[data-weapon-detail]').textContent = `${weapon.traitDetail} 기본 화력 ${weapon.firepowerAdjustment >= 0 ? '+' : ''}${weapon.firepowerAdjustment} · 거리 감소 ${weapon.rangePenaltyPercentages.near}/${weapon.rangePenaltyPercentages.mid}/${weapon.rangePenaltyPercentages.far}% · 발생 반동 ${weapon.recoilAdjustment ? `+${weapon.recoilAdjustment} (원래 반동 0인 탄 제외)` : '추가 없음'} · 탄창 ${weapon.baseMagazineCapacity}~${weapon.maximumMagazineCapacity}발`;
-    this.recoilGauge.title = `${weapon.traitDetail} 반동 허용치를 넘으면 초과량 2마다 화력 −1, 최대 −3. 새 탄창에서 초기화됩니다.`;
+    this.required(this.shell, '[data-weapon-detail]').textContent = `${weapon.traitDetail} 기본 화력 ${weapon.firepowerAdjustment >= 0 ? '+' : ''}${weapon.firepowerAdjustment} · 탄창 ${weapon.baseMagazineCapacity}~${weapon.maximumMagazineCapacity}발`;
   }
 
   renderCylinderChoice(size: number, decided: boolean, spun: boolean): void {
@@ -729,11 +711,6 @@ export class GameUI {
     this.audioVolume.disabled = preferences.muted;
   }
 
-  updateRecoilThreshold(threshold: number, playerDebuffPenaltyBonus = 0): void {
-    this.recoilThreshold = threshold;
-    this.recoilDebuffPenaltyBonus = playerDebuffPenaltyBonus;
-    this.renderRecoilGauge();
-  }
 
   setPhase(phase: GamePhase): void {
     this.phase = phase;
@@ -794,8 +771,8 @@ export class GameUI {
         ? '방어선을 돌파해 전투를 끝냅니다.'
         : behavior?.description ?? enemy.intent?.description ?? (isSpecialAction(action.selectedAction) ? {
           contaminate: '장착물 슬롯 하나를 2턴 동안 봉쇄합니다.',
-          groundShock: '반동에 따른 화력 감소를 2턴 동안 강화합니다.',
-          sonicPulse: '유효 거리 판정을 2턴 동안 1단계 악화합니다.',
+          groundShock: '지반 충격',
+          sonicPulse: '초음파 공명',
         }[action.selectedAction] : ACTION_NAMES[action.selectedAction]);
     const rangeAction = action.delayedAction ?? action.suppressedIntent ?? action.selectedAction;
     const rangeText = isSpecialAction(rangeAction)
@@ -875,11 +852,9 @@ export class GameUI {
     if (!sequence) {
       this.previewOutcome.hidden = true;
       this.firepowerBreakdown = undefined;
-      this.setRecoilAmount(0, '예상 반동');
       if (this.firepowerTooltipMode) this.hideTooltip();
       return;
     }
-    this.setRecoilAmount(sequence.shots.at(-1)?.breakdown.recoilAfter ?? 0, '예상 반동');
     this.updateForecastVisibility();
     this.updateFirepowerPanel(sequence.firepowerBreakdown, this.shell.hasAttribute('data-multi-enemy') ? '선택 표적 화력' : '총 화력');
     this.required(this.previewOutcome, '#forecast-wound-value').textContent = `+${sequence.totalWoundApplied}`;
@@ -896,10 +871,6 @@ export class GameUI {
     const shot = result.breakdown;
     this.updateFirepowerPanel({
       prePenaltyFirepower: shot.prePenaltyFirepower,
-      recoilReduction: shot.recoilFirepowerReduction,
-      playerDebuffReduction: shot.playerDebuffFirepowerReduction,
-      distanceReduction: shot.distanceFirepowerReduction,
-      distancePenaltyPercents: shot.distanceFirepowerReduction > 0 ? [shot.rangePenaltyPercent] : [],
       detonationDamage: shot.detonationDamage,
       ruptureDamage: shot.ruptureDamage,
       finalFirepower: shot.finalFirepower,
@@ -934,9 +905,6 @@ export class GameUI {
     this.previewOutcome.setAttribute('aria-label', `발사 결과 예상: ${entries.join(', ')}`);
   }
 
-  showRecoilAfterShot(recoilAfter: number): void {
-    this.setRecoilAmount(recoilAfter, '현재 반동');
-  }
   private renderBurnForecast(enemy: EnemyState): void {
     this.required(this.previewOutcome, '#forecast-burn-value').textContent = `${enemy.burn}/${enemy.burnThreshold}`;
     const action = previewEnemyAction(enemy);
@@ -1269,39 +1237,16 @@ export class GameUI {
     if (this.firepowerTooltipMode) this.renderFirepowerTooltip();
   }
 
-  private setRecoilAmount(amount: number, label: string): void {
-    this.recoilAmount = amount;
-    this.recoilGauge.setAttribute('aria-label', label);
-    this.renderRecoilGauge();
-  }
 
-  private renderRecoilGauge(): void {
-    const scale = Math.max(this.recoilThreshold, 1);
-    const recoilPenalty = recoilFirepowerPenalty(this.recoilAmount, this.recoilThreshold);
-    const nextShotPenalty = recoilPenalty + (this.recoilAmount > 0 ? this.recoilDebuffPenaltyBonus : 0);
-    const full = nextShotPenalty > 0;
-    this.recoilFill.style.width = `${Math.min(100, this.recoilAmount / scale * 100)}%`;
-    this.recoilValue.textContent = `${this.recoilAmount} / ${this.recoilThreshold}`;
-    this.recoilNextPenalty.textContent = nextShotPenalty ? `-${nextShotPenalty}` : '0';
-    this.recoilGauge.toggleAttribute('data-full', full);
-    this.recoilGauge.setAttribute('aria-valuenow', String(this.recoilAmount));
-    this.recoilGauge.setAttribute('aria-valuemax', String(Math.max(scale, this.recoilAmount)));
-    this.recoilGauge.setAttribute('aria-valuetext', `반동 ${this.recoilAmount}, 임계치 ${this.recoilThreshold}, 다음 탄 반동 화력 ${recoilPenalty ? `-${recoilPenalty}` : '감소 없음'}${this.recoilDebuffPenaltyBonus && this.recoilAmount > 0 ? `, 교란 추가 -${this.recoilDebuffPenaltyBonus}` : ''}`);
-  }
 
   private renderFirepowerTooltip(): void {
     const breakdown = this.firepowerBreakdown;
     if (!breakdown) return;
     const phaseAdjustment = breakdown.behaviorDamageAdjustment ?? 0;
-    const hasPenalty = breakdown.recoilReduction > 0 || breakdown.playerDebuffReduction > 0 || breakdown.distanceReduction > 0 || phaseAdjustment !== 0;
     this.ammoTooltip.innerHTML = `<header><span>화력 상세</span><strong>${breakdown.finalFirepower}</strong></header><div class="firepower-breakdown">
       ${breakdown.detonationDamage > 0 ? `<span>기폭 피해 <b>+${breakdown.detonationDamage}</b></span>` : ''}
       ${breakdown.ruptureDamage > 0 ? `<span>파열 피해 <b>+${breakdown.ruptureDamage}</b></span>` : ''}
       ${phaseAdjustment ? `<span>적 자세 <b>${phaseAdjustment > 0 ? '+' : ''}${phaseAdjustment}</b></span>` : ''}
-      ${hasPenalty ? `<span>감쇠 전 탄약 화력 <b>${breakdown.prePenaltyFirepower - breakdown.detonationDamage - breakdown.ruptureDamage}</b></span>
-      ${breakdown.distanceReduction > 0 ? `<span class="distance-reduction">거리 감소 <b>-${breakdown.distanceReduction}</b></span>` : ''}
-      ${breakdown.recoilReduction > 0 ? `<span class="recoil-reduction">반동 <b>-${breakdown.recoilReduction}</b></span>` : ''}
-      ${breakdown.playerDebuffReduction > 0 ? `<span>반동 교란 <b>-${breakdown.playerDebuffReduction}</b></span>` : ''}` : '<span>적용된 화력 감소 없음</span>'}
     </div>`;
   }
 
