@@ -137,7 +137,9 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     <details class="lab-record"><summary>마지막 사격 기록</summary><div data-log></div></details>
     <details class="lab-preview"><summary>폭발치 · 충격 전이</summary><p>${explosionDescription}</p><p>충격은 같은 턴, 같은 적의 직전 타격에서 전이됩니다.</p></details>`;
   const el = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
-  mountAmmoSort(el('.lab-sort-tabs'), el('.lab-choices'));
+  const refreshAmmoChoices = mountAmmoSort(el('.lab-sort-tabs'), el('.lab-choices'), (round) =>
+    availableAmmo(game.state.ownedAmmo, round) > 0,
+  );
   const refreshEquipment = mountAttachmentPanel(el('.lab-equipment'), game);
   let selected = 0;
   let recipes: readonly (readonly Round[])[] = [];
@@ -286,6 +288,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     reset() {
       selected = 0;
       message.textContent = '';
+      refreshAmmoChoices();
     },
     destroy() {
       window.removeEventListener('keydown', keydown);
