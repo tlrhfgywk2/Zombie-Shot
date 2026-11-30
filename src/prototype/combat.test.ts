@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { heatDamageMultiplier } from './combatBalance';
+import { labTestSetup } from './labTestSetup';
 import { CombatController } from './CombatController';
 import { ammo, defaultScenario, lockMagazine, P220, resolveVolley, startEncounter } from './rules';
 import type { Encounter, Round } from './rules';
@@ -229,8 +230,7 @@ describe('발사 잠금과 초기화', () => {
   afterEach(() => vi.useRealTimers());
   it('불완전한 탄창, 중복 입력, 발사 중 편집, 종결 후 발사를 거부한다', () => {
     vi.useFakeTimers();
-    const controller = new CombatController(() => {});
-    controller.reset({ maxHp: 51, distance: 1, approach: 1 });
+    const controller = new CombatController(labTestSetup({ hp: 51, distance: 1 }), () => {});
     const initial = controller.state;
     controller.edit(0, null);
     expect(controller.fire()).toBe(false);
@@ -245,9 +245,9 @@ describe('발사 잠금과 초기화', () => {
     vi.runAllTimers();
     expect(controller.shots).toHaveLength(4);
     expect(controller.slots).toBe(slots);
-    expect(controller.state).toMatchObject({ phase: 'defeat', actions: 1, turns: 1 });
+    expect(controller.state).toMatchObject({ phase: 'defeat', enemies: [{ aiStep: 1 }], turns: 1 });
     expect(controller.fire()).toBe(false);
-    controller.reset({ maxHp: 5, distance: 1, approach: 1 });
+    controller.reset(labTestSetup({ hp: 5, distance: 1 }));
     controller.fire();
     expect(controller.state.phase).toBe('victory');
     expect(controller.fire()).toBe(false);
@@ -255,8 +255,9 @@ describe('발사 잠금과 초기화', () => {
   it.each(['firing', 'approach'])('%s 중 초기화 뒤 이미 대기 중이던 콜백을 직접 실행한다', phase => {
     vi.useFakeTimers();
     const timer = vi.spyOn(globalThis, 'setTimeout');
-    const controller = new CombatController(() => {});
-    controller.edit(0, 'vulnerability');
+    const setup = labTestSetup({ ownedAmmo: { vulnerability: 1 }, magazine: ['vulnerability', 'standard', 'standard', 'standard'] });
+    const controller = new CombatController(setup, () => {});
+    controller.edit(0, 'standard');
     controller.fire();
     if (phase === 'approach') vi.advanceTimersByTime(1200);
     expect(controller.state.phase).toBe(phase);
@@ -267,7 +268,7 @@ describe('발사 잠금과 초기화', () => {
     pending();
     vi.runAllTimers();
     expect(controller.state).toBe(state);
-    expect(state).toMatchObject({ hp: Infinity, distance: 3, phase: 'planning', vulnerable: null, actions: 0, turns: 0, weaponHeat: 0 });
+    expect(state).toMatchObject({ phase: 'planning', enemies: [{ hp: 500, position: { z: 3 }, aiStep: 0, vulnerable: null }], turns: 0, weaponHeat: 0 });
     expect(controller.slots).toBe(slots);
     expect(slots[0]).toBe('vulnerability');
     expect(controller.shots).toEqual([]);
@@ -279,17 +280,17 @@ describe('발사 잠금과 초기화', () => {
     slots[0] = 'pain';
     expect(locked[0]).toBe('standard');
     expect(Object.isFrozen(locked)).toBe(true);
-    const controller = new CombatController(() => {});
+    const controller = new CombatController(labTestSetup(), () => {});
     const initial = controller.state;
-    expect(controller.reset({ maxHp: 0, distance: 1, approach: 1 })).toBe(false);
-    expect(controller.reset({ maxHp: Infinity, distance: Infinity, approach: 1 })).toBe(false);
+    expect(controller.reset(labTestSetup({ hp: 0, distance: 1 }))).toBe(false);
+    expect(controller.reset(labTestSetup({ hp: Infinity, distance: Infinity }))).toBe(false);
     expect(controller.state).toBe(initial);
   });
 
   it('독립 타격과 반향은 추가 탄창 칸이나 실제 발사 이벤트를 쓰지 않는다', () => {
     vi.useFakeTimers();
     const onChange = vi.fn();
-    const controller = new CombatController(onChange);
+    const controller = new CombatController(labTestSetup({ ownedAmmo: { split_round: 1, echo_round: 2, serrated_round: 1 } }), onChange);
     controller.edit(0, 'split_round');
     controller.edit(1, 'echo_round');
     controller.edit(2, 'echo_round');
@@ -302,14 +303,15 @@ describe('발사 잠금과 초기화', () => {
     expect(onChange.mock.calls.flat().filter(kind => kind === 'shot')).toHaveLength(P220.capacity);
     expect(controller.shots.map(shot => shot.index)).toEqual([0, 1, 2, 3]);
     expect(controller.echoes.map(event => event.shotIndex)).toEqual([1, 2]);
-    expect(controller.state).toMatchObject({ weaponHeat: 10, wound: 3, turns: 1 });
+    expect(controller.state).toMatchObject({ weaponHeat: 10, enemies: [{ wound: 3 }], turns: 1 });
   });
 
   it('지연 타격의 타이머가 대기 중일 때 재시작하면 이전 전투의 반향을 처리하지 않는다', () => {
     vi.useFakeTimers();
     const timer = vi.spyOn(globalThis, 'setTimeout');
     try {
-      const controller = new CombatController(() => {});
+      const controller = new CombatController(labTestSetup({ ownedAmmo: { echo_round: 2 } }), () => {});
+      const initial = structuredClone(controller.state);
       controller.edit(0, 'echo_round');
       controller.edit(1, 'echo_round');
       controller.fire();
@@ -319,7 +321,7 @@ describe('발사 잠금과 초기화', () => {
       controller.reset();
       pending();
       vi.runAllTimers();
-      expect(controller.state).toEqual(startEncounter(defaultScenario));
+      expect(controller.state).toEqual(initial);
       expect(controller.echoes).toHaveLength(0);
     } finally {
       timer.mockRestore();
@@ -411,8 +413,7 @@ describe('무기 열', () => {
     vi.useFakeTimers();
     try {
       const onChange = vi.fn();
-      const controller = new CombatController(onChange);
-      controller.reset({ ...defaultScenario, maxHp: 100 });
+      const controller = new CombatController(labTestSetup({ hp: 100 }), onChange);
       controller.fire();
       vi.runAllTimers();
       expect(controller.state.weaponHeat).toBe(32);

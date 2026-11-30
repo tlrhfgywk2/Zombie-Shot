@@ -1,0 +1,75 @@
+import { getMagazineCapacity } from '../combat/AttachmentLoadout';
+import type { AttachmentSlot } from '../combat/types';
+import { isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { canReserve, normalizeReservations, type AmmoStock } from './labStock';
+import { isRound, lockMagazine, type Round } from './rules';
+
+// 접힌 칸에는 탄종 선호만 남는다. 다시 펼칠 때 현재 잔량을 기준으로 예약한다.
+export class MagazinePlan {
+  slots: readonly (Round | null)[];
+  loadout: Readonly<LoadoutSnapshot>;
+  private hidden: (Round | null)[] = [];
+
+  constructor(loadout: LoadoutSnapshot, rounds: readonly (Round | null)[], stock: AmmoStock) {
+    this.loadout = Object.freeze({ ...loadout });
+    this.slots = Object.freeze(normalizeReservations(stock, rounds, getMagazineCapacity(loadout)));
+  }
+
+  get locked() {
+    return lockMagazine(this.slots, getMagazineCapacity(this.loadout));
+  }
+
+  fit(stock: AmmoStock) {
+    const next = normalizeReservations(stock, this.slots, this.slots.length);
+    if (next.some((r, i) => r !== this.slots[i])) this.slots = Object.freeze(next);
+  }
+
+  setLoadout(next: LoadoutSnapshot, stock: AmmoStock) {
+    const capacity = getMagazineCapacity(next);
+    if (capacity !== this.slots.length) {
+      const arranged = [...this.slots, ...this.hidden];
+      this.hidden = arranged.slice(capacity);
+      this.slots = Object.freeze(normalizeReservations(stock, arranged, capacity));
+    }
+    this.loadout = Object.freeze({ ...next });
+  }
+
+  equip(slot: AttachmentSlot, id: AttachmentId | undefined, stock: AmmoStock) {
+    if (id && !isAttachmentCompatible(id, 'p220', slot)) return false;
+    const next = { ...this.loadout };
+    if (id) next[slot] = id;
+    else delete next[slot];
+    this.setLoadout(next, stock);
+    return true;
+  }
+
+  edit(index: number, round: Round | null, stock: AmmoStock) {
+    if (!Number.isInteger(index) || index < 0 || index >= this.slots.length || (round !== null && !isRound(round)))
+      return false;
+    const next = this.slots.map((r, i) => (i === index ? round : r));
+    if (!canReserve(stock, next)) return false;
+    this.slots = Object.freeze(next);
+    return true;
+  }
+
+  swap(a: number, b: number) {
+    if (this.slots[a] === undefined || this.slots[b] === undefined) return false;
+    const next = [...this.slots];
+    [next[a], next[b]] = [next[b]!, next[a]!];
+    this.slots = Object.freeze(next);
+    return true;
+  }
+
+  load(rounds: readonly Round[], stock: AmmoStock) {
+    const locked = lockMagazine(rounds, getMagazineCapacity(this.loadout));
+    if (!locked || !canReserve(stock, locked)) return false;
+    this.slots = locked;
+    this.hidden = [];
+    return true;
+  }
+
+  clear() {
+    this.slots = Object.freeze(this.slots.map(() => null));
+    this.hidden = [];
+  }
+}

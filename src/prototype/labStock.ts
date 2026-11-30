@@ -1,0 +1,37 @@
+import { isRound, type Round } from './rules';
+
+/** Sparse per-type inventory. Standard rounds have no finite stock entry. */
+export type AmmoStock = Partial<Record<Round, number>>;
+type Slots = readonly (Round | null)[];
+
+export function restoreStock(owned: AmmoStock): AmmoStock {
+  return { ...owned };
+}
+
+export function availableAmmo(stock: AmmoStock, round: Round, reserved: Slots = []): number {
+  if (round === 'standard') return Infinity;
+  return (stock[round] ?? 0) - reserved.filter(slot => slot === round).length;
+}
+
+/** The leftmost visible reservations take precedence after a capacity or stock change. */
+export function normalizeReservations(stock: AmmoStock, slots: Slots, capacity: number): (Round | null)[] {
+  const visible: (Round | null)[] = [];
+  for (let index = 0; index < capacity; index++) {
+    const round = slots[index];
+    visible.push(isRound(round) && availableAmmo(stock, round, visible) > 0 ? round : null);
+  }
+  return visible;
+}
+
+export function canReserve(stock: AmmoStock, slots: Slots): boolean {
+  const legal = normalizeReservations(stock, slots, slots.length);
+  return slots.every((slot, index) => legal[index] === slot);
+}
+
+/** Called only for an actually fired cartridge after the whole magazine was reserved. */
+export function spendRound(stock: AmmoStock, round: Round): AmmoStock {
+  if (round === 'standard') return stock;
+  const available = availableAmmo(stock, round);
+  if (available < 1) throw new RangeError('남은 탄약이 부족합니다.');
+  return { ...stock, [round]: available - 1 };
+}

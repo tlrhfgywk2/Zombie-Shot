@@ -7,10 +7,12 @@ import { AudioManager } from './AudioManager';
 import type { AudioPreferences } from './AudioPreferences';
 import { clampPresentationSpeed, type FiringStance } from './PresentationPreferences';
 import { getReacquisitionDuration, PRESENTATION_EFFECTS, PRESENTATION_MOTION, PRESENTATION_TIMING } from './presentationConfig';
-import { anchorPresentationLayoutToStage, constrainWeaponPosition, getAimQuaternion, getPresentationLayout, type PresentationLayout } from './PresentationMath';
+import { anchorPresentationLayoutToStage, constrainWeaponPosition, getAimQuaternion, getPresentationLayout, PRESENTATION_STAGE_ANCHORS, type PresentationLayout } from './PresentationMath';
 import { getResponsiveLayoutMode, getViewportSize } from './ResponsiveLayout';
 import { createAttachmentModel, createCartridge, createMagazineModel, createPistolModel, createZombieModel } from './SceneModels';
 import { WeaponHeatVisual } from './WeaponHeatVisual';
+import { LabArenaPresentation, type LabEnemyVisual } from './LabArenaPresentation';
+import type { Arena } from '../prototype/labArena';
 
 interface MuzzleSmokeEffect {
   root: THREE.Group;
@@ -32,6 +34,8 @@ interface CasingEffect {
 
 export class GamePresentation {
   private readonly scene = new THREE.Scene();
+  private readonly legacyFloor = new THREE.Group();
+  private labArena?: LabArenaPresentation;
   private readonly camera = new THREE.PerspectiveCamera(43, 1, 0.1, 100);
   private readonly renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   private readonly clock = new THREE.Clock();
@@ -123,6 +127,7 @@ export class GamePresentation {
 
   destroy(): void {
     this.destroyed = true;
+    this.labArena?.reset();
     this.chamberCheckCleanup?.();
     cancelAnimationFrame(this.animationFrame);
     window.removeEventListener('resize', this.resize);
@@ -202,6 +207,11 @@ export class GamePresentation {
   }
 
   resetTestScene(distance: number): void {
+    this.resetTestEffects();
+    this.setTestDistance(distance, true);
+  }
+
+  private resetTestEffects(): void {
     this.prototypeFlash = 0;
     this.pistolModel.slide.position.x = 0;
     this.muzzleFlash.intensity = 0;
@@ -210,18 +220,61 @@ export class GamePresentation {
       effect.root.visible = false;
     }
     this.presentationState = '탄창 편집';
-    this.setTestDistance(distance, true);
   }
 
   showTestShot(name: string, heavyKick = false, explosionPower = 0): void {
+    this.showGunFlash(name, this.getZombieTarget(), heavyKick);
+    if (explosionPower > 0) void this.animateExplosion(this.getZombieTarget(), explosionPower);
+  }
+
+  private showGunFlash(name: string, target: THREE.Vector3, heavyKick: boolean): void {
     this.presentationState = name;
-    this.aimPistolAtTarget(this.getZombieTarget());
+    this.aimPistolAtTarget(target);
     this.prototypeFlash = 0.14;
     this.prototypeHeavyKick = heavyKick;
     this.muzzleFlash.intensity = 8;
     this.spawnMuzzleSmoke();
     this.ejectShellCasing();
-    if (explosionPower > 0) void this.animateExplosion(this.getZombieTarget(), explosionPower);
+  }
+
+  private getLabArena(): LabArenaPresentation {
+    if (!this.labArena) {
+      this.labArena = new LabArenaPresentation();
+      this.legacyFloor.visible = false;
+      for (const actor of this.enemyActors) actor.model.root.visible = false;
+      this.scene.add(this.labArena.root);
+      this.scene.fog = new THREE.FogExp2(0x162021, .027);
+      this.renderer.setClearColor(0x162021, 1);
+      this.resize();
+    }
+    return this.labArena;
+  }
+
+  resetLabScene(): void {
+    this.getLabArena().reset();
+    this.resetTestEffects();
+    this.resetWeaponPose();
+    this.setWeaponHeat(0, true);
+  }
+
+  setLabEnemies(enemies: readonly LabEnemyVisual[], selectedId: string | null, bounds?: Pick<Arena, 'halfWidth' | 'depth'>): void {
+    const arena = this.getLabArena();
+    arena.sync(enemies, selectedId, bounds);
+    if (selectedId && this.prototypeFlash <= 0) this.aimPistolAtTarget(arena.target(selectedId));
+  }
+
+  showLabShot(targetId: string, name: string, heavyKick = false, explosionPower = 0): void {
+    const arena = this.getLabArena();
+    this.showGunFlash(name, arena.target(targetId), heavyKick);
+    arena.shot(targetId, this.pistolModel.muzzle.getWorldPosition(new THREE.Vector3()), explosionPower);
+  }
+
+  showLabAction(enemyId: string, action: string): void {
+    this.labArena?.action(enemyId, action, this.camera.position);
+  }
+
+  showLabBurst(enemyId: string): void {
+    this.labArena?.burst(enemyId);
   }
 
   showTestVictory(): void {
@@ -274,6 +327,11 @@ export class GamePresentation {
     const pointer = new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(pointer, this.camera);
+    if (this.labArena) {
+      const id = this.labArena.pick(ray);
+      if (id) this.onSelectTarget?.(id);
+      return;
+    }
     const hits = this.enemyActors.filter(actor => actor.model.root.visible).map(actor => ({ actor, hit: ray.intersectObject(actor.model.root, true)[0] }))
       .filter(result => result.hit).sort((a, b) => a.hit!.distance - b.hit!.distance);
     if (hits[0]) this.onSelectTarget?.(hits[0].actor.id);
@@ -614,6 +672,7 @@ export class GamePresentation {
   }
 
   private buildEnvironment(): void {
+    this.scene.add(this.legacyFloor);
     this.scene.add(new THREE.HemisphereLight(0x9eb7a5, 0x080a08, 1.3));
     const key = new THREE.DirectionalLight(0xd7ffe1, 2.35);
     key.position.set(-3, 7, 4);
@@ -628,26 +687,26 @@ export class GamePresentation {
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, -0.9, -5);
     floor.receiveShadow = true;
-    this.scene.add(floor);
+    this.legacyFloor.add(floor);
     const lineMaterial = new THREE.MeshBasicMaterial({ color: 0x24352b, transparent: true, opacity: 0.68 });
     for (let index = 0; index < 8; index += 1) {
       const line = new THREE.Mesh(new THREE.PlaneGeometry(0.025, 18), lineMaterial);
       line.rotation.x = -Math.PI / 2;
       line.position.set((index - 3.5) * 1.4, -0.892, -6);
-      this.scene.add(line);
+      this.legacyFloor.add(line);
     }
     for (let index = 0; index < 12; index += 1) {
       const cross = new THREE.Mesh(new THREE.PlaneGeometry(12, 0.018), lineMaterial);
       cross.rotation.x = -Math.PI / 2;
       cross.position.set(0, -0.89, 2 - index * 1.5);
-      this.scene.add(cross);
+      this.legacyFloor.add(cross);
     }
     const wallMaterial = new THREE.MeshStandardMaterial({ color: 0x101814, roughness: 1 });
     const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5, 24), wallMaterial);
     leftWall.position.set(-5.6, 1.4, -5);
     const rightWall = leftWall.clone();
     rightWall.position.x = 5.6;
-    this.scene.add(leftWall, rightWall);
+    this.legacyFloor.add(leftWall, rightWall);
   }
 
   private async animateChamber(): Promise<void> {
@@ -1299,6 +1358,7 @@ export class GamePresentation {
   }
 
   private getZombieTarget(): THREE.Vector3 {
+    if (this.labArena) return this.labArena.target();
     return this.zombieModel.root.position.clone().add(new THREE.Vector3(0, 1.05, 0.15));
   }
 
@@ -1376,21 +1436,29 @@ export class GamePresentation {
     if (this.destroyed) return;
     const width = this.host.clientWidth;
     const height = this.host.clientHeight;
+    if (!width || !height) return;
     const viewport = getViewportSize();
     const viewportMode = getResponsiveLayoutMode(viewport.width, viewport.height);
     this.layout = getPresentationLayout(width, height, viewportMode);
+    if (this.labArena) {
+      this.layout.pistolScale *= .76;
+      this.layout.cameraPosition.y = 2.75;
+      this.layout.cameraTarget.y = .64;
+    }
     this.camera.position.copy(this.layout.cameraPosition);
     this.camera.lookAt(this.layout.cameraTarget);
     this.camera.aspect = Math.max(width, 1) / Math.max(height, 1);
     this.camera.fov = this.layout.cameraFov;
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld(true);
+    this.labArena?.resize(this.camera);
     anchorPresentationLayoutToStage(
       this.layout,
       this.camera,
       this.pistolModel.stageAnchor.position,
       this.magazineModel.stageAnchor.position,
       this.getZombieTarget(),
+      this.labArena ? { ...PRESENTATION_STAGE_ANCHORS, weaponAim: { x: .82, y: .95 }, weaponRest: { x: .82, y: .95 } } : undefined,
     );
     this.pistolModel.root.scale.setScalar(this.layout.pistolScale);
     this.magazineModel.root.scale.setScalar(
@@ -1433,6 +1501,7 @@ export class GamePresentation {
     }
     this.elapsed += delta;
     this.updateShotEffects(delta);
+    this.labArena?.tick(delta);
     this.weaponHeatVisual.update(delta);
     if (this.prototypeFlash > 0) {
       this.prototypeFlash = Math.max(0, this.prototypeFlash - delta);
