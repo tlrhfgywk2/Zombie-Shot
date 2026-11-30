@@ -232,11 +232,11 @@ describe('발사 잠금과 초기화', () => {
     vi.useFakeTimers();
     const controller = new CombatController(labTestSetup({ hp: 51, distance: 1 }), () => {});
     const initial = controller.state;
-    controller.edit(0, null);
+    controller.clearMagazine();
     expect(controller.fire()).toBe(false);
     expect(controller.state.weaponHeat).toBe(0);
     expect(controller.state).toBe(initial);
-    controller.edit(0, 'standard');
+    ordinary.forEach((r, i) => controller.edit(i, r));
     const slots = controller.slots;
     expect(controller.fire()).toBe(true);
     expect(controller.fire()).toBe(false);

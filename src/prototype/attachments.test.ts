@@ -224,18 +224,21 @@ describe('시험장 편집과 실제 발사', () => {
     expect(c.clearAttachments()).toBe(true);
     expect(c.loadout).toEqual({});
   });
-  it('줄어든 칸의 탄종과 빈 칸은 확장 시 복구되고 미완성 탄창은 발사할 수 없다', () => {
+  it('줄어든 칸의 탄종과 빈 칸은 확장 시 복구되고 빈 칸은 건너뛰어 발사한다', () => {
     const c = new CombatController(labTestSetup({ ownedAmmo: { copy: 1, finisher: 1 } }), () => {});
     c.equip('magazine', 'extendedMagazine');
     expect(c.slots).toHaveLength(5);
-    expect(c.preview()).toEqual([]);
+    expect(c.preview().filter(f => f.kind === 'shot')).toHaveLength(4);
     c.edit(3, 'copy'); c.edit(4, 'finisher');
     c.equip('magazine', 'lightweightMagazine');
     expect(c.slots).toEqual(['standard', 'standard', 'standard']);
     c.equip('magazine'); c.edit(3, null);
     c.equip('magazine', 'extendedMagazine');
     expect(c.slots).toEqual(['standard', 'standard', 'standard', null, 'finisher']);
-    expect(c.fire()).toBe(false);
+    vi.useFakeTimers();
+    expect(c.fire()).toBe(true);
+    vi.runAllTimers();
+    expect(c.shots.map(s => s.round)).toEqual(['standard', 'standard', 'standard', 'finisher']);
     c.clearMagazine();
     expect(c.slots).toEqual(Array(5).fill(null));
   });

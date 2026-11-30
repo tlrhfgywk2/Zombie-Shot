@@ -61,9 +61,10 @@ export class MagazinePlan {
   }
 
   load(rounds: readonly Round[], stock: AmmoStock) {
-    const locked = lockMagazine(rounds, getMagazineCapacity(this.loadout));
+    if (rounds.length > this.slots.length) return false;
+    const locked = lockMagazine(rounds, rounds.length);
     if (!locked || !canReserve(stock, locked)) return false;
-    this.slots = locked;
+    this.slots = Object.freeze(normalizeReservations(stock, locked, this.slots.length));
     this.hidden = [];
     return true;
   }

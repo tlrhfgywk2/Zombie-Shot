@@ -157,7 +157,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
       const r = recipes[Number(recipe)];
       if (r && !game.loadRecipe(r))
         message.textContent =
-          r.length !== game.slots.length ? '탄창 용량이 다릅니다.' : '이 배열에 필요한 탄약이 부족합니다.';
+          r.length > game.slots.length ? '탄창 용량이 다릅니다.' : '이 배열에 필요한 탄약이 부족합니다.';
       return;
     }
     if (slot !== undefined) {
@@ -216,9 +216,10 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     el('[data-selected]').textContent = planning ? `${selected + 1}번 칸 편집` : '';
     el('.lab-slots').innerHTML = game.slots
       .map((r, i) => {
-        const unfired =
-          (state.phase === 'victory' && i >= game.shots.length) ||
-          (planning && predicted.length > 0 && i >= predicted.length);
+        const shotIndex = game.slots.slice(0, i).filter(isRound).length;
+        const unfired = r !== null && (
+          (state.phase === 'victory' && shotIndex >= game.shots.length) ||
+          (planning && predicted.length > 0 && shotIndex >= predicted.length));
         return `<button data-slot="${i}" data-round-id="${r ?? ''}" data-family="${r ? ammo[r].family : ''}" aria-pressed="${i === selected}" ${planning ? '' : 'disabled'} title="${r && planning ? '편집할 칸 선택' : '빈 칸 선택'}"><small>${i + 1}</small><i class="round-mark"></i><b>${r ? ammo[r].name : '빈 칸'}</b><span>${unfired ? (planning ? '미발사 예상' : '미발사') : r ? `피해 ${r === 'copy' ? '↶' : ammo[r].base}` : '—'}</span></button>`;
       })
       .join('');
@@ -244,7 +245,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     el('.lab-recipes').innerHTML = options
       .map(
         ({ label, rounds }, i) =>
-          `<button data-recipe="${i}" ${planning ? '' : 'disabled'}>${label}${rounds.length !== game.slots.length ? ' · 용량 불일치' : canReserve(state.remainingAmmo, rounds) ? '' : ' · 부족'}</button>`,
+          `<button data-recipe="${i}" ${planning ? '' : 'disabled'}>${label}${rounds.length > game.slots.length ? ' · 용량 불일치' : canReserve(state.remainingAmmo, rounds) ? '' : ' · 부족'}</button>`,
       )
       .join('');
     el('[data-preview]').innerHTML = predicted.length
@@ -263,7 +264,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
           )
           .join('')}</ol>`
       : planning
-        ? '탄창을 모두 채우세요.'
+        ? '탄약을 한 발 이상 장전하세요.'
         : '사격 준비 중 확인할 수 있습니다.';
     el('[data-log]').innerHTML = game.frames.length
       ? `<ol>${game.frames
