@@ -44,7 +44,7 @@ describe('실험실의 실제 발사와 새 시험', () => {
     expect(c.edit(1, 'conduit_round')).toBe(false);
     c.equip('magazine', 'extendedMagazine');
     expect(c.slots).toEqual(['conduit_round', 'standard', 'standard', 'standard', null]);
-    expect(c.canFire).toBe(false);
+    expect(c.canFire).toBe(true);
     c.edit(4, 'standard');
     expect(c.fire()).toBe(true);
     vi.runAllTimers();

@@ -5,7 +5,7 @@ import type { LabSetup, BuildPreset } from './labPresets';
 import { canReserve } from './labStock';
 import { validateSetup } from './labStorage';
 import { MagazinePlan } from './MagazinePlan';
-import type { Round } from './rules';
+import { isRound, type Round } from './rules';
 
 export class CombatController {
   private starting: LabSetup;
@@ -31,7 +31,7 @@ export class CombatController {
 
   get shots() { return this.frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []); }
   get echoes() { return this.frames.flatMap(f => f.kind === 'echo' ? [f.echo] : []); }
-  get canFire() { return this.state.phase === 'planning' && !!this.plan.locked && canReserve(this.state.remainingAmmo, this.slots); }
+  get canFire() { return this.state.phase === 'planning' && this.slots.some(isRound) && canReserve(this.state.remainingAmmo, this.slots); }
 
   // 자동으로 비워진 칸이 있으면 직전에 의도한 완성 탄창을 다른 시험의 시작 레시피로 사용한다.
   currentBuild(): BuildPreset | undefined {
@@ -92,13 +92,13 @@ export class CombatController {
   }
 
   preview() {
-    const locked = this.plan.locked;
-    return this.canFire && locked ? [...resolveLabVolley(this.state, locked, this.loadout)] : [];
+    const locked = this.slots.filter(isRound);
+    return this.canFire ? [...resolveLabVolley(this.state, locked, this.loadout)] : [];
   }
 
   fire() {
-    const locked = this.plan.locked;
-    if (!this.canFire || !locked) return false;
+    const locked = this.slots.filter(isRound);
+    if (!this.canFire) return false;
     const volley = resolveLabVolley(this.state, locked, { ...this.loadout });
     const action = { targetId:this.state.targetId, magazine:[...locked], attachments:{...this.loadout}, fired:[] as {targetId:string; round:Round; damage:number}[] };
     this.history.push(action);
