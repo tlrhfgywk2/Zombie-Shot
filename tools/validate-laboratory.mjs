@@ -1,11 +1,12 @@
 /* global document */
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { preview } from 'vite';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
-const dir = new URL('../docs/validation/combat-lab/', import.meta.url);
+const dir = process.env.COMBAT_VALIDATION_DIR || fileURLToPath(new URL('../docs/validation/combat-lab/', import.meta.url));
 await mkdir(dir, { recursive: true });
 const server = process.env.LAB_URL ? null : await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const url = process.env.LAB_URL || `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/`;
@@ -33,11 +34,25 @@ async function validate(name, width, height) {
   const wait = phase => loc(`main[data-phase="${phase}"]`).waitFor();
   const read = s => loc(s).textContent();
   const mag = () => loc('[data-slot]').evaluateAll(slots => slots.map(e => e.dataset.roundId));
+  const visibleChoices = () => loc('.lab-choices [data-round]:visible').evaluateAll(cards => cards.map(c => c.dataset.round));
+  const checkSorts = async (rounds, groups) => {
+    for (const key of ['category', 'base', 'base', 'heat', 'heat']) {
+      await click(`#ammo-sort-${key}`);
+      assert.deepEqual((await visibleChoices()).sort(), [...rounds].sort());
+      assert.deepEqual(await loc('.lab-choices h4:visible').allTextContents(), key === 'category' ? groups : []);
+      if (key !== 'category') {
+        const values = await loc('.lab-choices [data-round]:visible').evaluateAll((cards, sort) =>
+          cards.map(c => Number(c.querySelector(sort === 'base' ? 'strong' : '.lab-ammo-heat b').textContent)), key);
+        const ascending = (await read(`#ammo-sort-${key}`)).includes('↑');
+        assert.deepEqual(values, [...values].sort((a, b) => ascending ? a - b : b - a));
+      }
+    }
+  };
   const capture = async (state, planner = false) => {
     if (planner && touch) await loc('.lab-planner').evaluate(el => el.scrollIntoView({ block: 'start' }));
     else await loc('main').evaluate(el => { el.scrollTop = 0; });
     await page.waitForTimeout(550);
-    await page.screenshot({ type: 'jpeg', quality: 85, path: fileURLToPath(new URL(`${name}-${state}.jpg`, dir)) });
+    await page.screenshot({ type: 'jpeg', quality: 85, path: join(dir, `${name}-${state}.jpg`) });
   };
   const play = async id => {
     await click('[data-nav="scenarios"]');
@@ -65,6 +80,7 @@ async function validate(name, width, height) {
     assert.deepEqual(await mag(), recipe);
     assert.deepEqual(await loc('[data-equipment]').evaluateAll(s => s.map(e => e.value)), equipment);
     assert.equal(await read('[data-round="reinforced"] [data-stock]'), '4/4');
+    await checkSorts(['standard', ...recipe], ['일반 피해', '추가 피해']);
     // The second remnant stands on the centre line. Probe its torso on the actual canvas.
     const canvas = loc('.run-scene-dock canvas');
     await canvas.scrollIntoViewIfNeeded();
@@ -92,6 +108,11 @@ async function validate(name, width, height) {
 
     await play('T01');
     assert.equal((await mag()).length, 4);
+    await checkSorts(['standard'], ['일반 피해']);
+    await click('.compare-build summary');
+    await loc('[data-run-build]').selectOption('B4');
+    await click('[data-apply-build]');
+    assert.deepEqual((await visibleChoices()).sort(), ['explosive', 'split_round', 'standard']);
     await play('T08');
     assert.equal((await mag()).length, 5);
     await click('[data-fire]');
@@ -123,6 +144,8 @@ async function validate(name, width, height) {
     await wait('planning');
     assert.deepEqual(await mag(), ['', '', '']);
     assert.equal(await read('[data-round="reinforced"] [data-stock]'), '0/1');
+    assert.ok(await loc('[data-round="reinforced"]').isDisabled());
+    await checkSorts(['standard', ...recipe], ['일반 피해', '추가 피해']);
     await click('[data-recipe="0"]');
     assert.match(await read('.recipe-error'), /부족/);
     await capture('empty', true);
