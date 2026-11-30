@@ -1,0 +1,318 @@
+import * as THREE from 'three';
+import type { Archetype, Arena } from '../prototype/labArena';
+import { createLabMonster } from './LabMonsters';
+
+export interface LabEnemyVisual {
+  id: string;
+  archetype: Archetype;
+  x: number;
+  z: number;
+  hp: number;
+  maxHp: number;
+  prepared?: boolean;
+  ownerId?: string;
+}
+
+interface Actor {
+  enemy: LabEnemyVisual;
+  model: ReturnType<typeof createLabMonster>;
+  ring: THREE.Mesh;
+  destination: THREE.Vector3;
+  origin: THREE.Vector3;
+  move: number;
+  action: string;
+  actionTime: number;
+  hurt: number;
+  death: number | null;
+  birth: number;
+  prepared: boolean;
+}
+
+type Effect = { mesh: THREE.Mesh; age: number; duration: number; update: (t: number) => void };
+const floorY = -.68;
+const floorHalfWidth = 5;
+const floorDepth = 9.8;
+const floorFront = 1.35;
+
+function removeEffect(mesh: THREE.Mesh) {
+  mesh.removeFromParent();
+  mesh.geometry.dispose();
+  (mesh.material as THREE.Material).dispose();
+}
+
+// All participants and the concrete range share the same projection. Selection order
+// and gameplay footprints never depend on these presentation coordinates.
+export class LabArenaPresentation {
+  readonly root = new THREE.Group();
+  private readonly arena = new THREE.Group();
+  private readonly actors = new Map<string, Actor>();
+  private readonly effects: Effect[] = [];
+  private bounds: Pick<Arena, 'halfWidth' | 'depth'> = { halfWidth: 8, depth: 16 };
+  private selected: string | null = null;
+  private fresh = true;
+  private time = 0;
+
+  constructor() {
+    this.root.add(this.arena);
+    this.buildRange();
+  }
+
+  private buildRange() {
+    const concrete = new THREE.MeshStandardMaterial({ color: 0x55636b, roughness: .96 });
+    const floor = new THREE.MeshStandardMaterial({ color: 0x45545a, roughness: .86 });
+    const steel = new THREE.MeshStandardMaterial({ color: 0x293538, metalness: .38, roughness: .70 });
+    const steelDark = new THREE.MeshStandardMaterial({ color: 0x172123, metalness: .24, roughness: .82 });
+    const paint = new THREE.MeshStandardMaterial({ color: 0xbb9d52, roughness: .9 });
+    const lamps = new THREE.MeshBasicMaterial({ color: 0xbddbd0 });
+    const warning = new THREE.MeshBasicMaterial({ color: 0xffb95a });
+    const unit = new THREE.BoxGeometry();
+    const block = (size: [number, number, number], position: [number, number, number], mat: THREE.Material) => {
+      const object = new THREE.Mesh(unit, mat);
+      object.position.set(...position);
+      object.scale.set(...size);
+      object.receiveShadow = true;
+      this.arena.add(object);
+      return object;
+    };
+    // A physical perimeter is legible from the firing line without editor overlays.
+    const end = floorFront - floorDepth;
+    const middle = (floorFront + end) / 2;
+    block([35, .15, 34], [0, floorY - .13, middle], steelDark);
+    block([floorHalfWidth * 2 + .26, .09, floorDepth + .25], [0, floorY - .045, middle], floor);
+    for (const side of [-1, 1]) {
+      const edge = side * (floorHalfWidth + .18);
+      block([.22, .3, floorDepth + .55], [edge, floorY + .09, middle], concrete);
+      block([.068, .015, floorDepth], [side * (floorHalfWidth - .05), floorY + .008, middle], paint);
+      block([.4, 4.4, 15], [edge + side * .58, floorY + 2.0, middle - .3], concrete);
+      for (let index = 0; index < 4; index++) {
+        const z = end + 1 + index * 2.7;
+        block([.23, 4.5, .23], [edge + side * .33, floorY + 2.1, z], steel);
+        block([.09, .08, 1.5], [edge + side * .37, floorY + .62, z + .85], lamps);
+      }
+    }
+    block([18, 6.1, .36], [0, floorY + 2.85, end - .85], concrete);
+    for (const side of [-1, 1]) {
+      block([1.7, 3.4, .18], [side * .88, floorY + 1.7, end - .6], steel);
+      block([.11, 3.55, .25], [side * 1.82, floorY + 1.75, end - .47], steelDark);
+      for (let i = 0; i < 4; i++) {
+        block([1.58, .038, .1], [side * .88, floorY + .45 + i * .82, end - .45], steelDark);
+      }
+      block([.15, .29, .13], [side * 2.1, floorY + 2.67, end - .54], warning);
+      for (const z of [end, floorFront]) {
+        block([.9, .014, .12], [side * (floorHalfWidth - .48), floorY + .015, z], paint);
+      }
+    }
+    block([4.0, .24, .34], [0, floorY + 3.52, end - .5], steelDark);
+    block([2.7, .075, .08], [0, floorY + 3.54, end - .28], lamps);
+    block([18, .22, 16], [0, floorY + 4.66, middle - 1.5], steelDark);
+    for (const z of [end - .24, middle, floorFront]) {
+      block([11.5, .21, .20], [0, floorY + 4.43, z], steel);
+      for (const side of [-1, 1]) {
+        block([1.35, .05, .1], [side * 3.65, floorY + 4.30, z], lamps);
+      }
+    }
+    for (const side of [-1, 1]) {
+      block([3, .15, .09], [side * 3.9, floorY + 1.03, end - .63], paint);
+      block([3.2, .54, .12], [side * 3.8, floorY + .59, end - .64], steel);
+    }
+    this.arena.add(new THREE.HemisphereLight(0xc8dbea, 0x779187, 1.08));
+    const rim = new THREE.DirectionalLight(0xc4ddea, 1.45);
+    rim.position.set(3.4, 6, -8);
+    this.arena.add(rim);
+  }
+
+  resize(camera: THREE.PerspectiveCamera) {
+    const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
+    const nearDepth = camera.position.z - floorFront;
+    const fitDepth = (floorHalfWidth + .6) / (Math.tan(halfFov) * camera.aspect * .96);
+    this.arena.position.z = -Math.max(0, fitDepth - nearDepth);
+    this.arena.updateMatrixWorld(true);
+  }
+
+  private place(enemy: LabEnemyVisual) {
+    return new THREE.Vector3(
+      enemy.x * floorHalfWidth / this.bounds.halfWidth, floorY + .016, floorFront - enemy.z * floorDepth / this.bounds.depth,
+    );
+  }
+
+  sync(enemies: readonly LabEnemyVisual[], selected: string | null, arena?: Pick<Arena, 'halfWidth' | 'depth'>) {
+    if (arena) this.bounds = arena;
+    this.selected = selected;
+    const living = new Set<string>();
+    for (const enemy of enemies) {
+      if (enemy.hp <= 0) continue;
+      living.add(enemy.id);
+      let actor = this.actors.get(enemy.id);
+      if (actor && (actor.enemy.archetype !== enemy.archetype || actor.death !== null)) {
+        this.removeActor(enemy.id);
+        actor = undefined;
+      }
+      const destination = this.place(enemy);
+      if (!actor) {
+        const model = createLabMonster(enemy.archetype, Boolean(enemy.ownerId));
+        const ring = new THREE.Mesh(new THREE.RingGeometry(model.radius + .04, model.radius + .16, 40),
+          new THREE.MeshBasicMaterial({ color: 0xc6ff65, toneMapped: false, side: THREE.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = .014;
+        model.root.add(ring);
+        model.root.position.copy(destination);
+        this.arena.add(model.root);
+        actor = { enemy, model, ring, destination, origin: destination.clone(), move: 1, action: '', actionTime: 0,
+          hurt: 0, death: null, birth: this.fresh ? 1 : 0, prepared: false };
+        this.actors.set(enemy.id, actor);
+      } else {
+        if (enemy.hp < actor.enemy.hp) actor.hurt = 1;
+        if (!destination.equals(actor.destination)) {
+          actor.origin.copy(actor.model.root.position);
+          actor.destination.copy(destination);
+          actor.move = 0;
+        }
+      }
+      if (enemy.prepared !== undefined) actor.prepared = enemy.prepared;
+      actor.enemy = { ...enemy };
+      actor.ring.visible = enemy.id === selected;
+      actor.model.rig.rotation.y = Math.atan2(-enemy.x, Math.max(.1, enemy.z)) + (enemy.archetype === 'remnant' ? .06 : .30);
+      const integrity = Math.max(0, enemy.hp / enemy.maxHp);
+      actor.model.plates.forEach((plate, index, all) => {
+        // Damage removes plates gradually while retaining the body as a single target.
+        plate.visible = index === 0 || integrity > .77 * index / all.length;
+      });
+    }
+    for (const [id, actor] of this.actors) {
+      if (living.has(id) || actor.death !== null) continue;
+      actor.ring.visible = false;
+      actor.death = 0;
+    }
+    this.fresh = false;
+    this.arena.updateMatrixWorld(true);
+  }
+
+  target(id = this.selected) {
+    const actor = id && this.actors.get(id);
+    if (!actor) return new THREE.Vector3(0, .65, -4);
+    return actor.model.root.localToWorld(new THREE.Vector3(0, actor.model.aimHeight, .07));
+  }
+
+  pick(ray: THREE.Raycaster) {
+    let nearest = Infinity;
+    let selected: string | undefined;
+    for (const [id, actor] of this.actors) {
+      if (actor.death !== null) continue;
+      const hit = ray.intersectObject(actor.model.rig, true).find(({object}) => object.visible);
+      if (hit && hit.distance < nearest) { nearest = hit.distance; selected = id; }
+    }
+    return selected;
+  }
+
+  private addEffect(mesh: THREE.Mesh, duration: number, update: Effect['update']) {
+    this.root.add(mesh);
+    this.effects.push({ mesh, age: 0, duration, update });
+    update(0);
+  }
+
+  shot(id: string, muzzle: THREE.Vector3, explosion: number) {
+    const target = this.target(id);
+    const tracer = new THREE.Mesh(new THREE.CylinderGeometry(.014, .024, 1, 5),
+      new THREE.MeshBasicMaterial({ color: 0xffcf77, transparent: true, depthWrite: false }));
+    const delta = target.clone().sub(muzzle);
+    tracer.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.clone().normalize());
+    tracer.scale.y = delta.length() * .27;
+    this.addEffect(tracer, .10, t => {
+      tracer.position.lerpVectors(muzzle, target, .14 + .72 * t);
+      tracer.material.opacity = 1 - t;
+    });
+    const actor = this.actors.get(id);
+    if (actor) actor.hurt = 1;
+    if (explosion > 0) this.flash(target, Math.min(1.1, .32 + Math.sqrt(explosion) * .12), 0xffa446);
+  }
+
+  burst(id: string) {
+    this.flash(this.target(id), 1.35, 0xff9355);
+  }
+
+  private flash(center: THREE.Vector3, radius: number, color: number) {
+    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color, transparent: true, wireframe: true, depthWrite: false }));
+    mesh.position.copy(center);
+    this.addEffect(mesh, .32, t => {
+      mesh.scale.setScalar(.08 + radius * (1 - (1 - t) ** 2));
+      mesh.material.opacity = .92 * (1 - t);
+    });
+  }
+
+  action(id: string, kind: string, eye: THREE.Vector3) {
+    const actor = this.actors.get(id);
+    if (!actor) return;
+    actor.action = kind;
+    actor.actionTime = 0;
+    actor.prepared = ['prepare', 'brace', 'aim', 'windup'].includes(kind);
+    if (kind === 'ranged') {
+      const start = this.target(id);
+      const end = eye.clone();
+      end.y -= .32;
+      const shot = new THREE.Mesh(new THREE.IcosahedronGeometry(.19, 1), new THREE.MeshBasicMaterial({ color: 0xcbe867 }));
+      this.addEffect(shot, .28, t => { shot.position.lerpVectors(start, end, t); });
+    }
+  }
+
+  tick(dt: number) {
+    this.time += dt;
+    for (const [id, actor] of this.actors) {
+      const { model, enemy } = actor;
+      if (actor.death !== null) {
+        actor.death += dt;
+        const fall = Math.min(1, actor.death / .28);
+        model.rig.rotation.z = fall * .95;
+        model.rig.scale.setScalar(model.bodyScale * (1 - fall ** 2));
+        if (fall >= 1) this.removeActor(id);
+        continue;
+      }
+      actor.move = Math.min(1, actor.move + dt * 3.6);
+      actor.actionTime = Math.min(1, actor.actionTime + dt * 3.1);
+      actor.hurt = Math.max(0, actor.hurt - dt * 5.5);
+      actor.birth = Math.min(1, actor.birth + dt * 4);
+      model.root.position.lerpVectors(actor.origin, actor.destination, THREE.MathUtils.smoothstep(actor.move, 0, 1));
+      const beat = Math.sin(this.time * 3 + enemy.z) * .018;
+      const travel = Math.sin(actor.move * Math.PI);
+      const reaction = Math.sin(actor.actionTime * Math.PI);
+      const leap = actor.action === 'leap' ? travel * .62 : 0;
+      const recoil = Math.sin(actor.hurt * Math.PI);
+      const braced = actor.prepared && ['pouncer', 'rambeast', 'colossus'].includes(enemy.archetype);
+      const damageSag = enemy.archetype === 'colossus' ? (1 - enemy.hp / enemy.maxHp) * .065 : 0;
+      model.rig.position.y = Math.abs(beat) + leap;
+      model.rig.rotation.x = recoil * -.13 + (braced ? .13 : 0) + damageSag;
+      if (actor.action === 'charge' || actor.action === 'heavyAdvance') model.rig.rotation.x += travel * .17;
+      if (enemy.archetype === 'artillery' && actor.prepared) model.rig.rotation.x -= .23;
+      model.rig.rotation.z = recoil * .055;
+      const grow = model.bodyScale * (.56 + .44 * actor.birth);
+      model.rig.scale.set(grow, grow * (1 + beat - (braced ? .22 : 0) + (actor.action === 'summon' ? .17 * reaction : 0)), grow);
+      const stride = travel * .18 + .016;
+      model.limbs.forEach((limb, index) => {
+        limb.rotation.x = Math.sin(this.time * 6.8 + index * 2.32) * stride;
+      });
+      model.organ.emissiveIntensity = actor.prepared ? .8 + Math.sin(this.time * 6) * .35 : .34 + recoil;
+    }
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const effect = this.effects[i]!;
+      effect.age += dt;
+      if (effect.age >= effect.duration) {
+        removeEffect(effect.mesh);
+        this.effects.splice(i, 1);
+      } else effect.update(effect.age / effect.duration);
+    }
+  }
+
+  private removeActor(id: string) {
+    this.actors.get(id)?.model.dispose();
+    this.actors.delete(id);
+  }
+
+  reset() {
+    this.actors.forEach((_, id) => this.removeActor(id));
+    this.effects.forEach(effect => removeEffect(effect.mesh));
+    this.effects.length = 0;
+    this.fresh = true;
+    this.selected = null;
+    this.bounds = { halfWidth: 8, depth: 16 };
+  }
+}

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS as catalog, ATTACHMENT_ORDER, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { AttachmentEffects } from './attachmentEffects';
+import { labTestSetup } from './labTestSetup';
 import { CombatController } from './CombatController';
 import { ammo, defaultScenario, resolveVolley, startEncounter, type Encounter, type Round } from './rules';
 import { hasHeavyKick, visualRecoil } from './visualRecoil';
@@ -210,7 +211,7 @@ describe('복합 장비와 회귀', () => {
 describe('시험장 편집과 실제 발사', () => {
   afterEach(() => vi.useRealTimers());
   it('21종은 한 슬롯씩 무료 교체·해제할 수 있다', () => {
-    const c = new CombatController(() => {});
+    const c = new CombatController(labTestSetup(), () => {});
     expect(ATTACHMENT_ORDER).toHaveLength(21);
     for (const id of ATTACHMENT_ORDER) {
       const def = catalog[id];
@@ -224,7 +225,7 @@ describe('시험장 편집과 실제 발사', () => {
     expect(c.loadout).toEqual({});
   });
   it('줄어든 칸의 탄종과 빈 칸은 확장 시 복구되고 미완성 탄창은 발사할 수 없다', () => {
-    const c = new CombatController(() => {});
+    const c = new CombatController(labTestSetup({ ownedAmmo: { copy: 1, finisher: 1 } }), () => {});
     c.equip('magazine', 'extendedMagazine');
     expect(c.slots).toHaveLength(5);
     expect(c.preview()).toEqual([]);
@@ -240,9 +241,10 @@ describe('시험장 편집과 실제 발사', () => {
   });
   it('미리보기는 상태를 소비하지 않고 발사·반향·냉각과 일치하며 장비 변경은 해결 중 잠긴다', () => {
     vi.useFakeTimers();
-    const c = new CombatController(() => {});
-    c.equip('muzzle', 'linearCompensator'); c.equip('optic', 'reflexSight'); c.equip('barrel', 'matchBarrel');
-    c.edit(0, 'split_round'); c.edit(1, 'copy'); c.edit(2, 'vulnerability'); c.edit(3, 'echo_round');
+    const setup = labTestSetup({ ownedAmmo: { split_round: 2, copy: 2, vulnerability: 2, echo_round: 2 },
+      attachments: { muzzle: 'linearCompensator', optic: 'reflexSight', barrel: 'matchBarrel' },
+      magazine: ['split_round', 'copy', 'vulnerability', 'echo_round'] });
+    const c = new CombatController(setup, () => {});
     const first = c.preview();
     expect(c.preview()).toEqual(first);
     expect(c.fire()).toBe(true);

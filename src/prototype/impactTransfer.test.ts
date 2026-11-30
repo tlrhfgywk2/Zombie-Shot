@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as balance from './combatBalance';
+import { labTestSetup } from './labTestSetup';
 import { CombatController } from './CombatController';
 import { ammo, defaultScenario, resolveDamage, resolveVolley, startEncounter } from './rules';
 import type { DamageInstance, Encounter, Frame, Round } from './rules';
@@ -156,8 +157,8 @@ describe('반향, 처치, 발사 경계', () => {
   it.each([C, P, Wg, Cv] as const)('%s 한 칸은 한 번 발사·발열하고 추격탄은 원래 계열을 비교한다', round => {
     vi.useFakeTimers();
     const changed = vi.fn();
-    const controller = new CombatController(changed);
     const magazine: Round[] = [round, 'pursuit_round', 'pursuit_round', Cv];
+    const controller = new CombatController(labTestSetup({ ownedAmmo: { [round]: 2, pursuit_round: 2, convergence_round: 2 } }), changed);
     magazine.forEach((r, i) => controller.edit(i, r));
     expect(controller.fire()).toBe(true);
     expect(controller.fire()).toBe(false);
@@ -168,6 +169,6 @@ describe('반향, 처치, 발사 경계', () => {
     expect(controller.shots.map(s => s.hits.length)).toEqual([
       round === P || round === Wg ? 2 : 1, round === C || round === P ? 2 : 1, 1, 1,
     ]);
-    expect(controller.state).toMatchObject({ ...noHistory, turns: 1 });
+    expect(controller.state).toMatchObject({ enemies: [noHistory], turns: 1 });
   });
 });

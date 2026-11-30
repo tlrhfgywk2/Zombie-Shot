@@ -61,6 +61,7 @@ export const anchorPresentationLayoutToStage = (
   weaponAnchor: THREE.Vector3,
   magazineAnchor: THREE.Vector3,
   aimTarget: THREE.Vector3,
+  anchors: Readonly<Record<keyof typeof PRESENTATION_STAGE_ANCHORS, StageAnchor>> = PRESENTATION_STAGE_ANCHORS,
 ): PresentationLayout => {
   const anchorPose = (
     position: THREE.Vector3,
@@ -79,14 +80,14 @@ export const anchorPresentationLayoutToStage = (
   const magazineInspect = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.015, -0.08, 0.035));
   const insertionScale = layout.pistolScale * layout.insertionScaleFactor;
 
-  anchorPose(layout.weaponRest, resting, layout.pistolScale, weaponAnchor, PRESENTATION_STAGE_ANCHORS.weaponRest);
-  anchorPose(layout.weaponInsertion, insertion, insertionScale, weaponAnchor, PRESENTATION_STAGE_ANCHORS.weaponInsertion);
+  anchorPose(layout.weaponRest, resting, layout.pistolScale, weaponAnchor, anchors.weaponRest);
+  anchorPose(layout.weaponInsertion, insertion, insertionScale, weaponAnchor, anchors.weaponInsertion);
   let aim = getAimQuaternion(layout.weaponAim, aimTarget);
-  anchorPose(layout.weaponAim, aim, layout.pistolScale, weaponAnchor, PRESENTATION_STAGE_ANCHORS.weaponAim);
+  anchorPose(layout.weaponAim, aim, layout.pistolScale, weaponAnchor, anchors.weaponAim);
   aim = getAimQuaternion(layout.weaponAim, aimTarget);
-  anchorPose(layout.weaponAim, aim, layout.pistolScale, weaponAnchor, PRESENTATION_STAGE_ANCHORS.weaponAim);
-  anchorPose(layout.magazineLoad, magazineLoad, layout.magazineScale, magazineAnchor, PRESENTATION_STAGE_ANCHORS.magazineLoad);
-  anchorPose(layout.magazineInspect, magazineInspect, layout.magazineScale, magazineAnchor, PRESENTATION_STAGE_ANCHORS.magazineInspect);
+  anchorPose(layout.weaponAim, aim, layout.pistolScale, weaponAnchor, anchors.weaponAim);
+  anchorPose(layout.magazineLoad, magazineLoad, layout.magazineScale, magazineAnchor, anchors.magazineLoad);
+  anchorPose(layout.magazineInspect, magazineInspect, layout.magazineScale, magazineAnchor, anchors.magazineInspect);
   return layout;
 };
 

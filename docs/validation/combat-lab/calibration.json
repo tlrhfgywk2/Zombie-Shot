@@ -1,0 +1,2348 @@
+{
+  "version": 1,
+  "checkedOutRevision": "d72662c64c6daac5570c84ddf191cf31e7133f84",
+  "sourceModifiedSinceRevision": false,
+  "sourceHashes": {
+    "src/combat/AttachmentLoadout.ts": "8b04da104ad55dd401c21fa556315d36a4dd2cbae98a445d05b0ad8d51a002f5",
+    "src/data/attachmentDefinitions.ts": "b9df0280925fc6558db4e4d3eea67173c2e51c3253d8f7982c36af10a40f30e0",
+    "src/data/weaponDefinitions.ts": "99ae61696aeaabf858c55c4c39e4cb924e1c7b983bab33ebb54125007da9602b",
+    "src/prototype/attachmentEffects.ts": "92beebd609b2781bf4b6564ffdf0eec992e85d679c30d157b059bd434bb6cb01",
+    "src/prototype/combatBalance.ts": "a26285daec854b7dabbccac77713419924369c11608adc975bb989e39ee97200",
+    "src/prototype/labArena.ts": "8339d9f6a22d111b33f00726fa3d8f94f76bb63dbc312f7845af0209d6456882",
+    "src/prototype/labCalibration.ts": "4abdf695524d1dee532ce63ed88e37843e883588fb43dd00538a4056f7cce3ef",
+    "src/prototype/labEncounter.ts": "f8e433fb2a99f35e294582bc6a39b0fba8996912065681cd370c3045dd77f235",
+    "src/prototype/labMonsters.ts": "f005f0ea3fb8ecaef4c2eab7c3e185784a6efc0945eaf15ce4700287b6c64485",
+    "src/prototype/labPresets.ts": "0a9eb0dd728eb1c8ce3a8bdee923f04a11306cc32273126fcd87c1b66306abe4",
+    "src/prototype/labStock.ts": "305a666162b204f8fd37d1d1353799b8636e19275043963afe722a2643c8f98a",
+    "src/prototype/rules.ts": "aa560dfaeee3da3a1a6b89d8d1ca3bcc204c4ec799ecafe75517c3a3885c49e5",
+    "src/prototype/shotImpact.ts": "da8997b80af82f00a33a5c17286abb34167c30d732e1e2f23da36473b2e64697"
+  },
+  "catalog": [
+    "standard",
+    "reinforced",
+    "follow_up",
+    "finisher",
+    "execution",
+    "vulnerability",
+    "pain",
+    "resonance",
+    "mixed",
+    "copy",
+    "wounding_round",
+    "serrated_round",
+    "split_round",
+    "pursuit_round",
+    "echo_round",
+    "conduit_round",
+    "pulse_round",
+    "wedge_round",
+    "convergence_round",
+    "explosive",
+    "highExplosive",
+    "stickyCharge",
+    "dispersal",
+    "residual"
+  ],
+  "policy": "First visible target, then normal retargeting. Repeat complete build magazine while available; otherwise explicitly switch to an all-standard magazine. Action limit 40; three or more fallback magazines count as long cleanup. No RNG draws.",
+  "comparisonPolicy": "free-summon-slot targets the first living child on action two, then the first living mother on action three.",
+  "fixtures": {
+    "stages": [
+      {
+        "version": 1,
+        "id": "T01",
+        "name": "단일 표적",
+        "purpose": "표준탄의 한 탄창 피해를 비교한다.",
+        "seed": 1,
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "remnant",
+            "hp": 120,
+            "position": {
+              "x": 0,
+              "z": 8
+            }
+          }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "T02",
+        "name": "자동 표적 전환",
+        "purpose": "처치 직후 다음 탄이 어느 적에게 가는지 확인한다.",
+        "seed": 2,
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "remnant",
+            "hp": 50,
+            "position": {
+              "x": -2.8,
+              "z": 7
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "remnant",
+            "hp": 50,
+            "position": {
+              "x": 0,
+              "z": 9
+            }
+          },
+          {
+            "id": "e3",
+            "order": 3,
+            "archetype": "remnant",
+            "hp": 50,
+            "position": {
+              "x": 2.8,
+              "z": 11
+            }
+          }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "T03",
+        "name": "도약 준비",
+        "purpose": "잔존자를 공격하는 동안 도약수가 몸을 낮춘다.",
+        "seed": 3,
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "remnant",
+            "hp": 90,
+            "position": {
+              "x": -2,
+              "z": 8
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "pouncer",
+            "hp": 60,
+            "position": {
+              "x": 2,
+              "z": 9
+            }
+          }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "T04",
+        "name": "무거운 충각",
+        "purpose": "버티는 충각수에게 취약·후속 연쇄를 반복한다.",
+        "seed": 4,
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "rambeast",
+            "hp": 325,
+            "position": {
+              "x": 0,
+              "z": 10
+            }
+          }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "T05",
+        "name": "밀집한 무리",
+        "purpose": "폭발과 파열낭이 이웃에게 닿는다.",
+        "seed": 5,
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "burstSac",
+            "hp": 45,
+            "position": {
+              "x": 0,
+              "z": 9
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "remnant",
+            "hp": 60,
+            "position": {
+              "x": -1.2,
+              "z": 9.5
+            }
+          },
+          {
+            "id": "e3",
+            "order": 3,
+            "archetype": "remnant",
+            "hp": 90,
+            "position": {
+              "x": 1.25,
+              "z": 9.6
+            }
+          }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "T06",
+        "name": "흩어진 무리",
+        "purpose": "밀집 시험과 같은 적을 폭발 반경 밖에 둔다.",
+        "seed": 5,
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "burstSac",
+            "hp": 45,
+            "position": {
+              "x": 0,
+              "z": 9
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "remnant",
+            "hp": 60,
+            "position": {
+              "x": -5,
+              "z": 8.16639455328972
+            }
+          },
+          {
+            "id": "e3",
+            "order": 3,
+            "archetype": "remnant",
+            "hp": 90,
+            "position": {
+              "x": 5,
+              "z": 8.289903497628908
+            }
+          }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "T07",
+        "name": "포격 예고",
+        "purpose": "충전 중인 포격체가 발사하기 전에 처치한다.",
+        "seed": 7,
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "remnant",
+            "hp": 70,
+            "position": {
+              "x": -2.3,
+              "z": 8
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "artillery",
+            "hp": 100,
+            "position": {
+              "x": 2,
+              "z": 10
+            }
+          }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "T08",
+        "name": "무덤어미 집중",
+        "purpose": "새끼를 거느리는 무덤어미 본체를 겨눈다.",
+        "seed": 8,
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "broodmother",
+            "hp": 350,
+            "position": {
+              "x": 0,
+              "z": 9
+            }
+          }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "T09",
+        "name": "파열과 붕괴",
+        "purpose": "파열낭을 먼저 터뜨리고 어미를 집중 공격한다.",
+        "seed": 9,
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "burstSac",
+            "hp": 40,
+            "position": {
+              "x": -1.8,
+              "z": 9
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "broodmother",
+            "hp": 300,
+            "position": {
+              "x": 0,
+              "z": 9
+            }
+          },
+          {
+            "id": "e3",
+            "order": 3,
+            "archetype": "remnant",
+            "hp": 35,
+            "position": {
+              "x": 0.25,
+              "z": 10.8
+            },
+            "ownerId": "e2"
+          }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "T10",
+        "name": "네 마리 혼성전",
+        "purpose": "충격을 이어가며 접근 속도가 다른 네 적을 상대한다.",
+        "seed": 10,
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "pouncer",
+            "hp": 60,
+            "position": {
+              "x": -3.6,
+              "z": 10
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "rambeast",
+            "hp": 250,
+            "position": {
+              "x": -1,
+              "z": 12
+            }
+          },
+          {
+            "id": "e3",
+            "order": 3,
+            "archetype": "remnant",
+            "hp": 50,
+            "position": {
+              "x": 1.8,
+              "z": 10
+            }
+          },
+          {
+            "id": "e4",
+            "order": 4,
+            "archetype": "remnant",
+            "hp": 50,
+            "position": {
+              "x": 4.2,
+              "z": 11
+            }
+          }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "T11",
+        "name": "성채수 2,000 HP",
+        "purpose": "지속 피해와 유한 탄약을 측정하는 대형 표적 시험.",
+        "seed": 11,
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "colossus",
+            "hp": 2000,
+            "position": {
+              "x": 0,
+              "z": 13
+            }
+          }
+        ]
+      },
+      {
+        "version": 1,
+        "id": "T12",
+        "name": "가득 찬 소환 자리",
+        "purpose": "네 자리가 차 있을 때의 소환과 어미 처치 후 붕괴를 본다.",
+        "seed": 12,
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "broodmother",
+            "hp": 350,
+            "position": {
+              "x": 0,
+              "z": 10
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "remnant",
+            "hp": 35,
+            "position": {
+              "x": -2,
+              "z": 10
+            },
+            "ownerId": "e1"
+          },
+          {
+            "id": "e3",
+            "order": 3,
+            "archetype": "remnant",
+            "hp": 35,
+            "position": {
+              "x": 2,
+              "z": 10
+            },
+            "ownerId": "e1"
+          },
+          {
+            "id": "e4",
+            "order": 4,
+            "archetype": "remnant",
+            "hp": 35,
+            "position": {
+              "x": 0.5,
+              "z": 12
+            },
+            "ownerId": "e1"
+          }
+        ]
+      }
+    ],
+    "builds": [
+      {
+        "version": 1,
+        "id": "B0",
+        "name": "표준 대조군",
+        "purpose": "표준탄 네 발의 기준 피해",
+        "weapon": "p220",
+        "magazine": [
+          "standard",
+          "standard",
+          "standard",
+          "standard"
+        ],
+        "ownedAmmo": {},
+        "attachments": {}
+      },
+      {
+        "version": 1,
+        "id": "B1",
+        "name": "취약·후속 연쇄",
+        "purpose": "취약을 걸고 매개 피해와 후속 피해를 연결",
+        "weapon": "p220",
+        "magazine": [
+          "vulnerability",
+          "reinforced",
+          "conduit_round",
+          "follow_up",
+          "finisher"
+        ],
+        "ownedAmmo": {
+          "vulnerability": 4,
+          "reinforced": 4,
+          "conduit_round": 4,
+          "follow_up": 4,
+          "finisher": 4
+        },
+        "attachments": {
+          "barrel": "extendedBarrel",
+          "muzzle": "muzzleBrake",
+          "magazine": "extendedMagazine",
+          "optic": "pistolScope",
+          "rail": "laserLightModule",
+          "grip": "ergonomicGrip"
+        }
+      },
+      {
+        "version": 1,
+        "id": "B2",
+        "name": "상처·다단 집중",
+        "purpose": "상처를 입힌 뒤 반복 타격과 집속",
+        "weapon": "p220",
+        "magazine": [
+          "serrated_round",
+          "split_round",
+          "conduit_round",
+          "split_round",
+          "convergence_round"
+        ],
+        "ownedAmmo": {
+          "serrated_round": 4,
+          "split_round": 8,
+          "conduit_round": 4,
+          "convergence_round": 4
+        },
+        "attachments": {
+          "barrel": "matchBarrel",
+          "muzzle": "compensator",
+          "magazine": "extendedMagazine",
+          "optic": "reflexSight",
+          "rail": "tacticalLight",
+          "grip": "rubberGrip"
+        }
+      },
+      {
+        "version": 1,
+        "id": "B3",
+        "name": "충격 전달",
+        "purpose": "연속 맥동 타격 뒤 집속 효과를 복제",
+        "weapon": "p220",
+        "magazine": [
+          "conduit_round",
+          "pulse_round",
+          "pulse_round",
+          "convergence_round",
+          "copy"
+        ],
+        "ownedAmmo": {
+          "conduit_round": 6,
+          "pulse_round": 12,
+          "convergence_round": 6,
+          "copy": 6
+        },
+        "attachments": {
+          "barrel": "heavyBarrel",
+          "muzzle": "muzzleBrake",
+          "magazine": "extendedMagazine",
+          "optic": "pistolScope",
+          "rail": "tacticalLight",
+          "grip": "texturedGrip"
+        }
+      },
+      {
+        "version": 1,
+        "id": "B4",
+        "name": "반복 기폭",
+        "purpose": "폭발탄과 분열탄을 교차해 인접 적에게 피해",
+        "weapon": "p220",
+        "magazine": [
+          "explosive",
+          "split_round",
+          "explosive",
+          "split_round",
+          "explosive"
+        ],
+        "ownedAmmo": {
+          "explosive": 12,
+          "split_round": 8
+        },
+        "attachments": {
+          "barrel": "matchBarrel",
+          "muzzle": "compensator",
+          "magazine": "extendedMagazine",
+          "optic": "reflexSight",
+          "rail": "infraredAimingModule",
+          "grip": "rubberGrip"
+        }
+      },
+      {
+        "version": 1,
+        "id": "B5",
+        "name": "공간 확산",
+        "purpose": "이웃에 폭발 중첩을 퍼뜨리고 잔류탄으로 기폭",
+        "weapon": "p220",
+        "magazine": [
+          "dispersal",
+          "highExplosive",
+          "dispersal",
+          "split_round",
+          "residual"
+        ],
+        "ownedAmmo": {
+          "dispersal": 6,
+          "highExplosive": 3,
+          "split_round": 3,
+          "residual": 3
+        },
+        "attachments": {
+          "barrel": "matchBarrel",
+          "muzzle": "compensator",
+          "magazine": "extendedMagazine",
+          "optic": "reflexSight",
+          "rail": "infraredAimingModule",
+          "grip": "rubberGrip"
+        }
+      },
+      {
+        "version": 1,
+        "id": "B6",
+        "name": "압축 삼연발",
+        "purpose": "첫 탄과 끝 탄의 화력을 후속탄과 조합",
+        "weapon": "p220",
+        "magazine": [
+          "reinforced",
+          "follow_up",
+          "finisher"
+        ],
+        "ownedAmmo": {
+          "reinforced": 4,
+          "follow_up": 4,
+          "finisher": 4
+        },
+        "attachments": {
+          "barrel": "extendedBarrel",
+          "muzzle": "linearCompensator",
+          "magazine": "lightweightMagazine",
+          "optic": "adjustableIronSight",
+          "grip": "ergonomicGrip"
+        }
+      },
+      {
+        "version": 1,
+        "id": "B7",
+        "name": "지연 반향",
+        "purpose": "반향의 턴 종료 타격과 상처·매개·집속 결합",
+        "weapon": "p220",
+        "magazine": [
+          "wounding_round",
+          "echo_round",
+          "conduit_round",
+          "echo_round",
+          "convergence_round"
+        ],
+        "ownedAmmo": {
+          "wounding_round": 4,
+          "echo_round": 8,
+          "conduit_round": 4,
+          "convergence_round": 4
+        },
+        "attachments": {
+          "barrel": "extendedBarrel",
+          "muzzle": "compensator",
+          "magazine": "extendedMagazine",
+          "optic": "pistolScope",
+          "rail": "tacticalLight",
+          "grip": "rubberGrip"
+        }
+      },
+      {
+        "version": 1,
+        "id": "B8",
+        "name": "취약·처형",
+        "purpose": "고통탄과 후속타로 체력을 낮추고 처형",
+        "weapon": "p220",
+        "magazine": [
+          "vulnerability",
+          "pain",
+          "follow_up",
+          "execution"
+        ],
+        "ownedAmmo": {
+          "vulnerability": 4,
+          "pain": 4,
+          "follow_up": 4,
+          "execution": 4
+        },
+        "attachments": {
+          "barrel": "extendedBarrel",
+          "muzzle": "linearCompensator",
+          "optic": "microRedDot",
+          "rail": "laserSight",
+          "grip": "slimGrip"
+        }
+      },
+      {
+        "version": 1,
+        "id": "B9",
+        "name": "대형 표적 지속전",
+        "purpose": "톱니탄 두 발의 상처를 다단 타격으로 누적",
+        "weapon": "p220",
+        "magazine": [
+          "serrated_round",
+          "serrated_round",
+          "conduit_round",
+          "pulse_round",
+          "convergence_round"
+        ],
+        "ownedAmmo": {
+          "serrated_round": 20,
+          "conduit_round": 10,
+          "pulse_round": 10,
+          "convergence_round": 10
+        },
+        "attachments": {
+          "barrel": "matchBarrel",
+          "muzzle": "compensator",
+          "magazine": "extendedMagazine",
+          "optic": "pistolScope",
+          "rail": "tacticalLight",
+          "grip": "texturedGrip"
+        }
+      }
+    ],
+    "scenarios": [
+      {
+        "version": 1,
+        "id": "T01",
+        "stageId": "T01",
+        "buildId": "B0",
+        "alternatives": [],
+        "difficulty": "입문",
+        "calibration": "기준 정책 승리",
+        "notes": "3탄창 · 9발"
+      },
+      {
+        "version": 1,
+        "id": "T02",
+        "stageId": "T02",
+        "buildId": "B6",
+        "alternatives": [],
+        "difficulty": "입문",
+        "calibration": "기준 정책 승리",
+        "notes": "2탄창 · 6발"
+      },
+      {
+        "version": 1,
+        "id": "T03",
+        "stageId": "T03",
+        "buildId": "B6",
+        "alternatives": [
+          "B8"
+        ],
+        "difficulty": "표준",
+        "calibration": "기준 정책 승리",
+        "notes": "2탄창 · 5발"
+      },
+      {
+        "version": 1,
+        "id": "T04",
+        "stageId": "T04",
+        "buildId": "B1",
+        "alternatives": [],
+        "difficulty": "표준",
+        "calibration": "기준 정책 승리",
+        "notes": "3탄창 · 12발"
+      },
+      {
+        "version": 1,
+        "id": "T05",
+        "stageId": "T05",
+        "buildId": "B5",
+        "alternatives": [],
+        "difficulty": "표준",
+        "calibration": "기준 정책 승리",
+        "notes": "2탄창 · 8발"
+      },
+      {
+        "version": 1,
+        "id": "T06",
+        "stageId": "T06",
+        "buildId": "B5",
+        "alternatives": [],
+        "difficulty": "배치 비교",
+        "calibration": "기준 정책 승리",
+        "notes": "4탄창 · 16발"
+      },
+      {
+        "version": 1,
+        "id": "T07",
+        "stageId": "T07",
+        "buildId": "B6",
+        "alternatives": [],
+        "difficulty": "표준",
+        "calibration": "기준 정책 승리",
+        "notes": "2탄창 · 6발"
+      },
+      {
+        "version": 1,
+        "id": "T08",
+        "stageId": "T08",
+        "buildId": "B1",
+        "alternatives": [
+          "B2"
+        ],
+        "difficulty": "압박",
+        "calibration": "기준 정책 승리",
+        "notes": "3탄창 · 12발"
+      },
+      {
+        "version": 1,
+        "id": "T09",
+        "stageId": "T09",
+        "buildId": "B4",
+        "alternatives": [],
+        "difficulty": "압박",
+        "calibration": "기준 정책 승리",
+        "notes": "4탄창 · 18발"
+      },
+      {
+        "version": 1,
+        "id": "T10",
+        "stageId": "T10",
+        "buildId": "B3",
+        "alternatives": [],
+        "difficulty": "압박",
+        "calibration": "기준 정책 승리",
+        "notes": "6탄창 · 28발"
+      },
+      {
+        "version": 1,
+        "id": "T11",
+        "stageId": "T11",
+        "buildId": "B9",
+        "alternatives": [],
+        "difficulty": "지속전 시험",
+        "calibration": "기준 정책 승리",
+        "notes": "9탄창 · 45발"
+      },
+      {
+        "version": 1,
+        "id": "T12",
+        "stageId": "T12",
+        "buildId": "B2",
+        "alternatives": [
+          "B7"
+        ],
+        "difficulty": "소환 시험",
+        "calibration": "기준 정책 승리",
+        "notes": "3탄창 · 12발"
+      }
+    ]
+  },
+  "recommended": [
+    {
+      "stageId": "T01",
+      "buildId": "B0",
+      "seed": 1,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 3,
+      "cartridges": 9,
+      "usedAmmo": {
+        "standard": 9
+      },
+      "hpRemoved": 120,
+      "overkill": 7,
+      "kills": 1,
+      "summons": 0,
+      "collapses": 0,
+      "damage": {
+        "direct": 127,
+        "echo": 0,
+        "wound": 0,
+        "impact": 0,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {},
+      "standardShare": 1,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {},
+      "enemyActions": {
+        "move": 2
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1"
+        ]
+      ]
+    },
+    {
+      "stageId": "T02",
+      "buildId": "B6",
+      "seed": 2,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 2,
+      "cartridges": 6,
+      "usedAmmo": {
+        "reinforced": 2,
+        "follow_up": 2,
+        "finisher": 2
+      },
+      "hpRemoved": 150,
+      "overkill": 54,
+      "kills": 3,
+      "summons": 0,
+      "collapses": 0,
+      "damage": {
+        "direct": 204,
+        "echo": 0,
+        "wound": 0,
+        "impact": 0,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {
+        "linearCompensator": 1,
+        "extendedBarrel": 6,
+        "lightweightMagazine": 4,
+        "adjustableIronSight": 3,
+        "ergonomicGrip": 2
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {
+        "reinforced": 2,
+        "follow_up": 2,
+        "finisher": 2
+      },
+      "enemyActions": {
+        "move": 2
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e2"
+        ],
+        [
+          "e2",
+          "e3",
+          "e3"
+        ]
+      ]
+    },
+    {
+      "stageId": "T03",
+      "buildId": "B6",
+      "seed": 3,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 2,
+      "cartridges": 5,
+      "usedAmmo": {
+        "reinforced": 2,
+        "follow_up": 2,
+        "finisher": 1
+      },
+      "hpRemoved": 150,
+      "overkill": 24,
+      "kills": 2,
+      "summons": 0,
+      "collapses": 0,
+      "damage": {
+        "direct": 174,
+        "echo": 0,
+        "wound": 0,
+        "impact": 0,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {
+        "linearCompensator": 1,
+        "extendedBarrel": 5,
+        "lightweightMagazine": 3,
+        "adjustableIronSight": 2,
+        "ergonomicGrip": 2
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {
+        "reinforced": 2,
+        "follow_up": 2,
+        "finisher": 3
+      },
+      "enemyActions": {
+        "prepare": 1
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e2",
+          "e2"
+        ]
+      ]
+    },
+    {
+      "stageId": "T04",
+      "buildId": "B1",
+      "seed": 4,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 3,
+      "cartridges": 12,
+      "usedAmmo": {
+        "vulnerability": 3,
+        "reinforced": 3,
+        "conduit_round": 2,
+        "follow_up": 2,
+        "finisher": 2
+      },
+      "hpRemoved": 325,
+      "overkill": 30,
+      "kills": 1,
+      "summons": 0,
+      "collapses": 0,
+      "damage": {
+        "direct": 275,
+        "echo": 0,
+        "wound": 0,
+        "impact": 80,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {
+        "extendedBarrel": 9,
+        "muzzleBrake": 5,
+        "pistolScope": 6,
+        "laserLightModule": 4,
+        "ergonomicGrip": 2
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {
+        "vulnerability": 1,
+        "reinforced": 1,
+        "conduit_round": 2,
+        "follow_up": 2,
+        "finisher": 2
+      },
+      "enemyActions": {
+        "move": 1,
+        "brace": 1
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1"
+        ]
+      ]
+    },
+    {
+      "stageId": "T05",
+      "buildId": "B5",
+      "seed": 5,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 2,
+      "cartridges": 8,
+      "usedAmmo": {
+        "dispersal": 4,
+        "highExplosive": 2,
+        "split_round": 1,
+        "residual": 1
+      },
+      "hpRemoved": 195,
+      "overkill": 2,
+      "kills": 3,
+      "summons": 0,
+      "collapses": 0,
+      "damage": {
+        "direct": 74,
+        "echo": 0,
+        "wound": 0,
+        "impact": 0,
+        "explosion": 59,
+        "burst": 64
+      },
+      "activations": {
+        "reflexSight": 3,
+        "infraredAimingModule": 7,
+        "rubberGrip": 2,
+        "matchBarrel": 2,
+        "compensator": 2
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {
+        "dispersal": 2,
+        "highExplosive": 1,
+        "split_round": 2,
+        "residual": 2
+      },
+      "enemyActions": {
+        "move": 1
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e2"
+        ],
+        [
+          "e3",
+          "e3",
+          "e3"
+        ]
+      ]
+    },
+    {
+      "stageId": "T06",
+      "buildId": "B5",
+      "seed": 5,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 4,
+      "cartridges": 16,
+      "usedAmmo": {
+        "dispersal": 6,
+        "highExplosive": 3,
+        "split_round": 3,
+        "residual": 3,
+        "standard": 1
+      },
+      "hpRemoved": 195,
+      "overkill": 18,
+      "kills": 3,
+      "summons": 0,
+      "collapses": 0,
+      "damage": {
+        "direct": 177,
+        "echo": 0,
+        "wound": 0,
+        "impact": 0,
+        "explosion": 36,
+        "burst": 0
+      },
+      "activations": {
+        "reflexSight": 6,
+        "infraredAimingModule": 11,
+        "rubberGrip": 3,
+        "matchBarrel": 6,
+        "compensator": 4
+      },
+      "standardShare": 0.0625,
+      "firstFallbackAction": 4,
+      "fallbackActions": 1,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {
+        "dispersal": 0,
+        "highExplosive": 0,
+        "split_round": 0,
+        "residual": 0
+      },
+      "enemyActions": {
+        "move": 4
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe",
+        "recipe",
+        "standard-fallback"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e2"
+        ],
+        [
+          "e2",
+          "e2",
+          "e2",
+          "e2",
+          "e3"
+        ],
+        [
+          "e3",
+          "e3",
+          "e3",
+          "e3",
+          "e3"
+        ],
+        [
+          "e3"
+        ]
+      ]
+    },
+    {
+      "stageId": "T07",
+      "buildId": "B6",
+      "seed": 7,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 2,
+      "cartridges": 6,
+      "usedAmmo": {
+        "reinforced": 2,
+        "follow_up": 2,
+        "finisher": 2
+      },
+      "hpRemoved": 170,
+      "overkill": 34,
+      "kills": 2,
+      "summons": 0,
+      "collapses": 0,
+      "damage": {
+        "direct": 204,
+        "echo": 0,
+        "wound": 0,
+        "impact": 0,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {
+        "linearCompensator": 1,
+        "extendedBarrel": 6,
+        "lightweightMagazine": 4,
+        "adjustableIronSight": 2,
+        "ergonomicGrip": 2
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {
+        "reinforced": 2,
+        "follow_up": 2,
+        "finisher": 2
+      },
+      "enemyActions": {
+        "aim": 1
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e2",
+          "e2",
+          "e2"
+        ]
+      ]
+    },
+    {
+      "stageId": "T08",
+      "buildId": "B1",
+      "seed": 8,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 3,
+      "cartridges": 12,
+      "usedAmmo": {
+        "vulnerability": 3,
+        "reinforced": 3,
+        "conduit_round": 2,
+        "follow_up": 2,
+        "finisher": 2
+      },
+      "hpRemoved": 350,
+      "overkill": 5,
+      "kills": 1,
+      "summons": 1,
+      "collapses": 1,
+      "damage": {
+        "direct": 275,
+        "echo": 0,
+        "wound": 0,
+        "impact": 80,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {
+        "extendedBarrel": 9,
+        "muzzleBrake": 5,
+        "pistolScope": 6,
+        "laserLightModule": 4,
+        "ergonomicGrip": 2
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {
+        "vulnerability": 1,
+        "reinforced": 1,
+        "conduit_round": 2,
+        "follow_up": 2,
+        "finisher": 2
+      },
+      "enemyActions": {
+        "summon": 1,
+        "move": 2
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1"
+        ]
+      ]
+    },
+    {
+      "stageId": "T09",
+      "buildId": "B4",
+      "seed": 9,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 4,
+      "cartridges": 18,
+      "usedAmmo": {
+        "explosive": 11,
+        "split_round": 7
+      },
+      "hpRemoved": 426,
+      "overkill": 17,
+      "kills": 4,
+      "summons": 2,
+      "collapses": 1,
+      "damage": {
+        "direct": 240,
+        "echo": 0,
+        "wound": 0,
+        "impact": 0,
+        "explosion": 139,
+        "burst": 64
+      },
+      "activations": {
+        "reflexSight": 5,
+        "matchBarrel": 12,
+        "infraredAimingModule": 16,
+        "rubberGrip": 10,
+        "compensator": 4
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {
+        "explosive": 1,
+        "split_round": 1
+      },
+      "enemyActions": {
+        "summon": 2,
+        "move": 2
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e2"
+        ],
+        [
+          "e2",
+          "e2",
+          "e2",
+          "e2",
+          "e2"
+        ],
+        [
+          "e2",
+          "e2",
+          "e2",
+          "e2",
+          "e2"
+        ],
+        [
+          "e2",
+          "e2",
+          "e2"
+        ]
+      ]
+    },
+    {
+      "stageId": "T10",
+      "buildId": "B3",
+      "seed": 10,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 6,
+      "cartridges": 28,
+      "usedAmmo": {
+        "conduit_round": 6,
+        "pulse_round": 12,
+        "convergence_round": 5,
+        "copy": 5
+      },
+      "hpRemoved": 410,
+      "overkill": 26,
+      "kills": 4,
+      "summons": 0,
+      "collapses": 0,
+      "damage": {
+        "direct": 372,
+        "echo": 0,
+        "wound": 0,
+        "impact": 64,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {
+        "heavyBarrel": 24,
+        "tacticalLight": 27,
+        "muzzleBrake": 11,
+        "pistolScope": 11,
+        "texturedGrip": 6
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {
+        "conduit_round": 0,
+        "pulse_round": 0,
+        "convergence_round": 1,
+        "copy": 1
+      },
+      "enemyActions": {
+        "move": 10,
+        "brace": 1,
+        "charge": 1
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e2"
+        ],
+        [
+          "e2",
+          "e2",
+          "e2",
+          "e2",
+          "e2"
+        ],
+        [
+          "e2",
+          "e2",
+          "e2",
+          "e2",
+          "e2"
+        ],
+        [
+          "e2",
+          "e2",
+          "e2",
+          "e3",
+          "e3"
+        ],
+        [
+          "e3",
+          "e3",
+          "e3",
+          "e4",
+          "e4"
+        ],
+        [
+          "e4",
+          "e4",
+          "e4"
+        ]
+      ]
+    },
+    {
+      "stageId": "T11",
+      "buildId": "B9",
+      "seed": 11,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 9,
+      "cartridges": 45,
+      "usedAmmo": {
+        "serrated_round": 18,
+        "conduit_round": 9,
+        "pulse_round": 9,
+        "convergence_round": 9
+      },
+      "hpRemoved": 2000,
+      "overkill": 55,
+      "kills": 1,
+      "summons": 0,
+      "collapses": 0,
+      "damage": {
+        "direct": 562,
+        "echo": 0,
+        "wound": 966,
+        "impact": 527,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {
+        "texturedGrip": 9,
+        "pistolScope": 27,
+        "tacticalLight": 36,
+        "matchBarrel": 9,
+        "compensator": 9
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {
+        "serrated_round": 2,
+        "conduit_round": 1,
+        "pulse_round": 1,
+        "convergence_round": 1
+      },
+      "enemyActions": {
+        "move": 2,
+        "windup": 4,
+        "heavyAdvance": 2
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ]
+      ]
+    },
+    {
+      "stageId": "T12",
+      "buildId": "B2",
+      "seed": 12,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 3,
+      "cartridges": 12,
+      "usedAmmo": {
+        "serrated_round": 3,
+        "split_round": 5,
+        "conduit_round": 2,
+        "convergence_round": 2
+      },
+      "hpRemoved": 350,
+      "overkill": 5,
+      "kills": 1,
+      "summons": 0,
+      "collapses": 3,
+      "damage": {
+        "direct": 169,
+        "echo": 0,
+        "wound": 157,
+        "impact": 29,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {
+        "reflexSight": 3,
+        "matchBarrel": 10,
+        "tacticalLight": 4,
+        "rubberGrip": 2,
+        "compensator": 3
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 1,
+      "finalStock": {
+        "serrated_round": 1,
+        "split_round": 3,
+        "conduit_round": 2,
+        "convergence_round": 2
+      },
+      "enemyActions": {
+        "skipSummon": 1,
+        "move": 7
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1"
+        ]
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "stageId": "T03",
+      "buildId": "B8",
+      "seed": 3,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 2,
+      "cartridges": 7,
+      "usedAmmo": {
+        "vulnerability": 2,
+        "pain": 2,
+        "follow_up": 2,
+        "execution": 1
+      },
+      "hpRemoved": 150,
+      "overkill": 63,
+      "kills": 2,
+      "summons": 0,
+      "collapses": 0,
+      "damage": {
+        "direct": 213,
+        "echo": 0,
+        "wound": 0,
+        "impact": 0,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {
+        "linearCompensator": 1,
+        "laserSight": 2,
+        "extendedBarrel": 5,
+        "slimGrip": 2,
+        "microRedDot": 2
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {
+        "vulnerability": 2,
+        "pain": 2,
+        "follow_up": 2,
+        "execution": 3
+      },
+      "enemyActions": {
+        "prepare": 1
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e2",
+          "e2",
+          "e2"
+        ]
+      ]
+    },
+    {
+      "stageId": "T08",
+      "buildId": "B2",
+      "seed": 8,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 3,
+      "cartridges": 12,
+      "usedAmmo": {
+        "serrated_round": 3,
+        "split_round": 5,
+        "conduit_round": 2,
+        "convergence_round": 2
+      },
+      "hpRemoved": 350,
+      "overkill": 5,
+      "kills": 1,
+      "summons": 1,
+      "collapses": 1,
+      "damage": {
+        "direct": 169,
+        "echo": 0,
+        "wound": 157,
+        "impact": 29,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {
+        "reflexSight": 3,
+        "matchBarrel": 10,
+        "tacticalLight": 4,
+        "rubberGrip": 2,
+        "compensator": 3
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {
+        "serrated_round": 1,
+        "split_round": 3,
+        "conduit_round": 2,
+        "convergence_round": 2
+      },
+      "enemyActions": {
+        "summon": 1,
+        "move": 2
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1"
+        ]
+      ]
+    },
+    {
+      "stageId": "T12",
+      "buildId": "B7",
+      "seed": 12,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 3,
+      "cartridges": 15,
+      "usedAmmo": {
+        "wounding_round": 3,
+        "echo_round": 6,
+        "conduit_round": 3,
+        "convergence_round": 3
+      },
+      "hpRemoved": 350,
+      "overkill": 5,
+      "kills": 1,
+      "summons": 0,
+      "collapses": 3,
+      "damage": {
+        "direct": 217,
+        "echo": 23,
+        "wound": 65,
+        "impact": 50,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {
+        "extendedBarrel": 15,
+        "pistolScope": 9,
+        "tacticalLight": 6,
+        "rubberGrip": 3,
+        "compensator": 3
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 1,
+      "finalStock": {
+        "wounding_round": 1,
+        "echo_round": 2,
+        "conduit_round": 1,
+        "convergence_round": 1
+      },
+      "enemyActions": {
+        "skipSummon": 1,
+        "move": 7
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ]
+      ]
+    },
+    {
+      "stageId": "T11",
+      "buildId": "B0",
+      "seed": 11,
+      "policy": "recipe",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "defeat",
+      "actions": 20,
+      "cartridges": 80,
+      "usedAmmo": {
+        "standard": 80
+      },
+      "hpRemoved": 1451,
+      "overkill": 0,
+      "kills": 0,
+      "summons": 0,
+      "collapses": 0,
+      "damage": {
+        "direct": 1451,
+        "echo": 0,
+        "wound": 0,
+        "impact": 0,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {},
+      "standardShare": 1,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 0,
+      "finalStock": {},
+      "enemyActions": {
+        "move": 5,
+        "windup": 10,
+        "heavyAdvance": 5
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ]
+      ]
+    },
+    {
+      "stageId": "T12",
+      "buildId": "B2",
+      "seed": 12,
+      "policy": "free-summon-slot",
+      "actionLimit": 40,
+      "startingTarget": "e1",
+      "outcome": "victory",
+      "actions": 4,
+      "cartridges": 18,
+      "usedAmmo": {
+        "serrated_round": 4,
+        "split_round": 7,
+        "conduit_round": 4,
+        "convergence_round": 3
+      },
+      "hpRemoved": 431,
+      "overkill": 14,
+      "kills": 3,
+      "summons": 1,
+      "collapses": 2,
+      "damage": {
+        "direct": 244,
+        "echo": 0,
+        "wound": 162,
+        "impact": 39,
+        "explosion": 0,
+        "burst": 0
+      },
+      "activations": {
+        "reflexSight": 6,
+        "matchBarrel": 14,
+        "tacticalLight": 6,
+        "rubberGrip": 3,
+        "compensator": 4
+      },
+      "standardShare": 0,
+      "firstFallbackAction": null,
+      "fallbackActions": 0,
+      "longStandardCleanup": false,
+      "skippedSummons": 1,
+      "finalStock": {
+        "serrated_round": 0,
+        "split_round": 1,
+        "conduit_round": 0,
+        "convergence_round": 1
+      },
+      "enemyActions": {
+        "skipSummon": 1,
+        "move": 6,
+        "summon": 1
+      },
+      "magazineKinds": [
+        "recipe",
+        "recipe",
+        "recipe",
+        "recipe"
+      ],
+      "actionTargets": [
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e2",
+          "e2",
+          "e3",
+          "e3",
+          "e4"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1",
+          "e1",
+          "e1"
+        ],
+        [
+          "e1",
+          "e1",
+          "e1"
+        ]
+      ]
+    }
+  ]
+}

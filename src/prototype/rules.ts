@@ -4,7 +4,7 @@ import type { AmmoFamily } from '../combat/types';
 import { WEAPON_DEFINITIONS } from '../data/weaponDefinitions';
 import { heatDamagePercent, WEAPON_HEAT_BALANCE } from './combatBalance';
 import { resolveDamage, resolveShotImpact } from './shotImpact';
-import type { DamageInstance, ExplosionEvent } from './shotImpact';
+import type { DamageInstance, ExplosionEvent, DamageTarget } from './shotImpact';
 export { resolveDamage } from './shotImpact';
 export type { DamageInstance } from './shotImpact';
 
@@ -59,21 +59,13 @@ export function validScenario({ maxHp, distance, approach, initialHp, initialHea
     && (adjacentHp === undefined || positiveInteger(adjacentHp))
     && [initialHeat, initialVulnerability, initialExplosion].every(n => Number.isSafeInteger(n) && n >= 0);
 }
-export interface Encounter extends Scenario {
-  hp: number;
+export interface Encounter extends Scenario, DamageTarget {
   adjacentTarget?: Encounter;
   hasFired: boolean;
-  shotsThisTurn: number;
-  directHitsThisTurn: number;
   weaponHeat: number;
   turns: number;
   actions: number;
-  wound: number;
-  explosionStack: number;
-  previousQualifyingHit: { finalDamage: number; ownTransferBps: number } | null;
-  qualifyingHitCount: number;
-  vulnerable: { percent: number; remaining: number } | null;
-  phase: 'planning' | 'firing' | 'approach' | 'victory' | 'defeat';
+  phase: NonNullable<DamageTarget['phase']>;
 }
 export function startEncounter(scenario: Scenario): Encounter {
   if (!validScenario(scenario)) throw new RangeError('체력은 무한 또는 양의 정수, 거리와 접근은 양의 정수여야 합니다.');
@@ -130,25 +122,21 @@ export function lockMagazine(slots: readonly (Round | null)[], capacity: number)
 type Event = { kind: 'shot'; shot: Shot } | { kind: 'echo'; echo: EchoHit } | { kind: 'turn'; cooling: number; activations: Activation[] } | { kind: 'approach' | 'cleanup' | 'victory' | 'defeat' };
 export type Frame = Event & { state: Encounter };
 
-// 한 발이 만든 상태를 다음 발이 그대로 읽는다. 렌더러와 타이머는 이 계산에 참여하지 않는다.
-export function* resolveVolley(start: Encounter, locked: readonly Round[], loadout: LoadoutSnapshot = {}): Generator<Frame, void> {
-  if (start.phase !== 'planning') return;
-  let state: Encounter = { ...start, phase: 'firing' };
+/** Per-magazine state follows actual cartridges across target changes. */
+export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot) {
   const counts = new Map<Round, number>();
-  for (const round of locked) {
-    if (!isRound(round)) return;
-    counts.set(round, (counts.get(round) ?? 0) + 1);
-  }
+  for (const round of locked) counts.set(round, (counts.get(round) ?? 0) + 1);
   const largestGroup = Math.max(0, ...counts.values());
   let effect: ShotEffect & { pursuitDamage?: number } = { source: null, bonus: 0 };
   let previousDamage = 0;
-  const equipment = new AttachmentEffects(loadout);
-  let statusOnlyBefore = false;
   let previousFamily: AmmoFamily | undefined;
-  // 단일 표적과 이번 턴을 공유한다. 전투 초기화 시 이 일제사격 자체가 폐기된다.
-  const pendingEchoes: { shotIndex: number; power: number; heat: number }[] = [];
-  for (const [index, round] of locked.entries()) {
-    if (state.hp <= 0) break;
+  let statusOnlyBefore = false;
+  const equipment = new AttachmentEffects(loadout);
+
+  function fire<T extends DamageTarget>(formation: readonly T[], origin: number, index: number,
+    weapon: { weaponHeat: number; hasFired: boolean }, affectedIndices?: readonly number[]) {
+    const round = locked[index]!;
+    let state = formation[origin]!;
     const activations: Activation[] = [];
     // 복제탄은 원본 탄의 조건부 보너스를 보존하고, 발사 시점의 배율로 피해를 계산한다.
     if (round !== 'copy') {
@@ -171,7 +159,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
       }
     }
     const { source, bonus } = effect;
-    const heatBefore = state.hasFired ? state.weaponHeat : equipment.adjust('openingHeat', state.weaponHeat, activations);
+    const heatBefore = weapon.hasFired ? weapon.weaponHeat : equipment.adjust('openingHeat', weapon.weaponHeat, activations);
     let percent = source ? state.vulnerable?.percent ?? 0 : 0;
     if (source === 'pain') percent *= ammo.pain.bonusFactor;
     const definition = source ? ammo[source] : undefined;
@@ -183,7 +171,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     const transferBps = definition && 'transferBps' in definition ? definition.transferBps : 0;
     const before = state.hp;
     const directBases: Shot['directBases'] = [];
-    const powers = baseHits.map((baseHit, hit) => (target: Encounter) => {
+    const powers = baseHits.map((baseHit, hit) => (target: T) => {
       const adjusted = equipment.direct(baseHit + (hit === 0 ? bonus : 0), {
         magazine: locked, slot: index, hit, hits: baseHits.length, statusOnlyBefore, target,
       }, activations);
@@ -191,13 +179,12 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
       return modifiedDamage(adjusted, percent, heatBefore);
     });
     const payload = definition && 'stack' in definition ? definition : undefined;
-    const formation = state.adjacentTarget ? [state, state.adjacentTarget] : [state];
-    const impact = resolveShotImpact(formation, 0, source ? round : null, powers, transferBps, payload, equipment, activations);
-    state = { ...impact.formation[0]!, adjacentTarget: impact.formation[1] };
+    const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices);
+    state = impact.formation[origin]!;
     const { hits, explosion, attemptedHits } = impact;
     const baseDamage = baseHits.slice(0, attemptedHits).reduce((sum, value) => sum + value, 0);
     const preHeatDamage = directBases.reduce((sum, { adjusted }) => sum + adjusted * (100 + percent) / 100, 0);
-    const damage = hits.reduce((sum, hit) => sum + hit.damage, 0) + (explosion?.hits.find(entry => entry.lane === 0)?.hit.damage ?? 0);
+    const damage = hits.reduce((sum, hit) => sum + hit.damage, 0) + (explosion?.hits.find(entry => entry.lane === origin)?.hit.damage ?? 0);
     previousDamage = hits.reduce((sum, hit) => sum + hit.modifiedDamage, 0);
     const after = state.hp;
     const applied = source === 'vulnerability' && after > 0;
@@ -207,31 +194,63 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     const vulnerable = applied ? { percent: appliedVulnerability, remaining: ammo.vulnerability.turns } : state.vulnerable;
     const heatAfter = heatBefore + equipment.adjust('heatOnShot', ammo[round].heat, activations, { shot: index + 1 });
     previousFamily = ammo[round].family;
-    if (after > 0 && definition && 'echoDamage' in definition) {
-      pendingEchoes.push({ shotIndex: index, power: definition.echoDamage, heat: heatBefore });
-    }
-    state = { ...state, hasFired: true, shotsThisTurn: state.shotsThisTurn + 1, wound: state.wound + woundApplied, vulnerable, weaponHeat: heatAfter };
-    if (after === 0) pendingEchoes.length = 0;
+    const echoPower = after > 0 && definition && 'echoDamage' in definition ? definition.echoDamage : undefined;
+    impact.formation[origin] = { ...state, shotsThisTurn: state.shotsThisTurn + 1, wound: state.wound + woundApplied, vulnerable };
     const removed = before === Infinity ? 0 : before - after;
-    yield { kind: 'shot', state, shot: {
-      index, round, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter, hits, woundApplied, source, bonus,
-      explosion, appliedVulnerability, activations, directBases,
-    } };
-    if (!after) break;
+    const shot: Shot = {
+      index, round, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
+      hits, woundApplied, source, bonus, explosion, appliedVulnerability, activations, directBases,
+    };
+    return { formation: impact.formation, shot, echoPower };
   }
-  for (const { shotIndex, power, heat } of pendingEchoes) {
+
+  function echo<T extends DamageTarget>(target: T, power: number, heat: number) {
     const activations: Activation[] = [];
-    const resolved = resolveDamage(state, 'echo', modifiedDamage(power, state.vulnerable?.percent ?? 0, heat), 0, equipment, activations);
-    if (!resolved) continue;
-    const { hit } = resolved;
-    state = resolved.state;
-    yield { kind: 'echo', state, echo: { shotIndex, hit, activations } };
-    if (state.hp === 0) break;
+    const damage = modifiedDamage(power, target.vulnerable?.percent ?? 0, heat);
+    const result = resolveDamage(target, 'echo', damage, 0, equipment, activations);
+    return result && { ...result, activations };
   }
-  const activations: Activation[] = [];
-  const cooling = equipment.adjust('cooling', state.weaponHeat * WEAPON_HEAT_BALANCE.turnCoolingRate, activations);
-  state = { ...state, shotsThisTurn: 0, directHitsThisTurn: 0, wound: Math.floor(state.wound / 2), previousQualifyingHit: null, qualifyingHitCount: 0, turns: state.turns + 1,
-    weaponHeat: state.weaponHeat - cooling };
+
+  function cool(weaponHeat: number) {
+    const activations: Activation[] = [];
+    const cooling = equipment.adjust('cooling', weaponHeat * WEAPON_HEAT_BALANCE.turnCoolingRate, activations);
+    return { cooling, activations };
+  }
+  return { fire, echo, cool };
+}
+
+export function endTargetTurn<T extends DamageTarget>(target: T): T {
+  return { ...target, shotsThisTurn: 0, directHitsThisTurn: 0, wound: Math.floor(target.wound / 2),
+    previousQualifyingHit: null, qualifyingHitCount: 0 };
+}
+
+export function tickVulnerability<T extends DamageTarget>(target: T): T {
+  const status = target.vulnerable;
+  return { ...target, vulnerable: status && status.remaining > 1 ? { ...status, remaining: status.remaining - 1 } : null };
+}
+
+/** Original single-target diagnostic adapter, including its passive adjacent dummy. */
+export function* resolveVolley(start: Encounter, locked: readonly Round[], loadout: LoadoutSnapshot = {}): Generator<Frame, void> {
+  if (start.phase !== 'planning' || !locked.every(isRound)) return;
+  let state: Encounter = { ...start, phase: 'firing' };
+  const magazine = magazineResolution(locked, loadout);
+  const echoes: { shotIndex: number; power: number; heat: number }[] = [];
+  for (const [index] of locked.entries()) {
+    if (state.hp <= 0) break;
+    const formation = state.adjacentTarget ? [state, state.adjacentTarget] : [state];
+    const { formation: next, shot, echoPower } = magazine.fire(formation, 0, index, state);
+    state = { ...next[0]!, adjacentTarget: next[1], hasFired: true, weaponHeat: shot.heatAfter };
+    if (echoPower) echoes.push({ shotIndex: index, power: echoPower, heat: shot.heatBefore });
+    yield { kind: 'shot', state, shot };
+  }
+  for (const { shotIndex, power, heat } of echoes) {
+    const result = magazine.echo(state, power, heat);
+    if (!result) continue;
+    state = result.state;
+    yield { kind: 'echo', state, echo: { shotIndex, hit: result.hit, activations: result.activations } };
+  }
+  const { cooling, activations } = magazine.cool(state.weaponHeat);
+  state = { ...endTargetTurn(state), turns: state.turns + 1, weaponHeat: state.weaponHeat - cooling };
   yield { kind: 'turn', state, cooling, activations };
   if (!state.hp) {
     yield { kind: 'victory', state: { ...state, phase: 'victory', weaponHeat: WEAPON_HEAT_BALANCE.initial } };
@@ -243,7 +262,5 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     yield { kind: 'defeat', state: { ...state, phase: 'defeat', weaponHeat: WEAPON_HEAT_BALANCE.initial } };
     return;
   }
-  const status = state.vulnerable;
-  const vulnerable = status && status.remaining > 1 ? { ...status, remaining: status.remaining - 1 } : null;
-  yield { kind: 'cleanup', state: { ...state, phase: 'planning', vulnerable } };
+  yield { kind: 'cleanup', state: { ...tickVulnerability(state), phase: 'planning' } };
 }

@@ -1,0 +1,180 @@
+import { getMagazineCapacity } from '../combat/AttachmentLoadout';
+import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { arenaNeighbors, MAX_LIVING, type Arena } from './labArena';
+import type { StagePreset } from './labPresets';
+import { act, createLabEnemy, settleDeaths, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
+import { canReserve, restoreStock, spendRound, type AmmoStock } from './labStock';
+import { endTargetTurn, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type Round, type Shot } from './rules';
+import type { Activation } from './attachmentEffects';
+import type { CombatPhase, DamageInstance } from './shotImpact';
+
+export { enemyIntent, enemyPrepared } from './labMonsters';
+export type { LabEnemy, LabEvent, EnemyAction } from './labMonsters';
+
+export interface LabStats {
+  cartridges: number;
+  usedAmmo: AmmoStock;
+  hpRemoved: number;
+  overkill: number;
+  kills: number;
+  summons: number;
+  collapses: number;
+  /** Attempted damage, including overkill. The six channels partition total attempted damage. */
+  damage: Record<'direct' | 'echo' | 'wound' | 'impact' | 'explosion' | 'burst', number>;
+  activations: Partial<Record<AttachmentId, number>>;
+}
+
+export interface LabEncounter {
+  enemies: LabEnemy[];
+  targetId: string;
+  arena: Arena;
+  turns: number;
+  weaponHeat: number;
+  hasFired: boolean;
+  phase: CombatPhase;
+  ownedAmmo: AmmoStock;
+  remainingAmmo: AmmoStock;
+  finalStock?: AmmoStock;
+  stats: LabStats;
+}
+
+type LabStep = { kind: 'shot'; shot: Shot; targetId: string }
+  | { kind: 'echo'; echo: EchoHit; targetId: string }
+  | { kind: 'turn'; cooling: number; activations: Activation[] }
+  | { kind: 'approach'; actorId: string; action: EnemyAction; lethal: boolean }
+  | { kind: 'victory' | 'defeat' | 'cleanup' };
+export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
+
+export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string): LabEncounter {
+  if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
+  const enemies = stage.enemies.map(createLabEnemy).sort((a, b) => a.order - b.order);
+  return {
+    arena: { ...stage.arena }, enemies,
+    targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',
+    weaponHeat: stage.initialHeat ?? 0, hasFired: false, turns: 0, phase: 'planning',
+    ownedAmmo: { ...ownedAmmo }, remainingAmmo: restoreStock(ownedAmmo),
+    stats: { cartridges: 0, usedAmmo: {}, hpRemoved: 0, overkill: 0, kills: 0, summons: 0, collapses: 0,
+      damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0 }, activations: {} },
+  };
+}
+
+export function selectStartingTarget(state: LabEncounter, id: string): LabEncounter {
+  if (state.phase !== 'planning' || !state.enemies.some(e => e.id === id && e.hp > 0)) return state;
+  return { ...state, targetId: id };
+}
+
+/** Keep the current living target. On death, continue through the explicitly sorted roster and wrap. */
+function retarget(state: LabEncounter, previous: LabEnemy) {
+  if (state.enemies.some(e => e.hp > 0 && e.id === previous.id)) return;
+  const living = state.enemies.filter(e => e.hp > 0);
+  state.targetId = (living.find(e => e.order > previous.order) ?? living[0])?.id ?? '';
+}
+
+function recordHit(stats: LabStats, hit: DamageInstance) {
+  stats.hpRemoved += hit.removed;
+  stats.overkill += hit.damage - hit.removed;
+  stats.damage.wound += hit.woundDamage;
+  stats.damage.impact += hit.impactBonus;
+  const channel = hit.source === 'echo' || hit.source === 'explosion' || hit.source === 'burst' ? hit.source : 'direct';
+  stats.damage[channel] += hit.modifiedDamage;
+}
+
+function recordActivations(stats: LabStats, activations: readonly Activation[]) {
+  for (const { id } of activations) stats.activations[id] = (stats.activations[id] ?? 0) + 1;
+}
+
+function recordEvents(stats: LabStats, events: readonly LabEvent[]) {
+  for (const event of events) {
+    if (event.type === 'death') stats.kills++;
+    if (event.type === 'collapse') stats.collapses++;
+    if (event.type === 'spawn') stats.summons++;
+    if (event.type === 'burst') for (const { hit } of event.hits) recordHit(stats, hit);
+  }
+}
+
+/** The generator owns a private working copy. Published frames never alias it or one another. */
+export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], loadout: LoadoutSnapshot = {}): Generator<LabFrame, void> {
+  if (start.phase !== 'planning') return;
+  const locked = lockMagazine(slots, getMagazineCapacity(loadout));
+  if (!locked || !canReserve(start.remainingAmmo, locked) || !start.enemies.some(e => e.hp > 0)) return;
+  const state = structuredClone(start);
+  const current = state.enemies.find(e => e.id === state.targetId && e.hp > 0) ?? state.enemies.find(e => e.hp > 0)!;
+  state.targetId = current.id;
+  state.phase = 'firing';
+  const magazine = magazineResolution(locked, loadout);
+  const echoes: { shotIndex: number; targetId: string; power: number; heat: number }[] = [];
+
+  const frame = (step: LabStep, events: LabEvent[] = []): LabFrame => ({ ...step, state: structuredClone(state), events });
+  function finish(outcome: 'victory' | 'defeat') {
+    state.phase = outcome;
+    state.finalStock = { ...state.remainingAmmo };
+    state.remainingAmmo = restoreStock(state.ownedAmmo);
+    state.weaponHeat = 0;
+    return frame({ kind: outcome });
+  }
+  for (const [index, round] of locked.entries()) {
+    const origin = state.enemies.findIndex(e => e.id === state.targetId && e.hp > 0);
+    if (origin < 0) break;
+    const target = state.enemies[origin]!;
+    const neighbors = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, state.arena.neighborRadius);
+    const affected = state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : []);
+    const { formation, shot, echoPower } = magazine.fire(state.enemies, origin, index, state, affected);
+    state.enemies = formation;
+    state.remainingAmmo = spendRound(state.remainingAmmo, round);
+    state.stats.cartridges++;
+    state.stats.usedAmmo[round] = (state.stats.usedAmmo[round] ?? 0) + 1;
+    for (const hit of shot.hits) recordHit(state.stats, hit);
+    for (const { hit } of shot.explosion?.hits ?? []) recordHit(state.stats, hit);
+    recordActivations(state.stats, shot.activations);
+    state.weaponHeat = shot.heatAfter;
+    state.hasFired = true;
+    if (echoPower) echoes.push({ shotIndex: index, targetId: target.id, power: echoPower, heat: shot.heatBefore });
+    const events = settleDeaths(state.enemies);
+    recordEvents(state.stats, events);
+    retarget(state, target);
+    yield frame({ kind: 'shot', shot, targetId: target.id }, events);
+  }
+
+  for (const pending of echoes) {
+    const index = state.enemies.findIndex(e => e.id === pending.targetId && e.hp > 0);
+    if (index < 0) continue;
+    const result = magazine.echo(state.enemies[index]!, pending.power, pending.heat);
+    if (!result) continue;
+    const selected = state.enemies.find(e => e.id === state.targetId)!;
+    state.enemies[index] = result.state;
+    const echo = { shotIndex: pending.shotIndex, hit: result.hit, activations: result.activations };
+    recordHit(state.stats, result.hit);
+    recordActivations(state.stats, result.activations);
+    const events = settleDeaths(state.enemies);
+    recordEvents(state.stats, events);
+    retarget(state, selected);
+    yield frame({ kind: 'echo', echo, targetId: pending.targetId }, events);
+  }
+
+  const { cooling, activations } = magazine.cool(state.weaponHeat);
+  state.turns++;
+  state.weaponHeat -= cooling;
+  state.enemies = state.enemies.map(endTargetTurn);
+  recordActivations(state.stats, activations);
+  yield frame({ kind: 'turn', cooling, activations });
+
+  const eligible = state.enemies.filter(e => e.hp > 0);
+  if (!eligible.length) {
+    yield finish('victory');
+    return;
+  }
+  state.phase = 'approach';
+  for (const enemy of eligible) {
+    if (enemy.hp <= 0) continue;
+    const { action, events, lethal } = act(state.arena, state.enemies, enemy);
+    recordEvents(state.stats, events);
+    yield frame({ kind: 'approach', actorId: enemy.id, action, lethal }, events);
+    if (lethal) {
+      yield finish('defeat');
+      return;
+    }
+  }
+  state.enemies = state.enemies.map(tickVulnerability);
+  state.phase = 'planning';
+  yield frame({ kind: 'cleanup' });
+}

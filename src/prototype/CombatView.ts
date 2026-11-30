@@ -1,303 +1,263 @@
-import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
-import { mountAttachmentPanel } from './AttachmentPanel';
-import type { Activation } from './attachmentEffects';
-import { hasHeavyKick } from './visualRecoil';
 import { BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
-import { EXPLOSION_BALANCE, heatDamageMultiplier } from './combatBalance';
-import { mountAmmoSort } from './AmmoSort';
+import { heatDamageMultiplier } from './combatBalance';
 import { CombatController } from './CombatController';
-import { ammo, defaultScenario, isRound, P220 } from './rules';
-import type { DamageInstance, EchoHit, Frame, Round, Shot } from './rules';
+import { mountCombatPlanner } from './CombatPlanner';
+import { customSetup, mountSetupEditor } from './SetupEditor';
+import { MONSTERS } from './labArena';
+import { enemyIntent, enemyPrepared, type LabFrame } from './labEncounter';
+import {
+  BUILDS,
+  SCENARIOS,
+  STAGES,
+  matchesRecommendation,
+  type BuildPreset,
+  type LabSetup,
+  type ScenarioPreset,
+} from './labPresets';
+import { html, downloadJson } from './labDom';
+import { ammo, isRound } from './rules';
+import { hasHeavyKick } from './visualRecoil';
 import './combat.css';
+import './laboratory.css';
 
-const notes: Record<Round, string> = {
-  standard: '기본 피해',
-  reinforced: '실험용 고화력탄',
-  follow_up: `직전 탄의 보정된 기본 피해 중 ${ammo.follow_up.previousRatio * 100}% 추가`,
-  finisher: `마지막 칸에서 +${ammo.finisher.base * ammo.finisher.lastBonus}`,
-  execution: `체력 ${ammo.execution.threshold}% 이하에서 +${ammo.execution.base * ammo.execution.bonus}`,
-  vulnerability: `취약 ${ammo.vulnerability.percent}% · ${ammo.vulnerability.turns}턴 부여·갱신`,
-  pain: `이 탄의 취약 보너스 ${ammo.pain.bonusFactor}배`,
-  resonance: `최다 한 종류의 탄 수 × ${ammo.resonance.perRound} 추가`,
-  mixed: `장전한 탄 종류 수 × ${ammo.mixed.perType} 추가`,
-  copy: '직전 탄의 피해·효과 복제',
-  wounding_round: `상처 ${ammo.wounding_round.wound} 부여`,
-  serrated_round: `상처 ${ammo.serrated_round.wound} 부여`,
-  split_round: `${ammo.split_round.hits}회 타격`,
-  pursuit_round: `다른 계열 뒤 추가 타격 ${ammo.pursuit_round.pursuitDamage}`,
-  echo_round: `턴 종료 시 추가 타격 ${ammo.echo_round.echoDamage}`,
-  conduit_round: `충격 전이율 ${ammo.conduit_round.transferBps / 100}%`,
-  pulse_round: `${ammo.pulse_round.hits}회 타격 · 매 타격 전이율 ${ammo.pulse_round.transferBps / 100}%`,
-  wedge_round: `1타 ${ammo.wedge_round.base} → 2타 ${ammo.wedge_round.secondHit}`,
-  convergence_round: `이번 턴 이 적에 준 타격당 +${ammo.convergence_round.perPriorHit}`,
-  explosive: `폭발치 +${ammo.explosive.stack}`,
-  highExplosive: `폭발치 +${ammo.highExplosive.stack}`,
-  stickyCharge: `폭발치 +${ammo.stickyCharge.stack}`,
-  dispersal: `폭발치 +${ammo.dispersal.stack} · 인접 +${ammo.dispersal.adjacentStack}`,
-  residual: `폭발치 ${ammo.residual.consumption * 100}%만 소모`,
+const format = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
+const phaseNames = {
+  planning: '사격 준비',
+  firing: '자동 사격 중',
+  approach: '감염체 행동',
+  victory: '승리',
+  defeat: '패배',
 };
-const familyNames = { HEALTH: '체력', WOUND: '상처', IMPACT: '충격', EXPLOSION: '폭발' };
-const explosionDescription = `다음 명중에 기존 폭발치만큼 대상과 인접 감염체가 피해를 받습니다. 폭발치는 ${EXPLOSION_BALANCE.consumption * 100}% 소모한 뒤 새로 쌓입니다.`;
-const woundDescription = '피해를 받을 때마다 상처 수치만큼 추가 피해를 받습니다. 턴이 끝나면 상처가 절반으로 줄고 소수점은 버립니다.';
-const phases = { planning: '사격 준비', firing: '발사 중', approach: '접근 중', victory: '승리', defeat: '접촉 · 패배' };
-const heatFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
-const multiplierFormat = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const damageFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 });
-
-function shotNote(shot: Shot) {
-  if (!shot.source) return '복제 대상 없음';
-  const labels: Partial<Record<Round, string>> = { follow_up: '후속', finisher: '종결', execution: '처형', resonance: '동조', mixed: '혼합', convergence_round: '집속' };
-  const parts = [];
-  if (shot.round === 'copy') parts.push(`${ammo[shot.source].name} 복제`);
-  if (shot.bonus) parts.push(`${labels[shot.source]} +${shot.bonus}`);
-  if (shot.applied) parts.push(`취약 ${shot.appliedVulnerability}% · ${ammo.vulnerability.turns}턴`);
-  else if (shot.percent) parts.push(`취약 +${shot.percent}%`);
-  if (shot.woundApplied) parts.push(`상처 +${shot.woundApplied}`);
-  return parts.join(' · ');
+function pairing(scenario: ScenarioPreset, build?: BuildPreset): LabSetup {
+  return structuredClone({
+    version: 1,
+    stage: STAGES.find((s) => s.id === scenario.stageId)!,
+    build: build ?? BUILDS.find((b) => b.id === scenario.buildId)!,
+  });
 }
-
-function damageIndicator(hit: DamageInstance, label: string): string {
-  const wound = hit.woundDamage ? ` <small>상처 +${hit.woundDamage}</small>` : '';
-  const impact = hit.impactBonus ? ` <small>전이 +${hit.impactBonus}</small>` : '';
-  return `<span class="lab-hit"><span>${label}</span> <b data-hit-damage>${hit.damage}</b>${wound}${impact}</span>`;
-}
-
-const eventNames: Record<Activation['kind'], string> = {
-  baseDamage: '기본 피해', capacity: '탄창 용량', setCapacity: '탄창 용량', cooling: '냉각량',
-  openingHeat: '시작 열', heatOnShot: '발사 열', vulnerabilityPercent: '취약 증폭률',
-  transferBps: '전이율', vulnerableTransferBps: '전이율', explosionConsumptionPercent: '폭발치 소모율',
-  inheritancePercent: '직전 피해 계승률',
-};
-function activationText(event: Activation) {
-  const unit = event.kind.endsWith('Bps') ? 100 : 1;
-  const percent = unit === 100 || event.kind.endsWith('Percent') ? '%' : '';
-  const hit = event.hit === undefined ? '' : `${event.hit + 1}타 · `;
-  const delta = (event.after - event.before) / unit;
-  return `${hit}${ATTACHMENT_DEFINITIONS[event.id].name} · ${eventNames[event.kind]} ${damageFormat.format(event.before / unit)}${percent} → ${damageFormat.format(event.after / unit)}${percent} (${delta > 0 ? '+' : ''}${damageFormat.format(delta)}${percent ? '%p' : ''})`;
-}
-
-function shotRecord(shot: Shot): string {
-  const health = Number.isFinite(shot.before)
-    ? `체력 ${shot.before} → ${shot.after}${shot.damage !== shot.removed ? ` · 실제 감소 ${shot.removed}` : ''}`
-    : '';
-  const detail = [shotNote(shot), health].filter(Boolean).join(' · ');
-  const blast = shot.explosion?.hits.map(({ lane, hit }) =>
-    `<span class="lab-hit lab-blast-hit">감염체 ${lane + 1} 폭발 <b data-blast-damage>${hit.modifiedDamage}</b>${hit.woundDamage ? ` <small>상처 +${hit.woundDamage}</small>` : ''}</span>`).join('') ?? '';
-  const directDamage = shot.hits.reduce((sum, hit) => sum + hit.damage, 0);
-  const hits = blast || shot.hits.length > 1 || shot.hits.some(hit => hit.woundDamage || hit.impactBonus)
-    ? `<div class="lab-hits">${shot.hits.map(hit => damageIndicator(hit, `${hit.directIndex! + 1}타`)).join('')}${blast}</div>` : '';
-  return `<li><strong class="lab-shot-name">${shot.index + 1} · ${ammo[shot.round].name}</strong>
-    <div class="lab-shot-damage">
-      <div><span>기본 피해</span><b data-base-damage>${damageFormat.format(shot.baseDamage)}</b></div>
-      <div><span>열 적용 전</span><b data-pre-heat-damage>${damageFormat.format(shot.preHeatDamage)}</b></div>
-      <div><span>직접 타격 <em>×${multiplierFormat.format(heatDamageMultiplier(shot.heatBefore))}</em></span><b data-final-damage>${damageFormat.format(directDamage)}</b></div>
-    </div>
-    ${detail ? `<small>${detail}</small>` : ''}${hits}
-    <details class="lab-shot-detail"><summary>판정 상세 · 감염체 1 · 열 ${heatFormat.format(shot.heatBefore)} → ${heatFormat.format(shot.heatAfter)}</summary>
-    <div>${shot.directBases.map(({original, adjusted}, i) => `<span>${i + 1}타 · 기본 ${original} → ${damageFormat.format(adjusted)} · 최종 ${shot.hits.find(h => h.directIndex === i)?.damage ?? 0}</span>`).join('')}
-    ${shot.activations.map(a => `<span>${activationText(a)}</span>`).join('')}</div></details></li>`;
-}
-
-function echoRecord({ shotIndex, hit, activations }: EchoHit): string {
-  return `<li data-echo><strong class="lab-shot-name">${shotIndex + 1} · 반향</strong>
-    <div class="lab-hits">${damageIndicator(hit, '턴 종료 타격')}${activations.map(activationText).join(' · ')}</div>
-    ${Number.isFinite(hit.before) ? `<small>체력 ${hit.before} → ${hit.after}</small>` : ''}</li>`;
-}
-
+const buildOptions = () => BUILDS.map((b) => `<option value="${b.id}">${b.id} · ${b.name}</option>`).join('');
 export function mountCombat(root: HTMLElement) {
-  const choices = Object.keys(ammo).filter(isRound);
-  root.innerHTML = `<main class="combat-lab">
+  root.innerHTML = `<main class="combat-lab" data-screen="scenarios">
     <header class="lab-head"><h1><i class="round-mark"></i>좀비 샷 <small>전투 시험장</small></h1><small class="build-id">${BUILD_LABEL}</small></header>
-    <div class="lab-columns"><section class="lab-field" aria-label="전투 상황">
-      <div class="field-head"><h2>감염체</h2><strong data-phase-label role="status"></strong></div>
-      <div class="lab-scene"></div>
-      <div class="lab-meters"><div><span>체력</span><b data-hp></b></div><div><span>접촉까지</span><b data-distance></b></div>
-        <div><span>취약</span><b data-status></b></div><div><span>완료 턴</span><b data-turns></b></div><div><span>적 행동</span><b data-actions></b></div>
-        <div class="lab-wound" hidden title="${woundDescription}" role="group" aria-label="${woundDescription}"><span>상처</span><b data-wound></b></div>
-        <div class="lab-explosion" hidden title="${explosionDescription}"><span>폭발치</span><b data-explosion-stack></b></div></div>
-      <div class="lab-neighbor" data-neighbor hidden></div>
-      <div class="lab-heat"><div>무기 열 <b data-weapon-heat></b></div><div>피해 배율 <b data-heat-multiplier></b></div></div>
-    </section>
-    <section class="lab-planner" aria-label="탄창 편집">
-      <div class="planner-head"><h2>${P220.name} <small>탄창</small></h2><button type="button" data-reset>다시 시작</button></div>
-      <details class="lab-equipment"></details>
-      <div class="lab-slots" aria-label="발사 순서"></div>
-      <div class="lab-edit"><span data-selected></span><button data-shift="-1" aria-label="앞 칸으로 이동">←</button><button data-shift="1" aria-label="뒤 칸으로 이동">→</button><button data-clear>칸 비우기</button></div>
-      <h3>탄약 선택</h3>
-      <div class="lab-sort-tabs" role="tablist" aria-label="탄약 정렬"></div>
-      <div class="lab-choices" id="ammo-choices" role="tabpanel">${choices.map(id => `<button data-round="${id}" data-family="${ammo[id].family}" title="${familyNames[ammo[id].family]} 계열">
-        <i class="round-mark"></i><b class="lab-ammo-name">${ammo[id].name}</b><small>${notes[id]}</small>
-        <strong aria-label="${id === 'copy' ? '직전 탄 피해' : 'hits' in ammo[id] ? '타격당 기본 피해 ' + ammo[id].base : '기본 피해 ' + ammo[id].base}">${id === 'copy' ? '↶' : ammo[id].base}</strong>
-        <span class="lab-ammo-heat">열 <b>+${ammo[id].heat}</b></span>
-      </button>`).join('')}</div>
-      <details class="lab-explosion-rule"><summary>폭발치란?</summary><p>${explosionDescription} 여러 번 타격해도 한 발에 한 번만 폭발합니다.
-        </p></details>
-      <details class="lab-impact-rule"><summary>충격 전이란?</summary>
-        <p>같은 적에게 피해를 준 내 타격끼리 이어집니다. 직전 타격과 이번 타격 중 높은 전이율을 직전 최종 피해에 한 번 곱하고, 소수점을 버려 이번 피해에 더합니다.
-        보너스를 받아도 타격 자체의 전이율은 그대로입니다. 턴 종료 피해까지 처리하면 기록을 비웁니다.</p></details>
-      <details class="lab-preview"><summary>사격 미리보기</summary><div data-preview></div></details>
-      <button class="lab-fire" data-fire aria-keyshortcuts="R">발사</button>
-    </section></div>
-    <section class="lab-record"><h2>사격 기록</h2><div data-log></div></section>
-    <details class="lab-settings"><summary>전투 설정</summary><form>
-      <label>최대 체력<input name="maxHp" type="number" min="1" step="1" placeholder="무한"></label>
-      <label>시작 체력<input name="initialHp" type="number" min="1" step="1" placeholder="최대"></label>
-      <label>시작 열<input name="initialHeat" type="number" min="0" step="1" value="0"></label>
-      <label>시작 취약 (%)<input name="initialVulnerability" type="number" min="0" step="1" value="0"></label>
-      <label>시작 폭발치<input name="initialExplosion" type="number" min="0" step="1" value="0"></label>
-      <label>인접 폭발 표적 체력<input type="number" name="adjacentHp" min="1" step="1" placeholder="없음"></label>
-      <label>시작 거리<input name="distance" type="number" min="1" step="1" required value="${defaultScenario.distance}"></label>
-      <label>턴당 접근 거리<input name="approach" type="number" min="1" step="1" required value="${defaultScenario.approach}"></label>
-      <button>적용 후 다시 시작</button></form></details>
-  </main>`;
-  const element = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
-  mountAmmoSort(element('.lab-sort-tabs'), element('.lab-choices'));
-  const scene = new GamePresentation(element('.lab-scene'));
-  let selected = 0;
-  const game = new CombatController(render);
-  const refreshAttachments = mountAttachmentPanel(element('.lab-equipment'), game);
-  const slots: HTMLButtonElement[] = [];
-  function resizeSlots() {
-    while (slots.length > game.slots.length) slots.pop()!.remove();
-    while (slots.length < game.slots.length) {
-      const button = document.createElement('button');
-      button.dataset.slot = String(slots.length);
-      button.setAttribute('aria-keyshortcuts', String(slots.length + 1));
-      element('.lab-slots').append(button);
-      slots.push(button);
+    <nav class="lab-nav" aria-label="시험장"><button data-nav="scenarios">추천 시나리오</button><button data-nav="editor">사용자 전투</button></nav>
+    <section class="scenario-hub"><div class="scenario-index"><div class="section-title"><h2>시험 시나리오</h2><small>${SCENARIOS.length}개</small></div>
+      <div class="stage-list"></div></div><article class="scenario-preview"><div class="scenario-caption"></div><div class="scene-dock"></div><div class="scenario-build"></div></article></section>
+    <section class="setup-screen" hidden></section>
+    <section class="run-screen" hidden><div class="run-head"><div><small data-run-id></small><h2 data-stage-title></h2></div>
+      <div class="run-tools"><button data-retry>같은 설정 재시도</button><button data-edit-copy>배치 편집</button></div></div>
+      <div class="lab-columns"><section class="lab-field" aria-label="전투 상황"><div class="field-head"><h2>전장</h2><strong data-phase-label role="status"></strong></div>
+      <div class="run-scene-dock"></div><div class="lab-targets" aria-label="표적 순서"></div><div class="lab-heat"><div>무기 열 <b data-weapon-heat></b></div><div>피해 배율 <b data-heat-multiplier></b></div><div>완료 턴 <b data-turns></b></div></div>
+      <section class="combat-result" hidden></section>
+      <details class="compare-build"><summary>다른 빌드로 시험</summary><div><select data-run-build aria-label="비교 빌드">${buildOptions()}</select><button data-apply-build>이 전장으로 새 시험</button><button data-restore>추천 설정으로 복원</button></div></details></section>
+      <section class="lab-planner" aria-label="탄창 편집"></section></div></section>
+    </main>`;
+  const el = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const main = el('main');
+  let scenario = SCENARIOS[0]!;
+  let screen: 'scenarios' | 'editor' | 'run' = 'scenarios';
+  let previousBuild: BuildPreset | undefined = structuredClone(BUILDS[0]!);
+  let hasCurrentBuild = false;
+  let editor: ReturnType<typeof mountSetupEditor> | undefined;
+  let savedDraft: LabSetup | undefined;
+  const canvasHost = document.createElement('div');
+  canvasHost.className = 'lab-scene';
+  el('.scene-dock').append(canvasHost);
+  const scene = new GamePresentation(canvasHost);
+  const game = new CombatController(pairing(scenario), renderCombat);
+  const planner = mountCombatPlanner(el('.lab-planner'), game, () => screen === 'run');
+  scene.onSelectTarget = (id) => {
+    if (screen === 'run') game.selectTarget(id);
+  };
+
+  function switchScreen(next: typeof screen) {
+    if (screen === 'run') {
+      previousBuild = game.currentBuild();
+      game.cancel();
     }
-    selected = Math.min(selected, slots.length - 1);
+    if (screen === 'editor') {
+      savedDraft = editor?.current();
+      previousBuild = savedDraft?.build;
+      hasCurrentBuild = true;
+      editor?.destroy();
+      editor = undefined;
+    }
+    screen = next;
+    main.dataset.screen = next;
+    main.dataset.phase = next === 'run' ? game.state.phase : next;
+    el('.scenario-hub').hidden = next !== 'scenarios';
+    el('.setup-screen').hidden = next !== 'editor';
+    el('.run-screen').hidden = next !== 'run';
+    root
+      .querySelectorAll<HTMLElement>('[data-nav]')
+      .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nav === next)));
+    scene.resetLabScene();
+    main.scrollTop = 0;
   }
-  const form = element<HTMLFormElement>('form');
-  form.addEventListener('submit', event => {
-    event.preventDefault();
-    const maxHp = form.elements.namedItem('maxHp') as HTMLInputElement;
-    for (const input of form.querySelectorAll('input')) {
-      if (!input.required && input.value === '') continue;
-      if (!Number.isSafeInteger(input.valueAsNumber)) {
-        input.setCustomValidity('입력 범위 안의 정수를 입력하세요.');
-        input.reportValidity();
-        return;
-      }
+  function openHub() {
+    switchScreen('scenarios');
+    el('.scene-dock').append(canvasHost);
+    renderHub();
+  }
+  function openEditor(setup: LabSetup) {
+    switchScreen('editor');
+    editor = mountSetupEditor(el('.setup-screen'), setup, start);
+  }
+  function start(setup: LabSetup) {
+    switchScreen('run');
+    el('.run-scene-dock').append(canvasHost);
+    hasCurrentBuild = true;
+    game.reset(setup);
+  }
+  function renderHub() {
+    const { stage, build } = pairing(scenario);
+    el('.stage-list').innerHTML = SCENARIOS.map(
+      (s) =>
+        `<button data-stage="${s.id}" aria-pressed="${s.id === scenario.id}"><small>${s.id}</small><b>${STAGES.find((t) => t.id === s.stageId)!.name}</b></button>`,
+    ).join('');
+    el('.scenario-caption').innerHTML =
+      `<div class="section-title"><span class="stage-tag">${stage.id} · ${scenario.difficulty}</span><small>감염체 ${stage.enemies.length}마리</small></div><h2>${stage.name}</h2><p>${stage.purpose}</p>`;
+    scene.resetLabScene();
+    scene.setAttachments(build.attachments);
+    scene.setLabEnemies(
+      stage.enemies.map((e) => ({ ...e, ...e.position, maxHp: e.hp })),
+      stage.enemies[0]!.id,
+      stage.arena,
+    );
+    const alternatives = scenario.alternatives.map((id) => BUILDS.find((b) => b.id === id)!);
+    el('.scenario-build').innerHTML =
+      `<div class="section-title"><h3>추천 빌드 · ${build.name}</h3><small>${build.id} / P220</small></div>
+      <div class="recipe-strip">${build.magazine.map((r, i) => `<span data-family="${ammo[r].family}"><small>${i + 1}</small>${ammo[r].name}</span>`).join('')}</div>
+      <button class="primary start-recommended" data-start-recommended>추천 설정으로 시작 <b>→</b></button>
+      <small class="calibration-note">${scenario.calibration} · ${scenario.notes}</small><div class="scenario-secondary"><button data-edit-stage>사본 편집</button>${hasCurrentBuild ? `<button data-current-build ${previousBuild ? '' : 'disabled'}>현재 빌드로 시작${previousBuild ? '' : ' · 빈 칸'}</button>` : ''}
+      ${alternatives.map((b) => `<button data-alt="${b.id}">${b.id} 비교 · ${b.name}</button>`).join('')}</div>`;
+  }
+  function renderCombat(kind?: LabFrame['kind'] | 'reset') {
+    if (screen !== 'run') return;
+    const { state } = game;
+    const setup = game.snapshot;
+    const last = game.frames.at(-1);
+    if (kind === 'reset') {
+      scene.resetLabScene();
+      planner.reset();
+      el<HTMLSelectElement>('[data-run-build]').value =
+        BUILDS.find((b) => b.id === setup.build.id)?.id ?? BUILDS[0]!.id;
     }
-    const value = (key: string) => {
-      const field = form.elements.namedItem(key) as HTMLInputElement;
-      return field.value === '' ? 0 : field.valueAsNumber;
-    };
-    const initialHp = form.elements.namedItem('initialHp') as HTMLInputElement;
-    const valid = game.reset({ initialHp: initialHp.value ? initialHp.valueAsNumber : undefined,
-      adjacentHp: value('adjacentHp') || undefined, initialHeat: value('initialHeat'),
-      initialVulnerability: value('initialVulnerability'), initialExplosion: value('initialExplosion'),
-      maxHp: maxHp.value === '' ? defaultScenario.maxHp : maxHp.valueAsNumber,
-      distance: value('distance'), approach: value('approach'),
-    });
-    if (!valid) { initialHp.setCustomValidity('시작 체력은 유한한 최대 체력 이하여야 합니다.'); initialHp.reportValidity(); }
-  });
-  form.addEventListener('input', () => form.querySelectorAll('input').forEach(input => input.setCustomValidity('')));
-  root.addEventListener('click', e => {
-    const button = (e.target as HTMLElement).closest('button');
-    if (!button || button.disabled || button.getAttribute('role') === 'tab') return;
-    const { slot, round, shift } = button.dataset;
-    if (button.hasAttribute('data-reset')) { game.reset(); return; }
-    if (button.hasAttribute('data-fire')) { game.fire(); return; }
-    if (game.state.phase !== 'planning') return;
-    if (slot !== undefined) {
-      selected = Number(slot);
-      if (game.slots[selected] !== null) {
-        game.edit(selected, null);
-        return;
-      }
-    } else if (isRound(round)) {
-      game.edit(selected, round);
-      selected = (selected + 1) % slots.length;
-    } else if (shift) {
-      const destination = selected + Number(shift);
-      if (destination < 0 || destination >= slots.length) return;
-      const current = game.slots[selected]!;
-      game.edit(selected, game.slots[destination]!);
-      game.edit(destination, current);
-      selected = destination;
-    } else if (button.hasAttribute('data-clear')) game.edit(selected, null);
-    render();
-  });
-
-  window.addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
-    if (event.target instanceof Element && event.target.closest('input, textarea, select, summary, [contenteditable]')) return;
-    const slot = /^[1-9]$/.test(event.key) ? slots[Number(event.key) - 1] : undefined;
-    if (!slot && event.code !== 'Space' && event.code !== 'KeyR') return;
-    event.preventDefault();
-    if (event.repeat || game.state.phase !== 'planning') return;
-    if (slot) {
-      slot.click();
-      slot.focus();
-      return;
-    }
-    if (event.code === 'KeyR') {
-      game.fire();
-      return;
-    }
-    selected = 0;
-    game.clearMagazine();
-    slots[0]?.focus();
-  });
-
-  function render(kind?: Frame['kind'] | 'reset') {
-    const { state, shots, echoes } = game;
-    const planning = state.phase === 'planning';
     scene.setAttachments(game.loadout);
-    resizeSlots();
-    refreshAttachments();
-    if (kind === 'reset') scene.resetTestScene(state.distance);
-    if (kind === 'shot') {
-      const shot = shots.at(-1)!;
-      scene.showTestShot(ammo[shot.round].name, hasHeavyKick(shot.round), shot.explosion?.power);
-    }
-    if (kind === 'approach' || kind === 'cleanup' || kind === 'defeat') scene.setTestDistance(state.distance, kind !== 'approach');
-    if (kind === 'victory') scene.showTestVictory();
+    if (kind === 'shot' && last?.kind === 'shot')
+      scene.showLabShot(
+        last.targetId,
+        ammo[last.shot.round].name,
+        hasHeavyKick(last.shot.round),
+        last.shot.explosion?.power,
+      );
+    if (kind === 'approach' && last?.kind === 'approach') scene.showLabAction(last.actorId, last.action);
+    if (kind && last?.kind === kind)
+      for (const event of last.events) if (event.type === 'burst') scene.showLabBurst(event.enemyId);
+    scene.setLabEnemies(
+      state.enemies.map((e) => ({ ...e, ...e.position, prepared: enemyPrepared(e) })),
+      state.targetId,
+      setup.stage.arena,
+    );
     scene.setWeaponHeat(state.weaponHeat, kind === 'reset' || kind === 'victory' || kind === 'defeat');
-    element('[data-phase-label]').textContent = phases[state.phase];
-    element('.combat-lab').dataset.phase = state.phase;
-    element('[data-hp]').textContent = state.maxHp === Infinity ? '∞' : `${state.hp} / ${state.maxHp}`;
-    element('[data-distance]').textContent = String(state.distance);
-    const neighbor = element('[data-neighbor]');
-    neighbor.hidden = !state.adjacentTarget;
-    if (state.adjacentTarget) neighbor.textContent = `인접 표적 · 체력 ${state.adjacentTarget.hp} / ${state.adjacentTarget.maxHp} · 폭발치 ${state.adjacentTarget.explosionStack}`;
-    element('[data-status]').textContent = state.vulnerable ? `${state.vulnerable.percent}% · ${state.vulnerable.remaining}턴` : '없음';
-    element('[data-wound]').textContent = String(state.wound);
-    element('.lab-wound').hidden = state.wound === 0;
-    element('[data-explosion-stack]').textContent = String(state.explosionStack);
-    element('.lab-explosion').hidden = state.explosionStack === 0;
-    element('[data-turns]').textContent = String(state.turns);
-    element('[data-actions]').textContent = String(state.actions);
-    element('[data-weapon-heat]').textContent = heatFormat.format(state.weaponHeat);
-    element('[data-heat-multiplier]').textContent = `×${multiplierFormat.format(heatDamageMultiplier(state.weaponHeat))}`;
-    slots.forEach((button, i) => {
-      const round = game.slots[i];
-      const unfired = state.phase === 'victory' && i >= shots.length;
-      button.dataset.roundId = round ?? '';
-      button.innerHTML = `<small>${i + 1} ${unfired ? '· 미발사' : ''}</small><b>${round ? ammo[round].name : '빈 칸'}</b>`;
-      button.setAttribute('aria-pressed', String(selected === i));
-      button.title = planning && round ? '탄 빼기' : '';
-      button.disabled = !planning;
-    });
-    element('[data-selected]').textContent = `${selected + 1}번 칸 편집`;
-    root.querySelectorAll<HTMLButtonElement>('[data-round],[data-shift],[data-clear]').forEach(button => {
-      const dest = selected + Number(button.dataset.shift ?? 0);
-      button.disabled = !planning || dest < 0 || dest >= slots.length;
-    });
-    element<HTMLButtonElement>('[data-fire]').disabled = !planning || game.slots.includes(null);
-    const preview = game.preview();
-    const predicted = preview.flatMap(frame => frame.kind === 'shot' ? [frame.shot] : []);
-    const delayed = preview.flatMap(frame => frame.kind === 'echo' ? [frame.echo] : []);
-    element('[data-preview]').innerHTML = predicted.length
-      ? `<ol>${predicted.map(s => `<li>${ammo[s.round].name} · 피해 ${damageFormat.format(s.damage)}${s.explosion?.hits.filter(e => e.lane !== 0).map(e => ` · 인접 ${e.hit.damage}`).join('') ?? ''}</li>`).join('')}
-        ${delayed.map(e => `<li>${e.shotIndex + 1}번 탄 반향 · 피해 ${e.hit.damage}</li>`).join('')}</ol>
-        ${predicted.length < slots.length ? `미발사 ${slots.length - predicted.length}칸` : ''}`
-      : planning ? '탄창을 모두 채우세요.' : '다음 사격 준비 시 표시됩니다.';
-    element('[data-log]').innerHTML = shots.length ? `<ol>${shots.map(shotRecord).join('')}${echoes.map(echoRecord).join('')}</ol>
-      ${game.turn ? `<p>턴 종료 냉각 −${heatFormat.format(game.turn.cooling)} · 열 ${heatFormat.format(game.turn.state.weaponHeat)} ${game.turn.activations.map(activationText).join(' · ')}</p>` : ''}` : '<p>아직 발사한 탄이 없습니다.</p>';
+    const recommended = !game.modified && matchesRecommendation(setup, scenario);
+    main.dataset.phase = state.phase;
+    el('[data-phase-label]').textContent = phaseNames[state.phase];
+    el('[data-stage-title]').textContent = setup.stage.name;
+    const stageLabel = STAGES.some(s => s.id === setup.stage.id) ? setup.stage.id : '사용자 전장';
+    el('[data-run-id]').textContent = `${stageLabel} / ${setup.build.name} · ${recommended ? scenario.difficulty : '사용자 비교'}`;
+    el('[data-weapon-heat]').textContent = format.format(state.weaponHeat);
+    el('[data-heat-multiplier]').textContent = '×' + heatDamageMultiplier(state.weaponHeat).toFixed(2);
+    el('[data-turns]').textContent = String(state.turns);
+    el('.lab-targets').innerHTML = state.enemies
+      .filter((e) => e.hp > 0)
+      .map((e) => {
+        const statuses = [
+          e.ownerId ? '새끼' : '',
+          e.wound ? `상처 ${e.wound}` : '',
+          e.vulnerable ? `취약 ${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴` : '',
+          e.explosionStack ? `폭발치 ${e.explosionStack}` : '',
+        ].filter(Boolean);
+        return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${state.targetId === e.id}" ${state.phase === 'planning' ? '' : 'disabled'}><strong>${e.order} · ${MONSTERS[e.archetype].name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} HP</b><i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i><span>${format.format(Math.hypot(e.position.x, e.position.z))} m · ${enemyIntent(e)}</span>${statuses.length ? `<em>${statuses.join(' · ')}</em>` : ''}</button>`;
+      })
+      .join('');
+    const ended = state.phase === 'victory' || state.phase === 'defeat';
+    const result = el('.combat-result');
+    result.hidden = !ended;
+    if (ended) {
+      const { stats } = state;
+      const lastAction = game.frames.find((f) => f.kind === 'approach' && f.lethal);
+      const outcome =
+        state.phase === 'victory'
+          ? '승리'
+          : lastAction?.kind === 'approach' && lastAction.action === 'ranged'
+            ? '포격 · 패배'
+            : '접촉 · 패배';
+      result.innerHTML = `<div class="section-title"><h2>${outcome}</h2><button data-result-json>결과 JSON</button></div>
+        <div class="result-values"><span>사격 <b>${state.turns}회</b></span><span>발사 <b>${stats.cartridges}발</b></span><span>체력 감소 <b>${format.format(stats.hpRemoved)}</b></span><span>처치 <b>${stats.kills}</b></span><span>소환 <b>${stats.summons}</b></span><span>종속 붕괴 <b>${stats.collapses}</b></span></div>
+        <details><summary>탄약 사용량</summary><p>${Object.entries(stats.usedAmmo)
+          .flatMap(([r, n]) => (isRound(r) ? [`${ammo[r].name} ${n}발`] : []))
+          .join(' · ')}</p></details>`;
+    }
+    planner.render();
   }
-  game.reset();
+  root.addEventListener('click', click);
+  function click(event: MouseEvent) {
+    const b = (event.target as Element).closest('button');
+    if (!b || b.disabled) return;
+    const d = b.dataset;
+    if (d.nav === 'scenarios') {
+      if (screen !== 'scenarios') openHub();
+    } else if (d.nav === 'editor') {
+      if (screen !== 'editor') openEditor(screen === 'run' ? game.snapshot : (savedDraft ?? customSetup()));
+    } else if (d.stage) {
+      scenario = SCENARIOS.find((s) => s.id === d.stage)!;
+      renderHub();
+    } else if (d.startRecommended !== undefined) start(pairing(scenario));
+    else if (d.currentBuild !== undefined && previousBuild) start(pairing(scenario, previousBuild));
+    else if (d.alt)
+      start(
+        pairing(
+          scenario,
+          BUILDS.find((b) => b.id === d.alt),
+        ),
+      );
+    else if (d.editStage !== undefined) openEditor(pairing(scenario));
+    else if (d.target) game.selectTarget(d.target);
+    else if (d.retry !== undefined) game.reset();
+    else if (d.restore !== undefined) start(pairing(scenario));
+    else if (d.editCopy !== undefined) openEditor(game.snapshot);
+    else if (d.applyBuild !== undefined)
+      start({ ...game.snapshot, build: BUILDS.find((b) => b.id === el<HTMLSelectElement>('[data-run-build]').value)! });
+    else if (d.resultJson !== undefined && game.state.finalStock) {
+      const { state } = game;
+      downloadJson(
+        'zombie-shot-result.json',
+        JSON.stringify(
+          {
+            version: 1,
+            revision: BUILD_LABEL,
+            setup: game.snapshot,
+            outcome: state.phase,
+            turns: state.turns,
+            ...state.stats,
+            remainingBeforeRestore: state.finalStock,
+            restoredStock: state.remainingAmmo,
+            actions: game.history,
+          },
+          null,
+          2,
+        ),
+      );
+    }
+  }
+  openHub();
+  return () => {
+    game.cancel();
+    editor?.destroy();
+    planner.destroy();
+    scene.destroy();
+    root.removeEventListener('click', click);
+    root.replaceChildren();
+  };
 }

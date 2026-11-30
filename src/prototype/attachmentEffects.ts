@@ -1,7 +1,8 @@
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
 import type { AttachmentId, AttachmentModifier, HitCondition, LoadoutSnapshot } from '../data/attachmentDefinitions';
-import type { Encounter, Round } from './rules';
+import type { Round } from './rules';
+import type { DamageTarget } from './shotImpact';
 
 export interface Activation {
   id: AttachmentId;
@@ -17,7 +18,7 @@ interface HitContext {
   hit: number;
   hits: number;
   statusOnlyBefore: boolean;
-  target: Encounter;
+  target: DamageTarget;
 }
 const first = (c: HitContext) => c.hit === 0;
 const lastSlot = (c: HitContext) => c.slot === c.magazine.length - 1;

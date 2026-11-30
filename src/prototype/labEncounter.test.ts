@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_ARENA, type Archetype, type EnemySetup } from './labArena';
+import { enemyPrepared, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from './labEncounter';
+import { canReserve, normalizeReservations, restoreStock, type AmmoStock } from './labStock';
+import { resolveVolley, startEncounter, type Round } from './rules';
+import { BUILDS } from './labPresets';
+import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
+import type { StagePreset } from './labPresets';
+
+function enemy(order: number, hp: number, archetype: Archetype = 'remnant', extra: Partial<EnemySetup> = {}): EnemySetup {
+  return { id: `e${order}`, order, archetype, hp, position: { x: (order - 1) * 1.5, z: 12 }, ...extra };
+}
+function start(enemies: EnemySetup[], stock: AmmoStock = {}, targetId?: string) {
+  const stage: StagePreset = { version: 1, id: 'test', name: '검증', purpose: '', seed: 0, arena: { ...DEFAULT_ARENA }, enemies };
+  return startLabEncounter(stage, stock, targetId);
+}
+const standard: Round[] = Array<Round>(4).fill('standard');
+function fire(state: LabEncounter, slots: Round[] = standard, loadout: LoadoutSnapshot = {}) {
+  const frames = [...resolveLabVolley(state, slots, loadout)];
+  const shots = frames.filter(f => f.kind === 'shot');
+  const actions = frames.filter(f => f.kind === 'approach');
+  return { frames, shots, actions, events: frames.flatMap(f => f.events), end: frames.at(-1)?.state ?? state };
+}
+
+describe('탄 경계, 표적 순서와 공간 판정', () => {
+  it.each(BUILDS)('$id 단일 적의 기존 탄환·반향·부착물 수치와 일치한다', build => {
+    const fixture = enemy(0, 1000, 'remnant', { position: { x: 0, z: 8 }, initialVulnerability: 25, initialExplosion: 6 });
+    const state = start([fixture], build.ownedAmmo);
+    state.enemies[0]!.wound = 3;
+    state.weaponHeat = 10;
+    const reference = { ...startEncounter({ maxHp: 1000, distance: 8, approach: 1, initialVulnerability: 25,
+      initialExplosion: 6, initialHeat: 10 }), wound: 3 };
+    const old = [...resolveVolley(reference, build.magazine, build.attachments)];
+    const current = fire(state, build.magazine, build.attachments);
+    expect(current.shots.map(f => f.shot)).toEqual(old.flatMap(f => f.kind === 'shot' ? [f.shot] : []));
+    expect(current.frames.flatMap(f => f.kind === 'echo' ? [f.echo] : [])).toEqual(old.flatMap(f => f.kind === 'echo' ? [f.echo] : []));
+    const end = old.at(-1)!.state;
+    expect(current.end).toMatchObject({ turns: end.turns, weaponHeat: end.weaponHeat, phase: end.phase });
+    expect(current.end.enemies[0]).toMatchObject({ hp: end.hp, wound: end.wound, explosionStack: end.explosionStack,
+      vulnerable: end.vulnerable, position: { x: 0, z: end.distance } });
+  });
+
+  it('중간 순번을 골라 다단탄의 잔여 타격을 멈추고 다음 탄부터 순번을 순환한다', () => {
+    const state = start([enemy(2, 9), enemy(0, 60), enemy(1, 1)], { split_round: 1 }, 'e1');
+    const result = fire(state, ['split_round', 'standard', 'standard', 'standard']);
+    expect(result.shots.map(f => f.targetId)).toEqual(['e1', 'e2', 'e0', 'e0']);
+    expect(result.shots[0]!.shot.hits).toHaveLength(1);
+    expect(result.end.targetId).toBe('e0');
+    expect(selectStartingTarget(result.end, 'e1')).toBe(result.end);
+  });
+
+  it('가까운 두 표적에 기폭해 죽은 이웃을 건너뛰고 먼 표적에 새 전이 이력으로 시작한다', () => {
+    const state = start([
+      enemy(0, 1, 'remnant', { initialExplosion: 20 }),
+      enemy(1, 10), enemy(2, 120, 'remnant', { position: { x: 7, z: 11 } }),
+    ], { conduit_round: 1, pulse_round: 1 });
+    const result = fire(state, ['conduit_round', 'pulse_round', 'standard', 'standard']);
+    expect(result.shots.map(f => f.targetId)).toEqual(['e0', 'e2', 'e2', 'e2']);
+    expect(result.shots[0]!.shot.explosion?.hits.map(h => h.lane)).toEqual([1]);
+    expect(result.shots[1]!.shot.hits[0]!.impactBonus).toBe(0);
+    expect(result.shots[1]!.shot.hits[1]!.appliedTransferBps).toBe(2000);
+    expect(result.end.stats).toMatchObject({ kills: 2, damage: { explosion: 20 } });
+  });
+
+  it('공간 반경의 중앙·양옆 예시 피해 28을 재현하고 순번과 외형을 바꿔도 유지한다', () => {
+    const target = enemy(1, 500, 'remnant', { initialExplosion: 6, position: { x: 0, z: 8 } });
+    const left = enemy(2, 100, 'colossus', { position: { x: -2.8, z: 8 } });
+    const right = enemy(0, 100, 'remnant', { position: { x: 2.8, z: 8 } });
+    for (const pair of [[left, right], [{ ...left, order: 0, archetype: 'remnant' as const }, { ...right, order: 2 }]]) {
+      const opening = fire(start([target, ...pair], {}, target.id)).shots[0]!;
+      expect(opening.state.stats.hpRemoved).toBe(28);
+      expect(opening.state.enemies.find(e => e.id === target.id)?.hp).toBe(484);
+      expect(opening.shot.explosion?.hits).toHaveLength(3);
+    }
+  });
+
+  it('상처·취약·폭발·집속 이력은 적마다, 후속·복제·열은 탄창과 무기에 남는다', () => {
+    const state = start([enemy(0, 7, 'remnant', { initialVulnerability: 25 }), enemy(1, 250)],
+      { wounding_round: 1, follow_up: 1, copy: 1, convergence_round: 1 });
+    state.enemies[0]!.wound = 2;
+    const result = fire(state, ['wounding_round', 'follow_up', 'copy', 'convergence_round'], { optic: 'pistolScope' });
+    expect(result.shots.map(f => [f.targetId, f.shot.heatBefore, f.shot.percent]))
+      .toEqual([['e0', 0, 25], ['e1', 5, 0], ['e1', 10, 0], ['e1', 10, 0]]);
+    expect(result.shots[1]!.shot).toMatchObject({ bonus: 3, hits: [{ woundDamage: 0, impactBonus: 0 }] });
+    expect(result.shots[2]!.shot).toMatchObject({ bonus: 3, source: 'follow_up' });
+    expect(result.shots[3]!.shot).toMatchObject({ bonus: 4, activations: [{ id: 'pistolScope' }] });
+    expect(result.shots[1]!.shot.activations).toEqual([]);
+    expect(result.end.enemies[1]!.explosionStack).toBe(0);
+    expect(result.end.weaponHeat).toBe(7.5);
+    expect(result.end.enemies.every(e => e.qualifyingHitCount === 0 && !e.previousQualifyingHit)).toBe(true);
+  });
+
+  it('원래 표적 사망 뒤 반향을 취소하고 생존한 적의 반향만 순서대로 처리한다', () => {
+    const state = start([enemy(0, 6), enemy(1, 100)], { echo_round: 3 });
+    const result = fire(state, ['echo_round', 'standard', 'echo_round', 'echo_round']);
+    expect(result.frames.filter(f => f.kind === 'echo').map(f => [f.targetId, f.echo.shotIndex])).toEqual([['e1', 2], ['e1', 3]]);
+  });
+
+  it('자동 전환 시 조준경은 새 표적의 세 번째 발부터, 제동기는 탄창의 2·4번째 발에 적용한다', () => {
+    const state = start([enemy(0, 1), enemy(1, 500)]);
+    const result = fire(state, Array<Round>(5).fill('standard'), {
+      magazine: 'extendedMagazine', optic: 'pistolScope', muzzle: 'muzzleBrake',
+    });
+    expect(result.shots.map(f => f.shot.directBases[0]!.adjusted)).toEqual([10, 10, 10, 13, 13]);
+    expect(result.shots.map(f => f.shot.heatAfter - f.shot.heatBefore)).toEqual([16, 17, 16, 17, 16]);
+    expect(result.end.stats.activations).toMatchObject({ pistolScope: 2, muzzleBrake: 2 });
+  });
+});
+
+describe('연쇄 사망과 적 행동', () => {
+  it.each([
+    ['artillery', [false, true, true, true, false]],
+    ['pouncer', [false, true, true, true, false]],
+    ['rambeast', [false, false, true, true, true, false]],
+    ['colossus', [false, false, true, true, true, false]],
+  ] as const)('%s 준비 자세를 준비 시작부터 공격 직전까지 유지한다', (archetype, poses) => {
+    const state = start([enemy(0, 2000, archetype, { overrides: { preparation: 3 } })]);
+    const actor = state.enemies[0]!;
+    expect(poses.map((_, aiStep) => enemyPrepared({ ...actor, aiStep }))).toEqual(poses);
+    expect(enemyPrepared({ ...actor, aiStep: 2, hp: 0 })).toBe(false);
+  });
+
+  it('가장 큰 정수 순번을 가져온 뒤에도 소환 순번과 저작 데이터가 보존된다', () => {
+    const max = Number.MAX_SAFE_INTEGER;
+    const mother = enemy(0, 700, 'broodmother', { order: max });
+    const adult = enemy(1, 500, 'remnant', { order: max - 1 });
+    const state = start([mother, adult], {}, adult.id);
+    const one = fire(state);
+    const two = fire(one.end);
+    const three = fire(two.end);
+    const roster = three.end.enemies;
+    expect(roster.map(e => e.id).slice(0, 2)).toEqual([adult.id, mother.id]);
+    expect(roster).toHaveLength(4);
+    expect(roster.every(e => Number.isSafeInteger(e.order))).toBe(true);
+    expect(new Set(roster.map(e => e.order)).size).toBe(4);
+    expect(mother.order).toBe(max);
+  });
+
+  it('파열낭 연쇄로 무덤어미와 그 새끼만 제거하고 소유 붕괴는 피해에서 제외한다', () => {
+    const a = enemy(0, 1, 'burstSac', { position: { x: -3, z: 10 } });
+    const b = enemy(1, 25, 'burstSac', { position: { x: 0, z: 10 } });
+    const mother = enemy(2, 32, 'broodmother', { position: { x: 2.7, z: 10 } });
+    const child = enemy(3, 35, 'remnant', { position: { x: 5, z: 10 }, ownerId: mother.id });
+    const result = fire(start([a, b, mother, child]));
+    expect(result.shots).toHaveLength(1);
+    expect(result.events.map(e => [e.type, e.enemyId])).toEqual([
+      ['death', 'e0'], ['burst', 'e0'], ['death', 'e1'], ['burst', 'e1'], ['death', 'e2'], ['collapse', 'e3'],
+    ]);
+    expect(result.end).toMatchObject({ phase: 'victory', stats: { hpRemoved: 58, overkill: 16, kills: 3, collapses: 1, damage: { burst: 64 } } });
+    expect(result.actions).toHaveLength(0);
+  });
+
+  it('파열낭 피해에는 적의 상처가 적용되고 남은 충격 이력이나 직접 타격 수는 바뀌지 않는다', () => {
+    const state = start([enemy(0, 1, 'burstSac'), enemy(1, 200)]);
+    const neighbor = state.enemies[1]!;
+    neighbor.wound = 4;
+    neighbor.qualifyingHitCount = 1;
+    neighbor.previousQualifyingHit = { finalDamage: 90, ownTransferBps: 4000 };
+    const opening = fire(state).shots[0]!;
+    const burst = opening.events.find(e => e.type === 'burst')!;
+    expect(burst.hits[0]!.hit).toMatchObject({ source: 'burst', modifiedDamage: 32, woundDamage: 4, impactBonus: 0 });
+    expect(opening.state.enemies[1]).toMatchObject({ qualifyingHitCount: 1, previousQualifyingHit: neighbor.previousQualifyingHit, directHitsThisTurn: 0 });
+  });
+
+  it.each(['artillery', 'broodmother'] as const)('반향으로 %s 처치 후 준비된 행동을 건너뛴다', archetype => {
+    const state = start([enemy(0, 10, archetype), enemy(1, 100)], { echo_round: 1, vulnerability: 3 });
+    if (archetype === 'artillery') state.enemies[0]!.aiStep = 3;
+    const result = fire(state, ['vulnerability', 'vulnerability', 'vulnerability', 'echo_round']);
+    expect(result.frames.find(f => f.kind === 'echo')).toMatchObject({ targetId: 'e0', echo: { hit: { after: 0 } } });
+    expect(result.actions.map(f => f.actorId)).toEqual(['e1']);
+    expect(result.end).toMatchObject({ phase: 'planning', stats: { summons: 0, kills: 1 } });
+  });
+
+  it('두 어미 중 첫 개체만 마지막 자리를 쓰고 생성된 개체는 다음 행동 묶음부터 움직인다', () => {
+    const state = start([enemy(0, 1000, 'broodmother'), enemy(1, 1000, 'broodmother'), enemy(2, 1000)], {}, 'e2');
+    const one = fire(state);
+    expect(one.actions.map(a => a.action)).toEqual(['summon', 'skipSummon', 'move']);
+    const baby = one.end.enemies.find(e => e.ownerId === 'e0')!;
+    expect(baby).toMatchObject({ hp: 35, aiStep: 0 });
+    expect(one.end.targetId).toBe('e2');
+    expect(one.end.enemies.filter(e => e.hp > 0)).toHaveLength(4);
+    const two = fire(one.end);
+    expect(two.actions.map(a => a.action)).toEqual(['move', 'move', 'move', 'move']);
+    expect(two.end.enemies.find(e => e.id === baby.id)?.position.z).toBeLessThan(baby.position.z);
+    const three = fire(selectStartingTarget(two.end, baby.id));
+    expect(three.actions.map(a => a.action)).toEqual(['summon', 'skipSummon', 'move']);
+    expect(three.end.stats.summons).toBe(2);
+  });
+
+  it('어미 사망으로 독립 개체 또는 다른 어미의 자손은 붕괴하지 않는다', () => {
+    const state = start([enemy(0, 1, 'broodmother'), enemy(1, 1000, 'broodmother'), enemy(2, 90, 'remnant', { ownerId: 'e1' }), enemy(3, 100)]);
+    const opening = fire(state).shots[0]!;
+    expect(opening.events).toEqual([{ type: 'death', enemyId: 'e0' }]);
+    expect(opening.state.enemies.map(e => e.hp)).toEqual([0, 1000, 90, 100]);
+  });
+
+  it.each(['artillery', 'remnant'] as const)('%s의 패배 행동 이후의 이동과 소환을 즉시 중단한다', archetype => {
+    const threat = enemy(0, 500, archetype, { position: { x: 0, z: 1 } });
+    const state = start([threat, enemy(1, 350, 'broodmother'), enemy(2, 90)], { vulnerability: 4 });
+    if (archetype === 'artillery') state.enemies[0]!.aiStep = 3;
+    const result = fire(state, Array<Round>(4).fill('vulnerability'));
+    expect(result.actions.map(a => [a.actorId, a.lethal])).toEqual([['e0', true]]);
+    expect(result.end).toMatchObject({ phase: 'defeat', turns: 1, remainingAmmo: { vulnerability: 4 }, finalStock: { vulnerability: 0 },
+      stats: { summons: 0, cartridges: 4 } });
+    expect(result.end.enemies.slice(1)).toEqual(state.enemies.slice(1));
+    expect(fire(result.end).frames).toHaveLength(0);
+  });
+});
+
+describe('유한 재고와 독립 스냅샷', () => {
+  it('다섯 발 전부 쓸 수 있고 종료 즉시 정확한 보유량으로 복원한다', () => {
+    const owned = { conduit_round: 5, reinforced: 1 };
+    const target = enemy(0, 180, 'remnant', { position: { x: 0, z: 3 } });
+    const state = start([target], owned);
+    const plan: Round[] = Array<Round>(4).fill('conduit_round');
+    const before = structuredClone(state);
+    const one = fire(state, plan);
+    expect(fire(state, plan).frames).toEqual(one.frames);
+    expect(state).toEqual(before);
+    expect(one.end.remainingAmmo.conduit_round).toBe(1);
+    expect(fire(one.end, plan).frames).toEqual([]);
+    const two = fire(one.end, ['conduit_round', 'standard', 'standard', 'standard']);
+    expect(two.end.remainingAmmo.conduit_round).toBe(0);
+    const three = fire(two.end);
+    expect(three.end).toMatchObject({ phase: 'defeat', stats: { usedAmmo: { conduit_round: 5 } }, remainingAmmo: owned, finalStock: { conduit_round: 0 } });
+    expect(restoreStock(restoreStock(three.end.ownedAmmo))).toEqual(owned);
+  });
+  it('실제 한 발만 차감하고 뒤 미발사 탄약과 숨겨진 슬롯 예약을 해제한다', () => {
+    const own = { split_round: 1, conduit_round: 5 };
+    const slots: Round[] = ['split_round', 'conduit_round', 'conduit_round', 'conduit_round'];
+    const plan = start([enemy(0, 1)], own);
+    const result = fire(plan, slots);
+    expect(result.shots[0]!.shot.hits).toHaveLength(1);
+    expect(result.end).toMatchObject({ stats: { cartridges: 1, usedAmmo: { split_round: 1 } }, finalStock: { split_round: 0, conduit_round: 5 }, remainingAmmo: own });
+    expect(canReserve({ conduit_round: 1 }, ['conduit_round', null, 'conduit_round'])).toBe(false);
+    expect(normalizeReservations({ conduit_round: 1 }, slots, 3)).toEqual([null, 'conduit_round', null]);
+    expect(normalizeReservations({ conduit_round: 1 }, slots, 5)).toEqual([null, 'conduit_round', null, null, null]);
+    expect(fire(plan, slots, { magazine: 'lightweightMagazine' }).frames).toEqual([]);
+  });
+});

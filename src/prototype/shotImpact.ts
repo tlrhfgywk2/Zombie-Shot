@@ -1,6 +1,22 @@
 import { AttachmentEffects, type Activation } from './attachmentEffects';
 import { EXPLOSION_BALANCE } from './combatBalance';
-import type { Encounter, Round } from './rules';
+import type { Round } from './rules';
+
+export type CombatPhase = 'planning' | 'firing' | 'approach' | 'victory' | 'defeat';
+
+/** Hit history belongs to one individual target. Weapon and magazine state live elsewhere. */
+export interface DamageTarget {
+  hp: number;
+  maxHp: number;
+  wound: number;
+  explosionStack: number;
+  shotsThisTurn: number;
+  directHitsThisTurn: number;
+  previousQualifyingHit: { finalDamage: number; ownTransferBps: number } | null;
+  qualifyingHitCount: number;
+  vulnerable: { percent: number; remaining: number } | null;
+  phase?: CombatPhase;
+}
 
 export interface DamageInstance {
   source: DamageSource;
@@ -16,16 +32,16 @@ export interface DamageInstance {
   removed: number;
 }
 
-type DamageSource = Round | 'echo' | 'playerEffect' | 'environment' | 'explosion';
+type DamageSource = Round | 'echo' | 'playerEffect' | 'environment' | 'explosion' | 'burst';
 
 // 보정이 끝난 독립 타격 한 건과 그 직후의 표적 상태를 함께 반환한다.
-export function resolveDamage(state: Encounter, source: DamageSource, modified: number, ownTransferBps = 0,
+export function resolveDamage<T extends DamageTarget>(state: T, source: DamageSource, modified: number, ownTransferBps = 0,
   effects?: AttachmentEffects, log: Activation[] = [], hitIndex?: number) {
   if (state.hp <= 0 || state.phase === 'victory' || state.phase === 'defeat' || !(modified > 0)) return;
   if (!Number.isInteger(modified)) throw new RangeError('보정 피해는 반올림이 끝난 정수여야 합니다.');
   if (!Number.isSafeInteger(ownTransferBps) || ownTransferBps < 0) throw new RangeError('전이율은 0 이상의 정수 베이시스 포인트여야 합니다.');
   const before = state.hp;
-  const qualifies = source !== 'environment' && source !== 'explosion';
+  const qualifies = source !== 'environment' && source !== 'explosion' && source !== 'burst';
   const previous = state.previousQualifyingHit;
   // 체력 입력 범위의 큰 정수에서도 곱셈 중간값의 반올림 없이 한 번만 내린다.
   let appliedTransferBps = qualifies && previous ? Math.max(previous.ownTransferBps, ownTransferBps) : 0;
@@ -65,10 +81,10 @@ export interface ExplosionEvent {
   hits: { lane: number; hit: DamageInstance }[];
 }
 
-/** 배열 인덱스는 고정 차선이다. 사격 도중 사망해도 차선을 당기지 않는다. */
-export function resolveShotImpact(start: readonly Encounter[], origin: number, round: Round | null,
-  directDamage: readonly (number | ((target: Encounter) => number))[], transferBps = 0, payload?: ExplosionPayload,
-  effects?: AttachmentEffects, log: Activation[] = []) {
+/** The arena supplies a spatial query snapshot. Legacy fixed-lane fixtures retain their original default. */
+export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], origin: number, round: Round | null,
+  directDamage: readonly (number | ((target: T) => number))[], transferBps = 0, payload?: ExplosionPayload,
+  effects?: AttachmentEffects, log: Activation[] = [], affectedIndices?: readonly number[]) {
   const formation = [...start];
   const target = formation[origin];
   const hits: DamageInstance[] = [];
@@ -78,7 +94,7 @@ export function resolveShotImpact(start: readonly Encounter[], origin: number, r
     return { formation, hits, attemptedHits, explosion };
   }
 
-  const area = formation.flatMap((enemy, lane) =>
+  const area = affectedIndices ?? formation.flatMap((enemy, lane) =>
     enemy.hp > 0 && Math.abs(lane - origin) <= EXPLOSION_BALANCE.radius ? [lane] : []);
   const power = target.explosionStack;
   for (const value of directDamage) {
