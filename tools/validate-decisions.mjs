@@ -4,18 +4,19 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { preview } from 'vite';
 
 const playwright = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 const { chromium } = playwright.default || playwright;
-const output = process.env.RUN_CAPTURE_DIR || 'docs/validation/ammo-decisions';
+const output = process.env.RUN_CAPTURE_DIR || join(tmpdir(), 'zombie-shot-decisions');
 const seed = process.env.RUN_DECISION_SEED || 'harbor-101';
 const routePath = process.env.RUN_DECISION_PATH || 'LLRLLLLLLLLLLLLLLL';
 const key = 'zombie-shot.extraction.v1';
 const standard = Array(4).fill('standard');
-const opening = ['reinforced', 'reinforced', 'split_round', 'follow_up'];
+const opening = ['reinforced', 'follow_up', 'split_round', 'reinforced'];
 const profiles = { desktop: { width: 1440, height: 900 }, portrait: { width: 390, height: 844 } };
 const reference = await build({ stdin: { resolveDir: process.cwd(), contents: [
   "export { startLabEncounter, resolveLabVolley, selectStartingTarget } from './src/prototype/labEncounter'",
@@ -228,10 +229,10 @@ async function paired(entry, snapshot, kind) {
 }
 
 async function verifyFrozenCases() {
-  const fixed = JSON.parse(await readFile('docs/validation/ammo-decisions/traces.json', 'utf8')).candidate.cases;
+  const fixed = JSON.parse(await readFile('docs/validation/playtest-equipment/traces.json', 'utf8')).candidate.cases;
   for (const run of report.paired) {
     const c = fixed.find(c => c.id === (run.kind === 'early' ? 'early-orders' : run.stage + '-starting'));
-    const r = c.results.find(r => r.recipe === (run.strategy === 'starting' ? 'reported' : 'standard'));
+    const r = c.results.find(r => r.recipe === (run.strategy === 'starting' ? 'reinforced-follow' : 'standard'));
     assert.deepEqual([run.owned, run.attachments, run.entryHp], [c.inventory, {}, c.entryHp]);
     assert.deepEqual([run.hp, run.turns, run.shots, run.hits, run.used], [r.hp, r.turns, r.shots, r.hits, r.usedAmmo]);
     for (const [i, volley] of r.volleys.entries()) {
@@ -299,7 +300,7 @@ async function run() {
     }
   }
   const final = await save(page);
-  report.campaign = { policy: 'P4', routePath, ending: await phase(page), route, depth: final.depth, hp: final.hp, completedEncounters: final.encounters, battles };
+  report.campaign = { policy: 'reinforced-follow, P2 targeting', routePath, ending: await phase(page), route, depth: final.depth, hp: final.hp, completedEncounters: final.encounters, battles };
   assert.equal(report.campaign.ending, 'victory', 'complete browser run');
   await capture(ui, 'escape', '.outcome');
   await ui.context.close();

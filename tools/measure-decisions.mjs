@@ -9,16 +9,15 @@ import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const directory = join(root, 'docs/validation/ammo-decisions');
 const read = path => readFileSync(path, 'utf8');
-const protocolPath = process.argv.find(x => x.startsWith('--protocol='))?.slice(11) ?? 'docs/validation/ammo-decisions/protocol.json';
+const protocolPath = process.argv.find(x => x.startsWith('--protocol='))?.slice(11) ?? 'docs/validation/playtest-equipment/protocol.json';
 const manifest = JSON.parse(read(join(root, protocolPath)));
 const holdout = process.argv.includes('--holdout');
 const baselineOnly = process.argv.includes('--baseline-only');
 const outputArg = process.argv.find(x => x.startsWith('--out='));
 // A calibration replay should never overwrite the frozen final evidence.
 const output = outputArg ? resolve(outputArg.slice(6))
-  : holdout && !baselineOnly && !process.argv.some(x => x.startsWith('--protocol=')) ? directory : mkdtempSync(join(tmpdir(), 'ammo-decision-calibration-'));
+  : mkdtempSync(join(tmpdir(), 'ammo-decisions-'));
 const digest = data => createHash('sha256').update(data).digest('hex');
 const prefix = 'src/simulation/DecisionPolicy.ts';
 const runner = 'tools/measure-decisions.mjs';

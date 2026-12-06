@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const playtest = process.argv.includes('--playtest');
+const playtest = !process.argv.includes('--historical');
 const validation = path.join(root, 'docs/validation', playtest ? 'playtest-equipment' : 'ammo-decisions');
 const protocol = JSON.parse(await readFile(path.join(validation, 'protocol.json'), 'utf8'));
 const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -154,7 +154,7 @@ function compare(g, stage, caseId, stock, ids, options = {}) {
   const hp = options.hp ?? 100, policy = options.policy ?? 'P2';
   const results = ids.map(id => {
     const fight = encounter(g, stage, stock, hp, policy, turn => turn === 1 ? recipes.get(id) : standard,
-      (options.full ?? ['standard', 'reported']).includes(id));
+      (options.full ?? (playtest ? ['standard', 'reported', 'reinforced-follow'] : ['standard', 'reported'])).includes(id));
     return { recipe: id, ...fight };
   });
   return { id: caseId, stage: stage.id, entryHp: hp, heat: stage.initialHeat ?? 0, inventory: stock, policy,
@@ -273,7 +273,7 @@ const report = {
   actionColumns: ['actor', 'action', 'playerDamage'], forecastColumns: ['actor', 'turnsIncludingCurrent', 'conditionalAttack'], recipes: Object.fromEntries(recipes), baseline: collect(baseline.module, playtest),
 };
 if (!baselineOnly) {
-  const working = await loadModule(gameExports + "\nexport { runThreatForecast } from './src/prototype/labMonsters'");
+  const working = await loadModule(gameExports + "\nexport { runThreatForecast } from './src/prototype/labMonsters'", playtest ? undefined : 'd05dee1');
   report.sourceHashes.candidateBundle = working.hash;
   report.candidate = collect(working.module, true);
 }

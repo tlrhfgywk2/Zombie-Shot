@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 
@@ -9,7 +10,7 @@ const campaign = await server.ssrLoadModule('/src/run/campaign.ts');
 const { measureFight } = await server.ssrLoadModule('/src/simulation/DemoMeasurement.ts');
 const { RUN_SAVE_KEY } = await server.ssrLoadModule('/src/run/save.ts');
 const { ammo } = await server.ssrLoadModule('/src/prototype/rules.ts');
-const output = process.env.RUN_CAPTURE_DIR || 'docs/validation/demo-run';
+const output = process.env.RUN_CAPTURE_DIR || join(tmpdir(), 'zombie-shot-run-transactions');
 const stockSize = campaign.stockSize;
 const seed = '창고-검증-78';
 
