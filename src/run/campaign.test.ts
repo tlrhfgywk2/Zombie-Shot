@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import legacyShop from './fixtures/legacy-shop.json';
+import { routeScreen } from './RunScreens';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { seededRandom } from '../exploration/ExplorationRun';
@@ -6,7 +8,7 @@ import { startLabEncounter } from '../prototype/labEncounter';
 import { validStage } from '../prototype/labStorage';
 import { availableAmmo, restoreStock, spendRound } from '../prototype/labStock';
 import { ammo, isRound } from '../prototype/rules';
-import { ammoRemovalPreview, createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, routeChoices, scout,
+import { ammoRemovalPreview, createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, routeChoices, scout, setEquipment,
   stockSize, takeOffer, writeRun, type RunOffer, type RunState } from './campaign';
 import { RUN_ENCOUNTERS, RUN_TUNING } from './content';
 import { nodeOffers, rollRunAttachment } from './economy';
@@ -80,15 +82,22 @@ describe('탈출 경로', () => {
     expect(run.route).toEqual(createRun('정찰').route);
     const blind = routeChoices(run);
     expect(blind.every(n => !n.known && !n.kind && n.name === '목적지 미확인')).toBe(true);
-    const seen = scout(run, 'scout', blind[0]!.id);
-    expect(routeChoices(seen).every(n => n.known && !n.mapped)).toBe(true);
+    const seen = scout(run, 'scout', blind[1]!.id);
+    expect(routeChoices(seen).map(n => [n.known, n.inspected])).toEqual([[false, false], [true, true]]);
     expect(scout(seen, 'scout', blind[1]!.id)).toBe(seen);
+    expect(scout(seen, 'map', blind[0]!.id, run.revision)).toBe(seen);
     const mapped = scout(seen, 'map', blind[0]!.id);
     expect(mapped.route).toBe(run.route);
     expect(mapped.mapCharges).toBe(run.mapCharges - 1);
-    expect(routeChoices(mapped)[0]!.name).toBe(run.route[0]![0]!.name);
+    expect(mapped.inspected).toEqual(seen.inspected);
+    expect([...mapped.scouted, ...mapped.inspected].sort()).toEqual(run.route.slice(0, 3).flat().map(n => n.id).sort());
     expect(scout(mapped, 'map', blind[0]!.id)).toBe(mapped);
     expect(scout(mapped, 'map', '18-1')).toBe(mapped);
+    expect(scout(mapped, 'scout', blind[0]!.id).inspected).toEqual([blind[1]!.id, blind[0]!.id]);
+    const last = { ...run, depth: 17 };
+    expect(routeChoices(last)[0]).toMatchObject({ known: true, inspected: false });
+    expect(scout(last, 'map', '18-1')).toBe(last);
+    expect(scout(last, 'scout', '18-1').inspected).toEqual(['18-1']);
     expect(enterNode(mapped, '18-1')).toBe(mapped);
     const active = visit(mapped);
     expect(enterNode(active, blind[0]!.id)).toBe(active);
@@ -140,6 +149,7 @@ describe('영구 보유량과 한 번만 커밋되는 거래', () => {
       const ids = ATTACHMENT_ORDER.filter(id => ATTACHMENT_DEFINITIONS[id].slot === slot);
       run = { ...run, attachments: { ...run.attachments, [slot]: ids[0] } };
     }
+    run.ownedAttachments = Object.values(run.attachments);
     const inventory = run.ownedAmmo;
     for (const slot of ATTACHMENT_SLOT_ORDER) {
       const old = run.attachments[slot];
@@ -149,7 +159,23 @@ describe('영구 보유량과 한 번만 커밋되는 거래', () => {
       expect(offerPreview(before, offer).detail).toContain(ATTACHMENT_DEFINITIONS[old!].name);
       if (slot === 'magazine') expect(offerPreview(before, offer).detail).toContain('5 → 3칸');
       run = takeOffer(before, before.currentId!, item);
+      expect(run.attachments).toEqual(before.attachments);
+      expect(run.ownedAttachments).toContain(item);
+      expect(offerPreview({ ...run, purchased: [] }, offer).disabled).toBe(true);
+      expect(setEquipment(run, before.revision, slot, item)).toBe(run);
+      expect(setEquipment(run, run.revision, slot, old!)).toBe(run);
+      expect(setEquipment(run, run.revision, slot, 'invalid' as typeof item)).toBe(run);
+      const combat = { ...run, phase: 'combat' as const };
+      expect(setEquipment(combat, combat.revision, slot, item)).toBe(combat);
+      run = setEquipment(run, run.revision, slot, item);
       expect(run.attachments).toEqual({ ...before.attachments, [slot]: item });
+      expect(run.offers).toBe(before.offers);
+      run = setEquipment(run, run.revision, slot, old!);
+      expect(run.attachments).toEqual(before.attachments);
+      run = setEquipment(run, run.revision, slot, null);
+      expect(run.attachments[slot]).toBeUndefined();
+      if (slot === 'magazine') expect(getMagazineCapacity(run.attachments)).toBe(4);
+      run = setEquipment(run, run.revision, slot, item);
       expect(run.ownedAmmo).toEqual(inventory);
     }
     expect(getMagazineCapacity(run.attachments)).toBe(3);
@@ -277,7 +303,7 @@ describe('특수탄 영구 폐기와 상점 판매', () => {
     const oldJson = JSON.stringify({ ...shop, version: 1 });
     storage.setItem('', oldJson);
     const restored = readRun(storage)!;
-    expect(restored).toEqual(shop);
+    expect(restored).toEqual({ ...shop, legacyRecords: shop.log.length });
     expect(storage.getItem()).toBe(oldJson);
     const discarded = removeOwnedAmmo(restored, restored.revision, 'discard', 'split_round', 1);
     const sold = removeOwnedAmmo(discarded, discarded.revision, 'sell', 'reinforced', 1);
@@ -305,6 +331,53 @@ describe('특수탄 영구 폐기와 상점 판매', () => {
 });
 
 describe('저장 지점', () => {
+  it.each([1, 2])('v%i 원장의 장착·보관 장비, 이전 정찰과 상점 가격을 복구한다', version => {
+    // Captured with the d05dee1 writer. The unchanged seeded route is reconstructed to keep the fixture compact.
+    const route = createRun(legacyShop.seed).route;
+    const storage = memory();
+    const raw = JSON.stringify({ ...legacyShop, route, version });
+    storage.setItem('', raw);
+    const run = readRun(storage)!;
+    expect(storage.getItem()).toBe(raw);
+    expect(run.ownedAttachments).toEqual(['texturedGrip', 'ergonomicGrip']);
+    expect(run.attachments).toEqual(legacyShop.attachments);
+    expect(run.mapped).toEqual(['1-2']);
+    expect(run.scouted).toEqual(['1-1']);
+    expect(run.inspected).toEqual([]);
+    expect(run.offers.find(o => o.id === 'map')?.price).toBe(1);
+    expect(run.offers).toEqual(legacyShop.offers);
+    const duplicate = run.offers.find(o => o.id === 'ergonomicGrip')!;
+    expect(offerPreview(run, duplicate).disabled).toBe(true);
+    expect(takeOffer(run, run.currentId!, duplicate.id)).toBe(run);
+    const swapped = setEquipment(run, run.revision, 'grip', 'ergonomicGrip');
+    expect(swapped.offers).toBe(run.offers);
+    const next = leaveNode(swapped, swapped.currentId!);
+    const scanned = scout(next, 'scout', '14-2');
+    const battle = enterNode(scanned, '14-2');
+    writeRun(battle, storage);
+    expect(readRun(storage)).toEqual(battle);
+    storage.setItem('', raw.replace('"texturedGrip"', '"unknown"'));
+    expect(readRun(storage)).toBeNull();
+  });
+
+  it('정찰 전후 표시가 선택한 전장의 실제 적, 상점, 사건에 맞는다', () => {
+    const base = createRun('카드');
+    for (const [depth, nodes] of base.route.entries()) for (const node of nodes) {
+      const run = { ...base, depth };
+      const mapped = scout(run, 'map', node.id);
+      expect(routeScreen(mapped)).not.toContain('class="recon"');
+      const seen = scout(mapped, 'scout', node.id);
+      const screen = routeScreen(seen);
+      expect(screen).toContain(node.name);
+      const entry = enterNode(seen, node.id);
+      expect(entry.offers).toEqual(enterNode(run, node.id).offers);
+      if (node.stage) {
+        const enemies = startLabEncounter(node.stage, run.ownedAmmo, undefined, run.hp).enemies;
+        for (const e of enemies) expect(screen).toContain('체력 ' + e.hp + '/' + e.maxHp);
+      } else for (const o of entry.offers.filter(o => o.effect.kind !== 'attachment')) expect(screen).toContain(o.name);
+    }
+  });
+
   it('이전 콘텐츠 조정판에서 저장한 전장 수치와 공개된 상점 가격을 유지한다', () => {
     const storage = memory();
     const earlier = structuredClone(shopCheckpoint());

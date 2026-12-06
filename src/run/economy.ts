@@ -1,5 +1,5 @@
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import type { AmmoStock } from '../prototype/labStock';
@@ -14,6 +14,7 @@ export interface Inventory {
   capacity: number;
   ownedAmmo: AmmoStock;
   attachments: LoadoutSnapshot;
+  ownedAttachments: AttachmentId[];
   mapCharges: number;
   scoutCharges: number;
 }
@@ -44,9 +45,12 @@ function hasMultiHit(owned: AmmoStock) {
   return !!(owned.split_round || owned.pulse_round || owned.wedge_round || (owned.pursuit_round &&
     Object.entries(owned).some(([r, n]) => n && isRound(r) && ammo[r].family !== 'HEALTH')));
 }
-export function rollRunAttachment(bag: Inventory, random: () => number, shown: AttachmentId[] = []) {
-  const excluded = ATTACHMENT_ORDER.filter(id => shown.includes(id) || Object.values(bag.attachments).includes(id)
-    || needsAmmo[id]?.(bag.ownedAmmo) === false);
+export function eligibleRunAttachment(bag: Inventory, id: AttachmentId, legacy = false) {
+  return isAttachmentCompatible(id, 'p220') && !Object.values(bag.attachments).includes(id)
+    && (legacy || !bag.ownedAttachments.includes(id)) && needsAmmo[id]?.(bag.ownedAmmo) !== false;
+}
+export function rollRunAttachment(bag: Inventory, random: () => number, shown: AttachmentId[] = [], legacy = false) {
+  const excluded = ATTACHMENT_ORDER.filter(id => shown.includes(id) || !eligibleRunAttachment(bag, id, legacy));
   return generateAttachmentReward(excluded, 'p220', random);
 }
 export function stockSize(stock: AmmoStock) {
@@ -73,43 +77,51 @@ const ammoOffer = (round: Round, price = 0, hpCost = 0) =>
 const attachmentOffer = (item: AttachmentId, price = 0) =>
   offer({ kind: 'attachment', item }, ATTACHMENT_DEFINITIONS[item].name, ATTACHMENT_DEFINITIONS[item].summary, price);
 const heal = (amount: number, price = 0) => offer({ kind: 'heal', amount }, '응급 처치', '체력 +' + amount, price);
-const map = (price = 0) => offer({ kind: 'map', amount: 1 }, '찢어진 지도', '길 한 곳의 목적지 확인 1회', price);
-const scout = (price = 0) => offer({ kind: 'scout', amount: 1 }, '야시경 전지', '현재 갈림길 전체 유형 확인 1회', price);
+const map = (price: number, legacy: boolean) => offer({ kind: 'map', amount: 1 }, '찢어진 지도', legacy ? '길 한 곳의 목적지 확인 1회' : '현재부터 세 지점의 유형 확인', price);
+const scout = (price: number, legacy: boolean) => offer({ kind: 'scout', amount: 1 }, '야시경 전지', legacy ? '현재 갈림길 전체 유형 확인 1회' : '현재 목적지 한 곳 상세 정찰', price);
 const capacity = (price = 0) => offer({ kind: 'capacity', amount: T.capacityUpgrade }, '탄약 주머니', '특수탄 휴대 한도 +' + T.capacityUpgrade + '발', price);
 
-export function nodeOffers(node: RunNode, bag: Inventory): RunOffer[] {
+export function fixedOffers(node: RunNode, legacy = false): RunOffer[] {
   const items = node.ammo.map(round => ammoOffer(round));
-  const random = seededRandom(node.offerSeed);
-  const attachments: AttachmentId[] = [];
-  for (let i = 0; i < (node.kind === 'danger' ? 3 : 1); i++) {
-    const item = rollRunAttachment(bag, random, attachments);
-    if (item) attachments.push(item);
-  }
   switch (node.kind) {
-    case 'normal': return items.slice(0, 3);
-    case 'danger': return [...attachments.map(id => attachmentOffer(id)), ...items].slice(0, 3);
     case 'shop': return [
       ...node.ammo.slice(0, 2).map(id => ammoOffer(id, T.prices.ammo)),
-      ...attachments.map(id => attachmentOffer(id, T.prices.attachment)),
-      heal(T.heal, T.prices.heal), map(T.prices.map), scout(T.prices.scout), capacity(T.prices.capacity),
+      heal(T.heal, T.prices.heal), map(legacy ? 1 : T.prices.map, legacy), scout(T.prices.scout, legacy), capacity(T.prices.capacity),
     ];
     case 'event': {
       switch (node.event) {
         case 'clinic': return [heal(T.eventHeal), items[0]!];
-        case 'relay': return [scout(), map(), heal(T.eventHeal)];
+        case 'relay': return [scout(0, legacy), map(0, legacy), heal(T.eventHeal)];
         case 'cache': return [ammoOffer(node.ammo[0]!, 0, T.riskHp), offer({ kind: 'credits', amount: 2 }, '보급권 회수', '보급권 +2장'), heal(T.eventHeal)];
         case 'workbench': return [capacity(1), items[0]!, heal(T.eventHeal)];
       }
       return [];
     }
-    case 'boss': return [];
+    default: return items.slice(0, 3);
   }
 }
-export function offerPreview(run: Inventory & { purchased: string[] }, offer: RunOffer) {
+
+export function nodeOffers(node: RunNode, bag: Inventory, legacy = false): RunOffer[] {
+  if (node.kind === 'boss') return [];
+  const fixed = fixedOffers(node, legacy);
+  if (node.kind !== 'shop' && node.kind !== 'danger') return fixed;
+  const random = seededRandom(node.offerSeed);
+  const attachments: AttachmentId[] = [];
+  for (let i = 0; i < (node.kind === 'danger' ? 3 : 1); i++) {
+    const item = rollRunAttachment(bag, random, attachments, legacy);
+    if (item) attachments.push(item);
+  }
+  if (node.kind === 'danger') return [...attachments.map(id => attachmentOffer(id)), ...fixed].slice(0, 3);
+  fixed.splice(2, 0, ...attachments.map(id => attachmentOffer(id, T.prices.attachment)));
+  return fixed;
+}
+export function offerPreview(run: Inventory & { purchased: string[] }, offer: RunOffer, legacy = false) {
   const { effect } = offer;
   const cost = offer.price ? '보급권 ' + offer.price + '장' : offer.hpCost ? '체력 ' + offer.hpCost : '무료';
   let disabled = run.credits < offer.price || run.hp <= offer.hpCost || run.purchased.includes(offer.id);
   let detail = offer.detail;
+  if (!legacy && effect.kind === 'map') detail = map(0, false).detail;
+  if (!legacy && effect.kind === 'scout') detail = scout(0, false).detail;
   let discardOptions: Round[] = [];
   if (effect.kind === 'ammo') {
     const before = run.ownedAmmo[effect.round] ?? 0;
@@ -122,10 +134,10 @@ export function offerPreview(run: Inventory & { purchased: string[] }, offer: Ru
   } else if (effect.kind === 'attachment') {
     const { slot } = ATTACHMENT_DEFINITIONS[effect.item];
     const prev = run.attachments[slot];
-    disabled ||= prev === effect.item;
+    disabled ||= prev === effect.item || (!legacy && run.ownedAttachments.includes(effect.item));
     const oldSize = getMagazineCapacity(run.attachments);
     const newSize = getMagazineCapacity({ ...run.attachments, [slot]: effect.item });
-    detail += ' · ' + (prev ? ATTACHMENT_DEFINITIONS[prev].name + ' 교체' : '빈 슬롯에 장착') + ' · 탄창 ' + oldSize + ' → ' + newSize + '칸';
+    detail += ' · ' + (prev ? ATTACHMENT_DEFINITIONS[prev].name + ' 유지 · 새 부착물 보관' : '빈 슬롯에 장착') + (slot === 'magazine' ? ' · 장착 시 탄창 ' + oldSize + ' → ' + newSize + '칸' : '');
     if (needsAmmo[effect.item]?.(run.ownedAmmo) === false) detail += ' · 현재 보유탄으로 발동 불가';
   } else if (effect.kind === 'heal') {
     disabled ||= run.hp >= run.maxHp;

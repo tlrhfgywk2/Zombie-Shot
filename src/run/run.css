@@ -127,3 +127,25 @@
   .kit-grid { grid-template-columns: 1fr; gap: 0; }.summary-stats { gap: 8px; }
   .kit-quantity button { min-height: 42px; }.run-kit summary { flex-wrap: wrap; }
 }
+[data-map] small, .equipment-slots small, .recon li span { display: block; }
+.map-window { padding: 0; list-style: none; color: var(--dim); }
+.map-window li, .recon li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.map-window b { color: var(--acid); margin-right: 12px; }
+.recon { margin-top: 10px; }
+.recon summary { cursor: pointer; padding: 12px 0; }
+.recon ul, .run-equipment ul { padding: 0; list-style: none; }
+.run-equipment { width: min(580px, calc(100vw - 24px)); box-sizing: border-box; }
+.equipment-slots { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin: 16px 0; }
+.equipment-slots button { overflow-wrap: anywhere; }
+.equipment-slots button[aria-pressed=true] { border-color: var(--acid); }
+.run-equipment li { border-top: 1px solid var(--border); padding: 12px 0; }
+.run-equipment li p { margin: 5px 0 8px; }
+.kit-dock > button { margin: 10px 0; }
+@media (max-width: 480px) { .equipment-slots { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+
+.gear-receipt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0; color: var(--acid); }
+@media (max-width: 480px) {
+  .fork-grid:has(.recon) { grid-template-columns: 1fr; }
+  .fork-grid:has(.recon) .fork-glyph { display: none; }
+  .fork-grid:has(.recon) .fork-actions button { width: auto; }
+}
