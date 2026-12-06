@@ -1,20 +1,23 @@
 {
-  "seed": "격리선-검증-17",
+  "seed": "harbor-103",
   "operator": "브라우저 자동 조작",
-  "build": "BUILD 7cbf4e8",
+  "build": "BUILD 42d3141",
   "desktop": {
-    "elapsedMs": 87881,
-    "activeMs": 87472,
-    "encounters": 11,
+    "elapsedMs": 104875,
+    "activeMs": 101496,
+    "encounters": 12,
     "hp": 82,
-    "turns": 47,
-    "bossSecondPhase": true
+    "turns": 50,
+    "bossSecondPhase": true,
+    "rangedDamage": true
   },
   "portrait": {
-    "elapsedFromBossToRestartMs": 28731,
+    "elapsedFromBossToRestartMs": 22291,
     "deathDepth": 18,
     "hp": 0,
     "restartDepth": 0,
-    "touch": true
+    "touch": true,
+    "deathCause": "contact",
+    "skipPreservedInventory": true
   }
 }

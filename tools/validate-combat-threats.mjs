@@ -1,0 +1,126 @@
+/* global document */
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createServer } from 'vite';
+
+const output = process.env.RUN_CAPTURE_DIR || 'docs/validation/demo-run';
+const seed = '봉쇄선-2';
+const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
+let browser;
+
+async function inspect(viewport, base, route) {
+  const touch = viewport.width === 390;
+  const page = await browser.newPage({ viewport, hasTouch: touch });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  const loc = s => page.locator(s);
+  const click = s => touch ? loc(s).tap() : loc(s).click();
+  const phase = () => loc('main').getAttribute('data-run-phase');
+  const slots = () => loc('[data-slot]').evaluateAll(elements => elements.map(el => el.dataset.roundId));
+  async function checkEmpty() {
+    await loc('main[data-run-phase="combat"] [data-slot]').first().waitFor();
+    assert.deepEqual(await slots(), ['', '', '', '']);
+    assert.ok(await loc('[data-fire]').isDisabled());
+    assert.equal(await page.getByRole('button', { name: '추천 탄창', exact: true }).count(), 0);
+    assert.equal(await loc('[data-round="follow_up"] [data-stock]').textContent(), '1/1');
+    await page.keyboard.press('r');
+    assert.equal(await loc('[data-turns]').textContent(), '0');
+  }
+  async function fire() {
+    await click('[data-fire]');
+    await page.waitForFunction(() => document.querySelector('main').dataset.runPhase !== 'combat'
+      || document.querySelector('.run-content').dataset.phase === 'planning');
+  }
+  async function newRun(node) {
+    await page.goto(base + '?seed=' + encodeURIComponent(seed));
+    await click('[data-new]');
+    await click(`[data-enter="${node.id}"]`);
+    await checkEmpty();
+  }
+  try {
+    const first = route[0];
+    await newRun(first.find(n => n.stage.id === 'springwell'));
+    await click('[data-round=split_round]');
+    await click('[data-round=follow_up]');
+    await click('[data-slot="0"]');
+    await click('[data-shift="1"]');
+    assert.deepEqual(await slots(), ['follow_up', 'split_round', '', '']);
+    await click('[data-slot="1"]');
+    await click('[data-clear]');
+    await fire();
+    assert.equal(await phase(), 'combat');
+    assert.deepEqual(await slots(), ['', '', '', '']);
+    await click('[data-slot="0"]');
+    await click('[data-round=standard]');
+    const warning = loc('.target-card .fatal-intent');
+    for (let i = 0; !(await warning.count()) && i < 12; i++) await fire();
+    assert.equal(await warning.innerText(), '접촉 즉사');
+    assert.match(await loc('[data-target]').innerText(), /도약 · 접촉 즉사/);
+    assert.doesNotMatch(await loc('[data-target]').innerText(), /피해 \d+/);
+    assert.equal(await loc('[data-hp]').textContent(), '100');
+    await warning.scrollIntoViewIfNeeded();
+    if (!touch) await page.screenshot({ path: join(output, 'desktop-contact-intent.jpg'), quality: 84 });
+    await fire();
+    assert.equal(await phase(), 'death');
+    assert.match(await loc('.outcome').innerText(), /근접 접촉 · 즉사/);
+    assert.equal(await loc('[data-hp]').textContent(), '0');
+
+    await newRun(first.find(n => n.stage.id === 'service-door'));
+    await click('[data-round=reinforced]');
+    await click('[data-round=follow_up]');
+    await click('[data-round=split_round]');
+    await click('[data-round=standard]');
+    for (let i = 0; (await phase()) === 'combat' && i < 8; i++) {
+      if ((await slots()).includes('')) await page.getByRole('button', { name: '표준탄 채우기', exact: true }).click();
+      await fire();
+    }
+    assert.equal(await phase(), 'reward');
+    await click('[data-leave]');
+    await click(`[data-enter="${route[1][0].id}"]`);
+    await click('[data-leave]');
+    await click(`[data-enter="${route[2].find(n => n.stage.id === 'platform').id}"]`);
+    await checkEmpty();
+    await click('[data-round=standard]');
+    const target = loc('[data-target]');
+    for (let i = 0; !(await target.innerText()).includes('피해 12') && i < 8; i++) await fire();
+    assert.match(await target.innerText(), /포격 · 피해 12/);
+    assert.equal(await warning.count(), 0);
+    await target.scrollIntoViewIfNeeded();
+    if (touch) await page.screenshot({ path: join(output, 'portrait-artillery-intent.jpg'), quality: 84 });
+    await fire();
+    assert.equal(await phase(), 'combat');
+    assert.equal(await loc('[data-hp]').textContent(), '88');
+
+    await page.goto(base + '?lab=1');
+    await click('[data-stage="T02"]');
+    await click('[data-start-recommended]');
+    assert.deepEqual(await slots(), ['reinforced', 'follow_up', 'finisher']);
+    assert.equal(await page.getByRole('button', { name: '추천 탄창', exact: true }).count(), 1);
+    assert.deepEqual(errors, []);
+    return { 화면: viewport.width + '×' + viewport.height, 조작: touch ? '터치' : '마우스',
+      접촉직전체력: 100, 접촉후체력: 0, 사인: '근접 접촉 · 즉사', 포격전후체력: [100, 88],
+      첫탄창: '빈 4칸', 수동부분사격: '후속탄 1발', 실험실추천탄창: '강화탄·후속탄·종결탄', 콘솔오류: errors.length };
+  } finally { await page.close(); }
+}
+
+try {
+  await mkdir(output, { recursive: true });
+  await server.listen();
+  const base = `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/`;
+  const { generateRoute } = await server.ssrLoadModule('/src/run/content.ts');
+  const route = generateRoute(seed);
+  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', args: ['--enable-unsafe-swiftshader'] });
+  const checks = [];
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    checks.push(await inspect(viewport, base, route));
+    console.log(checks.at(-1).화면, '수동 장전·접촉 즉사·포격 피해·시험장 프리셋 확인');
+  }
+  await writeFile(join(output, 'threats.json'), JSON.stringify({ 시드: seed, 검증: checks }, null, 2) + '\n');
+} finally {
+  await browser?.close();
+  await server.close();
+}
