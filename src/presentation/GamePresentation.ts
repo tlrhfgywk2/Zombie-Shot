@@ -1495,7 +1495,7 @@ export class GamePresentation {
   private tick = (): void => {
     if (this.destroyed) return;
     const delta = Math.min(this.clock.getDelta(), 0.05);
-    if (this.paused) {
+    if (this.paused || !this.host.isConnected) {
       this.animationFrame = requestAnimationFrame(this.tick);
       return;
     }

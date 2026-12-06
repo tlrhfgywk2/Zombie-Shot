@@ -74,7 +74,7 @@ async function validate(name, width, height) {
     return JSON.parse(await readFile(await file.path(), 'utf8'));
   };
   try {
-    await page.goto(url);
+    await page.goto(url + (url.includes('?') ? '&' : '?') + 'lab=1');
     await play('T02');
     assert.match(await read('[data-run-id]'), /T02/);
     assert.deepEqual(await mag(), recipe);

@@ -1,0 +1,213 @@
+import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
+import { GamePresentation } from '../presentation/GamePresentation';
+import { html } from '../prototype/labDom';
+import { isRound } from '../prototype/rules';
+import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, scout, takeOffer, writeRun,
+  type RunState } from './campaign';
+import { mountRunBattle } from './RunBattle';
+import { kit, offersScreen, routeScreen, statusStrip, summaryScreen, titleScreen } from './RunScreens';
+import { RUN_SAVE_KEY } from './save';
+import '../prototype/combat.css';
+import '../prototype/laboratory.css';
+import './run.css';
+
+const playing = (run: RunState | null): run is RunState => !!run && run.phase !== 'death' && run.phase !== 'victory';
+
+export function mountRun(root: HTMLElement) {
+  root.innerHTML = `<main class="combat-lab campaign"><header class="mission-mast"><div class="mission-brand"><i class="round-mark"></i>좀비 샷</div>
+    <div><button data-home hidden>작전 중단</button><small class="build-id">${html(BUILD_LABEL)}</small></div></header>
+    <div class="save-alert" role="status"></div><div class="run-hud"></div><div class="run-content"></div>
+    <div class="kit-dock"></div></main>`;
+  const el = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const main = el('main');
+  const content = el('.run-content');
+  const notice = el('.save-alert');
+  const canvas = document.createElement('div');
+  canvas.className = 'lab-scene';
+  let scene: GamePresentation | undefined;
+  const getScene = () => scene ??= new GamePresentation(canvas);
+  let save: RunState | null = null;
+  let persist = true;
+  let menu = true;
+  let lastActive: number | null = null;
+  let endBattle: (() => void) | undefined;
+  let kitOpen = false;
+
+  function storageError() {
+    persist = false;
+    notice.textContent = '이 브라우저에 작전을 저장할 수 없습니다. 창을 닫으면 진행 상황이 사라집니다.';
+  }
+  try { save = readRun(localStorage); } catch { storageError(); }
+  function store() {
+    if (save && persist) {
+      try { if (!writeRun(save, localStorage)) storageError(); } catch { storageError(); }
+    }
+  }
+  function storeClock() {
+    if (!persist || !playing(save)) return;
+    try {
+      const current = readRun(localStorage);
+      if (current?.seed !== save.seed || current.revision !== save.revision) return;
+      save = { ...save, activeMs: Math.max(current.activeMs, save.activeMs) };
+      store();
+    } catch { storageError(); }
+  }
+  function syncClock() {
+    const now = performance.now();
+    if (save && lastActive !== null) save = { ...save, activeMs: save.activeMs + Math.max(0, Math.round(now - lastActive)) };
+    lastActive = !menu && playing(save) && !document.hidden ? now : null;
+  }
+  function render() {
+    endBattle?.();
+    endBattle = undefined;
+    kitOpen = el<HTMLDetailsElement>('.run-kit')?.open ?? kitOpen;
+    const atHome = menu || !save;
+    const phase = atHome ? 'title' : save!.phase;
+    main.dataset.runPhase = phase;
+    main.scrollTop = 0;
+    el('.run-hud').innerHTML = atHome ? '' : statusStrip(save!);
+    const home = el<HTMLButtonElement>('[data-home]');
+    home.hidden = atHome || !playing(save);
+    home.disabled = false;
+    home.textContent = phase === 'combat' ? '중단 · 조우 입구 저장' : '작전 중단';
+    el('.kit-dock').innerHTML = atHome ? '' : kit(save!);
+    const kitDetails = el<HTMLDetailsElement>('.run-kit');
+    if (kitDetails) kitDetails.open = kitOpen;
+    delete content.dataset.phase;
+    if (atHome) {
+      content.innerHTML = titleScreen(playing(save) ? save : null);
+      el('.cover-art').append(canvas);
+      const stage = getScene();
+      stage.resetLabScene();
+      stage.setAttachments({});
+      stage.setLabEnemies([
+        { id: 'sentry', archetype: 'rambeast', x: 1.2, z: 6.7, hp: 1, maxHp: 1 },
+        { id: 'guard', archetype: 'remnant', x: -2, z: 8, hp: 1, maxHp: 1 },
+      ], null);
+      return;
+    }
+    const run = save!;
+    switch (run.phase) {
+      case 'route': content.innerHTML = routeScreen(run); break;
+      case 'combat': {
+        const node = currentNode(run)!;
+        const id = node.id;
+        endBattle = mountRunBattle(content, canvas, getScene(), run, hp => {
+          el('[data-hp]').textContent = String(hp);
+          home.disabled = content.dataset.phase !== 'planning';
+        }, result => {
+          if (!menu && save) commit(finishFight(save, id, result));
+        });
+        break;
+      }
+      case 'reward': case 'shop': case 'event': content.innerHTML = offersScreen(run); break;
+      default: content.innerHTML = summaryScreen(run);
+    }
+  }
+
+  function commit(next: RunState) {
+    if (next === save) return;
+    // A delayed callback from an older tab cannot spend a reward at a newer checkpoint.
+    if (!menu && save && persist) {
+      try {
+        const checkpoint = readRun(localStorage);
+        if (!checkpoint || checkpoint.seed !== save.seed || checkpoint.revision !== save.revision) {
+          save = checkpoint;
+          menu = true;
+          lastActive = null;
+          render();
+          return;
+        }
+      } catch { storageError(); }
+    }
+    syncClock();
+    save = { ...next, activeMs: save?.activeMs ?? next.activeMs };
+    syncClock();
+    store();
+    render();
+  }
+
+  function start() {
+    const seed = new URLSearchParams(location.search).get('seed')?.slice(0, 96) || crypto.getRandomValues(new Uint32Array(2)).join('-');
+    save = createRun(seed, BUILD_ID);
+    menu = false;
+    kitOpen = false;
+    lastActive = null;
+    notice.textContent = persist ? '' : notice.textContent;
+    syncClock();
+    store();
+    render();
+  }
+
+  function click(event: MouseEvent) {
+    const b = (event.target as Element).closest<HTMLButtonElement>('button');
+    if (!b || b.disabled || event.detail > 1) return;
+    const d = b.dataset;
+    if ('new' in d) {
+      if (!menu || !playing(save)) start();
+      else { el('.replace-save').hidden = false; el('.cover-actions').hidden = true; el('[data-cancel-new]').focus(); }
+    } else if ('confirmNew' in d && menu) start();
+    else if ('cancelNew' in d) { el('.replace-save').hidden = true; el('.cover-actions').hidden = false; el('[data-new]').focus(); }
+    else if ('continue' in d && menu && playing(save)) { menu = false; syncClock(); render(); }
+    else if ('home' in d && !menu) {
+      syncClock();
+      menu = true;
+      lastActive = null;
+      storeClock();
+      render();
+    } else if (save && !menu) {
+      if (d.enter) commit(enterNode(save, d.enter));
+      else if (d.map || d.scan) commit(scout(save, d.map ? 'map' : 'scout', (d.map ?? d.scan)!));
+      else if (d.offer && save.currentId) {
+        const discard = el<HTMLSelectElement>(`[data-discard="${Number(d.index)}"]`)?.value;
+        commit(takeOffer(save, save.currentId, d.offer, isRound(discard) ? discard : undefined));
+      } else if ('leave' in d && save.currentId) commit(leaveNode(save, save.currentId));
+    }
+  }
+  function change(event: Event) {
+    if (!(event.target instanceof HTMLSelectElement) || !save || !('discard' in event.target.dataset)) return;
+    const index = Number(event.target.dataset.discard);
+    const offer = save.offers[index];
+    if (!offer) return;
+    const preview = offerPreview(save, offer);
+    const r = event.target.value;
+    el<HTMLButtonElement>(`[data-index="${index}"]`).disabled = preview.disabled || !isRound(r) || !preview.discardOptions.includes(r);
+  }
+  function visibility() {
+    syncClock();
+    if (document.hidden && !menu) storeClock();
+  }
+  function pagehide() {
+    syncClock();
+    if (!menu) storeClock();
+    lastActive = null;
+  }
+  function externalChange(event: StorageEvent) {
+    if (!persist || event.storageArea !== localStorage || (event.key !== null && event.key !== RUN_SAVE_KEY)) return;
+    const next = readRun(localStorage);
+    if (next?.seed === save?.seed && next?.revision === save?.revision) return;
+    save = next;
+    menu = true;
+    lastActive = null;
+    render();
+  }
+  root.addEventListener('click', click);
+  root.addEventListener('change', change);
+  document.addEventListener('visibilitychange', visibility);
+  window.addEventListener('pagehide', pagehide);
+  window.addEventListener('pageshow', visibility);
+  window.addEventListener('storage', externalChange);
+  render();
+  return () => {
+    pagehide();
+    endBattle?.();
+    scene?.destroy();
+    root.removeEventListener('click', click);
+    root.removeEventListener('change', change);
+    document.removeEventListener('visibilitychange', visibility);
+    window.removeEventListener('pagehide', pagehide);
+    window.removeEventListener('pageshow', visibility);
+    window.removeEventListener('storage', externalChange);
+    root.replaceChildren();
+  };
+}

@@ -1,0 +1,96 @@
+.campaign {
+  --combat-value-size: 1rem;
+  --combat-value-prominent: 1.1rem;
+  --acid: #d6ee8c;
+  --border: #414c42;
+  --dim: #b8c3b6;
+  color: #edf0e8;
+  background: radial-gradient(ellipse at 80% 0, #29382e 0%, transparent 42%), #121815;
+  padding: 0 max(24px, calc((100vw - 1320px) / 2)) 40px;
+}
+.mission-mast, .mission-mast > div, .panel-heading, .fork-actions, .cover-actions button, .offer-control button,
+.operation-status, .operation-status > span, .kit-grid li, .run-kit summary, .run-kit h3 { display: flex; align-items: center; }
+.mission-mast { min-height: 74px; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); }
+.mission-mast > div { gap: 18px; }
+.mission-brand { font-weight: 850; font-size: 1.35rem; letter-spacing: -.05em; }
+.mission-brand .round-mark { height: 25px; }
+.mission-mast .build-id { color: #a7b5a8; font-size: .78rem; }
+.campaign button { touch-action: manipulation; }
+.mission-mast button, .campaign .leave-node { background: transparent; }
+.save-alert:not(:empty) { padding: 12px; color: #ffcc9c; }
+.operation-cover { isolation: isolate; position: relative; display: grid; align-content: end;
+  min-height: min(78dvh, 720px); overflow: hidden; border: 1px solid var(--border); margin-top: 24px; background: #18251f; }
+.cover-art, .cover-art::after { position: absolute; inset: 0; z-index: -1; }
+.cover-art .lab-scene { width: 100%; height: 100%; }
+.cover-art::after { content: ''; z-index: 1; pointer-events: none; background: linear-gradient(90deg, #0b1714f5 2%, #111d18eb 24%, #101c167d 51%, transparent 78%), linear-gradient(0deg, #111a1755, transparent 50%); }
+.cover-brief { padding: clamp(28px, 5vw, 74px); max-width: 570px; }
+.sector-label { display: block; font-size: .85rem; font-weight: 700; color: var(--acid); }
+.cover-brief h1 { margin: .28em 0 .32em; font-size: clamp(4rem, 6.5vw, 6.4rem); letter-spacing: -.085em; line-height: 1.04; }
+.cover-brief em { color: var(--acid); font-style: normal; }
+.cover-brief p, .campaign .context-line, .offer-card p, .outcome p { color: #c9d2c7; line-height: 1.6; word-break: keep-all; }
+.cover-brief p { max-width: 24em; }
+.cover-actions { margin-top: 28px; display: grid; justify-items: start; gap: 10px; }
+.cover-actions button { width: min(100%, 260px); justify-content: space-between; min-height: 46px; }
+.cover-actions small { color: var(--dim); }
+.replace-save { margin-top: 20px; }
+.replace-save button { margin-top: 8px; }
+.operation-status { justify-content: flex-start; gap: clamp(20px, 4vw, 60px); padding: 16px 0; flex-wrap: wrap; }
+.operation-status > span { color: var(--dim); gap: 10px; }
+.operation-status b { color: #e8eedc; font-size: var(--combat-value-prominent); }
+.operation-status strong { color: var(--acid); }
+.run-panel { padding: clamp(18px, 3vw, 42px); border: 1px solid var(--border); background: #19221d; }
+.panel-heading, .fork-actions { justify-content: space-between; gap: 10px; }
+.run-panel h1 { margin: 6px 0 14px; font-size: clamp(2rem, 4.5vw, 3.8rem); line-height: 1.12; letter-spacing: -.065em; }
+.run-panel h2 { font-size: clamp(1.2rem, 2.2vw, 2rem); letter-spacing: -.045em; }
+.fork-grid, .offer-grid, .kit-grid, .summary-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fork-grid, .offer-grid { margin-top: 20px; }
+.fork-card, .offer-card { min-width: 0; display: flex; flex-direction: column; border: 1px solid #53614f; padding: clamp(16px, 2vw, 30px); background: #232d24; }
+.fork-card { position: relative; isolation: isolate; overflow: hidden;
+  background: repeating-linear-gradient(0deg, transparent 0 22px, #aab89e09 22px 23px),
+    repeating-linear-gradient(90deg, transparent 0 22px, #aab89e09 22px 23px), #29352b; }
+.fork-glyph { color: #a2b784; font: 500 clamp(3rem, 6vw, 6rem)/1 system-ui; margin-bottom: 14px; }
+.fork-card[data-kind=danger], .fork-card[data-kind=boss] { border-color: #a57955; }
+.fork-card[data-kind=danger] .sector-label, .fork-card[data-kind=boss] .sector-label { color: #f2bd8b; }
+.fork-card h2, .offer-card h2 { margin: 8px 0 18px; overflow-wrap: anywhere; }
+.fork-actions { flex-wrap: wrap; margin-top: auto; }
+.fork-card .map-clue { color: var(--dim); margin: -8px 0 16px; font-size: 1rem; }
+.fork-actions .primary, .offer-control button { flex: 1; justify-content: space-between; }
+.fork-grid:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.offer-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); align-items: stretch; }
+.offer-card { gap: 7px; border-top: 3px solid #8fa977; }
+.offer-card[data-offer-kind=attachment] { border-top-color: #dfb77e; }
+.offer-card h2 { margin: 0; font-size: clamp(1.18rem, 2vw, 1.6rem); }
+.offer-control { margin-top: auto; padding-top: 14px; display: grid; gap: 7px; }
+.offer-control small { color: #e2d5a5; font-size: 1rem; }
+.offer-control label { display: grid; gap: 6px; }
+.campaign .leave-node { margin-top: 18px; }
+.run-kit { margin-top: 16px; border-block: 1px solid var(--border); }
+.run-kit summary { padding: 13px 0; cursor: pointer; gap: 12px; font-weight: 700; }
+.run-kit summary::before { content: '▸'; color: var(--acid); }
+.run-kit[open] summary::before { content: '▾'; }
+.run-kit summary span, .run-kit small { color: var(--dim); font-weight: 500; }
+.kit-grid { max-width: 900px; padding-bottom: 20px; gap: 26px; }
+.kit-grid h3 { gap: 12px; }
+.kit-grid ul { padding: 0; margin: 8px 0 0; list-style: none; }
+.kit-grid li { justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #ffffff12; font-size: 1rem; }
+.kit-grid p { color: var(--dim); font-size: .9rem; }
+.outcome { border-top: 3px solid var(--acid); }
+.fallen { border-top-color: #e09177; }
+.summary-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 580px; margin: 20px 0; }
+.summary-stats b { display: block; margin-top: 4px; font-size: 1.3rem; }
+.outcome button { margin-top: 22px; }
+@media (max-width: 760px) {
+  .campaign { padding: 0 10px max(18px, env(safe-area-inset-bottom)); }
+  .mission-mast { min-height: 49px; }.mission-mast > div { gap: 9px; }
+  .operation-cover { margin-top: 12px; min-height: 78dvh; }
+  .cover-art::after { background: linear-gradient(0deg, #0f1b16 0%, #111d19f2 27%, #101c1685 55%, transparent 80%); }
+  .cover-brief { padding: 24px 20px; }
+  .cover-brief h1 { font-size: clamp(3.4rem, 15vw, 5.5rem); }
+  .operation-status { gap: 8px 18px; padding: 10px 0; }.operation-status > span { font-size: .88rem; gap: 5px; }
+  .run-panel { padding: 15px 12px; }.run-panel h1 { margin-bottom: 10px; }
+  .fork-grid { gap: 8px; }.fork-card { padding: 12px 9px; }.fork-actions button { width: 100%; min-height: 42px; }
+  .fork-card h2 { font-size: 1.15rem; }
+  .offer-grid { grid-template-columns: 1fr; margin-top: 12px; gap: 8px; }.offer-card { padding: 12px; }
+  .offer-control { padding-top: 4px; }
+  .kit-grid { grid-template-columns: 1fr; gap: 0; }.summary-stats { gap: 8px; }
+}

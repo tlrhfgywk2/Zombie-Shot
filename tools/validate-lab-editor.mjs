@@ -51,7 +51,7 @@ try {
         ),
         true,
       );
-    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/`);
+    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/?lab=1`);
     await press('[data-stage="T11"]');
     await shot('scenarios');
     await press('[data-nav="editor"]');
