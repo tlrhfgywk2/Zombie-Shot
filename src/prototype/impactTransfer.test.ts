@@ -109,7 +109,7 @@ describe('충격 연결과 표적별 타격 수', () => {
     const first = nextHitOrShot({ ...target(), vulnerable: { percent: 50, remaining: 1 } }, 'reinforced');
     const reference = resolveDamage(first.state, 'playerEffect', 15, 2000)!;
     const last = nextHitOrShot(reference.state, 'standard');
-    expect([first.hits[0]?.damage, reference.hit.damage, last.hits[0]?.damage]).toEqual([30, 21, 19]);
+    expect([first.hits[0]?.damage, reference.hit.damage, last.hits[0]?.damage]).toEqual([30, 32, 24]);
     const frames = [...resolveVolley(target(), ['wounding_round', 'serrated_round', P])];
     expect(frames.flatMap(events).map(h => h.damage)).toEqual([5, 6, 14, 15]);
     expect(frames[2]?.state).toMatchObject({ wound: 9, qualifyingHitCount: 4 });

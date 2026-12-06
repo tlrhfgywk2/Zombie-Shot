@@ -1,6 +1,6 @@
 import type { AttachmentSlot } from '../combat/types';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
-import { startLabEncounter, resolveLabVolley, selectStartingTarget, type LabFrame } from './labEncounter';
+import { frameDelayMs, startLabEncounter, resolveLabVolley, selectStartingTarget, type LabFrame } from './labEncounter';
 import type { LabSetup, BuildPreset } from './labPresets';
 import { canReserve } from './labStock';
 import { validateSetup } from './labStorage';
@@ -22,10 +22,11 @@ export class CombatController {
   private generation = 0;
   private timer?: ReturnType<typeof setTimeout>;
 
-  constructor(setup: LabSetup, private readonly onChange: (kind?: LabFrame['kind'] | 'reset') => void) {
+  constructor(setup: LabSetup, private readonly onChange: (kind?: LabFrame['kind'] | 'reset') => void,
+    private readonly entryHp?: number) {
     if (!validateSetup(setup) || !setup.stage.enemies.length) throw new Error('시작 배치를 확인하세요.');
     this.starting = structuredClone(setup);
-    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId);
+    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp);
     this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo);
   }
 
@@ -116,9 +117,9 @@ export class CombatController {
         if (frame.kind === 'cleanup') this.plan.fit(this.state.remainingAmmo);
         this.onChange(frame.kind);
         if (generation !== this.generation) return;
-        if ((frame.kind === 'shot' || frame.kind === 'echo' || frame.kind === 'approach') &&
-            this.state.enemies.some(e => e.hp > 0) && !(frame.kind === 'approach' && frame.lethal)) {
-          this.timer = setTimeout(advance, frame.kind === 'approach' ? 500 : 300);
+        const delay = frameDelayMs(frame);
+        if (delay > 0) {
+          this.timer = setTimeout(advance, delay);
           return;
         }
       }
@@ -131,7 +132,7 @@ export class CombatController {
     if (!validateSetup(setup) || !setup.stage.enemies.length) return false;
     this.cancel();
     this.starting = structuredClone(setup);
-    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId);
+    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp);
     this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo);
     this.frames = [];
     this.history = [];

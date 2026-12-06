@@ -135,11 +135,11 @@ describe('상처와 독립 타격', () => {
     expect(volley(['serrated_round']).shots[0]).toMatchObject({ damage: 3, woundApplied: 6, hits: [{ damage: 3 }] });
   });
 
-  it('상처는 기본 피해 배율을 받지 않고 양의 피해 한 건당 한 번만 발동한다', () => {
+  it('상처는 표적의 취약을 받고 양의 피해 한 건당 한 번 발동한다', () => {
     const first = volley(['copy', 'vulnerability', 'standard'], { ...healthy, wound: 5 });
     expect(first.shots.slice(0, 2).map(shot => shot.hits)).toEqual([[], []]);
     expect(first.frames.slice(0, 3).map(frame => frame.state.wound)).toEqual([5, 5, 5]);
-    expect(first.shots[2]).toMatchObject({ damage: 18, hits: [{ modifiedDamage: 13, woundDamage: 5, damage: 18 }] });
+    expect(first.shots[2]).toMatchObject({ damage: 19, hits: [{ modifiedDamage: 13, woundDamage: 6, damage: 19 }] });
     const next = volley(['standard', 'follow_up'], { ...healthy, wound: 5 });
     expect(next.shots[1]).toMatchObject({ bonus: 5, hits: [{ damage: 20, woundDamage: 5 }] });
   });

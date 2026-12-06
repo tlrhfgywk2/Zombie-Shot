@@ -8,11 +8,13 @@ import { endTargetTurn, lockMagazine, magazineResolution, tickVulnerability, typ
 import type { Activation } from './attachmentEffects';
 import type { CombatPhase, DamageInstance } from './shotImpact';
 
-export { enemyIntent, enemyPrepared } from './labMonsters';
+export { enemyIntent, enemyPrepared, enemyIncomingDamage } from './labMonsters';
 export type { LabEnemy, LabEvent, EnemyAction } from './labMonsters';
 
 export interface LabStats {
   cartridges: number;
+  hits: number;
+  damageTaken: number;
   usedAmmo: AmmoStock;
   hpRemoved: number;
   overkill: number;
@@ -26,6 +28,7 @@ export interface LabStats {
 
 export interface LabEncounter {
   enemies: LabEnemy[];
+  playerHp?: number;
   targetId: string;
   arena: Arena;
   turns: number;
@@ -41,19 +44,20 @@ export interface LabEncounter {
 type LabStep = { kind: 'shot'; shot: Shot; targetId: string }
   | { kind: 'echo'; echo: EchoHit; targetId: string }
   | { kind: 'turn'; cooling: number; activations: Activation[] }
-  | { kind: 'approach'; actorId: string; action: EnemyAction; lethal: boolean }
+  | { kind: 'approach'; actorId: string; action: EnemyAction; damage: number; lethal: boolean }
   | { kind: 'victory' | 'defeat' | 'cleanup' };
 export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 
-export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string): LabEncounter {
+export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number): LabEncounter {
   if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
-  const enemies = stage.enemies.map(createLabEnemy).sort((a, b) => a.order - b.order);
+  if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0)) throw new RangeError('진입 체력이 올바르지 않습니다.');
+  const enemies = stage.enemies.map(e => createLabEnemy(e, playerHp !== undefined)).sort((a, b) => a.order - b.order);
   return {
-    arena: { ...stage.arena }, enemies,
+    arena: { ...stage.arena }, enemies, playerHp,
     targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',
     weaponHeat: stage.initialHeat ?? 0, hasFired: false, turns: 0, phase: 'planning',
     ownedAmmo: { ...ownedAmmo }, remainingAmmo: restoreStock(ownedAmmo),
-    stats: { cartridges: 0, usedAmmo: {}, hpRemoved: 0, overkill: 0, kills: 0, summons: 0, collapses: 0,
+    stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, overkill: 0, kills: 0, summons: 0, collapses: 0,
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0 }, activations: {} },
   };
 }
@@ -71,6 +75,7 @@ function retarget(state: LabEncounter, previous: LabEnemy) {
 }
 
 function recordHit(stats: LabStats, hit: DamageInstance) {
+  stats.hits++;
   stats.hpRemoved += hit.removed;
   stats.overkill += hit.damage - hit.removed;
   stats.damage.wound += hit.woundDamage;
@@ -167,9 +172,15 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   state.phase = 'approach';
   for (const enemy of eligible) {
     if (enemy.hp <= 0) continue;
-    const { action, events, lethal } = act(state.arena, state.enemies, enemy);
+    const { action, events, damage: incoming } = act(state.arena, state.enemies, enemy, state.playerHp !== undefined);
+    const damage = Math.min(state.playerHp ?? incoming, incoming);
+    if (state.playerHp !== undefined) {
+      state.playerHp -= damage;
+      state.stats.damageTaken += damage;
+    }
+    const lethal = state.playerHp === undefined ? incoming > 0 : state.playerHp === 0;
     recordEvents(state.stats, events);
-    yield frame({ kind: 'approach', actorId: enemy.id, action, lethal }, events);
+    yield frame({ kind: 'approach', actorId: enemy.id, action, damage, lethal }, events);
     if (lethal) {
       yield finish('defeat');
       return;
@@ -178,4 +189,11 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   state.enemies = state.enemies.map(tickVulnerability);
   state.phase = 'planning';
   yield frame({ kind: 'cleanup' });
+}
+
+/** 화면 재생과 자동 측정이 같은 연출 대기 조건을 사용한다. */
+export function frameDelayMs(frame: LabFrame): number {
+  if (!frame.state.enemies.some(e => e.hp > 0)) return 0;
+  if (frame.kind === 'approach') return frame.lethal ? 0 : 500;
+  return frame.kind === 'shot' || frame.kind === 'echo' ? 300 : 0;
 }

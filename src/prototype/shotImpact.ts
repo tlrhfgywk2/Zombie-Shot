@@ -33,10 +33,16 @@ export interface DamageInstance {
 }
 
 type DamageSource = Round | 'echo' | 'playerEffect' | 'environment' | 'explosion' | 'burst';
+type DamagePower = number | { base: number; heatPercent: number; vulnerabilityPercent: number };
 
-// 보정이 끝난 독립 타격 한 건과 그 직후의 표적 상태를 함께 반환한다.
-export function resolveDamage<T extends DamageTarget>(state: T, source: DamageSource, modified: number, ownTransferBps = 0,
+// 독립 타격 한 건을 계산한다. 상처·전이 성분은 새 타격을 예약하지 않는다.
+export function resolveDamage<T extends DamageTarget>(state: T, source: DamageSource, power: DamagePower, ownTransferBps = 0,
   effects?: AttachmentEffects, log: Activation[] = [], hitIndex?: number) {
+  const percent = typeof power === 'number' ? state.vulnerable?.percent ?? 0 : power.vulnerabilityPercent;
+  // 직접·반향 피해의 열과 취약은 한 번에 반올림한다. 다른 피해에는 표적의 취약만 적용한다.
+  const amplify = (value: number) => percent ? Math.round(value * (100 + percent) / 100) : value;
+  const modified = typeof power === 'number' ? amplify(power)
+    : Math.round(power.base * (100 + percent) * power.heatPercent / 10_000);
   if (state.hp <= 0 || state.phase === 'victory' || state.phase === 'defeat' || !(modified > 0)) return;
   if (!Number.isInteger(modified)) throw new RangeError('보정 피해는 반올림이 끝난 정수여야 합니다.');
   if (!Number.isSafeInteger(ownTransferBps) || ownTransferBps < 0) throw new RangeError('전이율은 0 이상의 정수 베이시스 포인트여야 합니다.');
@@ -49,9 +55,10 @@ export function resolveDamage<T extends DamageTarget>(state: T, source: DamageSo
     appliedTransferBps = effects.adjust('transferBps', appliedTransferBps, log, { hit: hitIndex });
     if (state.vulnerable) appliedTransferBps = effects.adjust('vulnerableTransferBps', appliedTransferBps, log, { hit: hitIndex });
   }
-  const impactBonus = qualifies && previous
+  const inherited = qualifies && previous
     ? Number(BigInt(previous.finalDamage) * BigInt(appliedTransferBps) / 10_000n) : 0;
-  const woundDamage = state.wound;
+  const impactBonus = amplify(inherited);
+  const woundDamage = amplify(state.wound);
   const damage = modified + woundDamage + impactBonus;
   const after = Math.max(0, before - damage);
   const removed = before === Infinity ? 0 : before - after;
@@ -83,7 +90,7 @@ export interface ExplosionEvent {
 
 /** The arena supplies a spatial query snapshot. Legacy fixed-lane fixtures retain their original default. */
 export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], origin: number, round: Round | null,
-  directDamage: readonly (number | ((target: T) => number))[], transferBps = 0, payload?: ExplosionPayload,
+  directDamage: readonly (number | ((target: T) => DamagePower))[], transferBps = 0, payload?: ExplosionPayload,
   effects?: AttachmentEffects, log: Activation[] = [], affectedIndices?: readonly number[]) {
   const formation = [...start];
   const target = formation[origin];
@@ -118,7 +125,7 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   }
   const baseConsumption = (payload?.consumption ?? EXPLOSION_BALANCE.consumption) * 100;
   const consumption = power && effects ? effects.adjust('explosionConsumptionPercent', baseConsumption, log, { max: 100 }) : baseConsumption;
-  const remainingAtOrigin = Math.floor(power * (1 - consumption / 100));
+  const remainingAtOrigin = Math.floor(power * (100 - consumption) / 100);
   for (const lane of area) {
     const enemy = formation[lane]!;
     if (!enemy.hp) continue;

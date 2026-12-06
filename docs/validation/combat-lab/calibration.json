@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "checkedOutRevision": "d72662c64c6daac5570c84ddf191cf31e7133f84",
-  "sourceModifiedSinceRevision": false,
+  "checkedOutRevision": "359000ac97ad5b367db2ba7151235e79a5e9aa49",
+  "sourceModifiedSinceRevision": true,
   "sourceHashes": {
     "src/combat/AttachmentLoadout.ts": "8b04da104ad55dd401c21fa556315d36a4dd2cbae98a445d05b0ad8d51a002f5",
     "src/data/attachmentDefinitions.ts": "b9df0280925fc6558db4e4d3eea67173c2e51c3253d8f7982c36af10a40f30e0",
@@ -10,12 +10,13 @@
     "src/prototype/combatBalance.ts": "a26285daec854b7dabbccac77713419924369c11608adc975bb989e39ee97200",
     "src/prototype/labArena.ts": "8339d9f6a22d111b33f00726fa3d8f94f76bb63dbc312f7845af0209d6456882",
     "src/prototype/labCalibration.ts": "4abdf695524d1dee532ce63ed88e37843e883588fb43dd00538a4056f7cce3ef",
-    "src/prototype/labEncounter.ts": "f8e433fb2a99f35e294582bc6a39b0fba8996912065681cd370c3045dd77f235",
-    "src/prototype/labMonsters.ts": "f005f0ea3fb8ecaef4c2eab7c3e185784a6efc0945eaf15ce4700287b6c64485",
-    "src/prototype/labPresets.ts": "0a9eb0dd728eb1c8ce3a8bdee923f04a11306cc32273126fcd87c1b66306abe4",
+    "src/prototype/labEncounter.ts": "c02fce5652cebcf83f6c26b48240ccf2d01aefd519a87f9f784820f62522fbf6",
+    "src/prototype/labMonsters.ts": "3b44d62c41df10d2173c03b508aee8bd11e08f04dba0279b6272cc3455cc00db",
+    "src/prototype/labPresets.ts": "de3ca500766d784d2c9e1fa4da4885db68e85fae7b046d7b03a46340fc973432",
     "src/prototype/labStock.ts": "305a666162b204f8fd37d1d1353799b8636e19275043963afe722a2643c8f98a",
-    "src/prototype/rules.ts": "aa560dfaeee3da3a1a6b89d8d1ca3bcc204c4ec799ecafe75517c3a3885c49e5",
-    "src/prototype/shotImpact.ts": "da8997b80af82f00a33a5c17286abb34167c30d732e1e2f23da36473b2e64697"
+    "src/prototype/rules.ts": "581b2d5bbd00517ac3920b8120d88b57ed0bffdd8123d09666566bb08389c219",
+    "src/prototype/runEnemyTuning.ts": "2cda74dbf0986db381f3cac76996a8fbb408982cfbb7ca30112724bd01145f08",
+    "src/prototype/shotImpact.ts": "b1fe3d63aeb71c737fb94b3fec1d423495a74a2b708c8e33775aa55a1593b2dc"
   },
   "catalog": [
     "standard",
@@ -803,7 +804,7 @@
         "alternatives": [],
         "difficulty": "표준",
         "calibration": "기준 정책 승리",
-        "notes": "3탄창 · 12발"
+        "notes": "2탄창 · 10발"
       },
       {
         "version": 1,
@@ -902,6 +903,8 @@
       "outcome": "victory",
       "actions": 3,
       "cartridges": 9,
+      "hits": 9,
+      "damageTaken": 0,
       "usedAmmo": {
         "standard": 9
       },
@@ -961,6 +964,8 @@
       "outcome": "victory",
       "actions": 2,
       "cartridges": 6,
+      "hits": 6,
+      "damageTaken": 0,
       "usedAmmo": {
         "reinforced": 2,
         "follow_up": 2,
@@ -1026,6 +1031,8 @@
       "outcome": "victory",
       "actions": 2,
       "cartridges": 5,
+      "hits": 5,
+      "damageTaken": 0,
       "usedAmmo": {
         "reinforced": 2,
         "follow_up": 2,
@@ -1088,31 +1095,33 @@
       "actionLimit": 40,
       "startingTarget": "e1",
       "outcome": "victory",
-      "actions": 3,
-      "cartridges": 12,
+      "actions": 2,
+      "cartridges": 10,
+      "hits": 8,
+      "damageTaken": 0,
       "usedAmmo": {
-        "vulnerability": 3,
-        "reinforced": 3,
+        "vulnerability": 2,
+        "reinforced": 2,
         "conduit_round": 2,
         "follow_up": 2,
         "finisher": 2
       },
       "hpRemoved": 325,
-      "overkill": 30,
+      "overkill": 21,
       "kills": 1,
       "summons": 0,
       "collapses": 0,
       "damage": {
-        "direct": 275,
+        "direct": 238,
         "echo": 0,
         "wound": 0,
-        "impact": 80,
+        "impact": 108,
         "explosion": 0,
         "burst": 0
       },
       "activations": {
-        "extendedBarrel": 9,
-        "muzzleBrake": 5,
+        "extendedBarrel": 8,
+        "muzzleBrake": 4,
         "pistolScope": 6,
         "laserLightModule": 4,
         "ergonomicGrip": 2
@@ -1123,18 +1132,16 @@
       "longStandardCleanup": false,
       "skippedSummons": 0,
       "finalStock": {
-        "vulnerability": 1,
-        "reinforced": 1,
+        "vulnerability": 2,
+        "reinforced": 2,
         "conduit_round": 2,
         "follow_up": 2,
         "finisher": 2
       },
       "enemyActions": {
-        "move": 1,
-        "brace": 1
+        "move": 1
       },
       "magazineKinds": [
-        "recipe",
         "recipe",
         "recipe"
       ],
@@ -1152,10 +1159,6 @@
           "e1",
           "e1",
           "e1"
-        ],
-        [
-          "e1",
-          "e1"
         ]
       ]
     },
@@ -1169,6 +1172,8 @@
       "outcome": "victory",
       "actions": 2,
       "cartridges": 8,
+      "hits": 24,
+      "damageTaken": 0,
       "usedAmmo": {
         "dispersal": 4,
         "highExplosive": 2,
@@ -1238,6 +1243,8 @@
       "outcome": "victory",
       "actions": 4,
       "cartridges": 16,
+      "hits": 30,
+      "damageTaken": 0,
       "usedAmmo": {
         "dispersal": 6,
         "highExplosive": 3,
@@ -1322,6 +1329,8 @@
       "outcome": "victory",
       "actions": 2,
       "cartridges": 6,
+      "hits": 6,
+      "damageTaken": 0,
       "usedAmmo": {
         "reinforced": 2,
         "follow_up": 2,
@@ -1387,6 +1396,8 @@
       "outcome": "victory",
       "actions": 3,
       "cartridges": 12,
+      "hits": 9,
+      "damageTaken": 0,
       "usedAmmo": {
         "vulnerability": 3,
         "reinforced": 3,
@@ -1395,7 +1406,7 @@
         "finisher": 2
       },
       "hpRemoved": 350,
-      "overkill": 5,
+      "overkill": 33,
       "kills": 1,
       "summons": 1,
       "collapses": 1,
@@ -1403,7 +1414,7 @@
         "direct": 275,
         "echo": 0,
         "wound": 0,
-        "impact": 80,
+        "impact": 108,
         "explosion": 0,
         "burst": 0
       },
@@ -1466,6 +1477,8 @@
       "outcome": "victory",
       "actions": 4,
       "cartridges": 18,
+      "hits": 63,
+      "damageTaken": 0,
       "usedAmmo": {
         "explosive": 11,
         "split_round": 7
@@ -1548,6 +1561,8 @@
       "outcome": "victory",
       "actions": 6,
       "cartridges": 28,
+      "hits": 40,
+      "damageTaken": 0,
       "usedAmmo": {
         "conduit_round": 6,
         "pulse_round": 12,
@@ -1651,6 +1666,8 @@
       "outcome": "victory",
       "actions": 9,
       "cartridges": 45,
+      "hits": 54,
+      "damageTaken": 0,
       "usedAmmo": {
         "serrated_round": 18,
         "conduit_round": 9,
@@ -1780,6 +1797,8 @@
       "outcome": "victory",
       "actions": 3,
       "cartridges": 12,
+      "hits": 22,
+      "damageTaken": 0,
       "usedAmmo": {
         "serrated_round": 3,
         "split_round": 5,
@@ -1859,6 +1878,8 @@
       "outcome": "victory",
       "actions": 2,
       "cartridges": 7,
+      "hits": 5,
+      "damageTaken": 0,
       "usedAmmo": {
         "vulnerability": 2,
         "pain": 2,
@@ -1927,6 +1948,8 @@
       "outcome": "victory",
       "actions": 3,
       "cartridges": 12,
+      "hits": 22,
+      "damageTaken": 0,
       "usedAmmo": {
         "serrated_round": 3,
         "split_round": 5,
@@ -2004,6 +2027,8 @@
       "outcome": "victory",
       "actions": 3,
       "cartridges": 15,
+      "hits": 19,
+      "damageTaken": 0,
       "usedAmmo": {
         "wounding_round": 3,
         "echo_round": 6,
@@ -2084,6 +2109,8 @@
       "outcome": "defeat",
       "actions": 20,
       "cartridges": 80,
+      "hits": 80,
+      "damageTaken": 0,
       "usedAmmo": {
         "standard": 80
       },
@@ -2267,6 +2294,8 @@
       "outcome": "victory",
       "actions": 4,
       "cartridges": 18,
+      "hits": 32,
+      "damageTaken": 0,
       "usedAmmo": {
         "serrated_round": 4,
         "split_round": 7,

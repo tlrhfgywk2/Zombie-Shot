@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ARENA, type Archetype, type EnemySetup } from './labArena';
-import { enemyPrepared, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from './labEncounter';
+import { enemyIncomingDamage, enemyIntent, enemyPrepared, frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from './labEncounter';
 import { canReserve, normalizeReservations, restoreStock, type AmmoStock } from './labStock';
 import { resolveVolley, startEncounter, type Round } from './rules';
 import { BUILDS } from './labPresets';
@@ -10,9 +10,9 @@ import type { StagePreset } from './labPresets';
 function enemy(order: number, hp: number, archetype: Archetype = 'remnant', extra: Partial<EnemySetup> = {}): EnemySetup {
   return { id: `e${order}`, order, archetype, hp, position: { x: (order - 1) * 1.5, z: 12 }, ...extra };
 }
-function start(enemies: EnemySetup[], stock: AmmoStock = {}, targetId?: string) {
+function start(enemies: EnemySetup[], stock: AmmoStock = {}, targetId?: string, playerHp?: number) {
   const stage: StagePreset = { version: 1, id: 'test', name: '검증', purpose: '', seed: 0, arena: { ...DEFAULT_ARENA }, enemies };
-  return startLabEncounter(stage, stock, targetId);
+  return startLabEncounter(stage, stock, targetId, playerHp);
 }
 const standard: Round[] = Array<Round>(4).fill('standard');
 function fire(state: LabEncounter, slots: Round[] = standard, loadout: LoadoutSnapshot = {}) {
@@ -108,6 +108,61 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
 });
 
 describe('연쇄 사망과 적 행동', () => {
+  it('런 접촉은 예고한 만큼 체력을 깎고 치명상이면 뒤쪽 적의 행동을 취소한다', () => {
+    const stage = [enemy(0, 100, 'remnant', { position: { x: 0, z: 1 } }),
+      enemy(1, 100, 'pouncer', { position: { x: 0, z: 5 } })];
+    const state = start(stage, {}, undefined, 12);
+    expect(enemyIncomingDamage(state.enemies[0]!)).toBe(8);
+    const first = fire(state, ['standard']);
+    expect(first.actions[0]).toMatchObject({ damage: 8, lethal: false });
+    expect(first.end).toMatchObject({ playerHp: 4, phase: 'planning', stats: { hits: 1, damageTaken: 8 } });
+    const last = fire(first.end, ['standard']);
+    expect(last.actions.map(a => [a.actorId, a.damage, a.lethal])).toEqual([['e0', 4, true]]);
+    expect(last.end).toMatchObject({ playerHp: 0, phase: 'defeat', stats: { damageTaken: 12 } });
+    expect(first.actions.map(frameDelayMs)).toEqual([500, 500]);
+    expect(last.actions.map(frameDelayMs)).toEqual([0]);
+  });
+
+  it('런 보스는 절반에서 새 공격을 예고하고 체력을 회복하지 않는다', () => {
+    const state = start([enemy(0, 200, 'colossus', { initialHp: 110 })], {}, undefined, 100);
+    const half = fire(state, ['standard']);
+    expect(half.shots[0]?.state.enemies[0]).toMatchObject({ hp: 100, bossPhase: 2, aiStep: 0 });
+    expect(half.actions[0]).toMatchObject({ action: 'windup', damage: 0 });
+    const boss = half.end.enemies[0]!;
+    expect(enemyIntent(boss)).toBe('2단계 · 충격파');
+    expect(enemyIncomingDamage(boss)).toBe(18);
+    const strike = fire(half.end, ['standard']);
+    expect(strike.actions[0]).toMatchObject({ action: 'ranged', damage: 18 });
+    expect(enemyIntent(strike.end.enemies[0]!)).toBe('2단계 · 충격파 준비');
+    expect(strike.end.playerHp).toBe(82);
+  });
+
+  it('런에서 새끼를 계속 처치해도 어미가 성공시키는 소환은 두 번이다', () => {
+    let state = start([enemy(0, 400, 'broodmother', { overrides: { summonHp: 5 } })], {}, undefined, 100);
+    for (let turn = 0; turn < 7; turn++) {
+      const child = state.enemies.find(e => e.ownerId && e.hp > 0);
+      if (child) state = selectStartingTarget(state, child.id);
+      const volley = fire(state, ['standard']);
+      expect(volley.frames.every(f => f.state.enemies.filter(e => e.hp > 0).length <= 4)).toBe(true);
+      state = volley.end;
+    }
+    expect(state.stats.summons).toBe(2);
+    expect(state.enemies[0]?.summonsRemaining).toBe(0);
+    expect(enemyIntent(state.enemies[0]!)).toBe('접근');
+  });
+
+  it('파열 피해와 같은 폭발의 이웃별 피해는 각자 가진 취약과 상처만큼 증폭된다', () => {
+    const state = start([enemy(0, 2, 'burstSac', { initialExplosion: 8 }),
+      enemy(1, 250, 'remnant', { initialVulnerability: 25 }), enemy(2, 250)], {}, undefined, 100);
+    state.enemies[1]!.wound = 8;
+    const result = fire(state, ['standard']);
+    const blast = result.shots[0]!.shot.explosion!;
+    expect(blast.hits.map(h => h.hit.damage)).toEqual([20, 8]);
+    const burst = result.events.find(e => e.type === 'burst')!;
+    expect(burst.hits.map(h => h.hit.damage)).toEqual([50, 32]);
+    expect(result.end.stats.hits).toBe(5);
+  });
+
   it.each([
     ['artillery', [false, true, true, true, false]],
     ['pouncer', [false, true, true, true, false]],
