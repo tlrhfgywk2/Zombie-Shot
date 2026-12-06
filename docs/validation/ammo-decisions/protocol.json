@@ -1,0 +1,40 @@
+{
+  "protocolVersion": 1,
+  "baseline": "cc4c87454bc4e6ea85ad8acb823d30ff5cd6252e",
+  "calibration": {
+    "prefix": "ammo-decisions-calibration-",
+    "first": 1,
+    "last": 24,
+    "pad": 3
+  },
+  "holdout": {
+    "prefix": "ammo-decisions-sealed-",
+    "first": 1,
+    "last": 64,
+    "pad": 3
+  },
+  "routes": [
+    "left",
+    "right",
+    "mixed",
+    "scout"
+  ],
+  "mixedRandomSuffix": ":decision-mixed-v1",
+  "aim": {
+    "P0": "현재 기본 표적",
+    "P1": "도약수 → 파열낭 → 기본 표적(같은 종류는 표시 순서)",
+    "P2–P5": "표시된 즉시 접촉·치명적 원거리 → 잔존자 2.1m 이내 또는 나머지 근접 적 1.8m 이내 → 도약수 → 생존 이웃이 있는 파열낭 → 포격체 → 현재 표적. 같은 우선순위면 낮은 HP, 표시 순서. 거리 소수 첫째자리. 탄창 시작 시에만 선택한다."
+  },
+  "ammunitionAndGrowth": {
+    "P0–P2": "표준탄만 가득 장전. 보상·거래·치료 전부 건너뜀.",
+    "P3": "표준탄만 가득 장전. 호환 부착물과 치료, 무료 보급권 사용.",
+    "P4": "각 조우 첫 탄창 강화·강화·분열·후속. 남은 턴 표준탄. 보상·거래·치료 전부 건너뜀.",
+    "P5": "보이는 인접 표적에는 폭발→기폭, 높은 체력에는 상처→다단, 그 외 직접탄→후속. 합법 재고 부족 시 표준탄. 현재 재고·부착물·체력을 보고 특수탄, 호환 부착물, 증설, 치료를 고른다. 세부 우선순위는 DecisionPolicy.ts에 고정."
+  },
+  "routeRules": {
+    "left": "항상 첫 선택지",
+    "right": "항상 마지막 선택지",
+    "mixed": "시드 파생 독립 RNG로 각 깊이별 균일 선택",
+    "scout": "mixed와 같은 난수열. 지점 6·12만 시작 정찰권으로 유형 공개 후 일반 조우 선택. 체력·미공개 경로 정보는 사용하지 않는다."
+  }
+}
