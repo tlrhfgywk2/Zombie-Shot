@@ -1,3 +1,4 @@
+import { ammoSummary, ammoInspect } from '../prototype/AmmoDescription';
 import { ammo, type Round } from '../prototype/rules';
 import { ammoRemovalPreview, type AmmoRemovalMode, type RunState } from './campaign';
 
@@ -8,7 +9,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
   dialog.className = 'ammo-transaction';
   dialog.setAttribute('aria-labelledby', 'ammo-transaction-title');
   dialog.innerHTML = `<form><small class="sector-label" data-operation></small><h2 id="ammo-transaction-title"></h2>
-    <p data-terms></p><div class="quantity-row"><label for="ammo-transaction-quantity">수량</label>
+    <div data-ammo-description></div><p data-terms></p><div class="quantity-row"><label for="ammo-transaction-quantity">수량</label>
     <div class="quantity-stepper"><button type="button" data-less aria-label="한 발 줄이기">−</button>
     <input id="ammo-transaction-quantity" type="number" min="1" step="1" inputmode="numeric" required>
     <button type="button" data-more aria-label="한 발 늘리기">+</button></div></div>
@@ -62,6 +63,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       if (!preview.valid) return;
       pending = { run, mode, round };
       find('[data-operation]').textContent = mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
+      find('[data-ammo-description]').innerHTML = ammoSummary(round) + ammoInspect(round);
       find('h2').textContent = ammo[round].name;
       find('[data-terms]').textContent = mode === 'sell' ? `1발당 보급권 ${preview.unitPrice}장` : '폐기한 탄약은 다음 조우에서도 보충되지 않습니다.';
       field.max = String(preview.owned);

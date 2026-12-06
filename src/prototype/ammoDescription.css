@@ -1,0 +1,49 @@
+.ammo-family { display:block; color:#b4c6ab; font-size:.85rem; }
+.ammo-values { display:flex; align-items:baseline; gap:4px 14px; flex-wrap:wrap; color:#d4ddd0; font-size:.88rem; }
+.ammo-values > span { white-space:nowrap; }
+.ammo-values strong, .ammo-values b { font-size:var(--combat-value-prominent); }
+.ammo-values .lab-ammo-heat { color:#ffbf94; font-size:inherit; }
+.ammo-effect, .ammo-inspector { word-break:keep-all; overflow-wrap:anywhere; line-height:1.5; }
+.ammo-effect { display:block; color:#e2e8df; font-size:var(--combat-value-size); }
+.ammo-choice { min-width:0; display:flex; flex-direction:column; border:1px solid #485547; border-radius:5px; background:#202821; }
+.lab-choices .ammo-choice [data-round] {
+  flex:1; display:flex; flex-direction:column; align-items:start; justify-content:start;
+  gap:4px; padding:10px; border:1px solid transparent; background:transparent; line-height:1.35;
+}
+.ammo-choice .lab-ammo-name::before { content:''; display:inline-block; width:5px; height:.85em; margin-right:7px; border-radius:3px 3px 0 0; background:var(--ammo-color,#b6c4a9); }
+.ammo-choice [data-round] small { margin-top:auto; padding-top:3px; font-size:.83rem; }
+.combat-lab .ammo-inspect {
+  display:inline-block; min-height:30px; min-width:0; max-width:100%; align-self:start; text-align:left;
+  padding:3px 5px; color:#c4dfb4; border:1px solid transparent; background:transparent;
+  font-size:.88rem; line-height:1.4; text-decoration:underline dotted; text-underline-offset:4px; overflow-wrap:anywhere;
+}
+.ammo-choice .ammo-inspect { margin:0 5px 3px; }
+.ammo-inspect:focus-visible, .ammo-choice:focus-within { outline:2px solid var(--acid); outline-offset:-2px; }
+.ammo-inspector {
+  position:fixed; z-index:100; width:min(26rem,calc(100vw - 16px)); max-height:min(70dvh,34rem); overflow:auto;
+  overscroll-behavior:contain; background:#1a241d; color:#edf2e9; border:1px solid #829877; border-radius:8px;
+  padding:14px 16px; box-shadow:0 8px 28px #0009; font-size:1rem; text-align:left;
+}
+.ammo-inspector h3 { color:#e4f4d4; font-size:1.12rem; margin:0 0 2px; }
+.ammo-inspector .ammo-values { margin:8px 0 4px; }
+.ammo-inspector .ammo-dismiss { float:right; min-height:32px; border:1px solid #60705c; border-radius:4px; background:#263228; color:#e9efe5; cursor:pointer; }
+.ammo-inspector dl { margin:8px 0 0; }
+.ammo-inspector dt { color:#d1e8bd; font-weight:700; }
+.ammo-inspector dd { margin:0 0 6px; }
+.ammo-glossary, .ammo-example, .ammo-equipment { padding-top:10px; border-top:1px solid #445243; }
+.ammo-example { margin-top:10px; }
+.ammo-example p { margin:0; color:#c7d0c3; font-size:.86rem; }
+.ammo-example dl { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; font-size:.87rem; }
+.ammo-example dd { margin:0; }
+.ammo-drawer { container-type:inline-size; }
+@container (max-width:415px) {
+  .lab-choices { grid-template-columns:1fr; }
+  .lab-choices .ammo-choice [data-round] { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto; gap:3px 6px; padding:8px 10px; }
+  .ammo-choice .lab-ammo-name { grid-area:1 / 1; }
+  .ammo-choice .ammo-family { grid-area:1 / 2; }
+  .ammo-choice .ammo-values, .ammo-choice .ammo-effect, .lab-choices .ammo-choice small { grid-area:auto / 1 / auto / -1; }
+}
+.stock-description { min-width:0; display:grid; gap:3px; justify-items:start; }
+.stock-description > .ammo-inspect { font-weight:700; padding-inline:0; }
+[data-loaded-info]:not(:empty) { border-left:2px solid #607052; padding:0 8px; margin:6px 0; }
+.lab-sort-tabs button { padding-inline:4px; word-break:keep-all; }
