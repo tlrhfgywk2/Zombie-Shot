@@ -4,7 +4,7 @@
 .ammo-values strong, .ammo-values b { font-size:var(--combat-value-prominent); }
 .ammo-values .lab-ammo-heat { color:#ffbf94; font-size:inherit; }
 .ammo-effect, .ammo-inspector { word-break:keep-all; overflow-wrap:anywhere; line-height:1.5; }
-.ammo-effect { display:block; color:#e2e8df; font-size:var(--combat-value-size); }
+.ammo-effect { white-space:pre-line; display:block; color:#e2e8df; font-size:var(--combat-value-size); }
 .ammo-choice { min-width:0; display:flex; flex-direction:column; border:1px solid #485547; border-radius:5px; background:#202821; }
 .lab-choices .ammo-choice [data-round] {
   flex:1; display:flex; flex-direction:column; align-items:start; justify-content:start;
