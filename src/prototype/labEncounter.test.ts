@@ -129,6 +129,19 @@ describe('연쇄 사망과 적 행동', () => {
     expect(second.actions[0]?.damage).toBe(cause === 'contact' ? 100 : 12);
   });
 
+  it('표준 탄창 두 개가 필요한 표적은 첫 사격 결정부터 접촉을 예고한다', () => {
+    const state = start([
+      enemy(0, 500, 'artillery'),
+      enemy(1, 74, 'remnant', { position: { x: 0, z: 2 } }),
+    ], {}, 'e0', 100);
+    expect(runThreatForecast(state.arena, state.enemies).get('e1')?.inTurns).toBe(2);
+    const early = fire(selectStartingTarget(state, 'e1')).end;
+    const late = fire(state).end;
+    for (const next of [early, late]) expect(runThreatForecast(next.arena, next.enemies).get('e1')?.inTurns).toBe(1);
+    expect(fire(selectStartingTarget(early, 'e1')).end).toMatchObject({ phase: 'planning', playerHp: 100 });
+    expect(fire(selectStartingTarget(late, 'e1')).end).toMatchObject({ phase: 'defeat', deathCause: 'contact' });
+  });
+
   it('두 턴보다 먼 접촉과 죽은 적은 예고에서 제외하고, 보스 단계 전환 후에 다시 계산한다', () => {
     const state = start([enemy(0, 500, 'remnant', { position: { x: 0, z: 2.01 } }),
       enemy(1, 200, 'colossus', { initialHp: 110, position: { x: 0, z: 8 } })], {}, 'e1', 100);

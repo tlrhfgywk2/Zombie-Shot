@@ -1,0 +1,145 @@
+{
+  "before": {
+    "url": "https://tlrhfgywk2.github.io/Zombie-Shot/?seed=harbor-101",
+    "revision": "cc4c87454bc4e6ea85ad8acb823d30ff5cd6252e",
+    "bundleSha256": "d80522f30b809476fb00fe26eb4c69919d49aab76e04ab9017bb73f25859acd9",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "build": "BUILD cc4c874",
+    "seed": "harbor-101",
+    "node": "3-2",
+    "hpAtEntry": 100,
+    "inventory": {
+      "reinforced": 2,
+      "split_round": 1,
+      "follow_up": 1
+    },
+    "runs": {
+      "standard": {
+        "result": {
+          "hp": 100,
+          "turns": 3,
+          "shots": 9,
+          "hits": 9
+        },
+        "decisions": [
+          {
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ],
+            "intentBefore": "1 · 포격체\n115 / 115 체력\n8 m · 포격 준비 1/3",
+            "hpAfter": 100
+          },
+          {
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ],
+            "intentBefore": "1 · 포격체\n65 / 115 체력\n8 m · 포격 준비 2/3",
+            "hpAfter": 100
+          },
+          {
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ],
+            "intentBefore": "1 · 포격체\n3 / 115 체력\n8 m · 포격 준비 3/3",
+            "hpAfter": 100
+          }
+        ]
+      },
+      "starting": {
+        "result": {
+          "hp": 100,
+          "turns": 2,
+          "shots": 8,
+          "hits": 10
+        },
+        "decisions": [
+          {
+            "magazine": [
+              "reinforced",
+              "reinforced",
+              "split_round",
+              "follow_up"
+            ],
+            "intentBefore": "1 · 포격체\n115 / 115 체력\n8 m · 포격 준비 1/3",
+            "hpAfter": 100
+          },
+          {
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ],
+            "intentBefore": "1 · 포격체\n51 / 115 체력\n8 m · 포격 준비 2/3",
+            "hpAfter": 100
+          }
+        ]
+      }
+    }
+  },
+  "candidate": {
+    "sourceRevision": "ed2bda9ce95e08507eb3a45b7addb4ece7848a67",
+    "additionalDesktopRun": {
+      "seed": "ammo-decisions-calibration-001",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "policy": "P4",
+      "routeThroughDeath": [
+        "1-1",
+        "2-1",
+        "3-1",
+        "4-1",
+        "5-1",
+        "6-1"
+      ],
+      "offers": "skip",
+      "enteredStage": "bunker",
+      "entryHp": 100,
+      "outcome": "death",
+      "cause": "contact",
+      "resultCheckedAgainstProductionResolver": true
+    },
+    "portraitInventory": {
+      "seed": "harbor-101",
+      "node": "1-1",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "magazine": [
+        "reinforced",
+        "reinforced",
+        "split_round",
+        "follow_up"
+      ],
+      "reinforcedRemaining": 2,
+      "reinforcedOwned": 2,
+      "reinforcedReserved": 2,
+      "thirdCopyAtSplitSlotEnabled": false,
+      "replaceAtReinforcedSlotEnabled": true,
+      "scrollCheck": {
+        "clientHeight": 354,
+        "contentHeight": 367,
+        "scrollTopAfterTouch": 12,
+        "followUpCardClientHeight": 95,
+        "followUpCardScrollHeight": 95,
+        "lastLineBottom": 737.9,
+        "listBottom": 746.1
+      }
+    }
+  }
+}
