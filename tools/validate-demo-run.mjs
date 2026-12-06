@@ -10,7 +10,7 @@ const output = process.env.RUN_CAPTURE_DIR || 'docs/validation/demo-run';
 await mkdir(output, { recursive: true });
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', args: ['--enable-unsafe-swiftshader'] });
-const seed = '격리선-검증-17';
+const seed = 'harbor-103';
 const url = `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/?seed=${encodeURIComponent(seed)}`;
 const key = 'zombie-shot.extraction.v1';
 const errors = [];
@@ -24,7 +24,14 @@ async function screen(touch) {
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(url);
-  const click = locator => touch ? locator.tap() : locator.click();
+  const click = async locator => {
+    const saves = await locator.evaluate(el => el.matches('[data-new],[data-enter],[data-map],[data-scan],[data-offer],[data-leave]'));
+    const previous = saves ? (await checkpoint(page))?.revision ?? null : null;
+    if (touch) await locator.tap();
+    else await locator.click();
+    if (saves) await page.waitForFunction(({ key, previous }) =>
+      (JSON.parse(localStorage.getItem(key))?.revision ?? null) !== previous, { key, previous });
+  };
   const press = selector => click(page.locator(selector).first());
   const capture = async (name, element) => {
     if (element) await page.locator(element).scrollIntoViewIfNeeded();
@@ -42,6 +49,18 @@ async function fire(page, press) {
     document.querySelector('.run-content').dataset.phase === 'planning');
 }
 
+async function manualMagazine(page, press) {
+  const slots = page.locator('[data-slot]');
+  const reinforced = page.locator('[data-round=reinforced] [data-stock]');
+  const available = await reinforced.count() ? Number((await reinforced.textContent()).split('/')[0]) : 0;
+  for (let i = 0; i < await slots.count(); i++) {
+    const desired = i < available ? 'reinforced' : 'standard';
+    if (await slots.nth(i).getAttribute('data-round-id') === desired) continue;
+    await press(`[data-slot="${i}"]`);
+    await press(`[data-round="${desired}"]`);
+  }
+}
+
 async function success() {
   const { page, press, click, capture } = await screen(false);
   await capture('title');
@@ -50,6 +69,8 @@ async function success() {
   await press('[data-new]');
   let bossEntry;
   let sawPhase = false;
+  let rangedDamage = false;
+  let previousHp;
   let sawRewardResume = false;
   const captures = new Set();
   const once = async (name, target) => {
@@ -68,19 +89,43 @@ async function success() {
         await press('[data-map]');
         await once('route');
       }
-      const danger = page.locator('.fork-card[data-kind=danger] [data-enter]');
-      await click(await danger.count() ? danger.first() : page.locator('[data-enter]').first());
+      await press('[data-enter]');
+      previousHp = undefined;
     } else if (stage === 'combat') {
       const run = await checkpoint(page);
       const targets = page.locator('[data-target]');
+      const hp = Number(await page.locator('[data-hp]').textContent());
+      if (previousHp !== undefined && hp > 0 && previousHp > hp) rangedDamage = true;
+      previousHp = hp;
       if (await targets.count() > 4) throw new Error('생존 감염체 수 초과');
+      if (await page.locator('[data-turns]').textContent() === '0') {
+        assert.ok(await page.locator('[data-fire]').isDisabled());
+        assert.equal(await page.locator('[data-slot]:not([data-round-id=""])').count(), 0);
+        assert.equal(await page.getByRole('button', { name: '추천 탄창' }).count(), 0);
+      }
       if (run.depth === 1 && !captures.has('combat')) {
+        await page.keyboard.press('r');
+        assert.equal(await page.locator('[data-turns]').textContent(), '0');
+        await once('entry');
+        await manualMagazine(page, press);
+        const slotOrder = () => page.locator('[data-slot]').evaluateAll(nodes => nodes.map(el => el.dataset.roundId));
+        const beforeMove = await slotOrder();
+        const from = beforeMove.findIndex((round, index) => index + 1 < beforeMove.length && round !== beforeMove[index + 1]);
+        assert.ok(from >= 0);
+        await press(`[data-slot="${from}"]`);
+        await press('[data-shift="1"]');
+        const afterMove = [...beforeMove];
+        [afterMove[from], afterMove[from + 1]] = [afterMove[from + 1], afterMove[from]];
+        assert.deepEqual(await slotOrder(), afterMove);
+        await press('[data-shift="-1"]');
+        assert.deepEqual(await slotOrder(), beforeMove);
+        await once('combat');
         await fire(page, press);
         assert.equal(await phase(page), 'combat');
         await page.reload();
         await press('[data-continue]');
         assert.equal(await page.locator('[data-turns]').textContent(), '0');
-        await once('combat');
+        assert.ok(await page.locator('[data-fire]').isDisabled());
       }
       if (run.depth === run.route.length && !bossEntry) bossEntry = run;
       if (run.depth === run.route.length && await targets.filter({ hasText: '2단계' }).count()) {
@@ -88,9 +133,8 @@ async function success() {
         await once('boss');
       }
       const artillery = targets.filter({ hasText: '포격체' });
-      if (await artillery.count()) await click(artillery.first());
-      if (await page.locator('[data-slot][data-round-id=""]').count())
-        await click(page.getByRole('button', { name: '표준탄 채우기', exact: true }));
+      if (run.depth === run.route.length && await artillery.count()) await click(artillery.first());
+      await manualMagazine(page, press);
       await fire(page, press);
     } else if (stage === 'reward' || stage === 'event' || stage === 'shop') {
       if (stage === 'reward' && !sawRewardResume) {
@@ -111,16 +155,17 @@ async function success() {
       } else if (stage === 'event' && await heal.count()) await click(heal);
       else if (await item.count()) await click(item);
       else {
-        const offered = page.locator('[data-offer]:enabled').first();
+        const preferred = page.locator('[data-offer="reinforced"]:enabled');
+        const offered = await preferred.count() ? preferred : page.locator('[data-offer]:enabled').first();
         await click(await offered.count() ? offered : page.locator('[data-leave]'));
       }
     } else throw new Error('예상하지 못한 진행 화면 ' + stage);
   }
   assert.equal(await phase(page), 'victory');
-  assert.ok(bossEntry && sawPhase && sawRewardResume);
+  assert.ok(bossEntry && sawPhase && sawRewardResume && rangedDamage);
   const final = await checkpoint(page);
   report.desktop = { elapsedMs: Math.round(performance.now() - start), activeMs: final.activeMs, encounters: final.encounters, hp: final.hp,
-    turns: final.log.filter(r => r.type === 'fight').reduce((n,r) => n + r.result.turns, 0), bossSecondPhase: sawPhase };
+    turns: final.log.filter(r => r.type === 'fight').reduce((n,r) => n + r.result.turns, 0), bossSecondPhase: sawPhase, rangedDamage };
   await once('victory');
   await page.reload();
   assert.equal(await page.locator('[data-continue]').count(), 0);
@@ -134,15 +179,21 @@ async function portrait(bossEntry) {
   await press('[data-scan]');
   await capture('route');
   await press('[data-enter]');
-  await capture('combat');
   const slots = page.locator('[data-slot]');
-  for (let i = 0; i < await slots.count(); i++) { await click(slots.nth(i)); await press('[data-clear]'); }
+  assert.equal(await page.locator('[data-slot]:not([data-round-id=""])').count(), 0);
   assert.equal(await page.locator('[data-fire]').isDisabled(), true);
   await capture('empty', '.lab-planner');
-  await click(page.getByRole('button', { name: '표준탄 채우기', exact: true }));
+  await manualMagazine(page, press);
+  await capture('combat', '.lab-planner');
   await fire(page, press);
-  while (await phase(page) === 'combat') await fire(page, press);
+  while (await phase(page) === 'combat') { await manualMagazine(page, press); await fire(page, press); }
   await capture('reward');
+  const beforeSkip = await checkpoint(page);
+  await press('[data-leave]');
+  const afterSkip = await checkpoint(page);
+  assert.deepEqual(afterSkip.ownedAmmo, beforeSkip.ownedAmmo);
+  assert.equal(afterSkip.credits, beforeSkip.credits);
+  assert.equal(afterSkip.capacity, beforeSkip.capacity);
   // 데스크톱이 실제 플레이로 도달한 보스 입구를 세로 화면에서 그대로 재개한다.
   await page.goto('about:blank');
   await page.addInitScript(({ key, bossEntry }) => {
@@ -154,12 +205,21 @@ async function portrait(bossEntry) {
   await page.goto(url);
   await press('[data-continue]');
   const start = performance.now();
-  for (let i = 1; i < await slots.count(); i++) { await click(slots.nth(i)); await press('[data-clear]'); }
+  assert.ok(await page.locator('[data-fire]').isDisabled());
   await click(slots.first());
   await press('[data-round=standard]');
-  for (let i = 0; i < 60 && (await phase(page)) === 'combat'; i++) await fire(page, press);
+  let sawContact = false;
+  for (let i = 0; i < 60 && (await phase(page)) === 'combat'; i++) {
+    if (await page.locator('.fatal-intent').filter({ hasText: '접촉 즉사' }).count()) {
+      sawContact = true;
+      await capture('lethal-intent');
+    }
+    await fire(page, press);
+  }
   assert.equal(await phase(page), 'death');
   const dead = await checkpoint(page);
+  assert.match(await page.locator('.death-cause').innerText(), /접촉.*즉사/);
+  assert.ok(sawContact);
   await capture('death');
   await page.reload();
   assert.equal(await page.locator('[data-continue]').count(), 0);
@@ -168,7 +228,7 @@ async function portrait(bossEntry) {
   assert.equal(fresh.depth, 0);
   assert.equal(fresh.hp, fresh.maxHp);
   report.portrait = { elapsedFromBossToRestartMs: Math.round(performance.now() - start), deathDepth: dead.depth,
-    hp: dead.hp, restartDepth: fresh.depth, touch: true };
+    hp: dead.hp, restartDepth: fresh.depth, touch: true, deathCause: 'contact', skipPreservedInventory: true };
   await page.close();
 }
 try {

@@ -6,6 +6,7 @@ import type { Round } from '../prototype/rules';
 export const RUN_TUNING = {
   length: 18, hp: 100, capacity: 12, capacityUpgrade: 3, startingMap: 1, startingScout: 2,
   normalCredits: 2, dangerCredits: 4, heal: 24, eventHeal: 16, riskHp: 9,
+  salePrice: 1,
   prices: { ammo: 2, attachment: 4, heal: 2, map: 1, scout: 2, capacity: 3 },
   startingAmmo: { reinforced: 2, split_round: 1, follow_up: 1 },
 };
@@ -28,10 +29,10 @@ export interface RunNode {
   offerSeed: string;
 }
 
-type Spawn = [type: Archetype, hp: number, x: number, z: number];
+type Spawn = [type: Archetype, hp: number, x: number, z: number, overrides?: EnemySetup['overrides']];
 function encounter(id: string, name: string, purpose: string, ...spawns: Spawn[]): StagePreset {
-  const enemies = spawns.map(([archetype, hp, x, z], i): EnemySetup => ({
-    id: 'e' + (i + 1), order: i + 1, archetype, hp, position: { x, z },
+  const enemies = spawns.map(([archetype, hp, x, z, overrides], i): EnemySetup => ({
+    id: 'e' + (i + 1), order: i + 1, archetype, hp, position: { x, z }, ...(overrides ? { overrides } : {}),
   }));
   return { version: 1, id, name, purpose, arena: { ...DEFAULT_ARENA }, seed: 0, enemies };
 }
@@ -47,7 +48,7 @@ const introductions = [
 const middle = [
   encounter('wires', '끊어진 전선로', '두 표적 사이의 거리에 맞춰 발사 순서를 정하세요.', ['pouncer', 78, -1, 5], ['remnant', 98, 1, 6]),
   encounter('drums', '연료 집적소', '파열낭을 중심으로 모인 적에게 폭발을 연결하세요.', ['burstSac', 55, 0, 5], ['remnant', 90, -1.5, 5.6], ['remnant', 84, 1.5, 5.5]),
-  encounter('canal', '유출 수로', '도약과 포격 중 먼저 끊을 행동을 고르세요.', ['pouncer', 80, -2, 5], ['artillery', 112, 2.3, 8]),
+  encounter('canal', '유출 수로', '도약과 포격 중 먼저 끊을 행동을 고르세요.', ['pouncer', 80, -2, 5], ['artillery', 112, 2.3, 8, { preparation: 2 }]),
   encounter('nursery', '부화실', '무덤어미를 처치하면 소환된 새끼가 함께 쓰러집니다.', ['broodmother', 202, 0, 7]),
   encounter('axle', '폐차 차고', '충각수 뒤의 잔존자는 다음 표적으로 자동 전환됩니다.', ['rambeast', 137, 0, 4.5], ['remnant', 70, 2.2, 5.5]),
 ];
@@ -60,7 +61,7 @@ const late = [
 const danger = [
   encounter('nest', '위험 구역 · 산란장', '포격을 차단하거나 무덤어미부터 제거할 수 있습니다.', ['artillery', 139, -1.7, 7], ['broodmother', 249, 0.7, 6.5]),
   encounter('furnace', '위험 구역 · 소각로', '세 방향의 접근 중 파열 연쇄를 시작할 위치를 고르세요.', ['burstSac', 63, 0, 4], ['rambeast', 168, -1.8, 4.6], ['pouncer', 109, 1.6, 4.5], ['remnant', 66, 0, 6]),
-  encounter('bunker', '위험 구역 · 참호', '서로 떨어져 있는 포격체와 돌진 위협을 함께 상대하세요.', ['rambeast', 169, -1, 4.7], ['artillery', 145, 3.3, 6], ['pouncer', 111, 0.8, 5.6]),
+  encounter('bunker', '위험 구역 · 참호', '도약과 돌진의 도달 시점 사이에 포격체가 조준합니다.', ['rambeast', 169, -1, 6.4], ['artillery', 145, 3.3, 6], ['pouncer', 111, 0.8, 5.6]),
 ];
 const boss = encounter('extraction-gate', '탈출 수문 · 성채수', '성채수 체력 50%부터 원거리 충격파를 준비합니다.',
   ['colossus', 460, 0, 8], ['burstSac', 68, -2.2, 8], ['artillery', 112, 2.4, 8.5]);

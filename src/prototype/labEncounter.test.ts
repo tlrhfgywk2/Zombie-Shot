@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ARENA, type Archetype, type EnemySetup } from './labArena';
-import { enemyIncomingDamage, enemyIntent, enemyPrepared, frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from './labEncounter';
+import { enemyThreat, enemyIntent, enemyPrepared, frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from './labEncounter';
 import { canReserve, normalizeReservations, restoreStock, type AmmoStock } from './labStock';
 import { resolveVolley, startEncounter, type Round } from './rules';
 import { BUILDS } from './labPresets';
@@ -108,19 +108,42 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
 });
 
 describe('연쇄 사망과 적 행동', () => {
-  it('런 접촉은 예고한 만큼 체력을 깎고 치명상이면 뒤쪽 적의 행동을 취소한다', () => {
-    const stage = [enemy(0, 100, 'remnant', { position: { x: 0, z: 1 } }),
-      enemy(1, 100, 'pouncer', { position: { x: 0, z: 5 } })];
-    const state = start(stage, {}, undefined, 12);
-    expect(enemyIncomingDamage(state.enemies[0]!)).toBe(8);
-    const first = fire(state, ['standard']);
-    expect(first.actions[0]).toMatchObject({ damage: 8, lethal: false });
-    expect(first.end).toMatchObject({ playerHp: 4, phase: 'planning', stats: { hits: 1, damageTaken: 8 } });
-    const last = fire(first.end, ['standard']);
-    expect(last.actions.map(a => [a.actorId, a.damage, a.lethal])).toEqual([['e0', 4, true]]);
-    expect(last.end).toMatchObject({ playerHp: 0, phase: 'defeat', stats: { damageTaken: 12 } });
-    expect(first.actions.map(frameDelayMs)).toEqual([500, 500]);
-    expect(last.actions.map(frameDelayMs)).toEqual([0]);
+  it.each([
+    ['remnant', 1, 0, 'move', 100], ['remnant', 1, 0, 'move', 1],
+    ['pouncer', 3, 1, 'leap', 100], ['rambeast', 3.3, 2, 'charge', 100],
+    ['colossus', 2.5, 3, 'heavyAdvance', 100],
+  ] as const)('%s의 성공한 접촉은 남은 체력을 0으로 만들고 후속 적 행동을 종료한다', (kind, z, aiStep, action, hp) => {
+    const state = start([enemy(0, 500, kind, { position: { x: 0, z } }), enemy(1, 100, 'broodmother')], {}, undefined, hp);
+    state.enemies[0]!.aiStep = aiStep;
+    expect(enemyThreat(state.enemies[0]!)).toEqual({ kind: 'contact' });
+    const volley = fire(state, ['standard']);
+    expect(volley.actions.map(a => [a.actorId, a.action, a.damage, a.lethal])).toEqual([['e0', action, hp, true]]);
+    expect(volley.end).toMatchObject({ playerHp: 0, phase: 'defeat', deathCause: 'contact', stats: { damageTaken: hp, summons: 0 } });
+    expect(volley.actions.map(frameDelayMs)).toEqual([0]);
+    expect(fire(volley.end).frames).toHaveLength(0);
+  });
+
+  it.each([
+    ['pouncer', 2, 0, 'prepare'], ['rambeast', 1, 1, 'brace'], ['colossus', 1.5, 1, 'windup'],
+    ['remnant', 1.01, 0, 'move'], ['pouncer', 3.01, 1, 'leap'], ['rambeast', 3.31, 2, 'charge'],
+  ] as const)('%s의 준비 행동 또는 닿지 않은 이동은 체력을 보존한다', (kind, z, aiStep, action) => {
+    const state = start([enemy(0, 500, kind, { position: { x: 0, z } })], {}, undefined, 100);
+    state.enemies[0]!.aiStep = aiStep;
+    expect(enemyThreat(state.enemies[0]!)).toBeUndefined();
+    const volley = fire(state, ['standard']);
+    expect(volley.actions[0]).toMatchObject({ action, damage: 0, lethal: false });
+    expect(volley.end).toMatchObject({ playerHp: 100, phase: 'planning' });
+  });
+
+  it.each([[100, 88, false], [12, 0, true], [5, 0, true]] as const)('포격은 현재 체력 %i에서 체력을 %i로 낮춘다', (entryHp, hp, lethal) => {
+    const state = start([enemy(0, 500, 'artillery')], {}, undefined, entryHp);
+    state.enemies[0]!.aiStep = 3;
+    expect(enemyThreat(state.enemies[0]!)).toMatchObject({ kind: 'ranged', damage: 12 });
+    const volley = fire(state, ['standard']);
+    expect(volley.actions[0]).toMatchObject({ action: 'ranged', damage: entryHp - hp, lethal });
+    expect(volley.end.playerHp).toBe(hp);
+    expect(volley.end.phase).toBe(lethal ? 'defeat' : 'planning');
+    expect(volley.end.deathCause).toBe(lethal ? 'artillery' : undefined);
   });
 
   it('런 보스는 절반에서 새 공격을 예고하고 체력을 회복하지 않는다', () => {
@@ -130,11 +153,13 @@ describe('연쇄 사망과 적 행동', () => {
     expect(half.actions[0]).toMatchObject({ action: 'windup', damage: 0 });
     const boss = half.end.enemies[0]!;
     expect(enemyIntent(boss)).toBe('2단계 · 충격파');
-    expect(enemyIncomingDamage(boss)).toBe(18);
+    expect(enemyThreat(boss)).toEqual({ kind: 'ranged', damage: 18, cause: 'shockwave' });
     const strike = fire(half.end, ['standard']);
     expect(strike.actions[0]).toMatchObject({ action: 'ranged', damage: 18 });
     expect(enemyIntent(strike.end.enemies[0]!)).toBe('2단계 · 충격파 준비');
     expect(strike.end.playerHp).toBe(82);
+    const lethal = fire({ ...half.end, playerHp: 18 }, ['standard']);
+    expect(lethal.end).toMatchObject({ phase: 'defeat', playerHp: 0, deathCause: 'shockwave' });
   });
 
   it('런에서 새끼를 계속 처치해도 어미가 성공시키는 소환은 두 번이다', () => {

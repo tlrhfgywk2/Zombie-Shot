@@ -2,6 +2,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { arenaNeighbors } from '../prototype/labArena';
 import { type LabEncounter } from '../prototype/labEncounter';
+import { enemyThreat } from '../prototype/labMonsters';
 import { availableAmmo, type AmmoStock } from '../prototype/labStock';
 import type { Round } from '../prototype/rules';
 
@@ -33,6 +34,7 @@ export function ammoPreference(policy: Policy, round: Round, stock: AmmoStock) {
   const index = rewardFavorites[policy].indexOf(round);
   return (index === -1 ? 12 : 55 - index * 2) - 3 * (stock[round] ?? 0);
 }
+export const favoredRound = (policy: Policy, round: Round) => rewardFavorites[policy].includes(round);
 export function equipmentPreference(policy: Policy, id: AttachmentId) {
   const index = equipmentFavorites[policy].indexOf(id);
   return index === -1 ? 32 : 67 - index * 3;
@@ -74,10 +76,13 @@ export function policyTarget(policy: Policy, state: LabEncounter) {
   const living = state.enemies.filter(enemy => enemy.hp > 0);
   const rank = (enemy: typeof living[number]) => {
     const adjacent = arenaNeighbors(living, enemy, state.arena.neighborRadius).length;
+    const distance = Math.hypot(enemy.position.x, enemy.position.z);
+    if (enemyThreat(enemy)?.kind === 'contact') return 100 - enemy.hp / 10000;
+    if (enemy.archetype !== 'artillery' && enemy.bossPhase !== 2 && distance <= 3.3) return 20 - distance;
     if (enemy.archetype === 'burstSac' && adjacent) return 10 + adjacent;
     if (enemy.archetype === 'artillery') return 9;
     if (enemy.archetype === 'broodmother') return 8;
-    return (policy === 'blast' ? adjacent * 2 : 0) - Math.hypot(enemy.position.x, enemy.position.z) / 20;
+    return (policy === 'blast' ? adjacent * 2 : 0) - distance / 20;
   };
   return living.sort((a, b) => rank(b) - rank(a) || a.order - b.order)[0]!.id;
 }

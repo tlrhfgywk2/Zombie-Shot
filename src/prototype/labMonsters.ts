@@ -1,7 +1,7 @@
 import { ammo } from './rules';
 import { arenaNeighbors, contactDistance, enemyStats, nextTargetOrder, spawnPosition, type Arena, type EnemySetup } from './labArena';
 import { resolveDamage, type DamageInstance, type DamageTarget } from './shotImpact';
-import { BOSS_PHASE_TWO_HP_RATIO, RUN_ENEMY_DAMAGE, RUN_SUMMON_LIMIT } from './runEnemyTuning';
+import { BOSS_PHASE_TWO_HP_RATIO, RUN_RANGED_DAMAGE, RUN_SUMMON_LIMIT } from './runEnemyTuning';
 
 export interface LabEnemy extends EnemySetup, DamageTarget {
   maxHp: number;
@@ -110,14 +110,20 @@ function movement(action: EnemyAction, enemy: LabEnemy) {
   return 0;
 }
 
-/** 현재 위치·다음 행동으로 표시하는 피해와 실제 명중 조건을 공유한다. */
-export function enemyIncomingDamage(enemy: LabEnemy): number {
-  if (enemy.hp <= 0) return 0;
-  const action = nextAction(enemy);
+export type DeathCause = 'contact' | keyof typeof RUN_RANGED_DAMAGE;
+type AttackThreat = { kind: 'contact' } | { kind: 'ranged'; cause: keyof typeof RUN_RANGED_DAMAGE; damage: number };
+
+/** 적 의도와 실제 행동 모두 이번 움직임으로 접촉점에 도달하는지 확인한다. */
+export function enemyThreat(enemy: LabEnemy, action = nextAction(enemy)): AttackThreat | undefined {
+  if (enemy.hp <= 0) return;
+  if (action === 'ranged') {
+    const cause = enemy.bossPhase === 2 ? 'shockwave' : 'artillery';
+    return { kind: 'ranged', cause, damage: RUN_RANGED_DAMAGE[cause] };
+  }
   const distance = Math.hypot(enemy.position.x, enemy.position.z);
   const step = movement(action, enemy);
   const contact = step > 0 && Math.max(0, distance - step) <= contactDistance(enemy);
-  return contact || action === 'ranged' ? RUN_ENEMY_DAMAGE[enemy.archetype] : 0;
+  if (contact) return { kind: 'contact' };
 }
 
 /** Each survivor gets exactly one action. A blocked summon still advances the scheduled cycle. */
@@ -125,7 +131,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
   let action = nextAction(enemy);
   const events: LabEvent[] = [];
   const stats = enemyStats(enemy);
-  const damage = enemyIncomingDamage(enemy);
+  const threat = enemyThreat(enemy, action);
   enemy.aiStep++;
   switch (action) {
     case 'ranged':
@@ -158,5 +164,5 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
       break;
     }
   }
-  return { action, damage, events };
+  return { action, threat, events };
 }

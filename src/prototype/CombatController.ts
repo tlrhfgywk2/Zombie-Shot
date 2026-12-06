@@ -24,7 +24,7 @@ export class CombatController {
 
   constructor(setup: LabSetup, private readonly onChange: (kind?: LabFrame['kind'] | 'reset') => void,
     private readonly entryHp?: number) {
-    if (!validateSetup(setup) || !setup.stage.enemies.length) throw new Error('시작 배치를 확인하세요.');
+    if (!validateSetup(setup, entryHp !== undefined) || !setup.stage.enemies.length) throw new Error('시작 배치를 확인하세요.');
     this.starting = structuredClone(setup);
     this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp);
     this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo);
@@ -129,7 +129,7 @@ export class CombatController {
   }
 
   reset(setup: LabSetup = this.starting) {
-    if (!validateSetup(setup) || !setup.stage.enemies.length) return false;
+    if (!validateSetup(setup, this.entryHp !== undefined) || !setup.stage.enemies.length) return false;
     this.cancel();
     this.starting = structuredClone(setup);
     this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp);

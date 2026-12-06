@@ -1,16 +1,17 @@
 import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
+import type { DeathCause } from '../prototype/labMonsters';
 import { type Round } from '../prototype/rules';
 import { generateRoute, KIND_NAMES, RUN_TUNING as T, type RunNode } from './content';
-import { nodeOffers, offerPreview, type Inventory, type RunOffer } from './economy';
+import { ammoRemovalPreview, nodeOffers, offerPreview, type AmmoRemovalMode, type Inventory, type RunOffer } from './economy';
 
 export { KIND_NAMES, RUN_TUNING, type NodeKind, type RunNode } from './content';
-export { offerPreview, stockSize, type RunEffect, type RunOffer } from './economy';
+export { ammoRemovalPreview, offerPreview, stockSize, type AmmoRemovalMode, type RunEffect, type RunOffer } from './economy';
 export { readRun, writeRun } from './save';
 
 export type RunPhase = 'route' | 'combat' | 'reward' | 'shop' | 'event' | 'victory' | 'death';
-export interface FightResult { hp: number; turns: number; shots: number; hits: number }
+export interface FightResult { hp: number; turns: number; shots: number; hits: number; deathCause?: DeathCause }
 export interface RunRecord {
-  type: 'start' | 'route' | 'map' | 'scout' | 'fight' | 'offers' | 'take' | 'leave' | 'victory' | 'death';
+  type: 'start' | 'route' | 'map' | 'scout' | 'fight' | 'offers' | 'take' | 'leave' | 'victory' | 'death' | AmmoRemovalMode;
   depth: number;
   nodeId?: string;
   stageId?: string;
@@ -22,9 +23,12 @@ export interface RunRecord {
   replaced?: string;
   hpChange?: number;
   creditsChange?: number;
+  round?: Round;
+  quantity?: number;
+  atRevision?: number;
 }
 export interface RunState extends Inventory {
-  version: 1;
+  version: 2;
   seed: string;
   buildId: string;
   revision: number;
@@ -42,7 +46,7 @@ export interface RunState extends Inventory {
 }
 export function createRun(seed: string, buildId = 'LOCAL'): RunState {
   return {
-    version: 1, seed, buildId, revision: 0, phase: 'route', depth: 0, route: generateRoute(seed), currentId: null,
+    version: 2, seed, buildId, revision: 0, phase: 'route', depth: 0, route: generateRoute(seed), currentId: null,
     hp: T.hp, maxHp: T.hp, credits: 0, capacity: T.capacity, ownedAmmo: { ...T.startingAmmo }, attachments: {},
     mapCharges: T.startingMap, scoutCharges: T.startingScout, offers: [], purchased: [], mapped: [], scouted: [],
     activeMs: 0, encounters: 0, log: [{ type: 'start', depth: 0 }],
@@ -89,6 +93,7 @@ export function enterNode(run: RunState, nodeId: string): RunState {
 export function finishFight(run: RunState, nodeId: string, result: FightResult): RunState {
   const node = currentNode(run);
   if (!node || node.id !== nodeId || run.phase !== 'combat' || result.hp > run.hp ||
+    (result.deathCause !== undefined && (result.hp !== 0 || !['contact', 'artillery', 'shockwave'].includes(result.deathCause))) ||
     ![result.hp, result.turns, result.shots, result.hits].every(n => Number.isSafeInteger(n) && n >= 0)) return run;
   const hp = result.hp;
   const phase = !hp ? 'death' : node.kind === 'boss' ? 'victory' : 'reward';
@@ -105,13 +110,13 @@ export function finishFight(run: RunState, nodeId: string, result: FightResult):
 const canTransact = (run: RunState, nodeId: string) => run.currentId === nodeId &&
   (run.phase === 'shop' || run.phase === 'event' || run.phase === 'reward');
 const onward = (run: RunState): RunState => ({ ...run, phase: 'route', currentId: null, offers: [], purchased: [] });
-export function leaveNode(run: RunState, nodeId: string): RunState {
-  if (!canTransact(run, nodeId)) return run;
+export function leaveNode(run: RunState, nodeId: string, expectedRevision = run.revision): RunState {
+  if (run.revision !== expectedRevision || !canTransact(run, nodeId)) return run;
   return onward({ ...run, revision: run.revision + 1, log: [...run.log, { type: 'leave', depth: run.depth, nodeId }] });
 }
 
-export function takeOffer(run: RunState, nodeId: string, offerId: string, discard?: Round): RunState {
-  if (!canTransact(run, nodeId)) return run;
+export function takeOffer(run: RunState, nodeId: string, offerId: string, discard?: Round, expectedRevision = run.revision): RunState {
+  if (run.revision !== expectedRevision || !canTransact(run, nodeId)) return run;
   const offer = run.offers.find(o => o.id === offerId);
   if (!offer) return run;
   const preview = offerPreview(run, offer);
@@ -148,4 +153,16 @@ export function takeOffer(run: RunState, nodeId: string, offerId: string, discar
   record.hpChange = next.hp - run.hp;
   next.log = [...run.log, record];
   return run.phase === 'shop' ? next : onward(next);
+}
+
+export function removeOwnedAmmo(run: RunState, expectedRevision: number, mode: AmmoRemovalMode, round: Round, quantity: number): RunState {
+  if (run.revision !== expectedRevision) return run;
+  const preview = ammoRemovalPreview(run, mode, round, quantity);
+  if (!preview.valid) return run;
+  const ownedAmmo = { ...run.ownedAmmo };
+  if (preview.remaining > 0) ownedAmmo[round] = preview.remaining;
+  else delete ownedAmmo[round];
+  const record: RunRecord = { type: mode, depth: run.depth, nodeId: run.currentId ?? undefined, atRevision: expectedRevision,
+    round, quantity, creditsChange: preview.creditsGain };
+  return { ...run, revision: run.revision + 1, ownedAmmo, credits: run.credits + preview.creditsGain, log: [...run.log, record] };
 }
