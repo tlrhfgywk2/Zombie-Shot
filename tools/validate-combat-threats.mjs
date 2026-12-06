@@ -27,6 +27,7 @@ async function inspect(viewport, base, route) {
     assert.ok(await loc('[data-fire]').isDisabled());
     assert.equal(await page.getByRole('button', { name: '추천 탄창', exact: true }).count(), 0);
     assert.equal(await loc('[data-round="follow_up"] [data-stock]').textContent(), '1/1');
+    assert.match(await loc('.ammo-refill').innerText(), /다음 조우에서 보유량까지 보충/);
     await page.keyboard.press('r');
     assert.equal(await loc('[data-turns]').textContent(), '0');
   }
@@ -46,6 +47,7 @@ async function inspect(viewport, base, route) {
     await newRun(first.find(n => n.stage.id === 'springwell'));
     await click('[data-round=split_round]');
     await click('[data-round=follow_up]');
+    assert.match(await loc('[data-round=follow_up]').innerText(), /잔량\/보유 1\/1 \(장전 1\)/);
     await click('[data-slot="0"]');
     await click('[data-shift="1"]');
     assert.deepEqual(await slots(), ['follow_up', 'split_round', '', '']);
@@ -53,13 +55,18 @@ async function inspect(viewport, base, route) {
     await click('[data-clear]');
     await fire();
     assert.equal(await phase(), 'combat');
+    assert.equal(await loc('[data-round=follow_up] [data-stock]').textContent(), '0/1');
     assert.deepEqual(await slots(), ['', '', '', '']);
     await click('[data-slot="0"]');
     await click('[data-round=standard]');
-    const warning = loc('.target-card .fatal-intent');
-    for (let i = 0; !(await warning.count()) && i < 12; i++) await fire();
+    const warning = loc('[data-threat-turn="1"] .fatal-intent');
+    const early = loc('[data-threat-turn="2"]');
+    for (let i = 0; !(await early.count()) && i < 12; i++) await fire();
+    assert.match(await early.innerText(), /다음 턴 예상\s+접촉 즉사/);
+    assert.equal(await warning.count(), 0);
+    await fire();
     assert.equal(await warning.innerText(), '접촉 즉사');
-    assert.match(await loc('[data-target]').innerText(), /도약 · 접촉 즉사/);
+    assert.match(await loc('[data-target]').innerText(), /도약\s+이번 턴 예상\s+접촉 즉사/);
     assert.doesNotMatch(await loc('[data-target]').innerText(), /피해 \d+/);
     assert.equal(await loc('[data-hp]').textContent(), '100');
     await warning.scrollIntoViewIfNeeded();
@@ -86,8 +93,10 @@ async function inspect(viewport, base, route) {
     await checkEmpty();
     await click('[data-round=standard]');
     const target = loc('[data-target]');
-    for (let i = 0; !(await target.innerText()).includes('피해 12') && i < 8; i++) await fire();
-    assert.match(await target.innerText(), /포격 · 피해 12/);
+    for (let i = 0; !(await early.count()) && i < 8; i++) await fire();
+    assert.match(await early.innerText(), /다음 턴 예상\s+피해 12/);
+    await fire();
+    assert.match(await target.innerText(), /포격\s+이번 턴 예상\s+피해 12/);
     assert.equal(await warning.count(), 0);
     await target.scrollIntoViewIfNeeded();
     if (touch) await page.screenshot({ path: join(output, 'portrait-artillery-intent.jpg'), quality: 84 });

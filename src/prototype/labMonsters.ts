@@ -166,3 +166,20 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
   }
   return { action, threat, events };
 }
+
+/** First attack of each visible survivor if the formation and boss phase are left undisturbed. */
+export function runThreatForecast(arena: Arena, enemies: readonly LabEnemy[]) {
+  const forecast = new Map<string, { inTurns: 1 | 2; threat: AttackThreat }>();
+  const formation = structuredClone(enemies.filter(enemy => enemy.hp > 0));
+  const visible = [...formation];
+  for (const enemy of visible) {
+    const { threat } = act(arena, formation, enemy, true);
+    if (threat) forecast.set(enemy.id, { inTurns: 1, threat });
+  }
+  for (const enemy of visible) {
+    if (forecast.has(enemy.id)) continue;
+    const threat = enemyThreat(enemy);
+    if (threat) forecast.set(enemy.id, { inTurns: 2, threat });
+  }
+  return forecast;
+}

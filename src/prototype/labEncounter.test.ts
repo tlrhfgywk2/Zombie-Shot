@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ARENA, type Archetype, type EnemySetup } from './labArena';
+import { runThreatForecast } from './labMonsters';
 import { enemyThreat, enemyIntent, enemyPrepared, frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from './labEncounter';
 import { canReserve, normalizeReservations, restoreStock, type AmmoStock } from './labStock';
 import { resolveVolley, startEncounter, type Round } from './rules';
@@ -108,6 +109,37 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
 });
 
 describe('연쇄 사망과 적 행동', () => {
+  it.each([
+    ['remnant', 2, 0, 1, 'contact'],
+    ['pouncer', 3, 0, 1, 'contact'],
+    ['rambeast', 3.3, 1, 1, 'contact'],
+    ['artillery', 4, 0, 1, 'artillery'],
+    ['artillery', 4, 1, 2, 'artillery'],
+  ] as const)('%s의 두 턴 예고와 두 실제 행동이 일치한다', (kind, z, aiStep, preparation, cause) => {
+    const state = start([enemy(0, 500, kind, { position: { x: 0, z }, overrides: { preparation } })], {}, undefined, 100);
+    state.enemies[0]!.aiStep = aiStep;
+    const original = structuredClone(state);
+    const threat = cause === 'contact' ? { kind: 'contact' } : { kind: 'ranged', cause, damage: 12 };
+    expect(runThreatForecast(state.arena, state.enemies).get('e0')).toEqual({ inTurns: 2, threat });
+    expect(state).toEqual(original);
+    const first = fire(state, ['standard']);
+    expect(first.actions[0]?.damage).toBe(0);
+    expect(runThreatForecast(first.end.arena, first.end.enemies).get('e0')).toEqual({ inTurns: 1, threat });
+    const second = fire(first.end, ['standard']);
+    expect(second.actions[0]?.damage).toBe(cause === 'contact' ? 100 : 12);
+  });
+
+  it('두 턴보다 먼 접촉과 죽은 적은 예고에서 제외하고, 보스 단계 전환 후에 다시 계산한다', () => {
+    const state = start([enemy(0, 500, 'remnant', { position: { x: 0, z: 2.01 } }),
+      enemy(1, 200, 'colossus', { initialHp: 110, position: { x: 0, z: 8 } })], {}, 'e1', 100);
+    expect(runThreatForecast(state.arena, state.enemies).size).toBe(0);
+    const first = fire(state, ['standard']);
+    const forecast = runThreatForecast(first.end.arena, first.end.enemies);
+    expect(forecast.get('e1')).toEqual({ inTurns: 1, threat: { kind: 'ranged', cause: 'shockwave', damage: 18 } });
+    first.end.enemies[1]!.hp = 0;
+    expect(runThreatForecast(first.end.arena, first.end.enemies).has('e1')).toBe(false);
+  });
+
   it.each([
     ['remnant', 1, 0, 'move', 100], ['remnant', 1, 0, 'move', 1],
     ['pouncer', 3, 1, 'leap', 100], ['rambeast', 3.3, 2, 'charge', 100],

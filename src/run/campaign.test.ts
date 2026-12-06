@@ -54,6 +54,27 @@ describe('탈출 경로', () => {
     }
   });
 
+  it('중·후반 조우는 한쪽에만 나타나고 사이마다 일반전이 있다', () => {
+    const relayLanes = new Set<string>();
+    for (let seed = 0; seed < 32; seed++) {
+      const { route } = createRun(String(seed));
+      const variants = route.flat().filter(node => ['relay-crossfire', 'valve-cluster'].includes(node.stage?.id ?? ''));
+      const [relay, valves] = variants;
+      expect(variants).toHaveLength(2);
+      expect(route[8]).toContain(relay);
+      expect(route[14]).toContain(valves);
+      expect(relay?.stage?.id).toBe('relay-crossfire');
+      expect(valves?.stage?.id).toBe('valve-cluster');
+      expect(route[8]!.every(node => node.kind === 'normal')).toBe(true);
+      expect(route[14]!.some(node => node.kind === 'event')).toBe(true);
+      for (const depth of [8, 10, 14, 17]) {
+        expect(route[depth - 1]!.every(node => node.kind === 'normal' && !variants.includes(node))).toBe(true);
+      }
+      relayLanes.add(relay!.id);
+    }
+    expect(relayLanes).toEqual(new Set(['9-1', '9-2']));
+  });
+
   it('정찰은 생성된 갈림길에만 공개 정보를 더하고 읽은 정보는 다시 차감하지 않는다', () => {
     const run = createRun('정찰');
     expect(run.route).toEqual(createRun('정찰').route);
@@ -288,6 +309,15 @@ describe('저장 지점', () => {
     const storage = memory();
     const earlier = structuredClone(shopCheckpoint());
     earlier.route[0]![0]!.stage!.enemies[0]!.hp += 3;
+    // The earlier ‘상점’ seed offered the original relay and valve lanes and the longer artillery windup.
+    for (const node of earlier.route.flat()) {
+      if (node.stage?.id === 'platform') delete node.stage.enemies[0]!.overrides;
+      const originalId = node.stage?.id === 'relay-crossfire' ? 'drums' : node.stage?.id === 'valve-cluster' ? 'junction' : null;
+      if (originalId) {
+        node.stage = RUN_ENCOUNTERS.find(stage => stage.id === originalId)!;
+        node.name = node.stage.name;
+      }
+    }
     const offered = earlier.offers[0]!;
     offered.price += 1;
     writeRun(earlier, storage);
