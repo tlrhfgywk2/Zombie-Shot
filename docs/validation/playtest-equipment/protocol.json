@@ -1,0 +1,8 @@
+{
+  "protocolVersion": 2,
+  "baseline": "d05dee1b87cd1bb7965be46d43d8581a68edbb4f",
+  "calibration": { "prefix": "kit-development-", "first": 1, "last": 6, "pad": 2 },
+  "holdout": { "prefix": "kit-confirmation-", "first": 1, "last": 12, "pad": 2 },
+  "routes": ["left", "right"],
+  "mixedRandomSuffix": ":decision-mixed-v1"
+}

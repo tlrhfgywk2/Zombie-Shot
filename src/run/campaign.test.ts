@@ -5,7 +5,8 @@ import { routeScreen } from './RunScreens';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { seededRandom } from '../exploration/ExplorationRun';
-import { startLabEncounter } from '../prototype/labEncounter';
+import { distanceLabel, MONSTERS } from '../prototype/labArena';
+import { enemyIntent, startLabEncounter } from '../prototype/labEncounter';
 import { validStage } from '../prototype/labStorage';
 import { availableAmmo, restoreStock, spendRound } from '../prototype/labStock';
 import { ammo, isRound } from '../prototype/rules';
@@ -95,6 +96,11 @@ describe('탈출 경로', () => {
     expect(scout(mapped, 'map', blind[0]!.id)).toBe(mapped);
     expect(scout(mapped, 'map', '18-1')).toBe(mapped);
     expect(scout(mapped, 'scout', blind[0]!.id).inspected).toEqual([blind[1]!.id, blind[0]!.id]);
+    const nearEnd = scout({ ...run, depth: 16 }, 'map', '17-2');
+    expect(nearEnd.scouted).toEqual(['17-1', '17-2']);
+    const empty = { ...run, mapCharges: 0, scoutCharges: 0 };
+    expect(scout(empty, 'map', '1-1')).toBe(empty);
+    expect(scout(empty, 'scout', '1-2')).toBe(empty);
     const last = { ...run, depth: 17 };
     expect(routeChoices(last)[0]).toMatchObject({ known: true, inspected: false });
     expect(scout(last, 'map', '18-1')).toBe(last);
@@ -347,6 +353,13 @@ describe('저장 지점', () => {
     expect(run.inspected).toEqual([]);
     expect(run.offers.find(o => o.id === 'map')?.price).toBe(1);
     expect(run.offers).toEqual(legacyShop.offers);
+    const random = seededRandom('exclude-stored');
+    for (let i = 0; i < 200; i++) expect(run.ownedAttachments).not.toContain(rollRunAttachment(run, random));
+    const legacyRoute = createRun(legacyShop.seed);
+    const firstFork = { ...legacyRoute, legacyRecords: 3, mapped: run.mapped, scouted: run.scouted };
+    const clues = routeScreen(firstFork);
+    expect(clues).toContain(legacyRoute.route[0]![1]!.name);
+    expect(clues).not.toContain('class="recon"');
     const duplicate = run.offers.find(o => o.id === 'ergonomicGrip')!;
     expect(offerPreview(run, duplicate).disabled).toBe(true);
     expect(takeOffer(run, run.currentId!, duplicate.id)).toBe(run);
@@ -376,7 +389,12 @@ describe('저장 지점', () => {
       expect(entry.offers).toEqual(enterNode(run, node.id).offers);
       if (node.stage) {
         const enemies = startLabEncounter(node.stage, run.ownedAmmo, undefined, run.hp).enemies;
-        for (const e of enemies) expect(screen).toContain('체력 ' + e.hp + '/' + e.maxHp);
+        expect(screen.split('class="recon"')[1]!.match(/<li><b>/g)).toHaveLength(enemies.length);
+        for (const e of enemies) {
+          expect(screen).toContain(e.order + ' · ' + MONSTERS[e.archetype].name);
+          expect(screen).toContain('체력 ' + e.hp + '/' + e.maxHp + ' · ' + distanceLabel(e.position));
+          expect(screen).toContain(enemyIntent(e));
+        }
       } else for (const o of entry.offers.filter(o => o.effect.kind !== 'attachment')) expect(screen).toContain(o.name);
     }
   });

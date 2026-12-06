@@ -11,13 +11,14 @@ import { build } from 'esbuild';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const directory = join(root, 'docs/validation/ammo-decisions');
 const read = path => readFileSync(path, 'utf8');
-const manifest = JSON.parse(read(join(directory, 'protocol.json')));
+const protocolPath = process.argv.find(x => x.startsWith('--protocol='))?.slice(11) ?? 'docs/validation/ammo-decisions/protocol.json';
+const manifest = JSON.parse(read(join(root, protocolPath)));
 const holdout = process.argv.includes('--holdout');
 const baselineOnly = process.argv.includes('--baseline-only');
 const outputArg = process.argv.find(x => x.startsWith('--out='));
 // A calibration replay should never overwrite the frozen final evidence.
 const output = outputArg ? resolve(outputArg.slice(6))
-  : holdout && !baselineOnly ? directory : mkdtempSync(join(tmpdir(), 'ammo-decision-calibration-'));
+  : holdout && !baselineOnly && !process.argv.some(x => x.startsWith('--protocol=')) ? directory : mkdtempSync(join(tmpdir(), 'ammo-decision-calibration-'));
 const digest = data => createHash('sha256').update(data).digest('hex');
 const prefix = 'src/simulation/DecisionPolicy.ts';
 const runner = 'tools/measure-decisions.mjs';
@@ -33,7 +34,7 @@ async function bundle(version) {
     const base = temp ?? root;
     const compiled = await build({ absWorkingDir: base, stdin: { resolveDir: base, contents: [
       "export * from './src/simulation/DecisionPolicy';", "export * from './src/run/campaign';",
-      "export * from './src/prototype/labEncounter';", "export { seededRandom } from './src/exploration/ExplorationRun';",
+      "export { ATTACHMENT_DEFINITIONS } from './src/data/attachmentDefinitions';", "export * from './src/prototype/labEncounter';", "export { seededRandom } from './src/exploration/ExplorationRun';",
       "export { getMagazineCapacity } from './src/combat/AttachmentLoadout';",
       "export { canReserve } from './src/prototype/labStock';",
     ].join('\n') }, platform: 'node', bundle: true, write: false, format: 'esm', metafile: true });
@@ -127,7 +128,7 @@ function pickRoute(g, run, route, random) {
   if (route !== 'scout' || choices.length < 2 || ![6, 12].includes(run.depth + 1)) return [run, randomChoice];
   // Spend a legal starting charge at the two known risk forks. Read only revealed types afterwards.
   run = g.scout(run, 'scout', choices[0].id);
-  return [run, g.routeChoices(run).find(choice => choice.kind === 'normal') ?? randomChoice];
+  return [run, g.routeChoices(run).find(choice => choice.kind === 'normal') ?? (g.routeChoices(run)[0].kind === 'danger' ? choices[1] : randomChoice)];
 }
 
 function campaign(g, seed, route, policy, cache) {
@@ -159,6 +160,10 @@ function campaign(g, seed, route, policy, cache) {
         if (selection) {
           const { offer, discard } = selection;
           run = g.takeOffer(run, node.id, offer.id, discard);
+          if (offer.effect.kind === 'attachment' && g.setEquipment) {
+            const item = offer.effect.item;
+            run = g.setEquipment(run, run.revision, g.ATTACHMENT_DEFINITIONS[item].slot, item);
+          }
           if (offer.effect.kind === 'heal') healed += run.hp - before.hp;
           hpSpent += offer.hpCost;
           spent += offer.price;
@@ -236,7 +241,7 @@ function pair(seeds, left, right) {
 }
 const summary = { protocol: manifest.protocolVersion, baseline: manifest.baseline,
   checkout: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
-  harnessHash: digest([runner, prefix, 'docs/validation/ammo-decisions/protocol.json'].map(p => read(join(root, p)).replaceAll('\r\n', '\n')).join('\n')),
+  harnessHash: digest([runner, prefix, protocolPath].map(p => read(join(root, p)).replaceAll('\r\n', '\n')).join('\n')),
   engineHashes: {}, sets: {}, columns: {
     'preHealLoss': 'Actual HP removed before any recovery, including the remaining HP on lethal contact.',
     'damagingActions': 'Enemy actions removing at least 1 player HP. Summons count actual spawns. All other executed enemy actions are counted by type in the fight records.',
