@@ -122,7 +122,8 @@ try {
   const base = `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/`;
   const { generateRoute } = await server.ssrLoadModule('/src/run/content.ts');
   const route = generateRoute(seed);
-  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', args: ['--enable-unsafe-swiftshader'] });
+  browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH }
+    : { channel: process.env.BROWSER_CHANNEL || 'msedge' }), args: ['--enable-unsafe-swiftshader'] });
   const checks = [];
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     checks.push(await inspect(viewport, base, route));
