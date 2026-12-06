@@ -1,3 +1,4 @@
+import { baseDamageTotal } from './AmmoDescription';
 import { ammo, isRound } from './rules';
 import type { Round } from './rules';
 
@@ -13,14 +14,14 @@ const categories = {
   copy: '미분류',
 } satisfies Record<Round, string>;
 
-const sortLabels = { category: '탄종별', base: '피해량', heat: '발열' } as const;
+const sortLabels = { category: '효과별', base: '기본 피해 합계', heat: '발열' } as const;
 type SortKey = keyof typeof sortLabels;
 const sortKeys: readonly SortKey[] = ['category', 'base', 'heat'];
 
 export function mountAmmoSort(tabList: HTMLElement, panel: HTMLElement, isOwned: (round: Round) => boolean) {
-  const cards = new Map<Round, HTMLButtonElement>();
+  const cards = new Map<Round, HTMLElement>();
   for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-round]')) {
-    if (isRound(button.dataset.round)) cards.set(button.dataset.round, button);
+    if (isRound(button.dataset.round)) cards.set(button.dataset.round, button.parentElement!);
   }
   const rounds = Object.keys(categories).filter(isRound);
   let active: SortKey = 'category';
@@ -60,7 +61,7 @@ export function mountAmmoSort(tabList: HTMLElement, panel: HTMLElement, isOwned:
       const sorted = ownedRounds.sort((a, b) => {
         // 복제탄의 피해는 직전 탄으로 결정된다. 고정 피해 탄 뒤에 둔다.
         if (key === 'base' && (a === 'copy' || b === 'copy')) return Number(a === 'copy') - Number(b === 'copy');
-        const difference = ammo[a][key] - ammo[b][key];
+        const difference = key === 'base' ? baseDamageTotal(a) - baseDamageTotal(b) : ammo[a].heat - ammo[b].heat;
         return ascending[key] ? difference : -difference;
       });
       for (const round of sorted) content.append(cards.get(round)!);

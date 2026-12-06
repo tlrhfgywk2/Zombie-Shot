@@ -212,6 +212,12 @@ async function inspect(viewport, start, url) {
     assert.ok((await gearCard.innerText()).includes('보급권 ' + gearCost + '장'));
     assert.ok((await stockCard.innerText()).includes('보급권 ' + selected.price + '장'));
     assert.match(await stockCard.innerText(), /교환할 보유 탄약 1발/);
+    const revision = (await checkpoint()).revision;
+    await press(stockCard.locator('[data-ammo-info]'));
+    await page.locator('#ammo-inspector:visible').waitFor();
+    assert.equal(await page.locator('#ammo-inspector h3').innerText(), roundName);
+    await click('.ammo-dismiss');
+    assert.equal((await checkpoint()).revision, revision);
     assert.ok(await buyRound.isDisabled());
     await select.selectOption(discarded);
     assert.equal(await select.locator('option:checked').innerText(), oldName + ' −1발');
@@ -260,7 +266,7 @@ async function inspect(viewport, start, url) {
     assert.deepEqual((await checkpoint()).ownedAmmo, expected);
     await click('.run-kit summary');
     assert.match(await page.locator('.run-kit').innerText(), /경량 탄창/);
-    assert.equal(await page.locator('.run-kit li').filter({ hasText: roundName }).locator('b').innerText(), expected[round] + '발');
+    assert.equal(await page.locator('.run-kit li').filter({ has: page.locator(`[data-ammo-info="${round}"]`) }).locator('.kit-quantity b').innerText(), expected[round] + '발');
 
     const stacks = Object.keys(expected).filter(id => expected[id] >= 2);
     assert.ok(stacks.length >= 2, '서로 다른 두 탄종의 복수 수량이 필요합니다.');
@@ -318,7 +324,11 @@ async function inspect(viewport, start, url) {
     await click(`[data-offer="${secondOrder.id}"]`);
     await checkpoint(sold.revision + 1);
     expected[secondOrder.effect.round] = (expected[secondOrder.effect.round] ?? 0) + 1;
-    await click('[data-offer="capacity"]');
+    // 자동 스크롤이 연속 구매 버튼들을 똑같은 화면 좌표에 놓아 연타 방지가
+    // 작동할 수 있다. 다른 상품을 의도적으로 고르는 손동작을 재현한다.
+    const capacity = page.locator('[data-offer="capacity"]');
+    if (touch) await capacity.tap({ position: { x: 16, y: 12 } });
+    else await capacity.click();
     const expanded = await checkpoint(sold.revision + 2);
     assert.deepEqual(expanded.ownedAmmo, expected);
     assert.equal(expanded.capacity, start.capacity + campaign.RUN_TUNING.capacityUpgrade);

@@ -1,7 +1,8 @@
+import { ammoInspect, ammoSummary, baseDamageLabel, describeAmmo } from './AmmoDescription';
 import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
 import { mountAttachmentPanel } from './AttachmentPanel';
 import type { Activation } from './attachmentEffects';
-import { EXPLOSION_BALANCE, heatDamageMultiplier } from './combatBalance';
+import { heatDamageMultiplier } from './combatBalance';
 import { mountAmmoSort } from './AmmoSort';
 import type { CombatController } from './CombatController';
 import { ammo, isRound, type DamageInstance, type EchoHit, type Round, type Shot } from './rules';
@@ -10,52 +11,16 @@ import { availableAmmo, canReserve } from './labStock';
 
 const heatFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
 const multiplierFormat = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-export const ammoNotes: Record<Round, string> = {
-  standard: '기본 피해',
-  reinforced: '직접 피해 20',
-  follow_up: `직전 탄의 보정된 기본 피해 중 ${ammo.follow_up.previousRatio * 100}% 추가`,
-  finisher: `마지막 칸에서 +${ammo.finisher.base * ammo.finisher.lastBonus}`,
-  execution: `체력 ${ammo.execution.threshold}% 이하에서 +${ammo.execution.base * ammo.execution.bonus}`,
-  vulnerability: `취약 ${ammo.vulnerability.percent}% · ${ammo.vulnerability.turns}턴 부여·갱신`,
-  pain: `이 탄의 취약 보너스 ${ammo.pain.bonusFactor}배`,
-  resonance: `최다 한 종류의 탄 수 × ${ammo.resonance.perRound} 추가`,
-  mixed: `장전한 탄 종류 수 × ${ammo.mixed.perType} 추가`,
-  copy: '직전 탄의 피해·효과 복제',
-  wounding_round: `상처 ${ammo.wounding_round.wound} 부여`,
-  serrated_round: `상처 ${ammo.serrated_round.wound} 부여`,
-  split_round: `${ammo.split_round.hits}회 타격`,
-  pursuit_round: `다른 계열 뒤 추가 타격 ${ammo.pursuit_round.pursuitDamage}`,
-  echo_round: `턴 종료 시 추가 타격 ${ammo.echo_round.echoDamage}`,
-  conduit_round: `충격 전이율 ${ammo.conduit_round.transferBps / 100}%`,
-  pulse_round: `${ammo.pulse_round.hits}회 타격 · 매 타격 전이율 ${ammo.pulse_round.transferBps / 100}%`,
-  wedge_round: `1타 ${ammo.wedge_round.base} → 2타 ${ammo.wedge_round.secondHit}`,
-  convergence_round: `이번 턴 이 적에 준 타격당 +${ammo.convergence_round.perPriorHit}`,
-  explosive: `폭발치 +${ammo.explosive.stack}`,
-  highExplosive: `폭발치 +${ammo.highExplosive.stack}`,
-  stickyCharge: `폭발치 +${ammo.stickyCharge.stack}`,
-  dispersal: `폭발치 +${ammo.dispersal.stack} · 인접 +${ammo.dispersal.adjacentStack}`,
-  residual: `폭발치 ${ammo.residual.consumption * 100}%만 소모`,
-};
-const familyNames = { HEALTH: '체력', WOUND: '상처', IMPACT: '충격', EXPLOSION: '폭발' };
-const explosionDescription = `다음 명중에 기존 폭발치만큼 대상과 인접 감염체가 피해를 받습니다. 폭발치는 ${EXPLOSION_BALANCE.consumption * 100}% 소모한 뒤 새로 쌓입니다.`;
 const damageFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 });
 
 function shotNote(shot: Shot) {
   if (!shot.source) return '복제 대상 없음';
-  const labels: Partial<Record<Round, string>> = {
-    follow_up: '후속',
-    finisher: '종결',
-    execution: '처형',
-    resonance: '동조',
-    mixed: '혼합',
-    convergence_round: '집속',
-  };
   const parts = [];
   if (shot.round === 'copy') parts.push(`${ammo[shot.source].name} 복제`);
-  if (shot.bonus) parts.push(`${labels[shot.source]} +${shot.bonus}`);
+  if (shot.bonus) parts.push(`조건 충족 · 기본 피해 +${shot.bonus}`);
   if (shot.applied) parts.push(`취약 ${shot.appliedVulnerability}% · ${ammo.vulnerability.turns}턴`);
-  else if (shot.percent) parts.push(`취약 +${shot.percent}%`);
-  if (shot.woundApplied) parts.push(`상처 +${shot.woundApplied}`);
+  else if (shot.percent) parts.push(`취약 피해 증폭 ${shot.percent}%`);
+  if (shot.woundApplied) parts.push(`표적에 상처 ${shot.woundApplied} 부여`);
   return parts.join(' · ');
 }
 
@@ -127,6 +92,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
   const rounds = Object.keys(ammo).filter(isRound);
   root.innerHTML = `<div class="planner-head"><h2>P220 <small>탄창</small></h2><span data-selected></span></div>
     <div class="lab-slots" aria-label="발사 순서"></div>
+    <div data-loaded-info></div>
     <div class="lab-edit"><button data-shift="-1" aria-label="앞 칸으로 이동">←</button><button data-shift="1" aria-label="뒤 칸으로 이동">→</button><button data-clear>칸 비우기</button></div>
     <button class="lab-fire" data-fire aria-keyshortcuts="R">발사</button>
     <div class="lab-recipes"></div><output class="recipe-error" role="status"></output>
@@ -134,12 +100,29 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     <details class="ammo-drawer" open><summary>탄약 선택</summary>
       ${laboratory ? '' : '<p class="ammo-refill">특수탄은 발사할 때 잔량이 줄고, 다음 조우에서 보유량까지 보충됩니다.</p>'}
       <div class="lab-sort-tabs" role="tablist" aria-label="탄약 정렬"></div>
-      <div class="lab-choices" id="ammo-choices" role="tabpanel">${rounds.map((id) => `<button data-round="${id}" data-family="${ammo[id].family}" title="${familyNames[ammo[id].family]} 계열"><i class="round-mark"></i><b class="lab-ammo-name">${ammo[id].name}</b><strong>${id === 'copy' ? '↶' : ammo[id].base}</strong><span class="lab-ammo-heat">열 <b>+${ammo[id].heat}</b></span><small>${ammoNotes[id]} · ${laboratory || id === 'standard' ? '잔량' : '잔량/보유'} <b data-stock></b>${!laboratory && id !== 'standard' ? '<span data-loaded></span>' : ''}</small></button>`).join('')}</div>
+      <div class="lab-choices" id="ammo-choices" role="tabpanel"></div>
     </details>
     <details class="lab-preview"><summary>사격 미리보기</summary><div data-preview></div></details>
-    <details class="lab-record"><summary>마지막 사격 기록</summary><div data-log></div></details>
-    <details class="lab-preview"><summary>폭발치 · 충격 전이</summary><p>${explosionDescription}</p><p>충격은 같은 턴, 같은 적의 직전 타격에서 전이됩니다.</p></details>`;
+    <details class="lab-record"><summary>마지막 사격 기록</summary><div data-log></div></details>`;
   const el = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  const choices = el('.lab-choices');
+  const cards = rounds.map(id => {
+    const card = document.createElement('article');
+    card.className = 'ammo-choice';
+    card.dataset.family = ammo[id].family;
+    return { id, card };
+  });
+  function describeChoices() {
+    const radius = game.state.arena.neighborRadius;
+    for (const { id, card } of cards) {
+      card.innerHTML = `<button type="button" data-round="${id}" data-family="${ammo[id].family}">
+        <b class="lab-ammo-name">${ammo[id].name}</b>${ammoSummary(id, radius)}
+        <small>${laboratory || id === 'standard' ? '잔량' : '잔량/보유'} <b data-stock></b>${!laboratory && id !== 'standard' ? '<span data-loaded></span>' : ''}</small>
+        </button>${ammoInspect(id, radius)}`;
+    }
+  }
+  describeChoices();
+  choices.append(...cards.map(({ card }) => card));
   const refreshAmmoChoices = mountAmmoSort(el('.lab-sort-tabs'), el('.lab-choices'), (round) =>
     availableAmmo(game.state.ownedAmmo, round) > 0,
   );
@@ -150,6 +133,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
   root.addEventListener('click', (e) => {
     const button = (e.target as Element).closest('button');
     if (!button || button.disabled || !active() || game.state.phase !== 'planning') return;
+    if (button.hasAttribute('data-ammo-info')) return;
     const { slot, round, shift, recipe } = button.dataset;
     message.textContent = '';
     if (button.hasAttribute('data-fire')) {
@@ -183,7 +167,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
       e.ctrlKey ||
       e.altKey ||
       e.metaKey ||
-      (e.target instanceof Element && e.target.closest('input, textarea, select, summary, [contenteditable]')) ||
+      (e.target instanceof Element && e.target.closest('input, textarea, select, summary, .ammo-inspector, [data-ammo-info], [contenteditable]')) ||
       game.state.phase !== 'planning'
     )
       return;
@@ -217,13 +201,17 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     refreshEquipment?.();
     selected = Math.min(selected, game.slots.length - 1);
     el('[data-selected]').textContent = planning ? `${selected + 1}번 칸 편집` : '';
+    const loadedRound = game.slots[selected];
+    el('[data-loaded-info]').innerHTML = loadedRound
+      ? ammoInspect(loadedRound, state.arena.neighborRadius, `${selected + 1}번 칸 · ${ammo[loadedRound].name}`)
+        + `<span class="ammo-effect">${describeAmmo(loadedRound, state.arena.neighborRadius).text}</span>` : '';
     el('.lab-slots').innerHTML = game.slots
       .map((r, i) => {
         const shotIndex = game.slots.slice(0, i).filter(isRound).length;
         const unfired = r !== null && (
           (state.phase === 'victory' && shotIndex >= game.shots.length) ||
           (planning && predicted.length > 0 && shotIndex >= predicted.length));
-        return `<button data-slot="${i}" data-round-id="${r ?? ''}" data-family="${r ? ammo[r].family : ''}" aria-pressed="${i === selected}" ${planning ? '' : 'disabled'} title="${r && planning ? '편집할 칸 선택' : '빈 칸 선택'}"><small>${i + 1}</small><i class="round-mark"></i><b>${r ? ammo[r].name : '빈 칸'}</b><span>${unfired ? (planning ? '미발사 예상' : '미발사') : r ? `피해 ${r === 'copy' ? '↶' : ammo[r].base}` : '—'}</span></button>`;
+        return `<button data-slot="${i}" data-round-id="${r ?? ''}" data-family="${r ? ammo[r].family : ''}" aria-pressed="${i === selected}" ${planning ? '' : 'disabled'} title="${r && planning ? '편집할 칸 선택' : '빈 칸 선택'}"><small>${i + 1}</small><i class="round-mark"></i><b>${r ? ammo[r].name : '빈 칸'}</b><span>${unfired ? (planning ? '미발사 예상' : '미발사') : r ? `기본 피해 ${baseDamageLabel(r)}` : '—'}</span></button>`;
       })
       .join('');
     root.querySelectorAll<HTMLButtonElement>('[data-round]').forEach((button) => {
@@ -297,6 +285,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     reset() {
       selected = 0;
       message.textContent = '';
+      describeChoices();
       refreshAmmoChoices();
     },
     destroy() {
