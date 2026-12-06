@@ -1,0 +1,20 @@
+{
+  "seed": "격리선-검증-17",
+  "operator": "브라우저 자동 조작",
+  "build": "BUILD 7cbf4e8",
+  "desktop": {
+    "elapsedMs": 87881,
+    "activeMs": 87472,
+    "encounters": 11,
+    "hp": 82,
+    "turns": 47,
+    "bossSecondPhase": true
+  },
+  "portrait": {
+    "elapsedFromBossToRestartMs": 28731,
+    "deathDepth": 18,
+    "hp": 0,
+    "restartDepth": 0,
+    "touch": true
+  }
+}
