@@ -66,6 +66,8 @@ function reconnaissance(node: RunNode, run: RunState) {
 
 export function routeScreen(run: RunState) {
   const choices = routeChoices(run);
+  // Earlier battery cards also printed the generic reward for a revealed combat kind.
+  const legacyScan = run.log.slice(0, run.legacyRecords).some(r => r.type === 'scout' && r.depth === run.depth);
   const rows = mapWindow(run);
   const hidden = rows.flat().filter(node => !kindKnown(run, node)).length;
   return `<section class="run-panel" data-inventory-revision="${run.revision}"><div class="panel-heading"><div><span class="sector-label">이동 · ${run.depth + 1}번째 지점</span>
@@ -78,7 +80,7 @@ export function routeScreen(run: RunState) {
       const roster = mapped?.stage?.enemies.map(e => MONSTERS[e.archetype].name);
       const reward = c.kind === 'danger' ? `부착물 선택 · 보급권 +${RUN_TUNING.dangerCredits}`
         : c.kind === 'normal' ? `특수탄 선택 · 보급권 +${RUN_TUNING.normalCredits}` : '';
-      const clue = [...(mapped ? [KIND_NAMES[mapped.kind], ...new Set(roster)] : []), mapped ? reward : ''].filter(Boolean).join(' · ');
+      const clue = [...(mapped ? [KIND_NAMES[mapped.kind], ...new Set(roster)] : []), mapped || legacyScan ? reward : ''].filter(Boolean).join(' · ');
       return `<article class="fork-card" data-kind="${c.kind ?? 'unknown'}">
       <div class="fork-glyph" aria-hidden="true">${choices.length === 1 ? '↑' : i === 0 ? '↖' : '↗'}</div>
       <span class="sector-label">${choices.length === 1 ? '탈출로' : i === 0 ? '왼쪽 통로' : '오른쪽 통로'}</span>

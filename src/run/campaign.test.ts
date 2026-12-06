@@ -356,10 +356,11 @@ describe('저장 지점', () => {
     const random = seededRandom('exclude-stored');
     for (let i = 0; i < 200; i++) expect(run.ownedAttachments).not.toContain(rollRunAttachment(run, random));
     const legacyRoute = createRun(legacyShop.seed);
-    const firstFork = { ...legacyRoute, legacyRecords: 3, mapped: run.mapped, scouted: run.scouted };
+    const firstFork = { ...legacyRoute, legacyRecords: 3, log: run.log.slice(0, 3), mapped: run.mapped, scouted: run.scouted };
     const clues = routeScreen(firstFork);
     expect(clues).toContain(legacyRoute.route[0]![1]!.name);
     expect(clues).not.toContain('class="recon"');
+    expect(clues.match(/특수탄 선택 · 보급권/g)).toHaveLength(2);
     const duplicate = run.offers.find(o => o.id === 'ergonomicGrip')!;
     expect(offerPreview(run, duplicate).disabled).toBe(true);
     expect(takeOffer(run, run.currentId!, duplicate.id)).toBe(run);
