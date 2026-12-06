@@ -155,6 +155,16 @@ describe('영구 보유량과 한 번만 커밋되는 거래', () => {
 });
 
 describe('특수탄 영구 폐기와 상점 판매', () => {
+  it('진열 후 필요한 탄을 모두 팔면 부착물 구매 전에 현재 발동 가능 여부가 바뀐다', () => {
+    let run = createRun('처분점검-1');
+    for (let depth = 1; depth < 5; depth++) run = pass(run);
+    const shop = visit(run);
+    const grip = shop.offers.find(o => o.id === 'ergonomicGrip')!;
+    expect(offerPreview(shop, grip).detail).not.toContain('발동 불가');
+    const sold = removeOwnedAmmo(shop, shop.revision, 'sell', 'follow_up', 1);
+    expect(offerPreview(sold, grip)).toMatchObject({ disabled: false, detail: expect.stringContaining('현재 보유탄으로 발동 불가') });
+  });
+
   it('폐기·판매·구매·증설 회계 예시를 조우 시작 재고까지 보존한다', () => {
     const shop = { ...shopCheckpoint(), credits: 5, ownedAmmo: { reinforced: 4, follow_up: 3, wounding_round: 3, explosive: 2 } };
     const totals = (run: RunState) => [stockSize(run.ownedAmmo), run.capacity, run.credits];

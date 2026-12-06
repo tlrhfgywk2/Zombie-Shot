@@ -126,6 +126,7 @@ export function offerPreview(run: Inventory & { purchased: string[] }, offer: Ru
     const oldSize = getMagazineCapacity(run.attachments);
     const newSize = getMagazineCapacity({ ...run.attachments, [slot]: effect.item });
     detail += ' · ' + (prev ? ATTACHMENT_DEFINITIONS[prev].name + ' 교체' : '빈 슬롯에 장착') + ' · 탄창 ' + oldSize + ' → ' + newSize + '칸';
+    if (needsAmmo[effect.item]?.(run.ownedAmmo) === false) detail += ' · 현재 보유탄으로 발동 불가';
   } else if (effect.kind === 'heal') {
     disabled ||= run.hp >= run.maxHp;
     detail = '체력 ' + run.hp + ' → ' + Math.min(run.maxHp, run.hp + effect.amount);
