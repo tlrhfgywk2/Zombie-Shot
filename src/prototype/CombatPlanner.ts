@@ -132,8 +132,9 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     <div class="lab-recipes"></div><output class="recipe-error" role="status"></output>
     ${laboratory ? '<details class="lab-equipment"></details>' : ''}
     <details class="ammo-drawer" open><summary>탄약 선택</summary>
+      ${laboratory ? '' : '<p class="ammo-refill">특수탄은 발사할 때 잔량이 줄고, 다음 조우에서 보유량까지 보충됩니다.</p>'}
       <div class="lab-sort-tabs" role="tablist" aria-label="탄약 정렬"></div>
-      <div class="lab-choices" id="ammo-choices" role="tabpanel">${rounds.map((id) => `<button data-round="${id}" data-family="${ammo[id].family}" title="${familyNames[ammo[id].family]} 계열"><i class="round-mark"></i><b class="lab-ammo-name">${ammo[id].name}</b><strong>${id === 'copy' ? '↶' : ammo[id].base}</strong><span class="lab-ammo-heat">열 <b>+${ammo[id].heat}</b></span><small>${ammoNotes[id]} · 잔량 <b data-stock></b></small></button>`).join('')}</div>
+      <div class="lab-choices" id="ammo-choices" role="tabpanel">${rounds.map((id) => `<button data-round="${id}" data-family="${ammo[id].family}" title="${familyNames[ammo[id].family]} 계열"><i class="round-mark"></i><b class="lab-ammo-name">${ammo[id].name}</b><strong>${id === 'copy' ? '↶' : ammo[id].base}</strong><span class="lab-ammo-heat">열 <b>+${ammo[id].heat}</b></span><small>${ammoNotes[id]} · ${laboratory || id === 'standard' ? '잔량' : '잔량/보유'} <b data-stock></b>${!laboratory && id !== 'standard' ? '<span data-loaded></span>' : ''}</small></button>`).join('')}</div>
     </details>
     <details class="lab-preview"><summary>사격 미리보기</summary><div data-preview></div></details>
     <details class="lab-record"><summary>마지막 사격 기록</summary><div data-log></div></details>
@@ -231,6 +232,11 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
       button.disabled = !planning || availableAmmo(state.remainingAmmo, r, otherSlots) <= 0;
       button.querySelector('[data-stock]')!.textContent =
         r === 'standard' ? '∞' : `${state.remainingAmmo[r] ?? 0}/${state.ownedAmmo[r] ?? 0}`;
+      const loaded = button.querySelector('[data-loaded]');
+      if (loaded) {
+        const reserved = planning ? game.slots.filter(slot => slot === r).length : 0;
+        loaded.textContent = reserved ? ` (장전 ${reserved})` : '';
+      }
     });
     root.querySelectorAll<HTMLButtonElement>('[data-shift],[data-clear]').forEach((b) => {
       const dest = selected + Number(b.dataset.shift ?? 0);

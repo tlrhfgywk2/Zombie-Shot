@@ -2,7 +2,8 @@ import type { GamePresentation } from '../presentation/GamePresentation';
 import type { CombatController } from './CombatController';
 import { heatDamageMultiplier } from './combatBalance';
 import { MONSTERS, arenaNeighbors } from './labArena';
-import { enemyIntent, enemyPrepared, enemyThreat, type LabFrame } from './labEncounter';
+import { enemyIntent, enemyPrepared, type LabFrame } from './labEncounter';
+import { runThreatForecast } from './labMonsters';
 import { html } from './labDom';
 import { ammo } from './rules';
 import { hasHeavyKick } from './visualRecoil';
@@ -43,16 +44,19 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   el('[data-weapon-heat]').textContent = format.format(state.weaponHeat);
   el('[data-heat-multiplier]').textContent = '×' + heatDamageMultiplier(state.weaponHeat).toFixed(2);
   el('[data-turns]').textContent = String(state.turns);
+  const forecasts = state.playerHp !== undefined && state.phase === 'planning'
+    ? runThreatForecast(state.arena, state.enemies) : undefined;
   el('.lab-targets').innerHTML = state.enemies
     .filter((e) => e.hp > 0)
     .map((e) => {
       const neighbors = state.playerHp === undefined ? [] : arenaNeighbors(state.enemies.filter(other => other.hp > 0), e, state.arena.neighborRadius);
-      const threat = state.playerHp === undefined ? undefined : enemyThreat(e);
+      const forecast = forecasts?.get(e.id);
       let warning = '';
-      if (threat?.kind === 'contact') warning = ' · <strong class="fatal-intent">접촉 즉사</strong>';
-      if (threat?.kind === 'ranged') {
-        const fatal = state.playerHp! <= threat.damage;
-        warning = ` · <strong${fatal ? ' class="fatal-intent"' : ''}>피해 ${threat.damage}${fatal ? ' · 치명' : ''}</strong>`;
+      if (forecast) {
+        const { inTurns, threat } = forecast;
+        const fatal = threat.kind === 'contact' || state.playerHp! <= threat.damage;
+        const attack = threat.kind === 'contact' ? '접촉 즉사' : `피해 ${threat.damage}${fatal ? ' · 치명' : ''}`;
+        warning = `<span class="threat-forecast" data-threat-turn="${inTurns}"><span>${inTurns === 1 ? '이번 턴' : '다음 턴'} 예상</span> <strong${fatal && inTurns === 1 ? ' class="fatal-intent"' : ''}>${attack}</strong></span>`;
       }
       const statuses = [
         neighbors.length ? '인접 ' + neighbors.map(n => n.order + '번').join('·') : '',
@@ -61,7 +65,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
         e.vulnerable ? `취약 ${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴` : '',
         e.explosionStack ? `폭발치 ${e.explosionStack}` : '',
       ].filter(Boolean);
-      return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${state.targetId === e.id}" ${state.phase === 'planning' ? '' : 'disabled'}><strong>${e.order} · ${MONSTERS[e.archetype].name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} 체력</b><i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i><span>${format.format(Math.hypot(e.position.x, e.position.z))} m · ${enemyIntent(e)}${warning}</span>${statuses.length ? `<em>${statuses.join(' · ')}</em>` : ''}</button>`;
+      return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${state.targetId === e.id}" ${state.phase === 'planning' ? '' : 'disabled'}><strong>${e.order} · ${MONSTERS[e.archetype].name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} 체력</b><i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i><span>${format.format(Math.hypot(e.position.x, e.position.z))} m · ${enemyIntent(e)}</span>${warning}${statuses.length ? `<em>${statuses.join(' · ')}</em>` : ''}</button>`;
     })
     .join('');
 }
