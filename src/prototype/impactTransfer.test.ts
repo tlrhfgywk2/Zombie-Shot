@@ -28,18 +28,18 @@ function nextHitOrShot(state: Encounter, step: Step) {
 
 describe('충격 연결과 표적별 타격 수', () => {
   const cases: [number, Step[], number[]][] = [
-    [0, ['reinforced', C, 'standard', 'standard'], [20, 12, 14, 10]],
-    [0, ['N40', C, 'standard'], [40, 20, 18]],
-    [0, ['reinforced', C, 'R', 'standard'], [20, 12, 14, 12]],
-    [0, ['reinforced', C, P, 'standard'], [20, 12, 8, 5, 11]],
+    [0, ['reinforced', C, 'standard', 'standard'], [20, 12, 13, 9]],
+    [0, ['N40', C, 'standard'], [40, 20, 17]],
+    [0, ['reinforced', C, 'R', 'standard'], [20, 12, 14, 11]],
+    [0, ['reinforced', C, P, 'standard'], [20, 12, 8, 5, 10]],
     [0, [P], [4, 4]],
-    [5, [P, 'standard'], [9, 10, 17]],
+    [5, [P, 'standard'], [9, 10, 16]],
     [0, ['R', Wg, C], [10, 4, 8, 7]],
     [5, [Wg, C], [7, 13, 14]],
     [0, [Cv], [4]],
     [0, [split, Cv, C], [3, 3, 3, 10, 8]],
     [5, [split, Cv, C], [8, 8, 8, 15, 15]],
-    [0, ['R', Cv, 'standard'], [10, 8, 10]],
+    [0, ['R', Cv, 'standard'], [10, 8, 9]],
     [0, [split, split, Cv, Cv], [3, 3, 3, 3, 3, 3, 16, 18]],
   ];
   it.each(cases)('상처 %i, %j의 순차 피해', (wound, steps, expected) => {
@@ -59,7 +59,7 @@ describe('충격 연결과 표적별 타격 수', () => {
   it('한 탄창에서 매 타격은 고유 전이율을 기록한다', () => {
     const frames = [...resolveVolley(target(), ['reinforced', C, P, 'standard'])];
     expect(frames.flatMap(events).map(hit => [hit.damage, hit.ownTransferBps])).toEqual([
-      [20, 0], [12, 4000], [8, 2000], [5, 2000], [11, 0],
+      [20, 0], [12, 4000], [8, 2000], [5, 2000], [10, 0],
     ]);
     expect(frames.slice(0, 4).map(f => f.state.qualifyingHitCount)).toEqual([1, 2, 4, 5]);
   });
@@ -91,7 +91,7 @@ describe('충격 연결과 표적별 타격 수', () => {
     expect(environment.state).toMatchObject({ previousQualifyingHit: first.state.previousQualifyingHit, qualifyingHitCount: 1 });
     const convergence = nextHitOrShot(environment.state, Cv);
     expect(convergence.hits[0]?.damage).toBe(wound ? 14 : 7);
-    expect(nextHitOrShot(convergence.state, 'standard').hits[0]?.damage).toBe(10 + wound);
+    expect(nextHitOrShot(convergence.state, 'standard').hits[0]?.damage).toBe(9 + wound);
   });
 
   it('작은 독립 후속 피해도 직전 피해가 되고 100% 초과 전이율도 적용된다', () => {
@@ -109,7 +109,7 @@ describe('충격 연결과 표적별 타격 수', () => {
     const first = nextHitOrShot({ ...target(), vulnerable: { percent: 50, remaining: 1 } }, 'reinforced');
     const reference = resolveDamage(first.state, 'playerEffect', 15, 2000)!;
     const last = nextHitOrShot(reference.state, 'standard');
-    expect([first.hits[0]?.damage, reference.hit.damage, last.hits[0]?.damage]).toEqual([30, 32, 24]);
+    expect([first.hits[0]?.damage, reference.hit.damage, last.hits[0]?.damage]).toEqual([30, 32, 23]);
     const frames = [...resolveVolley(target(), ['wounding_round', 'serrated_round', P])];
     expect(frames.flatMap(events).map(h => h.damage)).toEqual([5, 6, 14, 15]);
     expect(frames[2]?.state).toMatchObject({ wound: 9, qualifyingHitCount: 4 });

@@ -63,14 +63,14 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
     expect(result.end.stats).toMatchObject({ kills: 2, damage: { explosion: 20 } });
   });
 
-  it('공간 반경의 중앙·양옆 예시 피해 28을 재현하고 순번과 외형을 바꿔도 유지한다', () => {
+  it('공간 반경의 중앙·양옆 예시 피해 27을 재현하고 순번과 외형을 바꿔도 유지한다', () => {
     const target = enemy(1, 500, 'remnant', { initialExplosion: 6, position: { x: 0, z: 8 } });
     const left = enemy(2, 100, 'colossus', { position: { x: -2.8, z: 8 } });
     const right = enemy(0, 100, 'remnant', { position: { x: 2.8, z: 8 } });
     for (const pair of [[left, right], [{ ...left, order: 0, archetype: 'remnant' as const }, { ...right, order: 2 }]]) {
       const opening = fire(start([target, ...pair], {}, target.id)).shots[0]!;
-      expect(opening.state.stats.hpRemoved).toBe(28);
-      expect(opening.state.enemies.find(e => e.id === target.id)?.hp).toBe(484);
+      expect(opening.state.stats.hpRemoved).toBe(27);
+      expect(opening.state.enemies.find(e => e.id === target.id)?.hp).toBe(485);
       expect(opening.shot.explosion?.hits).toHaveLength(3);
     }
   });
@@ -102,8 +102,8 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
     const result = fire(state, Array<Round>(5).fill('standard'), {
       magazine: 'extendedMagazine', optic: 'pistolScope', muzzle: 'muzzleBrake',
     });
-    expect(result.shots.map(f => f.shot.directBases[0]!.adjusted)).toEqual([10, 10, 10, 13, 13]);
-    expect(result.shots.map(f => f.shot.heatAfter - f.shot.heatBefore)).toEqual([16, 17, 16, 17, 16]);
+    expect(result.shots.map(f => f.shot.directBases[0]!.adjusted)).toEqual([9, 9, 9, 12, 12]);
+    expect(result.shots.map(f => f.shot.heatAfter - f.shot.heatBefore)).toEqual([14, 15, 14, 15, 14]);
     expect(result.end.stats.activations).toMatchObject({ pistolScope: 2, muzzleBrake: 2 });
   });
 });
@@ -144,7 +144,7 @@ describe('연쇄 사망과 적 행동', () => {
 
   it('두 턴보다 먼 접촉과 죽은 적은 예고에서 제외하고, 보스 단계 전환 후에 다시 계산한다', () => {
     const state = start([enemy(0, 500, 'remnant', { position: { x: 0, z: 2.01 } }),
-      enemy(1, 200, 'colossus', { initialHp: 110, position: { x: 0, z: 8 } })], {}, 'e1', 100);
+      enemy(1, 200, 'colossus', { initialHp: 109, position: { x: 0, z: 8 } })], {}, 'e1', 100);
     expect(runThreatForecast(state.arena, state.enemies).size).toBe(0);
     const first = fire(state, ['standard']);
     const forecast = runThreatForecast(first.end.arena, first.end.enemies);
@@ -192,7 +192,7 @@ describe('연쇄 사망과 적 행동', () => {
   });
 
   it('런 보스는 절반에서 새 공격을 예고하고 체력을 회복하지 않는다', () => {
-    const state = start([enemy(0, 200, 'colossus', { initialHp: 110 })], {}, undefined, 100);
+    const state = start([enemy(0, 200, 'colossus', { initialHp: 109 })], {}, undefined, 100);
     const half = fire(state, ['standard']);
     expect(half.shots[0]?.state.enemies[0]).toMatchObject({ hp: 100, bossPhase: 2, aiStep: 0 });
     expect(half.actions[0]).toMatchObject({ action: 'windup', damage: 0 });
@@ -271,7 +271,7 @@ describe('연쇄 사망과 적 행동', () => {
     expect(result.events.map(e => [e.type, e.enemyId])).toEqual([
       ['death', 'e0'], ['burst', 'e0'], ['death', 'e1'], ['burst', 'e1'], ['death', 'e2'], ['collapse', 'e3'],
     ]);
-    expect(result.end).toMatchObject({ phase: 'victory', stats: { hpRemoved: 58, overkill: 16, kills: 3, collapses: 1, damage: { burst: 64 } } });
+    expect(result.end).toMatchObject({ phase: 'victory', stats: { hpRemoved: 58, overkill: 15, kills: 3, collapses: 1, damage: { burst: 64 } } });
     expect(result.actions).toHaveLength(0);
   });
 

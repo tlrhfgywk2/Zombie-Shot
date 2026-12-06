@@ -102,3 +102,6 @@ export function spawnPosition(arena: Arena, living: readonly EnemySetup[], spawn
   }
   return undefined;
 }
+
+const distanceFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
+export const distanceLabel = (position: Position) => distanceFormat.format(Math.hypot(position.x, position.z)) + ' m';
