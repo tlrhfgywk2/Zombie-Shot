@@ -118,7 +118,7 @@ function scenario(id: string, buildId: string, difficulty: string, actions: numb
 }
 export const SCENARIOS: readonly ScenarioPreset[] = deepFreeze([
   scenario('T01', 'B0', '입문', 3, 9), scenario('T02', 'B6', '입문', 2, 6), scenario('T03', 'B6', '표준', 2, 5, ['B8']),
-  scenario('T04', 'B1', '표준', 3, 12), scenario('T05', 'B5', '표준', 2, 8), scenario('T06', 'B5', '배치 비교', 4, 16),
+  scenario('T04', 'B1', '표준', 2, 10), scenario('T05', 'B5', '표준', 2, 8), scenario('T06', 'B5', '배치 비교', 4, 16),
   scenario('T07', 'B6', '표준', 2, 6), scenario('T08', 'B1', '압박', 3, 12, ['B2']), scenario('T09', 'B4', '압박', 4, 18),
   scenario('T10', 'B3', '압박', 6, 28), scenario('T11', 'B9', '지속전 시험', 9, 45), scenario('T12', 'B2', '소환 시험', 3, 12, ['B7']),
 ]);

@@ -72,7 +72,7 @@ describe('총열 · 탄창 · 손잡이', () => {
     expect(fire(['vulnerability', 'split_round', 'vulnerability', 'standard'], { grip }).bases).toEqual([[], [8, 3, 3], [], [15]]);
     expect(fire(['wounding_round', 'standard'], { grip }).bonuses).toEqual([[], []]);
     expect(fire(['copy', 'standard'], { grip }).bonuses).toEqual([[], []]);
-    expect(fire(['vulnerability', 'copy', 'standard'], { grip }, target({ explosionStack: 8 })).bases.at(-1)).toEqual([15]);
+    expect(fire(['vulnerability', 'copy', 'standard'], { grip }, target({ explosionStack: 8 })).bases.at(-1)).toEqual([10]);
   });
 });
 
@@ -124,7 +124,7 @@ describe('열 · 표적 · 전술 레일', () => {
     const result = fire(['vulnerability', 'copy', 'split_round'], { rail: 'laserSight' }, target({ explosionStack: 8 }));
     expect(result.shots.map(s => s.appliedVulnerability)).toEqual([35, 35, 0]);
     expect(result.end.vulnerable).toEqual({ percent: 35, remaining: 1 });
-    expect(result.shots[2]?.explosion?.hits[0]?.hit.modifiedDamage).toBe(2);
+    expect(result.shots[2]?.explosion?.hits[0]?.hit.modifiedDamage).toBe(3);
     expect(fire(['standard'], { rail: 'laserSight' }, target({ vulnerable: { percent: 20, remaining: 2 } })).shots[0]?.percent).toBe(20);
   });
   it.each([['tacticalLight', false, 5000], ['laserLightModule', false, 4000], ['laserLightModule', true, 6000]] as const)(
@@ -150,8 +150,8 @@ describe('복합 장비와 회귀', () => {
     const loadout: LoadoutSnapshot = { barrel: 'extendedBarrel', muzzle: 'muzzleBrake', magazine: 'extendedMagazine',
       optic: 'pistolScope', rail: 'laserLightModule', grip: 'ergonomicGrip' };
     const r = fire(['vulnerability', 'reinforced', 'conduit_round', 'follow_up', 'finisher'], loadout);
-    expect(r.shots.map(s => s.damage)).toEqual([0, 30, 32, 52, 33]);
-    expect(r.shots[3]?.hits[0]).toMatchObject({ modifiedDamage: 33, impactBonus: 19 });
+    expect(r.shots.map(s => s.damage)).toEqual([0, 30, 37, 61, 33]);
+    expect(r.shots[3]?.hits[0]).toMatchObject({ modifiedDamage: 33, impactBonus: 28 });
     expect(r.shots[3]?.bonus).toBe(14 * .65);
     expect(r.shots.map(s => s.heatAfter)).toEqual([5, 9, 14, 20, 32]);
   });

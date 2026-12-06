@@ -53,13 +53,13 @@ describe('폭발 탄약의 장전과 발사', () => {
     expect(fire(enemy(8, 0, 4), 'vulnerability').shots[0]).toMatchObject({ after: 0, applied: false });
   });
 
-  it('열·취약·전이·반향·후속탄은 폭발을 증폭하거나 다시 발동하지 않는다', () => {
+  it('취약이 폭발·상처·전이를 증폭하고 폭발의 피해는 전이 이력을 보존한다', () => {
     const result = fire({ ...enemy(8, 2, 500), weaponHeat: 100, vulnerable: { percent: 50, remaining: 1 } },
       'conduit_round', 'echo_round', 'follow_up');
     const [first, echo, follow] = result.shots;
-    expect(first).toMatchObject({ hits: [{ damage: 14, modifiedDamage: 12 }], explosion: { hits: [{ hit: { modifiedDamage: 8, woundDamage: 2, impactBonus: 0 } }] } });
-    expect(result.frames[0]?.state.previousQualifyingHit).toEqual({ finalDamage: 14, ownTransferBps: 4000 });
-    expect(echo?.hits[0]?.impactBonus).toBe(5);
+    expect(first).toMatchObject({ hits: [{ damage: 15, modifiedDamage: 12 }], explosion: { hits: [{ hit: { modifiedDamage: 12, woundDamage: 3, impactBonus: 0 } }] } });
+    expect(result.frames[0]?.state.previousQualifyingHit).toEqual({ finalDamage: 15, ownTransferBps: 4000 });
+    expect(echo?.hits[0]?.impactBonus).toBe(9);
     expect(follow?.bonus).toBe(echo!.hits[0]!.modifiedDamage / 2);
     expect(result.frames.filter(f => f.kind === 'echo')).toHaveLength(1);
     expect(result.end.explosionStack).toBe(1);

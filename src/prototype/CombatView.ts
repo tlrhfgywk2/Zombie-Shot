@@ -1,11 +1,10 @@
 import { BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
-import { heatDamageMultiplier } from './combatBalance';
+import { combatField, renderCombatField } from './CombatField';
 import { CombatController } from './CombatController';
 import { mountCombatPlanner } from './CombatPlanner';
 import { customSetup, mountSetupEditor } from './SetupEditor';
-import { MONSTERS } from './labArena';
-import { enemyIntent, enemyPrepared, type LabFrame } from './labEncounter';
+import { type LabFrame } from './labEncounter';
 import {
   BUILDS,
   SCENARIOS,
@@ -15,20 +14,12 @@ import {
   type LabSetup,
   type ScenarioPreset,
 } from './labPresets';
-import { html, downloadJson } from './labDom';
+import { downloadJson } from './labDom';
 import { ammo, isRound } from './rules';
-import { hasHeavyKick } from './visualRecoil';
 import './combat.css';
 import './laboratory.css';
 
 const format = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
-const phaseNames = {
-  planning: '사격 준비',
-  firing: '자동 사격 중',
-  approach: '감염체 행동',
-  victory: '승리',
-  defeat: '패배',
-};
 function pairing(scenario: ScenarioPreset, build?: BuildPreset): LabSetup {
   return structuredClone({
     version: 1,
@@ -47,7 +38,7 @@ export function mountCombat(root: HTMLElement) {
     <section class="run-screen" hidden><div class="run-head"><div><small data-run-id></small><h2 data-stage-title></h2></div>
       <div class="run-tools"><button data-retry>같은 설정 재시도</button><button data-edit-copy>배치 편집</button></div></div>
       <div class="lab-columns"><section class="lab-field" aria-label="전투 상황"><div class="field-head"><h2>전장</h2><strong data-phase-label role="status"></strong></div>
-      <div class="run-scene-dock"></div><div class="lab-targets" aria-label="표적 순서"></div><div class="lab-heat"><div>무기 열 <b data-weapon-heat></b></div><div>피해 배율 <b data-heat-multiplier></b></div><div>완료 턴 <b data-turns></b></div></div>
+      ${combatField}
       <section class="combat-result" hidden></section>
       <details class="compare-build"><summary>다른 빌드로 시험</summary><div><select data-run-build aria-label="비교 빌드">${buildOptions()}</select><button data-apply-build>이 전장으로 새 시험</button><button data-restore>추천 설정으로 복원</button></div></details></section>
       <section class="lab-planner" aria-label="탄창 편집"></section></div></section>
@@ -136,51 +127,18 @@ export function mountCombat(root: HTMLElement) {
     if (screen !== 'run') return;
     const { state } = game;
     const setup = game.snapshot;
-    const last = game.frames.at(-1);
     if (kind === 'reset') {
       scene.resetLabScene();
       planner.reset();
       el<HTMLSelectElement>('[data-run-build]').value =
         BUILDS.find((b) => b.id === setup.build.id)?.id ?? BUILDS[0]!.id;
     }
-    scene.setAttachments(game.loadout);
-    if (kind === 'shot' && last?.kind === 'shot')
-      scene.showLabShot(
-        last.targetId,
-        ammo[last.shot.round].name,
-        hasHeavyKick(last.shot.round),
-        last.shot.explosion?.power,
-      );
-    if (kind === 'approach' && last?.kind === 'approach') scene.showLabAction(last.actorId, last.action);
-    if (kind && last?.kind === kind)
-      for (const event of last.events) if (event.type === 'burst') scene.showLabBurst(event.enemyId);
-    scene.setLabEnemies(
-      state.enemies.map((e) => ({ ...e, ...e.position, prepared: enemyPrepared(e) })),
-      state.targetId,
-      setup.stage.arena,
-    );
-    scene.setWeaponHeat(state.weaponHeat, kind === 'reset' || kind === 'victory' || kind === 'defeat');
+    renderCombatField(root, scene, game, kind);
     const recommended = !game.modified && matchesRecommendation(setup, scenario);
     main.dataset.phase = state.phase;
-    el('[data-phase-label]').textContent = phaseNames[state.phase];
     el('[data-stage-title]').textContent = setup.stage.name;
     const stageLabel = STAGES.some(s => s.id === setup.stage.id) ? setup.stage.id : '사용자 전장';
     el('[data-run-id]').textContent = `${stageLabel} / ${setup.build.name} · ${recommended ? scenario.difficulty : '사용자 비교'}`;
-    el('[data-weapon-heat]').textContent = format.format(state.weaponHeat);
-    el('[data-heat-multiplier]').textContent = '×' + heatDamageMultiplier(state.weaponHeat).toFixed(2);
-    el('[data-turns]').textContent = String(state.turns);
-    el('.lab-targets').innerHTML = state.enemies
-      .filter((e) => e.hp > 0)
-      .map((e) => {
-        const statuses = [
-          e.ownerId ? '새끼' : '',
-          e.wound ? `상처 ${e.wound}` : '',
-          e.vulnerable ? `취약 ${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴` : '',
-          e.explosionStack ? `폭발치 ${e.explosionStack}` : '',
-        ].filter(Boolean);
-        return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${state.targetId === e.id}" ${state.phase === 'planning' ? '' : 'disabled'}><strong>${e.order} · ${MONSTERS[e.archetype].name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} HP</b><i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i><span>${format.format(Math.hypot(e.position.x, e.position.z))} m · ${enemyIntent(e)}</span>${statuses.length ? `<em>${statuses.join(' · ')}</em>` : ''}</button>`;
-      })
-      .join('');
     const ended = state.phase === 'victory' || state.phase === 'defeat';
     const result = el('.combat-result');
     result.hidden = !ended;

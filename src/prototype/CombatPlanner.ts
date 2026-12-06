@@ -10,9 +10,9 @@ import { availableAmmo, canReserve } from './labStock';
 
 const heatFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
 const multiplierFormat = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const notes: Record<Round, string> = {
+export const ammoNotes: Record<Round, string> = {
   standard: '기본 피해',
-  reinforced: '실험용 고화력탄',
+  reinforced: '직접 피해 20',
   follow_up: `직전 탄의 보정된 기본 피해 중 ${ammo.follow_up.previousRatio * 100}% 추가`,
   finisher: `마지막 칸에서 +${ammo.finisher.base * ammo.finisher.lastBonus}`,
   execution: `체력 ${ammo.execution.threshold}% 이하에서 +${ammo.execution.base * ammo.execution.bonus}`,
@@ -121,17 +121,17 @@ function echoRecord({ shotIndex, hit, activations }: EchoHit, target: string): s
     ${Number.isFinite(hit.before) ? `<small>체력 ${hit.before} → ${hit.after}</small>` : ''}</li>`;
 }
 
-export function mountCombatPlanner(root: HTMLElement, game: CombatController, active: () => boolean) {
+export function mountCombatPlanner(root: HTMLElement, game: CombatController, active: () => boolean, allowEquipmentChanges = true) {
   const rounds = Object.keys(ammo).filter(isRound);
   root.innerHTML = `<div class="planner-head"><h2>P220 <small>탄창</small></h2><span data-selected></span></div>
     <div class="lab-slots" aria-label="발사 순서"></div>
     <div class="lab-edit"><button data-shift="-1" aria-label="앞 칸으로 이동">←</button><button data-shift="1" aria-label="뒤 칸으로 이동">→</button><button data-clear>칸 비우기</button></div>
     <button class="lab-fire" data-fire aria-keyshortcuts="R">발사</button>
     <div class="lab-recipes"></div><output class="recipe-error" role="status"></output>
-    <details class="lab-equipment"></details>
+    ${allowEquipmentChanges ? '<details class="lab-equipment"></details>' : ''}
     <details class="ammo-drawer" open><summary>탄약 선택</summary>
       <div class="lab-sort-tabs" role="tablist" aria-label="탄약 정렬"></div>
-      <div class="lab-choices" id="ammo-choices" role="tabpanel">${rounds.map((id) => `<button data-round="${id}" data-family="${ammo[id].family}" title="${familyNames[ammo[id].family]} 계열"><i class="round-mark"></i><b class="lab-ammo-name">${ammo[id].name}</b><strong>${id === 'copy' ? '↶' : ammo[id].base}</strong><span class="lab-ammo-heat">열 <b>+${ammo[id].heat}</b></span><small>${notes[id]} · 잔량 <b data-stock></b></small></button>`).join('')}</div>
+      <div class="lab-choices" id="ammo-choices" role="tabpanel">${rounds.map((id) => `<button data-round="${id}" data-family="${ammo[id].family}" title="${familyNames[ammo[id].family]} 계열"><i class="round-mark"></i><b class="lab-ammo-name">${ammo[id].name}</b><strong>${id === 'copy' ? '↶' : ammo[id].base}</strong><span class="lab-ammo-heat">열 <b>+${ammo[id].heat}</b></span><small>${ammoNotes[id]} · 잔량 <b data-stock></b></small></button>`).join('')}</div>
     </details>
     <details class="lab-preview"><summary>사격 미리보기</summary><div data-preview></div></details>
     <details class="lab-record"><summary>마지막 사격 기록</summary><div data-log></div></details>
@@ -140,7 +140,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
   const refreshAmmoChoices = mountAmmoSort(el('.lab-sort-tabs'), el('.lab-choices'), (round) =>
     availableAmmo(game.state.ownedAmmo, round) > 0,
   );
-  const refreshEquipment = mountAttachmentPanel(el('.lab-equipment'), game);
+  const refreshEquipment = allowEquipmentChanges ? mountAttachmentPanel(el('.lab-equipment'), game) : undefined;
   let selected = 0;
   let recipes: readonly (readonly Round[])[] = [];
   const message = el('.recipe-error');
@@ -211,7 +211,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
       const enemy = state.enemies.find((e) => e.id === id) ?? snapshot.stage.enemies.find((e) => e.id === id);
       return enemy ? `${MONSTERS[enemy.archetype].name} ${enemy.order}` : '표적';
     };
-    refreshEquipment();
+    refreshEquipment?.();
     selected = Math.min(selected, game.slots.length - 1);
     el('[data-selected]').textContent = planning ? `${selected + 1}번 칸 편집` : '';
     el('.lab-slots').innerHTML = game.slots

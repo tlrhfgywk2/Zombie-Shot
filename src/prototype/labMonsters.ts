@@ -1,22 +1,29 @@
 import { ammo } from './rules';
 import { arenaNeighbors, contactDistance, enemyStats, nextTargetOrder, spawnPosition, type Arena, type EnemySetup } from './labArena';
 import { resolveDamage, type DamageInstance, type DamageTarget } from './shotImpact';
+import { BOSS_PHASE_TWO_HP_RATIO, RUN_ENEMY_DAMAGE, RUN_SUMMON_LIMIT } from './runEnemyTuning';
 
 export interface LabEnemy extends EnemySetup, DamageTarget {
   maxHp: number;
   aiStep: number;
   deathProcessed: boolean;
+  summonsRemaining?: number;
+  bossPhase?: 1 | 2;
 }
 
 export type LabEvent =
   | { type: 'death' | 'collapse' | 'spawn'; enemyId: string; ownerId?: string }
   | { type: 'burst'; enemyId: string; hits: { targetId: string; hit: DamageInstance }[] };
 
-export function createLabEnemy(spec: EnemySetup): LabEnemy {
+export function createLabEnemy(spec: EnemySetup, run = false): LabEnemy {
   return {
     ...structuredClone(spec), maxHp: spec.hp, hp: spec.initialHp ?? spec.hp, aiStep: 0, deathProcessed: false,
     shotsThisTurn: 0, directHitsThisTurn: 0, previousQualifyingHit: null, qualifyingHitCount: 0,
     wound: 0, explosionStack: spec.initialExplosion ?? 0,
+    ...(run && spec.archetype === 'broodmother' ? { summonsRemaining: RUN_SUMMON_LIMIT } : {}),
+    bossPhase: run && spec.archetype === 'colossus'
+      ? (spec.initialHp ?? spec.hp) <= spec.hp * BOSS_PHASE_TWO_HP_RATIO ? 2 : 1
+      : undefined,
     vulnerable: spec.initialVulnerability ? { percent: spec.initialVulnerability, remaining: ammo.vulnerability.turns } : null,
   };
 }
@@ -47,6 +54,12 @@ export function settleDeaths(enemies: LabEnemy[]): LabEvent[] {
     }
     events.push({ type: 'burst', enemyId: dead.id, hits });
   }
+  for (const enemy of enemies) {
+    if (enemy.bossPhase === 1 && enemy.hp > 0 && enemy.hp <= enemy.maxHp * BOSS_PHASE_TWO_HP_RATIO) {
+      enemy.bossPhase = 2;
+      enemy.aiStep = 0;
+    }
+  }
   return events;
 }
 
@@ -54,6 +67,8 @@ export type EnemyAction = 'move' | 'prepare' | 'leap' | 'brace' | 'charge' | 'ai
   | 'summon' | 'skipSummon' | 'windup' | 'heavyAdvance';
 
 function nextAction(enemy: LabEnemy, step = enemy.aiStep): EnemyAction {
+  if (enemy.bossPhase === 2) return step % 2 === 0 ? 'windup' : 'ranged';
+  if (enemy.summonsRemaining === 0) return 'move';
   const { preparation } = enemyStats(enemy);
   switch (enemy.archetype) {
     case 'pouncer': return step % (preparation + 1) < preparation ? 'prepare' : 'leap';
@@ -79,24 +94,42 @@ export function enemyPrepared(enemy: LabEnemy): boolean {
 
 export function enemyIntent(enemy: LabEnemy): string {
   const action = nextAction(enemy);
+  if (enemy.bossPhase === 2) return action === 'windup' ? '2단계 · 충격파 준비' : '2단계 · 충격파';
   const { preparation } = enemyStats(enemy);
   const labels: Record<EnemyAction, string> = {
     move: '접근', prepare: '도약 준비', leap: '도약', brace: '돌진 준비', charge: '돌진',
     aim: '포격 준비', ranged: '포격', summon: '소환', skipSummon: '소환 대기', windup: '강습 준비', heavyAdvance: '강습',
   };
-  return action === 'aim' ? `포격 준비 ${enemy.aiStep + 1}/${preparation}` : labels[action];
+  const label = action === 'aim' ? `포격 준비 ${enemy.aiStep + 1}/${preparation}` : labels[action];
+  return enemy.bossPhase === 1 ? `1단계 · ${label}` : label;
+}
+
+function movement(action: EnemyAction, enemy: LabEnemy) {
+  if (action === 'move') return enemyStats(enemy).approach;
+  if (action === 'leap' || action === 'charge' || action === 'heavyAdvance') return enemyStats(enemy).advance;
+  return 0;
+}
+
+/** 현재 위치·다음 행동으로 표시하는 피해와 실제 명중 조건을 공유한다. */
+export function enemyIncomingDamage(enemy: LabEnemy): number {
+  if (enemy.hp <= 0) return 0;
+  const action = nextAction(enemy);
+  const distance = Math.hypot(enemy.position.x, enemy.position.z);
+  const step = movement(action, enemy);
+  const contact = step > 0 && Math.max(0, distance - step) <= contactDistance(enemy);
+  return contact || action === 'ranged' ? RUN_ENEMY_DAMAGE[enemy.archetype] : 0;
 }
 
 /** Each survivor gets exactly one action. A blocked summon still advances the scheduled cycle. */
-export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy) {
+export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = false) {
   let action = nextAction(enemy);
   const events: LabEvent[] = [];
   const stats = enemyStats(enemy);
+  const damage = enemyIncomingDamage(enemy);
   enemy.aiStep++;
-  let lethal = false;
   switch (action) {
     case 'ranged':
-      lethal = true;
+      if (run && enemy.archetype === 'artillery') enemy.aiStep = 0;
       break;
     case 'summon': {
       let serial = enemies.length + 1;
@@ -109,6 +142,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy) {
         break;
       }
       enemies.push(createLabEnemy({ ...spawn, position, order: nextTargetOrder(enemies) }));
+      if (enemy.summonsRemaining !== undefined) enemy.summonsRemaining--;
       events.push({ type: 'spawn', enemyId: spawn.id, ownerId: enemy.id });
       break;
     }
@@ -117,13 +151,12 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy) {
     case 'charge':
     case 'heavyAdvance': {
       const distance = Math.hypot(enemy.position.x, enemy.position.z);
-      const step = action === 'move' ? stats.approach : stats.advance;
+      const step = movement(action, enemy);
       const remaining = Math.max(0, distance - step);
       const scale = distance > 0 ? remaining / distance : 0;
       enemy.position = { x: enemy.position.x * scale, z: enemy.position.z * scale };
-      lethal = remaining <= contactDistance(enemy);
       break;
     }
   }
-  return { action, lethal, events };
+  return { action, damage, events };
 }

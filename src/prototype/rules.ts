@@ -109,11 +109,6 @@ export interface Shot extends ShotEffect {
 
 export interface EchoHit { shotIndex: number; hit: DamageInstance; activations: Activation[] }
 
-function modifiedDamage(power: number, percent: number, heat: number): number {
-  // 두 배율을 곱한 뒤 마지막에 한 번만 반올림한다.
-  return Math.floor(power * (100 + percent) * heatDamagePercent(heat) / 10_000 + 0.5);
-}
-
 export function lockMagazine(slots: readonly (Round | null)[], capacity: number): readonly Round[] | null {
   const copy = Array.from(slots);
   return capacity > 0 && copy.length === capacity && copy.every(isRound) ? Object.freeze(copy) : null;
@@ -176,7 +171,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
         magazine: locked, slot: index, hit, hits: baseHits.length, statusOnlyBefore, target,
       }, activations);
       directBases.push({ original: baseHit, adjusted });
-      return modifiedDamage(adjusted, percent, heatBefore);
+      return { base: adjusted, vulnerabilityPercent: percent, heatPercent: heatDamagePercent(heatBefore) };
     });
     const payload = definition && 'stack' in definition ? definition : undefined;
     const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices);
@@ -190,7 +185,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const applied = source === 'vulnerability' && after > 0;
     const woundApplied = after > 0 && definition && 'wound' in definition ? definition.wound : 0;
     const appliedVulnerability = applied ? equipment.adjust('vulnerabilityPercent', ammo.vulnerability.percent, activations) : 0;
-    statusOnlyBefore = applied && !baseHits.length;
+    statusOnlyBefore = applied && !hits.length && !explosion?.hits.length;
     const vulnerable = applied ? { percent: appliedVulnerability, remaining: ammo.vulnerability.turns } : state.vulnerable;
     const heatAfter = heatBefore + equipment.adjust('heatOnShot', ammo[round].heat, activations, { shot: index + 1 });
     previousFamily = ammo[round].family;
@@ -206,8 +201,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
 
   function echo<T extends DamageTarget>(target: T, power: number, heat: number) {
     const activations: Activation[] = [];
-    const damage = modifiedDamage(power, target.vulnerable?.percent ?? 0, heat);
-    const result = resolveDamage(target, 'echo', damage, 0, equipment, activations);
+    const result = resolveDamage(target, 'echo', { base: power, vulnerabilityPercent: target.vulnerable?.percent ?? 0,
+      heatPercent: heatDamagePercent(heat) }, 0, equipment, activations);
     return result && { ...result, activations };
   }
 

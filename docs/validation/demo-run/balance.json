@@ -1,0 +1,4476 @@
+{
+  "revision": "37bd6fb8e0c992f4732050c91398490f2d7d0168",
+  "sourceHash": "5c0420d35443e6619625f892ba502076405b3cf22cf346812ea1c701b3e7312b",
+  "sets": {
+    "development": [
+      "harbor-101",
+      "harbor-102",
+      "harbor-103",
+      "harbor-104",
+      "harbor-105",
+      "harbor-106",
+      "harbor-107",
+      "harbor-108",
+      "harbor-109",
+      "harbor-110",
+      "harbor-111",
+      "harbor-112"
+    ],
+    "heldOut": [
+      "quarry-701",
+      "quarry-702",
+      "quarry-703",
+      "quarry-704",
+      "quarry-705",
+      "quarry-706",
+      "quarry-707",
+      "quarry-708",
+      "quarry-709",
+      "quarry-710",
+      "quarry-711",
+      "quarry-712"
+    ]
+  },
+  "decisionSeconds": {
+    "familiar": {
+      "volley": [
+        12,
+        22
+      ],
+      "fork": [
+        4,
+        10
+      ],
+      "transaction": [
+        5,
+        11
+      ]
+    },
+    "firstRun": {
+      "volley": [
+        18,
+        34
+      ],
+      "fork": [
+        8,
+        16
+      ],
+      "transaction": [
+        9,
+        18
+      ]
+    }
+  },
+  "summary": {
+    "development/direct": {
+      "attempts": 12,
+      "wins": 12,
+      "deaths": [
+        0,
+        0,
+        0
+      ],
+      "winningEncounters": {
+        "min": 11,
+        "median": 12,
+        "max": 13
+      },
+      "winningTurns": {
+        "min": 44,
+        "median": 47,
+        "max": 55
+      },
+      "winningShots": {
+        "min": 134,
+        "median": 177,
+        "max": 203
+      },
+      "winningHits": {
+        "min": 139,
+        "median": 179,
+        "max": 208
+      },
+      "winningDamageTaken": {
+        "min": 30,
+        "median": 47,
+        "max": 62
+      },
+      "winningAnimationSeconds": {
+        "min": 69.4,
+        "median": 80,
+        "max": 96.5
+      },
+      "bossTurns": {
+        "min": 7,
+        "median": 9,
+        "max": 10
+      },
+      "bossStandardOnly": {
+        "min": 5,
+        "median": 6.5,
+        "max": 8
+      },
+      "bossOutOfSpecials": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "observedComboRuns": 12,
+      "firstComboFight": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "firstGrowthAfterFights": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "firstUsedGrowthFight": {
+        "min": 2,
+        "median": 3,
+        "max": 4
+      },
+      "allStandardTurns": {
+        "min": 22,
+        "median": 26.5,
+        "max": 32
+      },
+      "outOfSpecialsTurns": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "unusableRewards": 0,
+      "unaffordableShops": 0,
+      "longestFight": 10
+    },
+    "development/wound": {
+      "attempts": 12,
+      "wins": 12,
+      "deaths": [
+        0,
+        0,
+        0
+      ],
+      "winningEncounters": {
+        "min": 11,
+        "median": 12,
+        "max": 13
+      },
+      "winningTurns": {
+        "min": 42,
+        "median": 46,
+        "max": 59
+      },
+      "winningShots": {
+        "min": 131,
+        "median": 162,
+        "max": 207
+      },
+      "winningHits": {
+        "min": 195,
+        "median": 226,
+        "max": 288
+      },
+      "winningDamageTaken": {
+        "min": 18,
+        "median": 28,
+        "max": 56
+      },
+      "winningAnimationSeconds": {
+        "min": 66.8,
+        "median": 71.75,
+        "max": 99
+      },
+      "bossTurns": {
+        "min": 7,
+        "median": 9,
+        "max": 10
+      },
+      "bossStandardOnly": {
+        "min": 4,
+        "median": 5,
+        "max": 6
+      },
+      "bossOutOfSpecials": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "observedComboRuns": 12,
+      "firstComboFight": {
+        "min": 2,
+        "median": 2,
+        "max": 2
+      },
+      "firstGrowthAfterFights": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "firstUsedGrowthFight": {
+        "min": 2,
+        "median": 2,
+        "max": 2
+      },
+      "allStandardTurns": {
+        "min": 10,
+        "median": 14.5,
+        "max": 21
+      },
+      "outOfSpecialsTurns": {
+        "min": 1,
+        "median": 2,
+        "max": 9
+      },
+      "unusableRewards": 0,
+      "unaffordableShops": 0,
+      "longestFight": 10
+    },
+    "development/transfer": {
+      "attempts": 12,
+      "wins": 12,
+      "deaths": [
+        0,
+        0,
+        0
+      ],
+      "winningEncounters": {
+        "min": 11,
+        "median": 12,
+        "max": 13
+      },
+      "winningTurns": {
+        "min": 43,
+        "median": 48.5,
+        "max": 57
+      },
+      "winningShots": {
+        "min": 134,
+        "median": 175.5,
+        "max": 206
+      },
+      "winningHits": {
+        "min": 140,
+        "median": 187,
+        "max": 216
+      },
+      "winningDamageTaken": {
+        "min": 18,
+        "median": 37,
+        "max": 53
+      },
+      "winningAnimationSeconds": {
+        "min": 64.4,
+        "median": 77.55000000000001,
+        "max": 94.9
+      },
+      "bossTurns": {
+        "min": 7,
+        "median": 9,
+        "max": 10
+      },
+      "bossStandardOnly": {
+        "min": 4,
+        "median": 5,
+        "max": 7
+      },
+      "bossOutOfSpecials": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "observedComboRuns": 12,
+      "firstComboFight": {
+        "min": 2,
+        "median": 2,
+        "max": 2
+      },
+      "firstGrowthAfterFights": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "firstUsedGrowthFight": {
+        "min": 2,
+        "median": 2,
+        "max": 2
+      },
+      "allStandardTurns": {
+        "min": 15,
+        "median": 20.5,
+        "max": 27
+      },
+      "outOfSpecialsTurns": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "unusableRewards": 0,
+      "unaffordableShops": 0,
+      "longestFight": 10
+    },
+    "development/blast": {
+      "attempts": 12,
+      "wins": 12,
+      "deaths": [
+        0,
+        0,
+        0
+      ],
+      "winningEncounters": {
+        "min": 11,
+        "median": 12,
+        "max": 13
+      },
+      "winningTurns": {
+        "min": 42,
+        "median": 47,
+        "max": 50
+      },
+      "winningShots": {
+        "min": 153,
+        "median": 167,
+        "max": 185
+      },
+      "winningHits": {
+        "min": 244,
+        "median": 304,
+        "max": 344
+      },
+      "winningDamageTaken": {
+        "min": 18,
+        "median": 28,
+        "max": 53
+      },
+      "winningAnimationSeconds": {
+        "min": 67.7,
+        "median": 76.69999999999999,
+        "max": 84.3
+      },
+      "bossTurns": {
+        "min": 7,
+        "median": 8.5,
+        "max": 9
+      },
+      "bossStandardOnly": {
+        "min": 4,
+        "median": 5,
+        "max": 6
+      },
+      "bossOutOfSpecials": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "observedComboRuns": 12,
+      "firstComboFight": {
+        "min": 2,
+        "median": 3,
+        "max": 5
+      },
+      "firstGrowthAfterFights": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "firstUsedGrowthFight": {
+        "min": 2,
+        "median": 2,
+        "max": 2
+      },
+      "allStandardTurns": {
+        "min": 14,
+        "median": 20,
+        "max": 23
+      },
+      "outOfSpecialsTurns": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "unusableRewards": 0,
+      "unaffordableShops": 0,
+      "longestFight": 9
+    },
+    "heldOut/direct": {
+      "attempts": 12,
+      "wins": 12,
+      "deaths": [
+        0,
+        0,
+        0
+      ],
+      "winningEncounters": {
+        "min": 11,
+        "median": 12,
+        "max": 13
+      },
+      "winningTurns": {
+        "min": 41,
+        "median": 45.5,
+        "max": 54
+      },
+      "winningShots": {
+        "min": 156,
+        "median": 173,
+        "max": 195
+      },
+      "winningHits": {
+        "min": 161,
+        "median": 177.5,
+        "max": 203
+      },
+      "winningDamageTaken": {
+        "min": 12,
+        "median": 46,
+        "max": 110
+      },
+      "winningAnimationSeconds": {
+        "min": 73.2,
+        "median": 80.65,
+        "max": 94.8
+      },
+      "bossTurns": {
+        "min": 6,
+        "median": 8.5,
+        "max": 10
+      },
+      "bossStandardOnly": {
+        "min": 4,
+        "median": 6.5,
+        "max": 8
+      },
+      "bossOutOfSpecials": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "observedComboRuns": 12,
+      "firstComboFight": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "firstGrowthAfterFights": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "firstUsedGrowthFight": {
+        "min": 2,
+        "median": 3,
+        "max": 4
+      },
+      "allStandardTurns": {
+        "min": 23,
+        "median": 29,
+        "max": 39
+      },
+      "outOfSpecialsTurns": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "unusableRewards": 0,
+      "unaffordableShops": 0,
+      "longestFight": 10
+    },
+    "heldOut/wound": {
+      "attempts": 12,
+      "wins": 12,
+      "deaths": [
+        0,
+        0,
+        0
+      ],
+      "winningEncounters": {
+        "min": 11,
+        "median": 12,
+        "max": 13
+      },
+      "winningTurns": {
+        "min": 38,
+        "median": 47.5,
+        "max": 54
+      },
+      "winningShots": {
+        "min": 152,
+        "median": 174.5,
+        "max": 188
+      },
+      "winningHits": {
+        "min": 191,
+        "median": 238.5,
+        "max": 285
+      },
+      "winningDamageTaken": {
+        "min": 0,
+        "median": 35.5,
+        "max": 89
+      },
+      "winningAnimationSeconds": {
+        "min": 62.8,
+        "median": 80.55,
+        "max": 87
+      },
+      "bossTurns": {
+        "min": 6,
+        "median": 8.5,
+        "max": 11
+      },
+      "bossStandardOnly": {
+        "min": 2,
+        "median": 4,
+        "max": 6
+      },
+      "bossOutOfSpecials": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "observedComboRuns": 12,
+      "firstComboFight": {
+        "min": 2,
+        "median": 2,
+        "max": 2
+      },
+      "firstGrowthAfterFights": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "firstUsedGrowthFight": {
+        "min": 2,
+        "median": 2,
+        "max": 2
+      },
+      "allStandardTurns": {
+        "min": 6,
+        "median": 14,
+        "max": 25
+      },
+      "outOfSpecialsTurns": {
+        "min": 1,
+        "median": 2,
+        "max": 8
+      },
+      "unusableRewards": 0,
+      "unaffordableShops": 0,
+      "longestFight": 11
+    },
+    "heldOut/transfer": {
+      "attempts": 12,
+      "wins": 12,
+      "deaths": [
+        0,
+        0,
+        0
+      ],
+      "winningEncounters": {
+        "min": 11,
+        "median": 12,
+        "max": 13
+      },
+      "winningTurns": {
+        "min": 40,
+        "median": 50,
+        "max": 56
+      },
+      "winningShots": {
+        "min": 163,
+        "median": 175,
+        "max": 197
+      },
+      "winningHits": {
+        "min": 169,
+        "median": 184.5,
+        "max": 224
+      },
+      "winningDamageTaken": {
+        "min": 0,
+        "median": 38,
+        "max": 73
+      },
+      "winningAnimationSeconds": {
+        "min": 67.8,
+        "median": 81.55,
+        "max": 89.2
+      },
+      "bossTurns": {
+        "min": 6,
+        "median": 9,
+        "max": 11
+      },
+      "bossStandardOnly": {
+        "min": 3,
+        "median": 5,
+        "max": 8
+      },
+      "bossOutOfSpecials": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "observedComboRuns": 12,
+      "firstComboFight": {
+        "min": 2,
+        "median": 2,
+        "max": 2
+      },
+      "firstGrowthAfterFights": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "firstUsedGrowthFight": {
+        "min": 2,
+        "median": 2,
+        "max": 2
+      },
+      "allStandardTurns": {
+        "min": 13,
+        "median": 22,
+        "max": 33
+      },
+      "outOfSpecialsTurns": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "unusableRewards": 0,
+      "unaffordableShops": 0,
+      "longestFight": 11
+    },
+    "heldOut/blast": {
+      "attempts": 12,
+      "wins": 12,
+      "deaths": [
+        0,
+        0,
+        0
+      ],
+      "winningEncounters": {
+        "min": 11,
+        "median": 12,
+        "max": 13
+      },
+      "winningTurns": {
+        "min": 39,
+        "median": 45,
+        "max": 55
+      },
+      "winningShots": {
+        "min": 149,
+        "median": 173,
+        "max": 204
+      },
+      "winningHits": {
+        "min": 247,
+        "median": 292,
+        "max": 383
+      },
+      "winningDamageTaken": {
+        "min": 18,
+        "median": 33,
+        "max": 63
+      },
+      "winningAnimationSeconds": {
+        "min": 66.2,
+        "median": 75.3,
+        "max": 97.1
+      },
+      "bossTurns": {
+        "min": 6,
+        "median": 7.5,
+        "max": 9
+      },
+      "bossStandardOnly": {
+        "min": 3,
+        "median": 4,
+        "max": 6
+      },
+      "bossOutOfSpecials": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "observedComboRuns": 12,
+      "firstComboFight": {
+        "min": 2,
+        "median": 4,
+        "max": 4
+      },
+      "firstGrowthAfterFights": {
+        "min": 1,
+        "median": 1,
+        "max": 1
+      },
+      "firstUsedGrowthFight": {
+        "min": 2,
+        "median": 2,
+        "max": 2
+      },
+      "allStandardTurns": {
+        "min": 13,
+        "median": 16,
+        "max": 26
+      },
+      "outOfSpecialsTurns": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "unusableRewards": 0,
+      "unaffordableShops": 0,
+      "longestFight": 9
+    }
+  },
+  "results": [
+    {
+      "set": "development",
+      "seed": "harbor-101",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 48,
+      "credits": 5,
+      "turns": 53,
+      "shots": 193,
+      "hits": 200,
+      "damageTaken": 62,
+      "animationSeconds": 88,
+      "transactions": 24,
+      "standardOnly": 26,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 3,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 0,
+      "bossTurns": 10,
+      "bossStandardOnly": 7,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.266666666666667,
+          28.3
+        ],
+        "firstRun": [
+          23.366666666666667,
+          43.5
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-102",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 48,
+      "credits": 8,
+      "turns": 50,
+      "shots": 182,
+      "hits": 189,
+      "damageTaken": 62,
+      "animationSeconds": 85.5,
+      "transactions": 23,
+      "standardOnly": 29,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 3,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 0,
+      "bossTurns": 10,
+      "bossStandardOnly": 7,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.541666666666666,
+          26.975
+        ],
+        "firstRun": [
+          22.275,
+          41.458333333333336
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-103",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 58,
+      "credits": 8,
+      "turns": 47,
+      "shots": 181,
+      "hits": 183,
+      "damageTaken": 42,
+      "animationSeconds": 83.7,
+      "transactions": 25,
+      "standardOnly": 31,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 4,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 7,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.078333333333335,
+          26.211666666666666
+        ],
+        "firstRun": [
+          21.645,
+          40.32833333333333
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-104",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 70,
+      "credits": 4,
+      "turns": 44,
+      "shots": 173,
+      "hits": 175,
+      "damageTaken": 62,
+      "animationSeconds": 77.1,
+      "transactions": 24,
+      "standardOnly": 27,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 7,
+      "danger": 1,
+      "bossTurns": 7,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.285,
+          24.81833333333333
+        ],
+        "firstRun": [
+          20.485,
+          38.218333333333334
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-105",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 58,
+      "credits": 10,
+      "turns": 49,
+      "shots": 181,
+      "hits": 184,
+      "damageTaken": 52,
+      "animationSeconds": 89,
+      "transactions": 24,
+      "standardOnly": 32,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 1,
+      "bossTurns": 10,
+      "bossStandardOnly": 8,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.483333333333333,
+          26.85
+        ],
+        "firstRun": [
+          22.183333333333334,
+          41.25
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-106",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 70,
+      "credits": 6,
+      "turns": 44,
+      "shots": 157,
+      "hits": 163,
+      "damageTaken": 30,
+      "animationSeconds": 72.5,
+      "transactions": 23,
+      "standardOnly": 27,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 4,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 8,
+      "danger": 1,
+      "bossTurns": 8,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.125,
+          24.558333333333334
+        ],
+        "firstRun": [
+          20.258333333333333,
+          37.84166666666667
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-107",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 58,
+      "credits": 3,
+      "turns": 44,
+      "shots": 166,
+      "hits": 171,
+      "damageTaken": 42,
+      "animationSeconds": 75.7,
+      "transactions": 25,
+      "standardOnly": 24,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 4,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 0,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.345,
+          24.978333333333335
+        ],
+        "firstRun": [
+          20.611666666666668,
+          38.495
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-108",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 58,
+      "credits": 9,
+      "turns": 55,
+      "shots": 203,
+      "hits": 208,
+      "damageTaken": 42,
+      "animationSeconds": 96.5,
+      "transactions": 25,
+      "standardOnly": 28,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 3,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 1,
+      "bossTurns": 10,
+      "bossStandardOnly": 7,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.891666666666667,
+          29.358333333333334
+        ],
+        "firstRun": [
+          24.258333333333333,
+          45.075
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-109",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 70,
+      "credits": 4,
+      "turns": 44,
+      "shots": 165,
+      "hits": 174,
+      "damageTaken": 40,
+      "animationSeconds": 75.4,
+      "transactions": 25,
+      "standardOnly": 24,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 3,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 8,
+      "danger": 1,
+      "bossTurns": 8,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.34,
+          24.973333333333336
+        ],
+        "firstRun": [
+          20.60666666666667,
+          38.49
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-110",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 70,
+      "credits": 8,
+      "turns": 44,
+      "shots": 160,
+      "hits": 164,
+      "damageTaken": 52,
+      "animationSeconds": 72.9,
+      "transactions": 25,
+      "standardOnly": 23,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 3,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 7,
+      "danger": 1,
+      "bossTurns": 7,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.298333333333334,
+          24.93166666666667
+        ],
+        "firstRun": [
+          20.565,
+          38.44833333333334
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-111",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 58,
+      "credits": 6,
+      "turns": 50,
+      "shots": 186,
+      "hits": 193,
+      "damageTaken": 42,
+      "animationSeconds": 82.9,
+      "transactions": 23,
+      "standardOnly": 22,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 0,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.498333333333333,
+          26.93166666666667
+        ],
+        "firstRun": [
+          22.23166666666667,
+          41.415
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-112",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 58,
+      "credits": 6,
+      "turns": 47,
+      "shots": 134,
+      "hits": 139,
+      "damageTaken": 52,
+      "animationSeconds": 69.4,
+      "transactions": 23,
+      "standardOnly": 25,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 3,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 0,
+      "bossTurns": 10,
+      "bossStandardOnly": 7,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.673333333333334,
+          25.60666666666667
+        ],
+        "firstRun": [
+          21.10666666666667,
+          39.49
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-101",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 80,
+      "credits": 6,
+      "turns": 59,
+      "shots": 207,
+      "hits": 288,
+      "damageTaken": 36,
+      "animationSeconds": 99,
+      "transactions": 25,
+      "standardOnly": 21,
+      "outOfSpecials": 9,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 1,
+      "bossTurns": 10,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          16.733333333333334,
+          30.866666666666667
+        ],
+        "firstRun": [
+          25.5,
+          47.38333333333333
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-102",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 73,
+      "credits": 6,
+      "turns": 45,
+      "shots": 158,
+      "hits": 230,
+      "damageTaken": 28,
+      "animationSeconds": 66.8,
+      "transactions": 23,
+      "standardOnly": 14,
+      "outOfSpecials": 2,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 0,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.229999999999999,
+          24.83
+        ],
+        "firstRun": [
+          20.46333333333333,
+          38.31333333333334
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-103",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 4,
+      "turns": 48,
+      "shots": 177,
+      "hits": 213,
+      "damageTaken": 18,
+      "animationSeconds": 79.7,
+      "transactions": 25,
+      "standardOnly": 18,
+      "outOfSpecials": 2,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.211666666666668,
+          26.511666666666667
+        ],
+        "firstRun": [
+          21.878333333333334,
+          40.82833333333333
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-104",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 82,
+      "credits": 4,
+      "turns": 42,
+      "shots": 163,
+      "hits": 211,
+      "damageTaken": 53,
+      "animationSeconds": 70.7,
+      "transactions": 23,
+      "standardOnly": 14,
+      "outOfSpecials": 1,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 7,
+      "danger": 1,
+      "bossTurns": 7,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.695,
+          23.795
+        ],
+        "firstRun": [
+          19.628333333333334,
+          36.67833333333333
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-105",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 72,
+      "credits": 8,
+      "turns": 44,
+      "shots": 154,
+      "hits": 223,
+      "damageTaken": 28,
+      "animationSeconds": 70.6,
+      "transactions": 24,
+      "standardOnly": 12,
+      "outOfSpecials": 6,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.176666666666668,
+          24.709999999999997
+        ],
+        "firstRun": [
+          20.376666666666665,
+          38.11
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-106",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 72,
+      "credits": 6,
+      "turns": 46,
+      "shots": 165,
+      "hits": 232,
+      "damageTaken": 38,
+      "animationSeconds": 75.3,
+      "transactions": 23,
+      "standardOnly": 15,
+      "outOfSpecials": 1,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 8,
+      "danger": 1,
+      "bossTurns": 8,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.571666666666665,
+          25.33833333333333
+        ],
+        "firstRun": [
+          20.904999999999998,
+          39.02166666666667
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-107",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 4,
+      "turns": 44,
+      "shots": 159,
+      "hits": 229,
+      "damageTaken": 28,
+      "animationSeconds": 68.1,
+      "transactions": 26,
+      "standardOnly": 10,
+      "outOfSpecials": 2,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 0,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.301666666666668,
+          25.035
+        ],
+        "firstRun": [
+          20.634999999999998,
+          38.66833333333333
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-108",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 82,
+      "credits": 6,
+      "turns": 51,
+      "shots": 188,
+      "hits": 255,
+      "damageTaken": 28,
+      "animationSeconds": 82.5,
+      "transactions": 26,
+      "standardOnly": 17,
+      "outOfSpecials": 2,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.941666666666666,
+          27.841666666666665
+        ],
+        "firstRun": [
+          22.975,
+          42.875
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-109",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 4,
+      "turns": 43,
+      "shots": 157,
+      "hits": 211,
+      "damageTaken": 28,
+      "animationSeconds": 68.3,
+      "transactions": 25,
+      "standardOnly": 17,
+      "outOfSpecials": 1,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 8,
+      "danger": 1,
+      "bossTurns": 8,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.021666666666667,
+          24.488333333333333
+        ],
+        "firstRun": [
+          20.188333333333333,
+          37.805
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-110",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 71,
+      "credits": 10,
+      "turns": 46,
+      "shots": 161,
+      "hits": 216,
+      "damageTaken": 53,
+      "animationSeconds": 72.8,
+      "transactions": 25,
+      "standardOnly": 16,
+      "outOfSpecials": 1,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 8,
+      "danger": 1,
+      "bossTurns": 8,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.696666666666665,
+          25.663333333333334
+        ],
+        "firstRun": [
+          21.163333333333334,
+          39.580000000000005
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-111",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 82,
+      "credits": 6,
+      "turns": 50,
+      "shots": 181,
+      "hits": 286,
+      "damageTaken": 28,
+      "animationSeconds": 80.1,
+      "transactions": 24,
+      "standardOnly": 14,
+      "outOfSpecials": 2,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 8,
+      "danger": 0,
+      "bossTurns": 8,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.535,
+          27.06833333333333
+        ],
+        "firstRun": [
+          22.334999999999997,
+          41.66833333333333
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-112",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 54,
+      "credits": 8,
+      "turns": 47,
+      "shots": 131,
+      "hits": 195,
+      "damageTaken": 56,
+      "animationSeconds": 67.5,
+      "transactions": 23,
+      "standardOnly": 10,
+      "outOfSpecials": 1,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 0,
+      "bossTurns": 10,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.641666666666667,
+          25.575
+        ],
+        "firstRun": [
+          21.075,
+          39.458333333333336
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-101",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 80,
+      "credits": 6,
+      "turns": 57,
+      "shots": 206,
+      "hits": 216,
+      "damageTaken": 36,
+      "animationSeconds": 94.9,
+      "transactions": 25,
+      "standardOnly": 25,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          16.265,
+          30.065
+        ],
+        "firstRun": [
+          24.831666666666667,
+          46.181666666666665
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-102",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 72,
+      "credits": 8,
+      "turns": 50,
+      "shots": 178,
+      "hits": 186,
+      "damageTaken": 38,
+      "animationSeconds": 81.3,
+      "transactions": 23,
+      "standardOnly": 27,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 0,
+      "bossTurns": 10,
+      "bossStandardOnly": 7,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.471666666666666,
+          26.904999999999998
+        ],
+        "firstRun": [
+          22.205,
+          41.388333333333335
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-103",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 8,
+      "turns": 46,
+      "shots": 175,
+      "hits": 180,
+      "damageTaken": 18,
+      "animationSeconds": 75.9,
+      "transactions": 25,
+      "standardOnly": 20,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 8,
+      "danger": 1,
+      "bossTurns": 8,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.748333333333333,
+          25.715
+        ],
+        "firstRun": [
+          21.215,
+          39.63166666666667
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-104",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 82,
+      "credits": 4,
+      "turns": 43,
+      "shots": 168,
+      "hits": 180,
+      "damageTaken": 53,
+      "animationSeconds": 71.1,
+      "transactions": 23,
+      "standardOnly": 15,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 7,
+      "danger": 1,
+      "bossTurns": 7,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.901666666666667,
+          24.168333333333333
+        ],
+        "firstRun": [
+          19.935,
+          37.251666666666665
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-105",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 72,
+      "credits": 8,
+      "turns": 48,
+      "shots": 175,
+      "hits": 179,
+      "damageTaken": 48,
+      "animationSeconds": 81.2,
+      "transactions": 25,
+      "standardOnly": 22,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.236666666666668,
+          26.53666666666667
+        ],
+        "firstRun": [
+          21.903333333333332,
+          40.85333333333333
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-106",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 72,
+      "credits": 7,
+      "turns": 49,
+      "shots": 182,
+      "hits": 189,
+      "damageTaken": 48,
+      "animationSeconds": 82.5,
+      "transactions": 24,
+      "standardOnly": 24,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.375,
+          26.741666666666667
+        ],
+        "firstRun": [
+          22.075,
+          41.141666666666666
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-107",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 8,
+      "turns": 49,
+      "shots": 176,
+      "hits": 211,
+      "damageTaken": 28,
+      "animationSeconds": 78.2,
+      "transactions": 24,
+      "standardOnly": 17,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 0,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.303333333333335,
+          26.67
+        ],
+        "firstRun": [
+          22.003333333333334,
+          41.07
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-108",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 82,
+      "credits": 6,
+      "turns": 54,
+      "shots": 201,
+      "hits": 210,
+      "damageTaken": 28,
+      "animationSeconds": 89.9,
+      "transactions": 26,
+      "standardOnly": 25,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.665,
+          29.065
+        ],
+        "firstRun": [
+          23.998333333333335,
+          44.69833333333334
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-109",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 4,
+      "turns": 46,
+      "shots": 168,
+      "hits": 188,
+      "damageTaken": 28,
+      "animationSeconds": 72.8,
+      "transactions": 25,
+      "standardOnly": 21,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.696666666666665,
+          25.663333333333334
+        ],
+        "firstRun": [
+          21.163333333333334,
+          39.580000000000005
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-110",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 71,
+      "credits": 10,
+      "turns": 46,
+      "shots": 164,
+      "hits": 179,
+      "damageTaken": 53,
+      "animationSeconds": 71.6,
+      "transactions": 25,
+      "standardOnly": 17,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 8,
+      "danger": 1,
+      "bossTurns": 8,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.676666666666668,
+          25.64333333333333
+        ],
+        "firstRun": [
+          21.14333333333333,
+          39.559999999999995
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-111",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 82,
+      "credits": 7,
+      "turns": 49,
+      "shots": 181,
+      "hits": 203,
+      "damageTaken": 18,
+      "animationSeconds": 76.9,
+      "transactions": 23,
+      "standardOnly": 16,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 8,
+      "danger": 0,
+      "bossTurns": 8,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.198333333333332,
+          26.465
+        ],
+        "firstRun": [
+          21.831666666666667,
+          40.748333333333335
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-112",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 72,
+      "credits": 8,
+      "turns": 46,
+      "shots": 134,
+      "hits": 140,
+      "damageTaken": 38,
+      "animationSeconds": 64.4,
+      "transactions": 23,
+      "standardOnly": 15,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 0,
+      "bossTurns": 10,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.389999999999999,
+          25.15666666666667
+        ],
+        "firstRun": [
+          20.723333333333336,
+          38.84
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-101",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 82,
+      "credits": 6,
+      "turns": 50,
+      "shots": 179,
+      "hits": 304,
+      "damageTaken": 28,
+      "animationSeconds": 81.8,
+      "transactions": 26,
+      "standardOnly": 21,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.729999999999999,
+          27.46333333333333
+        ],
+        "firstRun": [
+          22.663333333333334,
+          42.29666666666667
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-102",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 73,
+      "credits": 6,
+      "turns": 44,
+      "shots": 156,
+      "hits": 322,
+      "damageTaken": 18,
+      "animationSeconds": 67.7,
+      "transactions": 24,
+      "standardOnly": 14,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 4,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 8,
+      "danger": 0,
+      "bossTurns": 8,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.128333333333334,
+          24.66166666666667
+        ],
+        "firstRun": [
+          20.328333333333333,
+          38.06166666666666
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-103",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 5,
+      "turns": 50,
+      "shots": 183,
+      "hits": 306,
+      "damageTaken": 18,
+      "animationSeconds": 84.3,
+      "transactions": 25,
+      "standardOnly": 23,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 4,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.688333333333333,
+          27.321666666666665
+        ],
+        "firstRun": [
+          22.555,
+          42.038333333333334
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-104",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 82,
+      "credits": 4,
+      "turns": 43,
+      "shots": 162,
+      "hits": 246,
+      "damageTaken": 53,
+      "animationSeconds": 70.3,
+      "transactions": 23,
+      "standardOnly": 21,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 4,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 7,
+      "danger": 1,
+      "bossTurns": 7,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.888333333333332,
+          24.154999999999998
+        ],
+        "firstRun": [
+          19.921666666666667,
+          37.23833333333334
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-105",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 63,
+      "credits": 6,
+      "turns": 48,
+      "shots": 167,
+      "hits": 274,
+      "damageTaken": 38,
+      "animationSeconds": 80.3,
+      "transactions": 25,
+      "standardOnly": 22,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 3,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.221666666666666,
+          26.521666666666665
+        ],
+        "firstRun": [
+          21.888333333333332,
+          40.83833333333334
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-106",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 72,
+      "credits": 6,
+      "turns": 47,
+      "shots": 164,
+      "hits": 308,
+      "damageTaken": 38,
+      "animationSeconds": 76.6,
+      "transactions": 23,
+      "standardOnly": 17,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 8,
+      "danger": 1,
+      "bossTurns": 8,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.793333333333333,
+          25.726666666666667
+        ],
+        "firstRun": [
+          21.226666666666667,
+          39.61
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-107",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 7,
+      "turns": 42,
+      "shots": 156,
+      "hits": 267,
+      "damageTaken": 28,
+      "animationSeconds": 67.7,
+      "transactions": 24,
+      "standardOnly": 19,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 3,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 8,
+      "danger": 0,
+      "bossTurns": 8,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.728333333333333,
+          23.928333333333335
+        ],
+        "firstRun": [
+          19.728333333333335,
+          36.92833333333333
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-108",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 63,
+      "credits": 6,
+      "turns": 50,
+      "shots": 185,
+      "hits": 344,
+      "damageTaken": 28,
+      "animationSeconds": 83.6,
+      "transactions": 25,
+      "standardOnly": 19,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 5,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.676666666666668,
+          27.31
+        ],
+        "firstRun": [
+          22.543333333333333,
+          42.026666666666664
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-109",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 4,
+      "turns": 47,
+      "shots": 167,
+      "hits": 340,
+      "damageTaken": 18,
+      "animationSeconds": 76,
+      "transactions": 25,
+      "standardOnly": 16,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 3,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.95,
+          26.083333333333332
+        ],
+        "firstRun": [
+          21.516666666666666,
+          40.2
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-110",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 62,
+      "credits": 8,
+      "turns": 47,
+      "shots": 168,
+      "hits": 304,
+      "damageTaken": 53,
+      "animationSeconds": 76.8,
+      "transactions": 25,
+      "standardOnly": 17,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 3,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 8,
+      "danger": 1,
+      "bossTurns": 8,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.963333333333333,
+          26.096666666666668
+        ],
+        "firstRun": [
+          21.529999999999998,
+          40.21333333333334
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-111",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 82,
+      "credits": 6,
+      "turns": 48,
+      "shots": 176,
+      "hits": 293,
+      "damageTaken": 18,
+      "animationSeconds": 77.9,
+      "transactions": 24,
+      "standardOnly": 23,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 5,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 8,
+      "danger": 0,
+      "bossTurns": 8,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.098333333333333,
+          26.298333333333336
+        ],
+        "firstRun": [
+          21.698333333333334,
+          40.498333333333335
+        ]
+      }
+    },
+    {
+      "set": "development",
+      "seed": "harbor-112",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 63,
+      "credits": 7,
+      "turns": 42,
+      "shots": 153,
+      "hits": 244,
+      "damageTaken": 38,
+      "animationSeconds": 68.6,
+      "transactions": 24,
+      "standardOnly": 22,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 0,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.743333333333334,
+          23.94333333333333
+        ],
+        "firstRun": [
+          19.743333333333332,
+          36.943333333333335
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-701",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 70,
+      "credits": 5,
+      "turns": 41,
+      "shots": 169,
+      "hits": 175,
+      "damageTaken": 52,
+      "animationSeconds": 74.1,
+      "transactions": 26,
+      "standardOnly": 26,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 4,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 6,
+      "danger": 2,
+      "bossTurns": 6,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.801666666666668,
+          24.035
+        ],
+        "firstRun": [
+          19.834999999999997,
+          37.068333333333335
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-702",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 58,
+      "credits": 4,
+      "turns": 45,
+      "shots": 166,
+      "hits": 169,
+      "damageTaken": 64,
+      "animationSeconds": 78.5,
+      "transactions": 23,
+      "standardOnly": 29,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 4,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 7,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.425,
+          25.025
+        ],
+        "firstRun": [
+          20.658333333333335,
+          38.50833333333333
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-703",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 22,
+      "credits": 6,
+      "turns": 54,
+      "shots": 176,
+      "hits": 180,
+      "damageTaken": 110,
+      "animationSeconds": 89.2,
+      "transactions": 23,
+      "standardOnly": 34,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 3,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 1,
+      "bossTurns": 10,
+      "bossStandardOnly": 8,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.403333333333334,
+          28.503333333333334
+        ],
+        "firstRun": [
+          23.53666666666667,
+          43.78666666666666
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-704",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 58,
+      "credits": 7,
+      "turns": 54,
+      "shots": 156,
+      "hits": 161,
+      "damageTaken": 52,
+      "animationSeconds": 80.2,
+      "transactions": 24,
+      "standardOnly": 34,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 3,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 10,
+      "danger": 1,
+      "bossTurns": 10,
+      "bossStandardOnly": 7,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.336666666666668,
+          28.53666666666667
+        ],
+        "firstRun": [
+          23.53666666666667,
+          43.93666666666666
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-705",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 70,
+      "credits": 8,
+      "turns": 42,
+      "shots": 171,
+      "hits": 173,
+      "damageTaken": 30,
+      "animationSeconds": 73.2,
+      "transactions": 24,
+      "standardOnly": 23,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 7,
+      "danger": 1,
+      "bossTurns": 7,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.82,
+          24.02
+        ],
+        "firstRun": [
+          19.82,
+          37.019999999999996
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-706",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 70,
+      "credits": 6,
+      "turns": 43,
+      "shots": 170,
+      "hits": 175,
+      "damageTaken": 30,
+      "animationSeconds": 76.9,
+      "transactions": 24,
+      "standardOnly": 26,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 6,
+      "danger": 1,
+      "bossTurns": 6,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.081666666666667,
+          24.448333333333334
+        ],
+        "firstRun": [
+          20.18166666666667,
+          37.64833333333333
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-707",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 61,
+      "credits": 8,
+      "turns": 49,
+      "shots": 181,
+      "hits": 190,
+      "damageTaken": 40,
+      "animationSeconds": 84.9,
+      "transactions": 26,
+      "standardOnly": 31,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 3,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 8,
+      "danger": 2,
+      "bossTurns": 8,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.581666666666667,
+          27.148333333333333
+        ],
+        "firstRun": [
+          22.415000000000003,
+          41.781666666666666
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-708",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 58,
+      "credits": 7,
+      "turns": 45,
+      "shots": 168,
+      "hits": 170,
+      "damageTaken": 42,
+      "animationSeconds": 81.1,
+      "transactions": 24,
+      "standardOnly": 32,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 4,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 7,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.551666666666668,
+          25.251666666666665
+        ],
+        "firstRun": [
+          20.851666666666667,
+          38.85166666666667
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-709",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 58,
+      "credits": 9,
+      "turns": 53,
+      "shots": 193,
+      "hits": 196,
+      "damageTaken": 42,
+      "animationSeconds": 94.8,
+      "transactions": 24,
+      "standardOnly": 39,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 4,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 1,
+      "bossTurns": 10,
+      "bossStandardOnly": 8,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.379999999999999,
+          28.413333333333334
+        ],
+        "firstRun": [
+          23.48,
+          43.61333333333334
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-710",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 70,
+      "credits": 6,
+      "turns": 46,
+      "shots": 189,
+      "hits": 196,
+      "damageTaken": 50,
+      "animationSeconds": 83.3,
+      "transactions": 27,
+      "standardOnly": 26,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 3,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 6,
+      "danger": 2,
+      "bossTurns": 6,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.038333333333332,
+          26.205
+        ],
+        "firstRun": [
+          21.638333333333332,
+          40.355000000000004
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-711",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 48,
+      "credits": 6,
+      "turns": 54,
+      "shots": 195,
+      "hits": 203,
+      "damageTaken": 62,
+      "animationSeconds": 91.6,
+      "transactions": 23,
+      "standardOnly": 29,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 3,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 0,
+      "bossTurns": 10,
+      "bossStandardOnly": 7,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.443333333333333,
+          28.543333333333333
+        ],
+        "firstRun": [
+          23.576666666666664,
+          43.82666666666667
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-712",
+      "policy": "direct",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 88,
+      "credits": 5,
+      "turns": 42,
+      "shots": 175,
+      "hits": 185,
+      "damageTaken": 12,
+      "animationSeconds": 76.9,
+      "transactions": 25,
+      "standardOnly": 23,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 3,
+      "firstComboAt": 1,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 6,
+      "danger": 2,
+      "bossTurns": 6,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.965,
+          24.265
+        ],
+        "firstRun": [
+          20.03166666666667,
+          37.38166666666667
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-701",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 8,
+      "turns": 49,
+      "shots": 176,
+      "hits": 253,
+      "damageTaken": 53,
+      "animationSeconds": 82.8,
+      "transactions": 25,
+      "standardOnly": 15,
+      "outOfSpecials": 2,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 8,
+      "danger": 2,
+      "bossTurns": 8,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.463333333333333,
+          26.93
+        ],
+        "firstRun": [
+          22.23,
+          41.44666666666667
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-702",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 81,
+      "credits": 4,
+      "turns": 38,
+      "shots": 152,
+      "hits": 191,
+      "damageTaken": 43,
+      "animationSeconds": 62.8,
+      "transactions": 23,
+      "standardOnly": 9,
+      "outOfSpecials": 1,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 6,
+      "danger": 1,
+      "bossTurns": 6,
+      "bossStandardOnly": 2,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          11.763333333333332,
+          22.196666666666665
+        ],
+        "firstRun": [
+          18.296666666666667,
+          34.28
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-703",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 35,
+      "credits": 6,
+      "turns": 53,
+      "shots": 166,
+      "hits": 238,
+      "damageTaken": 89,
+      "animationSeconds": 84.8,
+      "transactions": 24,
+      "standardOnly": 17,
+      "outOfSpecials": 2,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 11,
+      "danger": 1,
+      "bossTurns": 11,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.213333333333333,
+          28.246666666666666
+        ],
+        "firstRun": [
+          23.313333333333333,
+          43.44666666666667
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-704",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 3,
+      "turns": 53,
+      "shots": 156,
+      "hits": 208,
+      "damageTaken": 38,
+      "animationSeconds": 77.7,
+      "transactions": 25,
+      "standardOnly": 18,
+      "outOfSpecials": 1,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 10,
+      "danger": 1,
+      "bossTurns": 10,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.178333333333335,
+          28.311666666666667
+        ],
+        "firstRun": [
+          23.345000000000002,
+          43.62833333333333
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-705",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 5,
+      "turns": 41,
+      "shots": 173,
+      "hits": 235,
+      "damageTaken": 33,
+      "animationSeconds": 71.2,
+      "transactions": 27,
+      "standardOnly": 14,
+      "outOfSpecials": 6,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 7,
+      "danger": 2,
+      "bossTurns": 7,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.836666666666668,
+          24.17
+        ],
+        "firstRun": [
+          19.936666666666667,
+          37.32
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-706",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 100,
+      "credits": 7,
+      "turns": 43,
+      "shots": 172,
+      "hits": 230,
+      "damageTaken": 0,
+      "animationSeconds": 74.7,
+      "transactions": 24,
+      "standardOnly": 6,
+      "outOfSpecials": 2,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 6,
+      "danger": 1,
+      "bossTurns": 6,
+      "bossStandardOnly": 2,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.045,
+          24.41166666666667
+        ],
+        "firstRun": [
+          20.145,
+          37.611666666666665
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-707",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 82,
+      "credits": 6,
+      "turns": 54,
+      "shots": 178,
+      "hits": 281,
+      "damageTaken": 38,
+      "animationSeconds": 87,
+      "transactions": 26,
+      "standardOnly": 10,
+      "outOfSpecials": 6,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 10,
+      "danger": 2,
+      "bossTurns": 10,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.616666666666667,
+          29.016666666666666
+        ],
+        "firstRun": [
+          23.95,
+          44.65
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-708",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 63,
+      "credits": 5,
+      "turns": 44,
+      "shots": 158,
+      "hits": 239,
+      "damageTaken": 28,
+      "animationSeconds": 72.1,
+      "transactions": 24,
+      "standardOnly": 11,
+      "outOfSpecials": 6,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.201666666666666,
+          24.735
+        ],
+        "firstRun": [
+          20.401666666666664,
+          38.135
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-709",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 72,
+      "credits": 9,
+      "turns": 51,
+      "shots": 186,
+      "hits": 252,
+      "damageTaken": 38,
+      "animationSeconds": 86.1,
+      "transactions": 25,
+      "standardOnly": 25,
+      "outOfSpecials": 2,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 9,
+      "danger": 2,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.918333333333333,
+          27.71833333333333
+        ],
+        "firstRun": [
+          22.884999999999998,
+          42.635
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-710",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 99,
+      "credits": 6,
+      "turns": 46,
+      "shots": 188,
+      "hits": 285,
+      "damageTaken": 25,
+      "animationSeconds": 85.9,
+      "transactions": 27,
+      "standardOnly": 17,
+      "outOfSpecials": 2,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 6,
+      "danger": 2,
+      "bossTurns": 6,
+      "bossStandardOnly": 3,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.081666666666667,
+          26.248333333333335
+        ],
+        "firstRun": [
+          21.68166666666667,
+          40.39833333333333
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-711",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 72,
+      "credits": 6,
+      "turns": 52,
+      "shots": 188,
+      "hits": 273,
+      "damageTaken": 28,
+      "animationSeconds": 84.6,
+      "transactions": 23,
+      "standardOnly": 14,
+      "outOfSpecials": 3,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 0,
+      "bossTurns": 9,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.926666666666668,
+          27.69333333333333
+        ],
+        "firstRun": [
+          22.86,
+          42.57666666666667
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-712",
+      "policy": "wound",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 4,
+      "turns": 42,
+      "shots": 177,
+      "hits": 229,
+      "damageTaken": 18,
+      "animationSeconds": 78.3,
+      "transactions": 25,
+      "standardOnly": 12,
+      "outOfSpecials": 8,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 6,
+      "danger": 2,
+      "bossTurns": 6,
+      "bossStandardOnly": 3,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.988333333333333,
+          24.288333333333334
+        ],
+        "firstRun": [
+          20.055,
+          37.405
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-701",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 5,
+      "turns": 46,
+      "shots": 167,
+      "hits": 174,
+      "damageTaken": 43,
+      "animationSeconds": 74.5,
+      "transactions": 26,
+      "standardOnly": 23,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 7,
+      "danger": 2,
+      "bossTurns": 7,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.808333333333334,
+          25.875
+        ],
+        "firstRun": [
+          21.341666666666665,
+          39.90833333333333
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-702",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 71,
+      "credits": 4,
+      "turns": 44,
+      "shots": 163,
+      "hits": 169,
+      "damageTaken": 53,
+      "animationSeconds": 72.1,
+      "transactions": 23,
+      "standardOnly": 21,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.118333333333334,
+          24.551666666666666
+        ],
+        "firstRun": [
+          20.251666666666665,
+          37.835
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-703",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 64,
+      "credits": 6,
+      "turns": 56,
+      "shots": 178,
+      "hits": 183,
+      "damageTaken": 71,
+      "animationSeconds": 87.3,
+      "transactions": 23,
+      "standardOnly": 33,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 11,
+      "danger": 1,
+      "bossTurns": 11,
+      "bossStandardOnly": 8,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.771666666666667,
+          29.205
+        ],
+        "firstRun": [
+          24.105,
+          44.888333333333335
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-704",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 7,
+      "turns": 55,
+      "shots": 166,
+      "hits": 181,
+      "damageTaken": 38,
+      "animationSeconds": 82.2,
+      "transactions": 24,
+      "standardOnly": 17,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 10,
+      "danger": 1,
+      "bossTurns": 10,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.57,
+          28.936666666666667
+        ],
+        "firstRun": [
+          23.87,
+          44.53666666666666
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-705",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 8,
+      "turns": 40,
+      "shots": 168,
+      "hits": 176,
+      "damageTaken": 18,
+      "animationSeconds": 67.8,
+      "transactions": 24,
+      "standardOnly": 13,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 7,
+      "danger": 1,
+      "bossTurns": 7,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.33,
+          23.196666666666665
+        ],
+        "firstRun": [
+          19.13,
+          35.79666666666667
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-706",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 100,
+      "credits": 6,
+      "turns": 44,
+      "shots": 180,
+      "hits": 194,
+      "damageTaken": 0,
+      "animationSeconds": 78.4,
+      "transactions": 25,
+      "standardOnly": 16,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 6,
+      "danger": 1,
+      "bossTurns": 6,
+      "bossStandardOnly": 3,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.389999999999999,
+          25.023333333333333
+        ],
+        "firstRun": [
+          20.65666666666667,
+          38.54
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-707",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 64,
+      "credits": 8,
+      "turns": 56,
+      "shots": 182,
+      "hits": 224,
+      "damageTaken": 56,
+      "animationSeconds": 88.2,
+      "transactions": 25,
+      "standardOnly": 15,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 10,
+      "danger": 2,
+      "bossTurns": 10,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.953333333333335,
+          29.586666666666666
+        ],
+        "firstRun": [
+          24.42,
+          45.50333333333333
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-708",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 82,
+      "credits": 5,
+      "turns": 48,
+      "shots": 172,
+      "hits": 186,
+      "damageTaken": 28,
+      "animationSeconds": 80.8,
+      "transactions": 24,
+      "standardOnly": 24,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.146666666666667,
+          26.346666666666668
+        ],
+        "firstRun": [
+          21.746666666666666,
+          40.54666666666667
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-709",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 72,
+      "credits": 5,
+      "turns": 52,
+      "shots": 189,
+      "hits": 211,
+      "damageTaken": 38,
+      "animationSeconds": 87.6,
+      "transactions": 26,
+      "standardOnly": 25,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 9,
+      "danger": 2,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.226666666666667,
+          28.293333333333333
+        ],
+        "firstRun": [
+          23.36,
+          43.526666666666664
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-710",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 77,
+      "credits": 6,
+      "turns": 55,
+      "shots": 163,
+      "hits": 171,
+      "damageTaken": 73,
+      "animationSeconds": 82,
+      "transactions": 27,
+      "standardOnly": 25,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 9,
+      "danger": 2,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.816666666666666,
+          29.483333333333334
+        ],
+        "firstRun": [
+          24.316666666666666,
+          45.43333333333333
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-711",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 82,
+      "credits": 6,
+      "turns": 55,
+      "shots": 197,
+      "hits": 222,
+      "damageTaken": 28,
+      "animationSeconds": 89.2,
+      "transactions": 23,
+      "standardOnly": 25,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 10,
+      "danger": 0,
+      "bossTurns": 10,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.603333333333333,
+          28.87
+        ],
+        "firstRun": [
+          23.836666666666666,
+          44.35333333333333
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-712",
+      "policy": "transfer",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 9,
+      "turns": 45,
+      "shots": 189,
+      "hits": 210,
+      "damageTaken": 18,
+      "animationSeconds": 81.1,
+      "transactions": 24,
+      "standardOnly": 21,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 8,
+      "danger": 2,
+      "bossTurns": 8,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.551666666666668,
+          25.251666666666665
+        ],
+        "firstRun": [
+          20.851666666666667,
+          38.85166666666667
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-701",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 6,
+      "turns": 39,
+      "shots": 160,
+      "hits": 269,
+      "damageTaken": 43,
+      "animationSeconds": 66.4,
+      "transactions": 26,
+      "standardOnly": 14,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 4,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 6,
+      "danger": 2,
+      "bossTurns": 6,
+      "bossStandardOnly": 3,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.273333333333333,
+          23.173333333333336
+        ],
+        "firstRun": [
+          19.10666666666667,
+          35.806666666666665
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-702",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 81,
+      "credits": 4,
+      "turns": 41,
+      "shots": 158,
+      "hits": 288,
+      "damageTaken": 43,
+      "animationSeconds": 69.6,
+      "transactions": 23,
+      "standardOnly": 13,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 4,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 7,
+      "danger": 1,
+      "bossTurns": 7,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.476666666666667,
+          23.41
+        ],
+        "firstRun": [
+          19.31,
+          36.093333333333334
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-703",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 61,
+      "credits": 6,
+      "turns": 49,
+      "shots": 181,
+      "hits": 313,
+      "damageTaken": 63,
+      "animationSeconds": 83.2,
+      "transactions": 23,
+      "standardOnly": 17,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 8,
+      "danger": 1,
+      "bossTurns": 8,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.303333333333335,
+          26.57
+        ],
+        "firstRun": [
+          21.936666666666667,
+          40.85333333333333
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-704",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 8,
+      "turns": 49,
+      "shots": 149,
+      "hits": 285,
+      "damageTaken": 18,
+      "animationSeconds": 72.1,
+      "transactions": 24,
+      "standardOnly": 20,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 4,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.201666666666666,
+          26.56833333333333
+        ],
+        "firstRun": [
+          21.901666666666664,
+          40.968333333333334
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-705",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 81,
+      "credits": 8,
+      "turns": 44,
+      "shots": 190,
+      "hits": 282,
+      "damageTaken": 43,
+      "animationSeconds": 79.4,
+      "transactions": 26,
+      "standardOnly": 21,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 4,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 7,
+      "danger": 2,
+      "bossTurns": 7,
+      "bossStandardOnly": 4,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.49,
+          25.223333333333336
+        ],
+        "firstRun": [
+          20.823333333333334,
+          38.85666666666667
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-706",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 7,
+      "turns": 39,
+      "shots": 156,
+      "hits": 275,
+      "damageTaken": 18,
+      "animationSeconds": 66.2,
+      "transactions": 24,
+      "standardOnly": 13,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 4,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 6,
+      "danger": 1,
+      "bossTurns": 6,
+      "bossStandardOnly": 3,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.103333333333333,
+          22.803333333333335
+        ],
+        "firstRun": [
+          18.803333333333335,
+          35.20333333333333
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-707",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 82,
+      "credits": 6,
+      "turns": 52,
+      "shots": 195,
+      "hits": 324,
+      "damageTaken": 38,
+      "animationSeconds": 91.1,
+      "transactions": 27,
+      "standardOnly": 26,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 8,
+      "danger": 2,
+      "bossTurns": 8,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.368333333333334,
+          28.535
+        ],
+        "firstRun": [
+          23.56833333333333,
+          43.885
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-708",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 11,
+      "hp": 82,
+      "credits": 5,
+      "turns": 46,
+      "shots": 168,
+      "hits": 247,
+      "damageTaken": 28,
+      "animationSeconds": 78.1,
+      "transactions": 24,
+      "standardOnly": 23,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 4,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 6,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.701666666666666,
+          25.56833333333333
+        ],
+        "firstRun": [
+          21.101666666666667,
+          39.36833333333333
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-709",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 72,
+      "credits": 5,
+      "turns": 55,
+      "shots": 204,
+      "hits": 317,
+      "damageTaken": 38,
+      "animationSeconds": 97.1,
+      "transactions": 25,
+      "standardOnly": 26,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 4,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 1,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          15.901666666666667,
+          29.368333333333332
+        ],
+        "firstRun": [
+          24.26833333333333,
+          45.085
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-710",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 82,
+      "credits": 8,
+      "turns": 43,
+      "shots": 174,
+      "hits": 296,
+      "damageTaken": 18,
+      "animationSeconds": 71.3,
+      "transactions": 26,
+      "standardOnly": 15,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 6,
+      "danger": 2,
+      "bossTurns": 6,
+      "bossStandardOnly": 3,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          13.155,
+          24.721666666666668
+        ],
+        "firstRun": [
+          20.388333333333332,
+          38.155
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-711",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 13,
+      "hp": 82,
+      "credits": 6,
+      "turns": 51,
+      "shots": 185,
+      "hits": 383,
+      "damageTaken": 28,
+      "animationSeconds": 85.1,
+      "transactions": 24,
+      "standardOnly": 15,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 2,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 3,
+      "maxTurns": 9,
+      "danger": 0,
+      "bossTurns": 9,
+      "bossStandardOnly": 5,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          14.818333333333333,
+          27.51833333333333
+        ],
+        "firstRun": [
+          22.71833333333333,
+          42.318333333333335
+        ]
+      }
+    },
+    {
+      "set": "heldOut",
+      "seed": "quarry-712",
+      "policy": "blast",
+      "outcome": "victory",
+      "depth": 18,
+      "encounters": 12,
+      "hp": 82,
+      "credits": 3,
+      "turns": 40,
+      "shots": 172,
+      "hits": 335,
+      "damageTaken": 18,
+      "animationSeconds": 72.5,
+      "transactions": 25,
+      "standardOnly": 14,
+      "outOfSpecials": 0,
+      "firstGrowthAt": 1,
+      "firstUsedGrowthAt": 2,
+      "firstComboAt": 4,
+      "noUsableRewards": 0,
+      "unaffordableShopVisits": 0,
+      "maxLiving": 4,
+      "maxTurns": 6,
+      "danger": 2,
+      "bossTurns": 6,
+      "bossStandardOnly": 3,
+      "bossOutOfSpecials": 0,
+      "modeledMinutes": {
+        "familiar": [
+          12.491666666666667,
+          23.458333333333332
+        ],
+        "firstRun": [
+          19.358333333333334,
+          36.175
+        ]
+      }
+    }
+  ]
+}
