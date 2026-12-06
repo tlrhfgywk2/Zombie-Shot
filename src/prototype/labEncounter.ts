@@ -2,13 +2,13 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { arenaNeighbors, MAX_LIVING, type Arena } from './labArena';
 import type { StagePreset } from './labPresets';
-import { act, createLabEnemy, settleDeaths, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
+import { act, createLabEnemy, settleDeaths, type DeathCause, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
 import { canReserve, restoreStock, spendRound, type AmmoStock } from './labStock';
 import { endTargetTurn, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type Round, type Shot } from './rules';
 import type { Activation } from './attachmentEffects';
 import type { CombatPhase, DamageInstance } from './shotImpact';
 
-export { enemyIntent, enemyPrepared, enemyIncomingDamage } from './labMonsters';
+export { enemyIntent, enemyPrepared, enemyThreat } from './labMonsters';
 export type { LabEnemy, LabEvent, EnemyAction } from './labMonsters';
 
 export interface LabStats {
@@ -29,6 +29,7 @@ export interface LabStats {
 export interface LabEncounter {
   enemies: LabEnemy[];
   playerHp?: number;
+  deathCause?: DeathCause;
   targetId: string;
   arena: Arena;
   turns: number;
@@ -172,13 +173,20 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   state.phase = 'approach';
   for (const enemy of eligible) {
     if (enemy.hp <= 0) continue;
-    const { action, events, damage: incoming } = act(state.arena, state.enemies, enemy, state.playerHp !== undefined);
-    const damage = Math.min(state.playerHp ?? incoming, incoming);
-    if (state.playerHp !== undefined) {
-      state.playerHp -= damage;
-      state.stats.damageTaken += damage;
+    const { action, events, threat } = act(state.arena, state.enemies, enemy, state.playerHp !== undefined);
+    let damage = 0;
+    let lethal = false;
+    if (threat) {
+      if (state.playerHp === undefined) {
+        lethal = true; // 시험장의 기존 접촉·포격 즉사 조건
+      } else {
+        damage = threat.kind === 'contact' ? state.playerHp : Math.min(state.playerHp, threat.damage);
+        state.playerHp -= damage;
+        state.stats.damageTaken += damage;
+        lethal = state.playerHp === 0;
+        if (lethal) state.deathCause = threat.kind === 'contact' ? 'contact' : threat.cause;
+      }
     }
-    const lethal = state.playerHp === undefined ? incoming > 0 : state.playerHp === 0;
     recordEvents(state.stats, events);
     yield frame({ kind: 'approach', actorId: enemy.id, action, damage, lethal }, events);
     if (lethal) {

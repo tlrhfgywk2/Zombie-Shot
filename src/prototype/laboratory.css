@@ -45,6 +45,7 @@
 .target-card>i>i {display:block;height:100%;background:#b3c29f}
 .target-card[aria-pressed=true]>i>i {background:var(--acid)}
 .target-card>span {color:#d7c8a7}
+.target-card .fatal-intent {color:#ffae98;font-size:var(--combat-value-prominent);white-space:nowrap}
 .target-card>em {color:#f5b4a1;font-style:normal}
 .lab-slots button {display:grid;grid-template-rows:auto 19px minmax(2.5em,auto) auto;align-items:start;padding:7px;line-height:1.2}
 .lab-slots button b {font-size:var(--combat-value-size);word-break:keep-all;overflow-wrap:anywhere}

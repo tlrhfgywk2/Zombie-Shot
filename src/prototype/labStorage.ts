@@ -41,7 +41,7 @@ export function validStage(value: unknown): value is StagePreset {
     && enemies.every(e => validPlacement(stage.arena, enemies, e)
       && (e.ownerId === undefined || (e.archetype === 'remnant' && enemies.some(owner => owner.id === e.ownerId && owner.archetype === 'broodmother'))));
 }
-export function validBuild(value: unknown): value is BuildPreset {
+function checkBuild(value: unknown, manualEntry: boolean): value is BuildPreset {
   if (!record(value) || !fields(value, ['version', 'id', 'name', 'purpose', 'weapon', 'ownedAmmo', 'attachments', 'magazine', 'recipes'])
     || !header(value) || value.weapon !== 'p220' || !record(value.ownedAmmo) || !record(value.attachments)) return false;
   if (!Object.entries(value.ownedAmmo).every(([id, qty]) => isRound(id) && id !== 'standard' && integer(qty))
@@ -49,12 +49,16 @@ export function validBuild(value: unknown): value is BuildPreset {
       && typeof id === 'string' && isAttachmentCompatible(id as AttachmentId, 'p220', slot as AttachmentSlot))) return false;
   const capacity = getMagazineCapacity(value.attachments as LoadoutSnapshot);
   const recipe = (v: unknown) => Array.isArray(v) && !!lockMagazine(v, capacity);
-  return Array.isArray(value.magazine) && recipe(value.magazine) && canReserve(value.ownedAmmo as BuildPreset['ownedAmmo'], value.magazine)
+  return Array.isArray(value.magazine) && (manualEntry ? value.magazine.length === 0 : recipe(value.magazine))
+    && canReserve(value.ownedAmmo as BuildPreset['ownedAmmo'], value.magazine)
     && (value.recipes === undefined || (Array.isArray(value.recipes) && value.recipes.every(recipe)));
 }
-export function validateSetup(value: unknown): value is LabSetup {
+export function validBuild(value: unknown): value is BuildPreset {
+  return checkBuild(value, false);
+}
+export function validateSetup(value: unknown, manualEntry = false): value is LabSetup {
   return record(value) && value.version === 1 && fields(value, ['version', 'stage', 'build', 'targetId'])
-    && validStage(value.stage) && validBuild(value.build)
+    && validStage(value.stage) && checkBuild(value.build, manualEntry)
     && (value.targetId === undefined || value.stage.enemies.some(e => e.id === value.targetId));
 }
 export function parseSetup(text: string): LabSetup {

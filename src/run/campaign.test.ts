@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { seededRandom } from '../exploration/ExplorationRun';
+import { startLabEncounter } from '../prototype/labEncounter';
 import { validStage } from '../prototype/labStorage';
 import { availableAmmo, restoreStock, spendRound } from '../prototype/labStock';
 import { ammo, isRound } from '../prototype/rules';
-import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, routeChoices, scout,
+import { ammoRemovalPreview, createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, routeChoices, scout,
   stockSize, takeOffer, writeRun, type RunOffer, type RunState } from './campaign';
 import { RUN_ENCOUNTERS, RUN_TUNING } from './content';
 import { nodeOffers, rollRunAttachment } from './economy';
@@ -150,6 +151,125 @@ describe('영구 보유량과 한 번만 커밋되는 거래', () => {
     bag.ownedAmmo = {};
     bag.attachments = { muzzle: 'muzzleBrake' };
     for (let i = 0; i < 300; i++) expect(['tacticalLight', 'laserSight', 'laserLightModule', 'muzzleBrake', 'matchBarrel', 'heavyBarrel', 'slimGrip', 'ergonomicGrip', 'infraredAimingModule']).not.toContain(rollRunAttachment(bag, random));
+  });
+});
+
+describe('특수탄 영구 폐기와 상점 판매', () => {
+  it('폐기·판매·구매·증설 회계 예시를 조우 시작 재고까지 보존한다', () => {
+    const shop = { ...shopCheckpoint(), credits: 5, ownedAmmo: { reinforced: 4, follow_up: 3, wounding_round: 3, explosive: 2 } };
+    const totals = (run: RunState) => [stockSize(run.ownedAmmo), run.capacity, run.credits];
+    const node = shop.currentId!;
+    expect(totals(shop)).toEqual([12, 12, 5]);
+    const order = shop.offers.find(o => o.effect.kind === 'ammo')!;
+    expect(offerPreview(shop, order).discardOptions.length).toBeGreaterThan(0);
+    expect(ammoRemovalPreview(shop, 'discard', 'reinforced', 2)).toEqual(
+      { valid: true, owned: 4, remaining: 2, usedAfter: 10, unitPrice: 0, creditsGain: 0 });
+    const discarded = removeOwnedAmmo(shop, shop.revision, 'discard', 'reinforced', 2);
+    expect(totals(discarded)).toEqual([10, 12, 5]);
+    expect(offerPreview(discarded, order).discardOptions).toEqual([]);
+    expect(ammoRemovalPreview(discarded, 'sell', 'wounding_round', 3)).toEqual(
+      { valid: true, owned: 3, remaining: 0, usedAfter: 7, unitPrice: 1, creditsGain: 3 });
+    const sold = removeOwnedAmmo(discarded, discarded.revision, 'sell', 'wounding_round', 3);
+    expect(totals(sold)).toEqual([7, 12, 8]);
+    const bought = takeOffer(sold, node, order.id, undefined, sold.revision);
+    expect(totals(bought)).toEqual([8, 12, 6]);
+    const expanded = takeOffer(bought, node, 'capacity', undefined, bought.revision);
+    expect(totals(expanded)).toEqual([8, 15, 3]);
+    const next = visit(leaveNode(expanded, node));
+    const encounter = startLabEncounter(currentNode(next)!.stage!, next.ownedAmmo, undefined, next.hp);
+    expect(encounter.remainingAmmo).toEqual(expanded.ownedAmmo);
+    expect(availableAmmo(encounter.remainingAmmo, 'standard')).toBe(Infinity);
+    const purchasedRound = order.effect.kind === 'ammo' ? order.effect.round : undefined;
+    expect(encounter.remainingAmmo.reinforced).toBe(2 + Number(purchasedRound === 'reinforced'));
+    expect(encounter.remainingAmmo.wounding_round ?? 0).toBe(Number(purchasedRound === 'wounding_round'));
+  });
+
+  it('판매는 상점에서, 폐기는 네 비전투 화면에서만 가능하고 유효한 보유 특수탄만 차감한다', () => {
+    const route = createRun('재고 단계');
+    const combat = visit(route);
+    const reward = finishFight(combat, combat.currentId!, result(combat.hp));
+    const event = visit(leaveNode(reward, reward.currentId!));
+    const shop = shopCheckpoint();
+    const dead = finishFight(combat, combat.currentId!, result(0));
+    for (const run of [route, reward, event, shop]) {
+      const removed = removeOwnedAmmo(run, run.revision, 'discard', 'follow_up', 1);
+      expect(removed.ownedAmmo.follow_up).toBeUndefined();
+      expect(removed.credits).toBe(run.credits);
+      expect(removed.phase).toBe(run.phase);
+    }
+    for (const run of [route, reward, event, combat, dead]) {
+      expect(removeOwnedAmmo(run, run.revision, 'sell', 'reinforced', 1)).toBe(run);
+    }
+    for (const run of [dead, combat]) expect(removeOwnedAmmo(run, run.revision, 'discard', 'reinforced', 1)).toBe(run);
+    for (const mode of ['sell', 'discard'] as const) {
+      for (const quantity of [0, -1, 0.1, 3, Infinity, NaN]) {
+        expect(removeOwnedAmmo(shop, shop.revision, mode, 'reinforced', quantity)).toBe(shop);
+      }
+      expect(removeOwnedAmmo(shop, shop.revision, mode, 'standard', 1)).toBe(shop);
+      expect(removeOwnedAmmo(shop, shop.revision, mode, 'pain', 1)).toBe(shop);
+    }
+    expect(stockSize({ standard: 100, follow_up: 3 })).toBe(3);
+  });
+
+  it('이전 확인은 남은 수량이 충분해도 재실행할 수 없고 사들인 탄을 다시 팔면 1장이 줄어든다', () => {
+    const shop = shopCheckpoint();
+    const sold = removeOwnedAmmo(shop, shop.revision, 'sell', 'reinforced', 1);
+    expect(sold.ownedAmmo.reinforced).toBe(1);
+    expect(removeOwnedAmmo(sold, shop.revision, 'sell', 'reinforced', 1)).toBe(sold);
+    expect(removeOwnedAmmo(sold, shop.revision, 'discard', 'reinforced', 1)).toBe(sold);
+    const order = shop.offers.find(o => o.effect.kind === 'ammo')!;
+    expect(takeOffer(sold, sold.currentId!, order.id, undefined, shop.revision)).toBe(sold);
+    expect(leaveNode(sold, sold.currentId!, shop.revision)).toBe(sold);
+    const bought = takeOffer(sold, sold.currentId!, order.id);
+    if (order.effect.kind !== 'ammo') throw Error('특수탄 상품이 필요합니다.');
+    const resold = removeOwnedAmmo(bought, bought.revision, 'sell', order.effect.round, 1);
+    expect(resold.credits).toBe(sold.credits - 1);
+    expect(resold.ownedAmmo).toEqual(sold.ownedAmmo);
+  });
+
+  it('보상에서 한 발을 폐기하고 건너뛰면 승리 보급권과 남은 보유량만 유지한다', () => {
+    const first = visit(createRun('건너뛰기'));
+    const reward = finishFight(first, first.currentId!, result(first.hp));
+    const discarded = removeOwnedAmmo(reward, reward.revision, 'discard', 'reinforced', 1);
+    const skipped = leaveNode(discarded, discarded.currentId!);
+    expect(skipped.phase).toBe('route');
+    expect(skipped.ownedAmmo).toEqual(discarded.ownedAmmo);
+    expect(skipped.capacity).toBe(reward.capacity);
+    expect(skipped.credits).toBe(first.credits + RUN_TUNING.normalCredits);
+    expect(skipped.offers).toEqual([]);
+    expect(leaveNode(skipped, discarded.currentId!)).toBe(skipped);
+  });
+
+  it('버전 1의 보유량과 공개 상품을 이어받고, 판매·폐기를 새 저장에서 한 번씩 재생한다', () => {
+    const storage = memory();
+    const shop = shopCheckpoint();
+    const oldJson = JSON.stringify({ ...shop, version: 1 });
+    storage.setItem('', oldJson);
+    const restored = readRun(storage)!;
+    expect(restored).toEqual(shop);
+    expect(storage.getItem()).toBe(oldJson);
+    const discarded = removeOwnedAmmo(restored, restored.revision, 'discard', 'split_round', 1);
+    const sold = removeOwnedAmmo(discarded, discarded.revision, 'sell', 'reinforced', 1);
+    writeRun(sold, storage);
+    const resumed = readRun(storage)!;
+    expect(resumed).toEqual(sold);
+    expect(removeOwnedAmmo(resumed, discarded.revision, 'sell', 'reinforced', 1)).toBe(resumed);
+    const corrupt = structuredClone(sold);
+    corrupt.log.at(-1)!.quantity = 3;
+    writeRun(corrupt, storage);
+    expect(readRun(storage)).toBeNull();
+    storage.setItem('', JSON.stringify({ ...sold, version: 1 }));
+    expect(readRun(storage)).toBeNull();
+  });
+
+  it('사망을 일으킨 공격을 마지막 전투 기록에 남기고 생존 결과에 섞인 사망 원인은 거부한다', () => {
+    const combat = visit(createRun('패배 원인'));
+    for (const deathCause of ['artillery', 'contact', 'shockwave'] as const) {
+      expect(finishFight(combat, combat.currentId!, { ...result(5), deathCause })).toBe(combat);
+      const ended = finishFight(combat, combat.currentId!, { ...result(0), deathCause });
+      expect(ended.log.find(record => record.type === 'fight')?.result?.deathCause).toBe(deathCause);
+      expect(ended.phase).toBe('death');
+    }
   });
 });
 

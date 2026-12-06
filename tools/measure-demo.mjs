@@ -53,6 +53,12 @@ function summarize(run) {
     maxLiving: Math.max(...run.fights.map(f => f.maxLiving)), maxTurns: Math.max(...run.fights.map(f => f.turns)),
     danger: run.visits.filter(kind => kind === 'danger').length,
     bossTurns: boss?.turns ?? null, bossStandardOnly: boss?.standardOnly ?? null, bossOutOfSpecials: boss?.outOfSpecials ?? null,
+    death: run.outcome === 'death' ? {
+      stage: run.fights.at(-1).stage, cause: run.fights.at(-1).deathCause, enemy: run.fights.at(-1).fatalEnemy,
+      opportunities: run.fights.at(-1).reactionTurns,
+    } : null,
+    rangedDamage: totals(run, 'rangedDamage'), rangedHits: totals(run, 'rangedHits'), fightTurns: run.fights.map(f => f.turns),
+    ledger: run.ledger, finalCapacity: run.finalCapacity, finalStock: run.finalStock, firstAttachmentDepth: run.firstAttachmentDepth,
     modeledMinutes,
   };
 }
@@ -63,6 +69,8 @@ function aggregate(rows) {
   return {
     attempts: rows.length, wins: wins.length, deaths: [1, 2, 3].map(segment => rows.filter(
       r => r.outcome === 'death' && Math.ceil(r.depth / 6) === segment).length),
+    deathCauses: Object.fromEntries(['contact', 'artillery', 'shockwave'].map(cause => [cause, rows.filter(r => r.death?.cause === cause).length])),
+    attemptedBoss: rows.filter(r => r.bossTurns !== null).length, rangedHits: metric('rangedHits', rows),
     winningEncounters: metric('encounters'), winningTurns: metric('turns'), winningShots: metric('shots'), winningHits: metric('hits'),
     winningDamageTaken: metric('damageTaken'), winningAnimationSeconds: metric('animationSeconds'), bossTurns: metric('bossTurns', rows),
     bossStandardOnly: metric('bossStandardOnly', rows), bossOutOfSpecials: metric('bossOutOfSpecials', rows),
@@ -76,7 +84,24 @@ function aggregate(rows) {
 const summary = {};
 const results = [];
 const traces = {};
+const economyComparison = {};
+const stageSamples = new Map();
+function summarizeEconomy(rows) {
+  const ledger = key => sum(rows.map(r => r.ledger[key]));
+  const entrants = rows.filter(r => r.ledger.shopEntry.length);
+  return {
+    runs: rows.length, wins: rows.filter(r => r.outcome === 'victory').length,
+    earned: ledger('earned'), spent: ledger('spent'), proceeds: ledger('proceeds'), ammoRewarded: ledger('ammoRewarded'),
+    ammoBought: ledger('ammoBought'), ammoSold: ledger('ammoSold'), ammoDiscarded: ledger('ammoDiscarded'),
+    ammoExchanged: ledger('ammoExchanged'), attachmentsBought: ledger('attachmentsBought'), attachmentsAwarded: ledger('attachmentsAwarded'),
+    upgrades: ledger('upgrades'), firstAttachmentDepth: range(rows.map(r => r.firstAttachmentDepth).filter(v => v !== null)),
+    firstShopCreditsBeforeSales: range(entrants.map(r => r.ledger.shopEntry[0].credits)),
+    firstShopSale: range(entrants.map(r => r.ledger.shopEntry[0].sale)),
+    finalCredits: range(rows.map(r => r.credits)), finalCapacity: range(rows.map(r => r.finalCapacity)), finalStock: range(rows.map(r => r.finalStock)),
+  };
+}
 for (const [set, seeds] of Object.entries(sets)) {
+  const economyRows = { keep: [], surplus: [], liquidate: [], discard: [] };
   for (const policy of Object.keys(module.policyNames)) {
     const rows = [];
     for (const seed of seeds) {
@@ -85,12 +110,28 @@ for (const [set, seeds] of Object.entries(sets)) {
       assert.ok(row.maxLiving <= 4 && row.depth <= 18);
       if (row.outcome === 'victory') assert.ok(row.depth === 18 && row.bossTurns > 0);
       if (seed === seeds[0]) traces[set + '/' + policy] = run;
+      for (const fight of run.fights) {
+        const samples = stageSamples.get(fight.stage) ?? [];
+        samples.push(fight);
+        stageSamples.set(fight.stage, samples);
+      }
+      economyRows.surplus.push(row);
+      for (const mode of ['keep', 'liquidate', 'discard']) {
+        economyRows[mode].push(summarize(module.measureRun(seed, policy, revision, mode)));
+      }
       rows.push(row);
       results.push({ set, ...row });
     }
     summary[set + '/' + policy] = aggregate(rows);
   }
+  economyComparison[set] = Object.fromEntries(Object.entries(economyRows).map(([mode, rows]) => [mode, summarizeEconomy(rows)]));
 }
+const stages = module.measureDeadlines().map(probe => {
+  const sample = stageSamples.get(probe.stage) ?? [];
+  const deaths = sample.filter(fight => fight.deathCause);
+  return { ...probe, attempts: sample.length, wins: sample.length - deaths.length, turns: range(sample.map(f => f.turns)),
+    observedFatalOpportunities: range(deaths.map(fight => fight.reactionTurns)), rangedDamage: sum(sample.map(f => f.rangedDamage)) };
+});
 console.table(Object.entries(summary).map(([policy, group]) => ({
   '표본/정책': policy, '탈출': group.wins + '/' + group.attempts, '완주 턴 중앙값': group.winningTurns?.median,
   '받은 피해 중앙값': group.winningDamageTaken?.median, '첫 조합 조우': group.firstComboFight?.median,
@@ -99,7 +140,7 @@ console.table(Object.entries(summary).map(([policy, group]) => ({
 if (process.argv.includes('--write')) {
   const dir = new URL('../docs/validation/demo-run/', import.meta.url);
   await mkdir(dir, { recursive: true });
-  const report = { revision, sourceHash, sets, decisionSeconds, summary, results };
+  const report = { revision, sourceHash, sets, decisionSeconds, summary, economyComparison, stages, results };
   await writeFile(new URL('balance.json', dir), JSON.stringify(report, null, 2) + '\n');
 }
 const traceArg = process.argv.find(arg => arg.startsWith('--trace='));

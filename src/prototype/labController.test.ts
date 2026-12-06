@@ -15,6 +15,29 @@ describe('실험실의 실제 발사와 새 시험', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 
+  it.each(['extendedMagazine', 'lightweightMagazine', undefined] as const)('탈출 조우는 %s의 정원만 비워 두고 수동으로 예약한 탄만 발사한다', attachment => {
+    const setup = labTestSetup({ magazine: [], ownedAmmo: { follow_up: 1, split_round: 2 },
+      attachments: attachment ? { magazine: attachment } : {} });
+    const c = new CombatController(setup, () => {}, 100);
+    const capacity = attachment === 'extendedMagazine' ? 5 : attachment === 'lightweightMagazine' ? 3 : 4;
+    expect(c.slots).toEqual(Array(capacity).fill(null));
+    expect(c.canFire).toBe(false);
+    expect(c.fire()).toBe(false);
+    expect(c.state.turns).toBe(0);
+    expect(c.state.remainingAmmo).toEqual(setup.build.ownedAmmo);
+    c.edit(0, 'follow_up'); c.edit(2, 'split_round'); c.swap(0, 2);
+    expect(c.fire()).toBe(true);
+    vi.runAllTimers();
+    expect(c.shots.map(s => s.round)).toEqual(['split_round', 'follow_up']);
+    expect(c.slots[0]).toBe('split_round');
+    expect(c.slots[2]).toBeNull();
+    expect(c.state.remainingAmmo.split_round).toBe(1);
+    expect(c.reset()).toBe(true);
+    expect(c.state.remainingAmmo).toEqual(setup.build.ownedAmmo);
+    expect(c.slots).toEqual(Array(capacity).fill(null));
+    expect(() => new CombatController(setup, () => {})).toThrow();
+  });
+
   it.each(['T02', 'T08', 'T11'])('%s 미리보기·자동 판정·컨트롤러가 같은 사건과 표적을 사용한다', id => {
     const setup = recommended(id);
     const c = new CombatController(setup, () => {});

@@ -4,7 +4,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoNotes } from '../prototype/CombatPlanner';
 import { html } from '../prototype/labDom';
 import { ammo, isRound } from '../prototype/rules';
-import { currentNode, KIND_NAMES, offerPreview, routeChoices, RUN_TUNING, type RunState } from './campaign';
+import { ammoRemovalPreview, currentNode, KIND_NAMES, offerPreview, routeChoices, RUN_TUNING, stockSize, type RunState } from './campaign';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
 
@@ -24,16 +24,19 @@ export function titleScreen(save: RunState | null) {
 
 export function statusStrip(run: RunState) {
   return `<div class="operation-status"><span>체력 <b><strong data-hp>${run.hp}</strong> / ${run.maxHp}</b></span>
-    <span>보급권 <b>${run.credits}장</b></span><span>진행 <b>${run.depth} / ${run.route.length}</b></span></div>`;
+    <span>보급권 <b data-credits>${run.credits}장</b></span><span>진행 <b>${run.depth} / ${run.route.length}</b></span></div>`;
 }
 
+const carriedRounds = (run: RunState) => Object.keys(run.ownedAmmo).filter(isRound).filter(r => r !== 'standard' && (run.ownedAmmo[r] ?? 0) > 0);
+
 export function kit(run: RunState) {
-  const stock = Object.keys(run.ownedAmmo).filter(isRound).filter(r => (run.ownedAmmo[r] ?? 0) > 0);
-  const total = stock.reduce((n, r) => n + run.ownedAmmo[r]!, 0);
-  return `<details class="run-kit"><summary>휴대 장비 <span>P220 · ${getMagazineCapacity(run.attachments)}칸</span></summary>
+  const stock = carriedRounds(run);
+  const total = stockSize(run.ownedAmmo);
+  return `<details class="run-kit" data-inventory-revision="${run.revision}"><summary>휴대 장비 <span>P220 · ${getMagazineCapacity(run.attachments)}칸</span><span>탄약 ${total}/${run.capacity}</span></summary>
     <div class="kit-grid"><section><h3>휴대 탄약 <small>${total} / ${run.capacity}발</small></h3>
     <p>특수탄은 조우마다 보유량까지 보충됩니다.</p><ul><li>표준탄 <b>∞</b></li>
-    ${stock.map(r => `<li>${ammo[r].name}<b>${run.ownedAmmo[r]}발</b></li>`).join('')}</ul></section>
+    ${stock.map(r => `<li><span>${ammo[r].name}</span><span class="kit-quantity"><b>${run.ownedAmmo[r]}발</b>
+      ${ammoRemovalPreview(run, 'discard', r, 1).valid ? `<button data-open-discard="${r}" aria-label="${ammo[r].name} 폐기">폐기</button>` : ''}</span></li>`).join('')}</ul></section>
     <section><h3>부착물</h3><ul>${ATTACHMENT_SLOT_ORDER.map(slot => {
       const item = run.attachments[slot];
       return `<li>${ATTACHMENT_SLOT_NAMES[slot]}<b title="${item ? html(ATTACHMENT_DEFINITIONS[item].summary) : ''}">${item ? ATTACHMENT_DEFINITIONS[item].name : '빈 슬롯'}</b></li>`;
@@ -62,13 +65,28 @@ export function routeScreen(run: RunState) {
   </section>`;
 }
 
-export function offersScreen(run: RunState) {
+function saleList(run: RunState) {
+  const stock = carriedRounds(run);
+  if (!stock.length) return '<p class="sale-empty">판매할 특수탄이 없습니다.</p>';
+  return `<ul class="sale-list">${stock.map(r => {
+    const p = ammoRemovalPreview(run, 'sell', r, 1);
+    return `<li><div><strong>${ammo[r].name}</strong><span>보유 ${p.owned}발 · 1발당 보급권 ${p.unitPrice}장</span></div>
+      <button data-open-sell="${r}" aria-label="${ammo[r].name} 판매">판매</button></li>`;
+  }).join('')}</ul>`;
+}
+
+export function offersScreen(run: RunState, shopTab: 'buy' | 'sell' = 'buy') {
   const shop = run.phase === 'shop';
   const reward = run.phase === 'reward';
   const node = currentNode(run)!;
-  return `<section class="run-panel"><div class="panel-heading"><div><span class="sector-label">${KIND_NAMES[node.kind]} · ${run.depth}번째 지점</span>
+  return `<section class="run-panel" data-inventory-revision="${run.revision}"><div class="panel-heading"><div><span class="sector-label">${KIND_NAMES[node.kind]} · ${run.depth}번째 지점</span>
     <h1>${reward ? '전투 보급' : html(node.name)}</h1></div></div>
+    ${shop ? `<div class="shop-toolbar"><div class="shop-tabs" role="group" aria-label="상점 거래">
+      <button data-shop-tab="buy" aria-pressed="${shopTab === 'buy'}">구매</button>
+      <button data-shop-tab="sell" aria-pressed="${shopTab === 'sell'}">판매</button></div>
+      <span>휴대 탄약 <b>${stockSize(run.ownedAmmo)} / ${run.capacity}발</b></span></div>` : ''}
     ${reward ? '<p class="context-line">보급품 하나를 선택하세요. 획득한 특수탄은 이후 조우마다 보충됩니다.</p>' : ''}
+    ${shop && shopTab === 'sell' ? saleList(run) : `
     <div class="offer-grid">${run.offers.map((o, index) => {
       const p = offerPreview(run, o);
       const sold = run.purchased.includes(o.id);
@@ -84,15 +102,18 @@ export function offersScreen(run: RunState) {
         <option value="">탄종 선택</option>${p.discardOptions.map(r => `<option value="${r}">${ammo[r].name} −1발</option>`).join('')}</select></label>` : ''}
       <small>${html(p.cost)}</small><button class="primary" data-offer="${html(o.id)}" data-index="${index}" ${p.disabled || p.discardOptions.length ? 'disabled' : ''}>
       ${sold ? '구매 완료' : shop ? '구매' : '선택'} <span>→</span></button></div></article>`;
-    }).join('')}</div><button class="leave-node" data-leave>${shop ? '보급소 떠나기' : '건너뛰기'} →</button></section>`;
+    }).join('')}</div>`}<button class="leave-node" data-leave>${shop ? '보급소 떠나기' : '건너뛰기'} →</button></section>`;
 }
 
 export function summaryScreen(run: RunState) {
   const victory = run.phase === 'victory';
+  const cause = run.log.find(entry => entry.type === 'fight' && entry.result?.hp === 0)?.result?.deathCause;
+  const causeText = cause && { contact: '근접 접촉 · 즉사', artillery: '포격체의 포격 · 체력 소진', shockwave: '성채수의 충격파 · 체력 소진' }[cause];
   const gear = Object.values(run.attachments).map(id => ATTACHMENT_DEFINITIONS[id].name);
   const rounds = Object.keys(run.ownedAmmo).filter(isRound).sort((a,b) => (run.ownedAmmo[b] ?? 0) - (run.ownedAmmo[a] ?? 0)).slice(0, 3);
   return `<section class="run-panel outcome ${victory ? 'extracted' : 'fallen'}"><span class="sector-label">작전 종료</span>
     <h1>${victory ? '탈출 성공' : '작전 중 사망'}</h1>
+    ${!victory && causeText ? `<p class="death-cause">${causeText}</p>` : ''}
     <div class="summary-stats"><div>활동 시간<b>${formatTime(run.activeMs)}</b></div>
       <div>조우 승리<b>${run.encounters}회</b></div><div>도달 지점<b>${run.depth} / ${run.route.length}</b></div></div>
     <p>P220 · ${rounds.map(r => ammo[r].name + ' ' + run.ownedAmmo[r] + '발').join(' · ') || '표준탄'}</p>

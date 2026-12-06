@@ -1,27 +1,17 @@
-import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { GamePresentation } from '../presentation/GamePresentation';
 import { CombatController } from '../prototype/CombatController';
 import { combatField, renderCombatField } from '../prototype/CombatField';
 import { mountCombatPlanner } from '../prototype/CombatPlanner';
 import type { LabFrame } from '../prototype/labEncounter';
 import type { LabSetup } from '../prototype/labPresets';
-import { isRound, type Round } from '../prototype/rules';
 import { currentNode, type FightResult, type RunState } from './campaign';
 import { html } from '../prototype/labDom';
 
 function entrySetup(run: RunState): LabSetup {
   const stage = currentNode(run)?.stage;
   if (!stage) throw new Error('조우 배치를 찾을 수 없습니다.');
-  const capacity = getMagazineCapacity(run.attachments);
-  // 상태를 먼저 부여하고 다단·후속·종결로 잇는 첫 탄창. 남은 탄은 플레이어가 배치한다.
-  const priority: Round[] = ['vulnerability', 'serrated_round', 'wounding_round', 'dispersal', 'explosive',
-    'highExplosive', 'stickyCharge', 'reinforced', 'conduit_round', 'pulse_round', 'split_round', 'follow_up'];
-  const owned = Object.keys(run.ownedAmmo).filter(isRound);
-  const magazine = [...new Set([...priority, ...owned])].filter(r => (run.ownedAmmo[r] ?? 0) > 0).slice(0, capacity);
-  while (magazine.length < capacity) magazine.push('standard');
-  if (owned.includes('finisher') && !magazine.includes('finisher')) magazine[capacity - 1] = 'finisher';
   return { version: 1, stage, build: { version: 1, weapon: 'p220', id: 'run', name: '탈출 장비', purpose: '',
-    ownedAmmo: run.ownedAmmo, magazine, attachments: run.attachments } };
+    ownedAmmo: run.ownedAmmo, magazine: [], attachments: run.attachments } };
 }
 
 export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: GamePresentation, run: RunState,
@@ -33,7 +23,7 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
   root.querySelector('.run-scene-dock')!.append(canvas);
   let active = true;
   const game = new CombatController(setup, render, run.hp);
-  const planner = mountCombatPlanner(root.querySelector('.lab-planner')!, game, () => active, false);
+  const planner = mountCombatPlanner(root.querySelector('.lab-planner')!, game, () => active, 'extraction');
 
   function render(kind?: LabFrame['kind'] | 'reset') {
     if (!active) return;
@@ -46,7 +36,8 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
     renderCombatField(root, scene, game, kind);
     onHealth(state.playerHp ?? run.hp);
     if (state.phase === 'defeat' || state.phase === 'victory') {
-      onEnd({ hp: state.playerHp ?? 0, turns: state.turns, shots: state.stats.cartridges, hits: state.stats.hits });
+      onEnd({ hp: state.playerHp ?? 0, turns: state.turns, shots: state.stats.cartridges, hits: state.stats.hits,
+        ...(state.deathCause ? { deathCause: state.deathCause } : {}) });
       return;
     }
     planner.render();

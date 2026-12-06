@@ -5,6 +5,7 @@ import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import type { AmmoStock } from '../prototype/labStock';
 import { ammo, isRound, type Round } from '../prototype/rules';
 import { RUN_TUNING as T, type RunNode } from './content';
+import type { RunPhase } from './campaign';
 
 export interface Inventory {
   hp: number;
@@ -37,6 +38,7 @@ const needsAmmo: Partial<Record<AttachmentId, (owned: AmmoStock) => boolean>> = 
   infraredAimingModule: owned => !!(owned.explosive || owned.highExplosive || owned.stickyCharge || owned.dispersal),
   matchBarrel: hasMultiHit,
   heavyBarrel: hasMultiHit,
+  rubberGrip: owned => stockSize(owned) > 0,
 };
 function hasMultiHit(owned: AmmoStock) {
   return !!(owned.split_round || owned.pulse_round || owned.wedge_round || (owned.pursuit_round &&
@@ -48,7 +50,19 @@ export function rollRunAttachment(bag: Inventory, random: () => number, shown: A
   return generateAttachmentReward(excluded, 'p220', random);
 }
 export function stockSize(stock: AmmoStock) {
-  return Object.values(stock).reduce((sum, n) => sum + n, 0);
+  return Object.entries(stock).reduce((sum, [round, n]) => round === 'standard' ? sum : sum + n, 0);
+}
+
+export type AmmoRemovalMode = 'discard' | 'sell';
+
+export function ammoRemovalPreview(run: Inventory & { phase: RunPhase }, mode: AmmoRemovalMode, round: Round, quantity: number) {
+  const owned = isRound(round) && round !== 'standard' ? (run.ownedAmmo[round] ?? 0) : 0;
+  const unitPrice = mode === 'sell' ? T.salePrice : 0;
+  const allowed = mode === 'sell' ? run.phase === 'shop' : mode === 'discard' &&
+    (run.phase === 'route' || run.phase === 'reward' || run.phase === 'shop' || run.phase === 'event');
+  const valid = allowed && Number.isSafeInteger(quantity) && quantity > 0 && quantity <= owned;
+  const removed = valid ? quantity : 0;
+  return { valid, owned, remaining: owned - removed, usedAfter: stockSize(run.ownedAmmo) - removed, unitPrice, creditsGain: unitPrice * removed };
 }
 function offer(effect: RunEffect, name: string, detail: string, price = 0, hpCost = 0): RunOffer {
   const id = effect.kind === 'ammo' ? effect.round : effect.kind === 'attachment' ? effect.item : effect.kind;

@@ -2,9 +2,10 @@ import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
 import { isRound } from '../prototype/rules';
-import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, scout, takeOffer, writeRun,
+import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, scout, takeOffer, writeRun,
   type RunState } from './campaign';
 import { mountRunBattle } from './RunBattle';
+import { mountAmmoTransaction } from './AmmoTransaction';
 import { kit, offersScreen, routeScreen, statusStrip, summaryScreen, titleScreen } from './RunScreens';
 import { RUN_SAVE_KEY } from './save';
 import '../prototype/combat.css';
@@ -32,6 +33,10 @@ export function mountRun(root: HTMLElement) {
   let lastActive: number | null = null;
   let endBattle: (() => void) | undefined;
   let kitOpen = false;
+  let shopTab: 'buy' | 'sell' = 'buy';
+  const transaction = mountAmmoTransaction(main, () => menu ? null : save, (revision, mode, round, quantity) => {
+    if (save && !menu) commit(removeOwnedAmmo(save, revision, mode, round, quantity));
+  });
   let lastClick: { screen: string; x: number; y: number } | undefined;
 
   function storageError() {
@@ -44,27 +49,36 @@ export function mountRun(root: HTMLElement) {
       try { if (!writeRun(save, localStorage)) storageError(); } catch { storageError(); }
     }
   }
+  function withSaveLock(action: () => void) {
+    if (persist && navigator.locks) void navigator.locks.request(RUN_SAVE_KEY, action);
+    else action();
+  }
   function storeClock() {
     if (!persist || !playing(save)) return;
-    try {
-      const current = readRun(localStorage);
-      if (current?.seed !== save.seed || current.revision !== save.revision) return;
-      save = { ...save, activeMs: Math.max(current.activeMs, save.activeMs) };
-      store();
-    } catch { storageError(); }
+    const snapshot = save;
+    withSaveLock(() => {
+      try {
+        const current = readRun(localStorage);
+        if (current?.seed !== snapshot.seed || current.revision !== snapshot.revision || current.activeMs >= snapshot.activeMs) return;
+        if (!writeRun({ ...current, activeMs: snapshot.activeMs }, localStorage)) storageError();
+      } catch { storageError(); }
+    });
   }
   function syncClock() {
     const now = performance.now();
     if (save && lastActive !== null) save = { ...save, activeMs: save.activeMs + Math.max(0, Math.round(now - lastActive)) };
     lastActive = !menu && playing(save) && !document.hidden ? now : null;
   }
-  function render() {
+  function render(keepPosition = false) {
+    const scrollTop = keepPosition ? main.scrollTop : 0;
+    transaction.close();
     endBattle?.();
     endBattle = undefined;
     kitOpen = el<HTMLDetailsElement>('.run-kit')?.open ?? kitOpen;
     const atHome = menu || !save;
     const phase = atHome ? 'title' : save!.phase;
     main.dataset.runPhase = phase;
+    if (phase !== 'shop') shopTab = 'buy';
     main.scrollTop = 0;
     el('.run-hud').innerHTML = atHome ? '' : statusStrip(save!);
     const home = el<HTMLButtonElement>('[data-home]');
@@ -101,34 +115,49 @@ export function mountRun(root: HTMLElement) {
         });
         break;
       }
-      case 'reward': case 'shop': case 'event': content.innerHTML = offersScreen(run); break;
+      case 'reward': case 'shop': case 'event': content.innerHTML = offersScreen(run, shopTab); break;
       default: content.innerHTML = summaryScreen(run);
     }
+    main.scrollTop = scrollTop;
   }
 
   function commit(next: RunState) {
-    if (next === save) return;
-    // A delayed callback from an older tab cannot spend a reward at a newer checkpoint.
-    if (!menu && save && persist) {
-      try {
-        const checkpoint = readRun(localStorage);
-        if (!checkpoint || checkpoint.seed !== save.seed || checkpoint.revision !== save.revision) {
-          save = checkpoint;
-          menu = true;
-          lastActive = null;
-          render();
-          return;
-        }
-      } catch { storageError(); }
-    }
-    syncClock();
-    save = { ...next, activeMs: save?.activeMs ?? next.activeMs };
-    syncClock();
-    store();
-    render();
+    if (next === save || !save) return;
+    const previous = save;
+    withSaveLock(() => {
+      if (menu || save?.seed !== previous.seed || save.revision !== previous.revision) return;
+      let activeMs = save.activeMs;
+      if (persist) {
+        try {
+          const checkpoint = readRun(localStorage);
+          if (!checkpoint || checkpoint.seed !== save.seed || checkpoint.revision !== save.revision) {
+            save = checkpoint;
+            menu = true;
+            lastActive = null;
+            render();
+            return;
+          }
+          activeMs = checkpoint.activeMs;
+        } catch { storageError(); }
+      }
+      const keepPosition = previous.phase === next.phase && previous.depth === next.depth;
+      syncClock();
+      save = { ...next, activeMs: Math.max(activeMs, save?.activeMs ?? previous.activeMs) };
+      syncClock();
+      store();
+      render(keepPosition);
+    });
   }
 
   function start() {
+    const previous = save;
+    const fromMenu = menu;
+    withSaveLock(() => {
+      if (save !== previous || menu !== fromMenu) return;
+      startLocked();
+    });
+  }
+  function startLocked() {
     const seed = new URLSearchParams(location.search).get('seed')?.slice(0, 96) || crypto.getRandomValues(new Uint32Array(2)).join('-');
     save = createRun(seed, BUILD_ID);
     menu = false;
@@ -143,6 +172,7 @@ export function mountRun(root: HTMLElement) {
   function click(event: MouseEvent) {
     const b = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!b || b.disabled) return;
+    if (b.closest('dialog')) return;
     const screen = menu ? 'title' : save?.phase + '/' + save?.depth;
     // 직전 화면에서 시작한 연타가 같은 위치에 새로 나타난 선택지로 넘어가는 경우만 막는다.
     if (event.detail > 1 && lastClick && screen !== lastClick.screen &&
@@ -165,12 +195,22 @@ export function mountRun(root: HTMLElement) {
       storeClock();
       render();
     } else if (save && !menu) {
-      if (d.enter) commit(enterNode(save, d.enter));
+      const shown = b.closest<HTMLElement>('[data-inventory-revision]')?.dataset.inventoryRevision;
+      if (shown !== undefined && Number(shown) !== save.revision) return;
+      if (d.shopTab === 'buy' || d.shopTab === 'sell') {
+        if (save.phase === 'shop' && shopTab !== d.shopTab) {
+          shopTab = d.shopTab;
+          render(true);
+          el(`[data-shop-tab="${shopTab}"]`).focus({ preventScroll: true });
+        }
+      } else if (isRound(d.openDiscard)) transaction.open('discard', d.openDiscard);
+      else if (isRound(d.openSell)) transaction.open('sell', d.openSell);
+      else if (d.enter) commit(enterNode(save, d.enter));
       else if (d.map || d.scan) commit(scout(save, d.map ? 'map' : 'scout', (d.map ?? d.scan)!));
       else if (d.offer && save.currentId) {
         const discard = el<HTMLSelectElement>(`[data-discard="${Number(d.index)}"]`)?.value;
-        commit(takeOffer(save, save.currentId, d.offer, isRound(discard) ? discard : undefined));
-      } else if ('leave' in d && save.currentId) commit(leaveNode(save, save.currentId));
+        commit(takeOffer(save, save.currentId, d.offer, isRound(discard) ? discard : undefined, Number(shown)));
+      } else if ('leave' in d && save.currentId) commit(leaveNode(save, save.currentId, Number(shown)));
     }
   }
   function change(event: Event) {
@@ -209,6 +249,7 @@ export function mountRun(root: HTMLElement) {
   render();
   return () => {
     pagehide();
+    transaction.destroy();
     endBattle?.();
     scene?.destroy();
     root.removeEventListener('click', click, true);

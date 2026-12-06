@@ -1,0 +1,76 @@
+import { ammo, type Round } from '../prototype/rules';
+import { ammoRemovalPreview, type AmmoRemovalMode, type RunState } from './campaign';
+
+/** 화면에 표시한 재고와 가격을 확인한 뒤 해당 판본에만 적용한다. */
+export function mountAmmoTransaction(host: HTMLElement, current: () => RunState | null,
+  settle: (revision: number, mode: AmmoRemovalMode, round: Round, quantity: number) => void) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'ammo-transaction';
+  dialog.setAttribute('aria-labelledby', 'ammo-transaction-title');
+  dialog.innerHTML = `<form><small class="sector-label" data-operation></small><h2 id="ammo-transaction-title"></h2>
+    <p data-terms></p><div class="quantity-row"><label for="ammo-transaction-quantity">수량</label>
+    <div class="quantity-stepper"><button type="button" data-less aria-label="한 발 줄이기">−</button>
+    <input id="ammo-transaction-quantity" type="number" min="1" step="1" inputmode="numeric" required>
+    <button type="button" data-more aria-label="한 발 늘리기">+</button></div></div>
+    <dl class="trade-preview" aria-live="polite"></dl><div class="trade-actions"><button type="button" data-cancel>취소</button>
+    <button type="submit" class="primary" data-confirm-ammo></button></div></form>`;
+  host.append(dialog);
+  const find = <T extends HTMLElement>(selector: string) => dialog.querySelector<T>(selector)!;
+  const field = find<HTMLInputElement>('input');
+  const confirm = find<HTMLButtonElement>('[data-confirm-ammo]');
+  const less = find<HTMLButtonElement>('[data-less]');
+  const more = find<HTMLButtonElement>('[data-more]');
+  let pending: { run: RunState; mode: AmmoRemovalMode; round: Round } | undefined;
+  const line = (label: string, value: string) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+
+  function update() {
+    if (!pending) return;
+    const { run, mode, round } = pending;
+    const qty = field.valueAsNumber;
+    const p = ammoRemovalPreview(run, mode, round, qty);
+    less.disabled = !Number.isInteger(qty) || qty <= 1;
+    more.disabled = !Number.isInteger(qty) || qty >= p.owned;
+    confirm.disabled = !p.valid;
+    find('dl').innerHTML = p.valid
+      ? line('보유량', `${p.owned} → ${p.remaining}발`) + line('휴대 탄약', `${p.usedAfter} / ${run.capacity}발`) +
+        (mode === 'sell' ? line('받을 보급권', `+${p.creditsGain}장`) : '')
+      : line('선택 가능 수량', `1~${p.owned}발`);
+    confirm.textContent = (p.valid ? qty + '발 ' : '') + (mode === 'sell' ? '판매 확정' : '영구 폐기');
+  }
+  function close() {
+    pending = undefined;
+    if (dialog.open) dialog.close();
+  }
+  less.onclick = () => { field.stepDown(); update(); };
+  more.onclick = () => { field.stepUp(); update(); };
+  field.oninput = update;
+  find<HTMLButtonElement>('[data-cancel]').onclick = close;
+  dialog.addEventListener('cancel', close);
+  find<HTMLFormElement>('form').onsubmit = event => {
+    event.preventDefault();
+    if (!pending || !dialog.open || confirm.disabled) return;
+    const { run, mode, round } = pending;
+    const qty = field.valueAsNumber;
+    close();
+    settle(run.revision, mode, round, qty);
+  };
+  return {
+    open(mode: AmmoRemovalMode, round: Round) {
+      const run = current();
+      if (!run || dialog.open) return;
+      const preview = ammoRemovalPreview(run, mode, round, 1);
+      if (!preview.valid) return;
+      pending = { run, mode, round };
+      find('[data-operation]').textContent = mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
+      find('h2').textContent = ammo[round].name;
+      find('[data-terms]').textContent = mode === 'sell' ? `1발당 보급권 ${preview.unitPrice}장` : '폐기한 탄약은 다음 조우에서도 보충되지 않습니다.';
+      field.max = String(preview.owned);
+      field.value = '1';
+      update();
+      dialog.showModal();
+      find('[data-cancel]').focus({ preventScroll: true });
+    },
+    close,
+    destroy() { close(); dialog.remove(); },
+  };
+}

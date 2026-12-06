@@ -1,4 +1,4 @@
-import { createRun, enterNode, finishFight, leaveNode, scout, takeOffer, type RunState } from './campaign';
+import { createRun, enterNode, finishFight, leaveNode, removeOwnedAmmo, scout, takeOffer, type RunState } from './campaign';
 import { isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { validStage } from '../prototype/labStorage';
 import { isRound } from '../prototype/rules';
@@ -49,8 +49,8 @@ export function readRun(storage: SaveStorage = localStorage): RunState | null {
   try {
     const json = storage.getItem(RUN_SAVE_KEY);
     if (!json) return null;
-    const data = JSON.parse(json) as RunState;
-    if (!data || data.version !== 1 || typeof data.seed !== 'string' || typeof data.buildId !== 'string'
+    const data = JSON.parse(json) as Omit<RunState, 'version'> & { version: number };
+    if (!data || (data.version !== 1 && data.version !== 2) || typeof data.seed !== 'string' || typeof data.buildId !== 'string'
       || !Array.isArray(data.log) || !Number.isFinite(data.activeMs) || data.activeMs < 0 || !validRoute(data.route)
       || data.phase === 'victory' || data.phase === 'death') return null;
     let restored = { ...createRun(data.seed, data.buildId), route: data.route };
@@ -74,10 +74,15 @@ export function readRun(storage: SaveStorage = localStorage): RunState | null {
         }
         case 'take': restored = takeOffer(restored, nodeId, record.offerId ?? '', record.discarded); break;
         case 'leave': restored = leaveNode(restored, nodeId); break;
+        case 'discard': case 'sell':
+          if (data.version !== 2 || !isRound(record.round) || record.quantity === undefined || record.atRevision === undefined) return null;
+          restored = removeOwnedAmmo(restored, record.atRevision, record.type, record.round, record.quantity);
+          break;
       }
     }
     restored.activeMs = data.activeMs;
     for (const key of Object.keys(restored) as (keyof RunState)[]) {
+      if (key === 'version') continue; // 검증된 버전 1을 다음 저장 시 버전 2로 기록한다.
       if (JSON.stringify(restored[key]) !== JSON.stringify(data[key])) return null;
     }
     return restored;
