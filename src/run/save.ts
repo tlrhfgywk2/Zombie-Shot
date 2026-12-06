@@ -1,4 +1,4 @@
-import { createRun, enterNode, finishFight, leaveNode, removeOwnedAmmo, scout, takeOffer, type RunState } from './campaign';
+import { createRun, enterNode, finishFight, leaveNode, removeOwnedAmmo, replayLegacyTake, replayLegacyScout, setEquipment, scout, takeOffer, type RunState } from './campaign';
 import { isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { validStage } from '../prototype/labStorage';
 import { isRound } from '../prototype/rules';
@@ -34,6 +34,15 @@ function validOffer(o: RunOffer) {
 /** One write commits the checkpoint and its journal together, including a terminal outcome. */
 export function writeRun(run: RunState, storage: SaveStorage = localStorage): boolean {
   try {
+    if (run.revision === 0) {
+      const raw = storage.getItem(RUN_SAVE_KEY);
+      if (raw) {
+        let old;
+        try { old = JSON.parse(raw); } catch { /* Keep unreadable bytes for recovery. */ }
+        if ((!old || old.version === 1 || old.version === 2) && old?.phase !== 'victory' && old?.phase !== 'death'
+          && !readRun(storage)) storage.setItem(RUN_SAVE_KEY + '.recovery', raw);
+      }
+    }
     storage.setItem(RUN_SAVE_KEY, JSON.stringify(run));
     return true;
   } catch {
@@ -50,18 +59,28 @@ export function readRun(storage: SaveStorage = localStorage): RunState | null {
     const json = storage.getItem(RUN_SAVE_KEY);
     if (!json) return null;
     const data = JSON.parse(json) as Omit<RunState, 'version'> & { version: number };
-    if (!data || (data.version !== 1 && data.version !== 2) || typeof data.seed !== 'string' || typeof data.buildId !== 'string'
+    if (!data || (data.version !== 1 && data.version !== 2 && data.version !== 3) || typeof data.seed !== 'string' || typeof data.buildId !== 'string'
       || !Array.isArray(data.log) || !Number.isFinite(data.activeMs) || data.activeMs < 0 || !validRoute(data.route)
       || data.phase === 'victory' || data.phase === 'death') return null;
     let restored = { ...createRun(data.seed, data.buildId), route: data.route };
-    for (const record of data.log) {
+    const legacyRecords = data.version < 3 ? data.log.length : data.legacyRecords;
+    if (!nonnegative(legacyRecords) || legacyRecords > data.log.length) return null;
+    restored.legacyRecords = legacyRecords;
+    for (const [index, record] of data.log.entries()) {
+      const legacy = index < legacyRecords;
+      if (index === legacyRecords && index > 0 && restored.log.length !== index) return null;
       const nodeId = record.nodeId ?? '';
       switch (record.type) {
-        case 'route': restored = enterNode(restored, nodeId); break;
-        case 'scout': case 'map': restored = scout(restored, record.type, nodeId); break;
+        case 'route': restored = enterNode(restored, nodeId, legacy); break;
+        case 'scout': case 'map': restored = legacy ? replayLegacyScout(restored, record.type, nodeId)
+          : scout(restored, record.type, nodeId, record.atRevision); break;
+        case 'equipment':
+          if (legacy || record.item === undefined || !record.slot || record.atRevision === undefined) return null;
+          restored = setEquipment(restored, record.atRevision, record.slot, record.item);
+          break;
         case 'fight':
           if (!record.result) return null;
-          restored = finishFight(restored, nodeId, record.result);
+          restored = finishFight(restored, nodeId, record.result, legacy);
           break;
         case 'offers': {
           const pending = restored.log.at(-1);
@@ -72,17 +91,18 @@ export function readRun(storage: SaveStorage = localStorage): RunState | null {
           restored = { ...restored, offers, log: [...restored.log.slice(0, -1), record] };
           break;
         }
-        case 'take': restored = takeOffer(restored, nodeId, record.offerId ?? '', record.discarded); break;
+        case 'take': restored = (legacy ? replayLegacyTake : takeOffer)(restored, nodeId, record.offerId ?? '', record.discarded); break;
         case 'leave': restored = leaveNode(restored, nodeId); break;
         case 'discard': case 'sell':
-          if (data.version !== 2 || !isRound(record.round) || record.quantity === undefined || record.atRevision === undefined) return null;
+          if (data.version === 1 || !isRound(record.round) || record.quantity === undefined || record.atRevision === undefined) return null;
           restored = removeOwnedAmmo(restored, record.atRevision, record.type, record.round, record.quantity);
           break;
       }
     }
     restored.activeMs = data.activeMs;
     for (const key of Object.keys(restored) as (keyof RunState)[]) {
-      if (key === 'version') continue; // 검증된 버전 1을 다음 저장 시 버전 2로 기록한다.
+      // The remaining fields are the entire original v1/v2 checkpoint schema.
+      if (data.version < 3 && ['version', 'legacyRecords', 'inspected', 'ownedAttachments'].includes(key)) continue;
       if (JSON.stringify(restored[key]) !== JSON.stringify(data[key])) return null;
     }
     return restored;

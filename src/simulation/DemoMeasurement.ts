@@ -2,7 +2,7 @@ import { ATTACHMENT_DEFINITIONS, type LoadoutSnapshot } from '../data/attachment
 import { frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
 import type { StagePreset } from '../prototype/labPresets';
 import type { AmmoStock } from '../prototype/labStock';
-import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, removeOwnedAmmo, routeChoices, scout, stockSize, takeOffer,
+import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, removeOwnedAmmo, routeChoices, scout, setEquipment, stockSize, takeOffer,
   type RunOffer, type RunState } from '../run/campaign';
 import { RUN_ENCOUNTERS } from '../run/content';
 import { isRound } from '../prototype/rules';
@@ -104,8 +104,8 @@ function scoreOffer(run: RunState, offer: RunOffer, policy: Policy) {
 function visitFork(run: RunState, policy: Policy) {
   let choices = routeChoices(run);
   if (policy !== 'direct' && choices.length > 1 && choices.some(c => !c.known)) {
-    if (run.scoutCharges) run = scout(run, 'scout', choices[0]!.id);
-    else if (run.mapCharges) run = scout(run, 'map', choices[0]!.id);
+    if (run.mapCharges) run = scout(run, 'map', choices[0]!.id);
+    else if (run.scoutCharges) run = scout(run, 'scout', choices.find(c => !c.known)!.id);
     choices = routeChoices(run);
   }
   const rank = (kind: typeof choices[number]['kind']) => {
@@ -221,6 +221,8 @@ export function measureRun(seed: string, policy: Policy, revision: string, econo
           if (discard) ledger.ammoExchanged++;
         }
         if (offer.effect.kind === 'attachment') {
+          const item = offer.effect.item;
+          run = setEquipment(run, run.revision, ATTACHMENT_DEFINITIONS[item].slot, item);
           firstAttachmentDepth ??= run.depth;
           if (wasShop) ledger.attachmentsBought++;
           else ledger.attachmentsAwarded++;

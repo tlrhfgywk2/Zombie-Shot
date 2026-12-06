@@ -11,7 +11,7 @@ export type { DamageInstance } from './shotImpact';
 export const P220 = { name: 'P220', capacity: WEAPON_DEFINITIONS.p220.baseMagazineCapacity } as const;
 
 export const ammo = {
-  standard: { name: '표준탄', family: 'HEALTH', base: 10, heat: 16 },
+  standard: { name: '표준탄', family: 'HEALTH', base: 9, heat: 14 },
   reinforced: { name: '강화탄', family: 'HEALTH', base: 20, heat: 3 },
   follow_up: { name: '후속탄', family: 'HEALTH', base: 8, previousRatio: 0.5, heat: 5 },
   finisher: { name: '종결탄', family: 'HEALTH', base: 8, lastBonus: 1, heat: 12 },

@@ -22,9 +22,9 @@ function fire(rounds: Round[], equipment: LoadoutSnapshot = {}, start = target()
 
 describe('총열 · 탄창 · 손잡이', () => {
   it.each([
-    ['extendedBarrel', 13, [3, 3, 3]],
-    ['matchBarrel', 10, [3, 5, 5]],
-    ['heavyBarrel', 10, [1, 3, 7]],
+    ['extendedBarrel', 12, [3, 3, 3]],
+    ['matchBarrel', 9, [3, 5, 5]],
+    ['heavyBarrel', 9, [1, 3, 7]],
   ] as const)('%s는 해결된 직접 타격 구조를 읽는다', (barrel, single, multi) => {
     expect(fire(['standard'], { barrel }).bases).toEqual([[single]]);
     expect(fire(['split_round', 'copy'], { barrel }).bases).toEqual([multi, multi]);
@@ -48,9 +48,9 @@ describe('총열 · 탄창 · 손잡이', () => {
   it('3·4·5칸에서 혼합·동조·종결 및 양 끝의 보너스를 구분한다', () => {
     expect([getMagazineCapacity({ magazine: 'lightweightMagazine' }), getMagazineCapacity({}), getMagazineCapacity({ magazine: 'extendedMagazine' })]).toEqual([3, 4, 5]);
     expect(fire(['split_round', 'split_round', 'split_round'], { magazine: 'lightweightMagazine' }).bases).toEqual([[9, 3, 3], [3, 3, 3], [9, 3, 3]]);
-    expect(fire(['standard'], { magazine: 'lightweightMagazine' }).bases).toEqual([[16]]);
-    expect(fire(['standard', 'mixed', 'finisher'], { magazine: 'lightweightMagazine' }).bases).toEqual([[16], [14], [22]]);
-    expect(fire(['standard', 'standard', 'resonance', 'mixed', 'finisher'], { magazine: 'extendedMagazine' }).bases).toEqual([[10], [10], [14], [16], [16]]);
+    expect(fire(['standard'], { magazine: 'lightweightMagazine' }).bases).toEqual([[15]]);
+    expect(fire(['standard', 'mixed', 'finisher'], { magazine: 'lightweightMagazine' }).bases).toEqual([[15], [14], [22]]);
+    expect(fire(['standard', 'standard', 'resonance', 'mixed', 'finisher'], { magazine: 'extendedMagazine' }).bases).toEqual([[9], [9], [14], [16], [16]]);
   });
   it('텍스처와 고무 그립은 물리 탄종 이력을 탄창별로 평가한다', () => {
     const A = 'standard', B = 'reinforced';
@@ -59,20 +59,20 @@ describe('총열 · 탄창 · 손잡이', () => {
     expect(alternating.bonuses).toEqual([[], [], [4], [4]]);
     expect(fire([A, A, B, 'finisher'], { grip: 'rubberGrip' }).bonuses).toEqual([[], [], [], []]);
     expect(fire([B], { grip: 'rubberGrip' }, alternating.end).bonuses).toEqual([[]]);
-    expect(fire([A, 'copy', 'copy'], { grip: 'texturedGrip' }).bases).toEqual([[10], [10], [13]]);
+    expect(fire([A, 'copy', 'copy'], { grip: 'texturedGrip' }).bases).toEqual([[9], [9], [12]]);
   });
   it('인체공학은 후속탄의 보정 피해 계승률만 바꾸며 복사본에 재적용되지 않는다', () => {
     const equipped = fire(['standard', 'follow_up', 'copy'], { grip: 'ergonomicGrip' }, target({ wound: 5 }));
-    expect(equipped.bases).toEqual([[10], [14.5], [14.5]]);
+    expect(equipped.bases).toEqual([[9], [13.85], [13.85]]);
     expect(equipped.shots.map(s => s.activations.length)).toEqual([0, 1, 0]);
-    expect(fire(['standard', 'follow_up']).bases).toEqual([[10], [13]]);
+    expect(fire(['standard', 'follow_up']).bases).toEqual([[9], [12.5]]);
   });
   it('슬림 그립은 실제 상태 부여와 직접 타격 구조를 구분한다', () => {
     const grip = 'slimGrip';
-    expect(fire(['vulnerability', 'split_round', 'vulnerability', 'standard'], { grip }).bases).toEqual([[], [8, 3, 3], [], [15]]);
+    expect(fire(['vulnerability', 'split_round', 'vulnerability', 'standard'], { grip }).bases).toEqual([[], [8, 3, 3], [], [14]]);
     expect(fire(['wounding_round', 'standard'], { grip }).bonuses).toEqual([[], []]);
     expect(fire(['copy', 'standard'], { grip }).bonuses).toEqual([[], []]);
-    expect(fire(['vulnerability', 'copy', 'standard'], { grip }, target({ explosionStack: 8 })).bases.at(-1)).toEqual([10]);
+    expect(fire(['vulnerability', 'copy', 'standard'], { grip }, target({ explosionStack: 8 })).bases.at(-1)).toEqual([9]);
   });
 });
 

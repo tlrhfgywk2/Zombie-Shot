@@ -2,7 +2,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { arenaNeighbors, MAX_LIVING, type Arena } from './labArena';
 import type { StagePreset } from './labPresets';
-import { act, createLabEnemy, settleDeaths, type DeathCause, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
+import { act, initialEnemies, settleDeaths, type DeathCause, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
 import { canReserve, restoreStock, spendRound, type AmmoStock } from './labStock';
 import { endTargetTurn, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type Round, type Shot } from './rules';
 import type { Activation } from './attachmentEffects';
@@ -52,7 +52,7 @@ export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number): LabEncounter {
   if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
   if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0)) throw new RangeError('진입 체력이 올바르지 않습니다.');
-  const enemies = stage.enemies.map(e => createLabEnemy(e, playerHp !== undefined)).sort((a, b) => a.order - b.order);
+  const enemies = initialEnemies(stage.enemies, playerHp !== undefined);
   return {
     arena: { ...stage.arena }, enemies, playerHp,
     targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',

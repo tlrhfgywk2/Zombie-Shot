@@ -2,14 +2,15 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { preview } from 'vite';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
-const output = process.env.RUN_CAPTURE_DIR || 'docs/validation/demo-run';
+const output = process.env.RUN_CAPTURE_DIR || join(tmpdir(), 'zombie-shot-demo-run');
 await mkdir(output, { recursive: true });
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
-const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', args: ['--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: process.env.BROWSER_CHANNEL || 'msedge' }), args: ['--enable-unsafe-swiftshader'] });
 const seed = 'harbor-103';
 const url = `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/?seed=${encodeURIComponent(seed)}`;
 const key = 'zombie-shot.extraction.v1';
@@ -84,7 +85,7 @@ async function success() {
     assert.notEqual(stage, 'death', '데스크톱 완주 정책이 사망했습니다.');
     if (stage === 'route') {
       const depth = (await checkpoint(page)).depth;
-      if ([0, 5, 11].includes(depth) && await page.locator('[data-scan]').isEnabled()) await press('[data-scan]');
+      if ([0, 5, 11].includes(depth) && await page.locator('[data-scan]').first().isEnabled()) await press('[data-scan]');
       if (depth === 0) {
         await press('[data-map]');
         await once('route');

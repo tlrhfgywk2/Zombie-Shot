@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 
@@ -9,7 +10,7 @@ const campaign = await server.ssrLoadModule('/src/run/campaign.ts');
 const { measureFight } = await server.ssrLoadModule('/src/simulation/DemoMeasurement.ts');
 const { RUN_SAVE_KEY } = await server.ssrLoadModule('/src/run/save.ts');
 const { ammo } = await server.ssrLoadModule('/src/prototype/rules.ts');
-const output = process.env.RUN_CAPTURE_DIR || 'docs/validation/demo-run';
+const output = process.env.RUN_CAPTURE_DIR || join(tmpdir(), 'zombie-shot-run-transactions');
 const stockSize = campaign.stockSize;
 const seed = '창고-검증-78';
 
@@ -207,7 +208,7 @@ async function inspect(viewport, start, url) {
     const buyAttachment = page.locator('[data-offer="lightweightMagazine"]');
     const gearCard = page.locator('.offer-card').filter({ has: buyAttachment });
     const gearCost = start.offers.find(o => o.id === 'lightweightMagazine').price;
-    assert.match(await gearCard.innerText(), /확장 탄창 교체 · 탄창 5 → 3칸/);
+    assert.match(await gearCard.innerText(), /확장 탄창 유지 · 새 부착물 보관 · 장착 시 탄창 5 → 3칸/);
     assert.ok((await gearCard.innerText()).includes('보급권 ' + gearCost + '장'));
     assert.ok((await stockCard.innerText()).includes('보급권 ' + selected.price + '장'));
     assert.match(await stockCard.innerText(), /교환할 보유 탄약 1발/);
@@ -224,11 +225,19 @@ async function inspect(viewport, start, url) {
     await capture('transactions');
 
     await press(buyAttachment);
-    const equipped = await checkpoint(start.revision + 1);
+    const storedGear = await checkpoint(start.revision + 1);
+    assert.equal(storedGear.attachments.magazine, 'extendedMagazine');
+    assert.ok(storedGear.ownedAttachments.includes('lightweightMagazine'));
+    await click('.gear-receipt [data-manage]');
+    await click('[data-equipment-slot="magazine"]');
+    await capture('magazine-comparison');
+    await click('[data-item="lightweightMagazine"]');
+    const equipped = await checkpoint(start.revision + 2);
+    await click('[data-close]');
     assert.equal(equipped.credits, start.credits - gearCost);
-    assert.equal(equipped.revision, start.revision + 1);
+    assert.equal(equipped.revision, start.revision + 2);
     assert.equal(equipped.attachments.magazine, 'lightweightMagazine');
-    assert.equal(equipped.log.at(-1).replaced, 'extendedMagazine');
+    assert.ok(equipped.ownedAttachments.includes('extendedMagazine'));
     assert.deepEqual(equipped.ownedAmmo, start.ownedAmmo);
     assert.ok(await buyAttachment.isDisabled());
     assert.match(await page.locator('.run-kit summary').innerText(), /P220 · 3칸/);
@@ -354,7 +363,7 @@ try {
   await server.listen();
   const url = `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/`;
   const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
-  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', args: ['--enable-unsafe-swiftshader'] });
+  browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: process.env.BROWSER_CHANNEL || 'msedge' }), args: ['--enable-unsafe-swiftshader'] });
   const checks = [];
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     checks.push(await inspect(viewport, start, url));

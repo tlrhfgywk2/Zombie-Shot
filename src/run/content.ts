@@ -7,7 +7,7 @@ export const RUN_TUNING = {
   length: 18, hp: 100, capacity: 12, capacityUpgrade: 3, startingMap: 1, startingScout: 2,
   normalCredits: 2, dangerCredits: 4, heal: 24, eventHeal: 16, riskHp: 9,
   salePrice: 1,
-  prices: { ammo: 2, attachment: 4, heal: 2, map: 1, scout: 2, capacity: 3 },
+  prices: { ammo: 2, attachment: 4, heal: 2, map: 2, scout: 2, capacity: 3 },
   startingAmmo: { reinforced: 2, split_round: 1, follow_up: 1 },
 };
 

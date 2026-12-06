@@ -35,7 +35,7 @@ describe('폭발 탄약의 장전과 발사', () => {
   });
 
   it('단일 표적과 잔류탄의 한 발 한정 소모율', () => {
-    expect(fire(enemy(8), 'standard').shots[0]).toMatchObject({ damage: 18, explosion: { power: 8 } });
+    expect(fire(enemy(8), 'standard').shots[0]).toMatchObject({ damage: 17, explosion: { power: 8 } });
     const result = fire(enemy(12), 'residual', 'standard');
     expect(result.shots.map(s => s.explosion?.power)).toEqual([12, 9]);
     expect(result.frames.slice(0, 2).map(f => f.state.explosionStack)).toEqual([9, 4]);

@@ -2,8 +2,10 @@ import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
 import { isRound } from '../prototype/rules';
-import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, scout, takeOffer, writeRun,
+import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, setEquipment, scout, takeOffer, writeRun,
   type RunState } from './campaign';
+import { mountEquipment } from './RunEquipment';
+import { ATTACHMENT_DEFINITIONS, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
 import { kit, offersScreen, routeScreen, statusStrip, summaryScreen, titleScreen } from './RunScreens';
@@ -36,6 +38,9 @@ export function mountRun(root: HTMLElement) {
   let shopTab: 'buy' | 'sell' = 'buy';
   const transaction = mountAmmoTransaction(main, () => menu ? null : save, (revision, mode, round, quantity) => {
     if (save && !menu) commit(removeOwnedAmmo(save, revision, mode, round, quantity));
+  });
+  const equipment = mountEquipment(main, (revision, slot, item) => {
+    if (save && !menu) commit(setEquipment(save, revision, slot, item));
   });
   let lastClick: { screen: string; x: number; y: number } | undefined;
 
@@ -76,6 +81,7 @@ export function mountRun(root: HTMLElement) {
     endBattle = undefined;
     kitOpen = el<HTMLDetailsElement>('.run-kit')?.open ?? kitOpen;
     const atHome = menu || !save;
+    equipment.refresh(atHome ? null : save);
     const phase = atHome ? 'title' : save!.phase;
     main.dataset.runPhase = phase;
     if (phase !== 'shop') shopTab = 'buy';
@@ -117,6 +123,20 @@ export function mountRun(root: HTMLElement) {
       }
       case 'reward': case 'shop': case 'event': content.innerHTML = offersScreen(run, shopTab); break;
       default: content.innerHTML = summaryScreen(run);
+    }
+    const last = run.log.at(-1);
+    const acquired = last?.offerId as AttachmentId;
+    if (last?.type === 'take' && isAttachmentCompatible(acquired, 'p220')) {
+      const item = ATTACHMENT_DEFINITIONS[acquired];
+      const receipt = document.createElement('div');
+      receipt.className = 'gear-receipt';
+      receipt.setAttribute('role', 'status');
+      receipt.textContent = item.name + (run.attachments[item.slot] === acquired ? ' 장착' : ' 보관');
+      const manage = document.createElement('button');
+      manage.dataset.manage = '';
+      manage.textContent = '부착물 관리';
+      receipt.append(manage);
+      content.querySelector('.panel-heading')?.after(receipt);
     }
     main.scrollTop = scrollTop;
   }
@@ -173,7 +193,7 @@ export function mountRun(root: HTMLElement) {
     const b = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!b || b.disabled) return;
     if (b.closest('dialog')) return;
-    const screen = menu ? 'title' : save?.phase + '/' + save?.depth;
+    const screen = menu ? 'title' : save?.phase + '/' + save?.depth + '/' + save?.revision;
     // 직전 화면에서 시작한 연타가 같은 위치에 새로 나타난 선택지로 넘어가는 경우만 막는다.
     if (event.detail > 1 && lastClick && screen !== lastClick.screen &&
         Math.hypot(event.clientX - lastClick.x, event.clientY - lastClick.y) < 10) {
@@ -205,8 +225,9 @@ export function mountRun(root: HTMLElement) {
         }
       } else if (isRound(d.openDiscard)) transaction.open('discard', d.openDiscard);
       else if (isRound(d.openSell)) transaction.open('sell', d.openSell);
+      else if ('manage' in d) equipment.show(save);
       else if (d.enter) commit(enterNode(save, d.enter));
-      else if (d.map || d.scan) commit(scout(save, d.map ? 'map' : 'scout', (d.map ?? d.scan)!));
+      else if (d.map || d.scan) commit(scout(save, d.map ? 'map' : 'scout', (d.map ?? d.scan)!, Number(shown)));
       else if (d.offer && save.currentId) {
         const discard = el<HTMLSelectElement>(`[data-discard="${Number(d.index)}"]`)?.value;
         commit(takeOffer(save, save.currentId, d.offer, isRound(discard) ? discard : undefined, Number(shown)));

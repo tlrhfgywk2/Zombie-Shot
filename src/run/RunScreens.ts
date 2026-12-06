@@ -1,10 +1,13 @@
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
-import { MONSTERS } from '../prototype/labArena';
+import { ATTACHMENT_ORDER, ATTACHMENT_DEFINITIONS, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
+import { initialEnemies, enemyIntent } from '../prototype/labMonsters';
+import { eligibleRunAttachment, fixedOffers } from './economy';
+import type { RunNode } from './content';
+import { MONSTERS, distanceLabel, arenaNeighbors } from '../prototype/labArena';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoNotes } from '../prototype/CombatPlanner';
 import { html } from '../prototype/labDom';
 import { ammo, isRound } from '../prototype/rules';
-import { ammoRemovalPreview, currentNode, KIND_NAMES, offerPreview, routeChoices, RUN_TUNING, stockSize, type RunState } from './campaign';
+import { ammoRemovalPreview, canManageAttachments, mapWindow, kindKnown, currentNode, KIND_NAMES, offerPreview, routeChoices, RUN_TUNING, stockSize, type RunState } from './campaign';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
 
@@ -40,27 +43,50 @@ export function kit(run: RunState) {
     <section><h3>부착물</h3><ul>${ATTACHMENT_SLOT_ORDER.map(slot => {
       const item = run.attachments[slot];
       return `<li>${ATTACHMENT_SLOT_NAMES[slot]}<b title="${item ? html(ATTACHMENT_DEFINITIONS[item].summary) : ''}">${item ? ATTACHMENT_DEFINITIONS[item].name : '빈 슬롯'}</b></li>`;
-    }).join('')}</ul></section></div></details>`;
+    }).join('')}</ul></section></div></details>
+    <button data-manage ${canManageAttachments(run.phase) ? '' : 'disabled'}>부착물 관리</button>`;
+}
+
+function reconnaissance(node: RunNode, run: RunState) {
+  if (node.stage) {
+    const radius = node.stage.arena.neighborRadius;
+    const enemies = initialEnemies(node.stage.enemies, true).filter(e => e.hp > 0);
+    return enemies.map(e => {
+      const adjacent = arenaNeighbors(enemies, e, radius).map(n => n.order + '번');
+      return `<li><b>${e.order} · ${MONSTERS[e.archetype].name}</b><span>체력 ${e.hp}/${e.maxHp} · ${distanceLabel(e.position)}</span>
+        <span>${enemyIntent(e)}${adjacent.length ? ' · 인접 ' + adjacent.join('·') : ''}</span></li>`;
+    }).join('');
+  }
+  const rows = fixedOffers(node).map(o => `<li><b>${html(o.name)} · ${offerPreview(run, o).cost}</b><span>${html(o.detail)}</span></li>`);
+  if (node.kind === 'shop' && ATTACHMENT_ORDER.some(id => eligibleRunAttachment(run, id))) {
+    rows.push(`<li>호환 부착물 · 보급권 ${RUN_TUNING.prices.attachment}장</li>`);
+  }
+  return rows.join('');
 }
 
 export function routeScreen(run: RunState) {
   const choices = routeChoices(run);
-  const scanReady = run.scoutCharges > 0 && choices.some(c => !c.known);
-  return `<section class="run-panel"><div class="panel-heading"><div><span class="sector-label">이동 · ${run.depth + 1}번째 지점</span>
+  // Earlier battery cards also printed the generic reward for a revealed combat kind.
+  const legacyScan = run.log.slice(0, run.legacyRecords).some(r => r.type === 'scout' && r.depth === run.depth);
+  const rows = mapWindow(run);
+  const hidden = rows.flat().filter(node => !kindKnown(run, node)).length;
+  return `<section class="run-panel" data-inventory-revision="${run.revision}"><div class="panel-heading"><div><span class="sector-label">이동 · ${run.depth + 1}번째 지점</span>
     <h1>${choices.length === 1 ? '마지막 검문선' : '갈림길'}</h1></div>
-    <button data-scan="${html(choices[0]?.id ?? '')}" ${scanReady ? '' : 'disabled'}>야시경 <b>×${run.scoutCharges}</b></button></div>
-    ${run.depth === 0 ? '<p class="context-line">미확인 통로는 진입해야 목적지가 드러납니다. 야시경 전지 하나로 양쪽의 위험을 살피거나, 지도 한 장으로 한쪽 목적지를 확인하세요.</p>' : ''}
+    <button data-map="${html(choices[0]!.id)}" ${hidden && run.mapCharges ? '' : 'disabled'}>찢어진 지도 ×${run.mapCharges}<small>${run.depth + 1}–${run.depth + rows.length}지점 · 미확인 ${hidden}곳</small></button></div>
+    ${rows.some(row => row.some(n => kindKnown(run, n))) ? `<ol class="map-window">${rows.map((row, i) =>
+      `<li><b>${run.depth + i + 1}지점 · ${['현재', '다음', '그다음'][i]}</b> ${row.map(n => kindKnown(run, n) ? KIND_NAMES[n.kind] : '미확인').join(' / ')}</li>`).join('')}</ol>` : ''}
     <div class="fork-grid">${choices.map((c, i) => {
       const mapped = c.mapped ? run.route[run.depth]?.find(n => n.id === c.id) : undefined;
       const roster = mapped?.stage?.enemies.map(e => MONSTERS[e.archetype].name);
       const reward = c.kind === 'danger' ? `부착물 선택 · 보급권 +${RUN_TUNING.dangerCredits}`
         : c.kind === 'normal' ? `특수탄 선택 · 보급권 +${RUN_TUNING.normalCredits}` : '';
-      const clue = [...(mapped ? [KIND_NAMES[mapped.kind], ...new Set(roster)] : []), reward].filter(Boolean).join(' · ');
+      const clue = [...(mapped ? [KIND_NAMES[mapped.kind], ...new Set(roster)] : []), mapped || legacyScan ? reward : ''].filter(Boolean).join(' · ');
       return `<article class="fork-card" data-kind="${c.kind ?? 'unknown'}">
       <div class="fork-glyph" aria-hidden="true">${choices.length === 1 ? '↑' : i === 0 ? '↖' : '↗'}</div>
       <span class="sector-label">${choices.length === 1 ? '탈출로' : i === 0 ? '왼쪽 통로' : '오른쪽 통로'}</span>
       <h2>${html(c.name)}</h2>${clue ? `<p class="map-clue">${clue}</p>` : ''}<div class="fork-actions"><button class="primary" data-enter="${html(c.id)}">진입 <span>→</span></button>
-      ${!c.mapped ? `<button data-map="${html(c.id)}" ${run.mapCharges ? '' : 'disabled'}>지도 ×${run.mapCharges}</button>` : ''}</div></article>`;
+      ${!c.inspected ? `<button data-scan="${html(c.id)}" ${run.scoutCharges ? '' : 'disabled'}>야시경 정찰 ×${run.scoutCharges}</button>` : ''}
+      </div>${c.inspected ? `<details class="recon" ${run.log.at(-1)?.type === 'scout' && run.log.at(-1)?.nodeId === c.id ? 'open' : ''}><summary>정찰 정보 · ${KIND_NAMES[c.kind!]}</summary><ul>${reconnaissance(run.route[run.depth]![i]!, run)}</ul></details>` : ''}</article>`;
     }).join('')}</div>
   </section>`;
 }
