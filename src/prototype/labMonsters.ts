@@ -28,6 +28,10 @@ export function createLabEnemy(spec: EnemySetup, run = false): LabEnemy {
   };
 }
 
+export function initialEnemies(specs: readonly EnemySetup[], run: boolean): LabEnemy[] {
+  return specs.map(e => createLabEnemy(e, run)).sort((a, b) => a.order - b.order);
+}
+
 /** Called after a complete impact, before the next cartridge or actor. A corpse is processed at most once. */
 export function settleDeaths(enemies: LabEnemy[]): LabEvent[] {
   const events: LabEvent[] = [];

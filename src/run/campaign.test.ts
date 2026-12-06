@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RUN_SAVE_KEY } from './save';
 import legacyShop from './fixtures/legacy-shop.json';
 import { routeScreen } from './RunScreens';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
@@ -351,6 +352,8 @@ describe('저장 지점', () => {
     expect(takeOffer(run, run.currentId!, duplicate.id)).toBe(run);
     const swapped = setEquipment(run, run.revision, 'grip', 'ergonomicGrip');
     expect(swapped.offers).toBe(run.offers);
+    const wrongSlot = setEquipment(swapped, swapped.revision, 'optic', 'texturedGrip');
+    expect(wrongSlot).toBe(swapped);
     const next = leaveNode(swapped, swapped.currentId!);
     const scanned = scout(next, 'scout', '14-2');
     const battle = enterNode(scanned, '14-2');
@@ -376,6 +379,15 @@ describe('저장 지점', () => {
         for (const e of enemies) expect(screen).toContain('체력 ' + e.hp + '/' + e.maxHp);
       } else for (const o of entry.offers.filter(o => o.effect.kind !== 'attachment')) expect(screen).toContain(o.name);
     }
+  });
+
+  it('이전 저장 검증에 실패해도 새 작전을 시작할 때 원본을 보관한다', () => {
+    const original = JSON.stringify({ version: 2, log: [] });
+    const data = new Map([[RUN_SAVE_KEY, original]]);
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => data.set(k, v) };
+    expect(readRun(storage)).toBeNull();
+    expect(writeRun(createRun('replacement'), storage)).toBe(true);
+    expect(data.get(RUN_SAVE_KEY + '.recovery')).toBe(original);
   });
 
   it('이전 콘텐츠 조정판에서 저장한 전장 수치와 공개된 상점 가격을 유지한다', () => {

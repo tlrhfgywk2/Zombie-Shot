@@ -34,6 +34,15 @@ function validOffer(o: RunOffer) {
 /** One write commits the checkpoint and its journal together, including a terminal outcome. */
 export function writeRun(run: RunState, storage: SaveStorage = localStorage): boolean {
   try {
+    if (run.revision === 0) {
+      const raw = storage.getItem(RUN_SAVE_KEY);
+      if (raw) {
+        let old;
+        try { old = JSON.parse(raw); } catch { /* Keep unreadable bytes for recovery. */ }
+        if ((!old || old.version === 1 || old.version === 2) && old?.phase !== 'victory' && old?.phase !== 'death'
+          && !readRun(storage)) storage.setItem(RUN_SAVE_KEY + '.recovery', raw);
+      }
+    }
     storage.setItem(RUN_SAVE_KEY, JSON.stringify(run));
     return true;
   } catch {

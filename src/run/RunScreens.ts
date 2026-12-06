@@ -1,5 +1,5 @@
 import { ATTACHMENT_ORDER, ATTACHMENT_DEFINITIONS, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
-import { createLabEnemy, enemyIntent } from '../prototype/labMonsters';
+import { initialEnemies, enemyIntent } from '../prototype/labMonsters';
 import { eligibleRunAttachment, fixedOffers } from './economy';
 import type { RunNode } from './content';
 import { MONSTERS, distanceLabel, arenaNeighbors } from '../prototype/labArena';
@@ -50,7 +50,7 @@ export function kit(run: RunState) {
 function reconnaissance(node: RunNode, run: RunState) {
   if (node.stage) {
     const radius = node.stage.arena.neighborRadius;
-    const enemies = node.stage.enemies.map(e => createLabEnemy(e, true)).filter(e => e.hp > 0).sort((a, b) => a.order - b.order);
+    const enemies = initialEnemies(node.stage.enemies, true).filter(e => e.hp > 0);
     return enemies.map(e => {
       const adjacent = arenaNeighbors(enemies, e, radius).map(n => n.order + '번');
       return `<li><b>${e.order} · ${MONSTERS[e.archetype].name}</b><span>체력 ${e.hp}/${e.maxHp} · ${distanceLabel(e.position)}</span>
