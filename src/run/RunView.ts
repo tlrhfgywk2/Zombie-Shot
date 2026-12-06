@@ -32,6 +32,7 @@ export function mountRun(root: HTMLElement) {
   let lastActive: number | null = null;
   let endBattle: (() => void) | undefined;
   let kitOpen = false;
+  let lastClick: { screen: string; x: number; y: number } | undefined;
 
   function storageError() {
     persist = false;
@@ -141,7 +142,15 @@ export function mountRun(root: HTMLElement) {
 
   function click(event: MouseEvent) {
     const b = (event.target as Element).closest<HTMLButtonElement>('button');
-    if (!b || b.disabled || event.detail > 1) return;
+    if (!b || b.disabled) return;
+    const screen = menu ? 'title' : save?.phase + '/' + save?.depth;
+    // 직전 화면에서 시작한 연타가 같은 위치에 새로 나타난 선택지로 넘어가는 경우만 막는다.
+    if (event.detail > 1 && lastClick && screen !== lastClick.screen &&
+        Math.hypot(event.clientX - lastClick.x, event.clientY - lastClick.y) < 10) {
+      event.stopPropagation();
+      return;
+    }
+    lastClick = { screen, x: event.clientX, y: event.clientY };
     const d = b.dataset;
     if ('new' in d) {
       if (!menu || !playing(save)) start();
@@ -191,7 +200,7 @@ export function mountRun(root: HTMLElement) {
     lastActive = null;
     render();
   }
-  root.addEventListener('click', click);
+  root.addEventListener('click', click, true);
   root.addEventListener('change', change);
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('pagehide', pagehide);
@@ -202,7 +211,7 @@ export function mountRun(root: HTMLElement) {
     pagehide();
     endBattle?.();
     scene?.destroy();
-    root.removeEventListener('click', click);
+    root.removeEventListener('click', click, true);
     root.removeEventListener('change', change);
     document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('pagehide', pagehide);
