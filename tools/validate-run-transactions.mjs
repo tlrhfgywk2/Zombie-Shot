@@ -212,6 +212,8 @@ async function inspect(viewport, start, url) {
     assert.ok((await gearCard.innerText()).includes('보급권 ' + gearCost + '장'));
     assert.ok((await stockCard.innerText()).includes('보급권 ' + selected.price + '장'));
     assert.match(await stockCard.innerText(), /교환할 보유 탄약 1발/);
+    assert.doesNotMatch(await stockCard.innerText(), /조우당 보유량/);
+    assert.equal(await stockCard.locator('[data-ammo-stat=stock] b').innerText(), String(start.ownedAmmo[round] ?? 0));
     assert.ok(await buyRound.isDisabled());
     await select.selectOption(discarded);
     assert.equal(await select.locator('option:checked').innerText(), oldName + ' −1발');
@@ -260,7 +262,7 @@ async function inspect(viewport, start, url) {
     assert.deepEqual((await checkpoint()).ownedAmmo, expected);
     await click('.run-kit summary');
     assert.match(await page.locator('.run-kit').innerText(), /경량 탄창/);
-    assert.equal(await page.locator('.run-kit li').filter({ hasText: roundName }).locator('b').innerText(), expected[round] + '발');
+    assert.equal(await page.locator('.run-kit li').filter({ hasText: roundName }).locator('.kit-quantity b').innerText(), expected[round] + '발');
 
     const stacks = Object.keys(expected).filter(id => expected[id] >= 2);
     assert.ok(stacks.length >= 2, '서로 다른 두 탄종의 복수 수량이 필요합니다.');
@@ -275,7 +277,8 @@ async function inspect(viewport, start, url) {
       assert.ok(await page.locator('[data-confirm-ammo]').isDisabled());
       await quantity.fill(String(count));
       assert.ok(await page.locator('[data-confirm-ammo]').isEnabled());
-      assert.ok((await preview.innerText()).includes(max + ' → ' + (max - count) + '발'));
+      assert.ok((await preview.innerText()).includes('거래 후 남는 탄약'));
+      assert.equal(await preview.locator('dd').first().innerText(), (max - count) + '발');
       return max;
     }
     await quantityDialog('discard', removeId, 2);
@@ -283,7 +286,6 @@ async function inspect(viewport, start, url) {
     assert.equal((await checkpoint()).revision, bought.revision);
     assert.deepEqual((await checkpoint()).ownedAmmo, expected);
     await quantityDialog('discard', removeId, 2);
-    assert.match(await preview.innerText(), /10 \/ 12발/);
     await capture('discard');
     await click('[data-confirm-ammo]');
     const afterDiscard = await checkpoint(bought.revision + 1);
@@ -302,7 +304,6 @@ async function inspect(viewport, start, url) {
     await quantityDialog('sell', saleId, 2);
     assert.ok((await page.locator('dialog[open]').innerText()).includes('1발당 보급권 1장'));
     assert.match(await preview.innerText(), /\+2장/);
-    assert.match(await preview.innerText(), /8 \/ 12발/);
     await capture('sale');
     await click('[data-confirm-ammo]');
     const sold = await checkpoint(afterDiscard.revision + 1);
@@ -339,7 +340,7 @@ async function inspect(viewport, start, url) {
     for (const id of new Set([...Object.keys(expected), removeId, saleId])) {
       const count = expected[id] ?? 0;
       const item = page.locator(`[data-round="${id}"] [data-stock]`);
-      if (count) assert.equal(await item.textContent(), count + '/' + count);
+      if (count) assert.equal(await item.textContent(), String(count));
       else assert.equal(await item.count(), 0);
     }
     const skipped = await inspectSkip(viewport, url);

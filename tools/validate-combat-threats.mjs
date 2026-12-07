@@ -26,8 +26,7 @@ async function inspect(viewport, base, route) {
     assert.deepEqual(await slots(), ['', '', '', '']);
     assert.ok(await loc('[data-fire]').isDisabled());
     assert.equal(await page.getByRole('button', { name: '추천 탄창', exact: true }).count(), 0);
-    assert.equal(await loc('[data-round="follow_up"] [data-stock]').textContent(), '1/1');
-    assert.match(await loc('.ammo-refill').innerText(), /다음 조우에서 보유량까지 보충/);
+    assert.equal(await loc('[data-round="follow_up"] [data-stock]').textContent(), '1');
     await page.keyboard.press('r');
     assert.equal(await loc('[data-turns]').textContent(), '0');
   }
@@ -55,7 +54,7 @@ async function inspect(viewport, base, route) {
     await click('[data-clear]');
     await fire();
     assert.equal(await phase(), 'combat');
-    assert.equal(await loc('[data-round=follow_up] [data-stock]').textContent(), '0/1');
+    assert.equal(await loc('[data-round=follow_up] [data-stock]').textContent(), '0');
     assert.deepEqual(await slots(), ['', '', '', '']);
     await click('[data-slot="0"]');
     await click('[data-round=standard]');

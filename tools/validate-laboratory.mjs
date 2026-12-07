@@ -42,7 +42,7 @@ async function validate(name, width, height) {
       assert.deepEqual(await loc('.lab-choices h4:visible').allTextContents(), key === 'category' ? groups : []);
       if (key !== 'category') {
         const values = await loc('.lab-choices [data-round]:visible').evaluateAll((cards, sort) =>
-          cards.map(c => Number(c.querySelector(sort === 'base' ? 'strong' : '.lab-ammo-heat b').textContent)), key);
+          cards.map(c => Number.parseFloat(c.querySelector(sort === 'base' ? '[data-ammo-stat=damage] b' : '[data-ammo-stat=heat] b').textContent)), key);
         const ascending = (await read(`#ammo-sort-${key}`)).includes('↑');
         assert.deepEqual(values, [...values].sort((a, b) => ascending ? a - b : b - a));
       }
@@ -79,7 +79,9 @@ async function validate(name, width, height) {
     assert.match(await read('[data-run-id]'), /T02/);
     assert.deepEqual(await mag(), recipe);
     assert.deepEqual(await loc('[data-equipment]').evaluateAll(s => s.map(e => e.value)), equipment);
-    assert.equal(await read('[data-round="reinforced"] [data-stock]'), '4/4');
+    assert.equal(await read('[data-round="reinforced"] [data-stock]'), '4');
+    assert.equal(await read('[data-round="reinforced"] [data-ammo-stat=damage] b'), '20');
+    assert.equal(await read('[data-round="reinforced"] [data-ammo-stat=heat] b'), '+3');
     await checkSorts(['standard', ...recipe], ['일반 피해', '추가 피해']);
     // The second remnant stands on the centre line. Probe its torso on the actual canvas.
     const canvas = loc('.run-scene-dock canvas');
@@ -99,7 +101,7 @@ async function validate(name, width, height) {
     await page.waitForTimeout(650);
     assert.equal(await loc('[data-target]').count(), 3);
     assert.equal(await read('[data-weapon-heat]'), '0');
-    assert.equal(await read('[data-round="reinforced"] [data-stock]'), '4/4');
+    assert.equal(await read('[data-round="reinforced"] [data-stock]'), '4');
     await click('[data-fire]');
     await wait('planning');
     assert.equal(await loc('[data-target]').count(), 2);
@@ -143,7 +145,7 @@ async function validate(name, width, height) {
     await click('[data-fire]');
     await wait('planning');
     assert.deepEqual(await mag(), ['', '', '']);
-    assert.equal(await read('[data-round="reinforced"] [data-stock]'), '0/1');
+    assert.equal(await read('[data-round="reinforced"] [data-stock]'), '0');
     assert.ok(await loc('[data-round="reinforced"]').isDisabled());
     await checkSorts(['standard', ...recipe], ['일반 피해', '추가 피해']);
     await click('[data-recipe="0"]');
@@ -158,7 +160,7 @@ async function validate(name, width, height) {
     assert.equal(defeat.remainingBeforeRestore.reinforced ?? 0, 0);
     await click('[data-retry]');
     assert.deepEqual(await mag(), recipe);
-    assert.equal(await read('[data-round="reinforced"] [data-stock]'), '1/1');
+    assert.equal(await read('[data-round="reinforced"] [data-stock]'), '1');
 
     await custom([enemy(1, 'remnant', 1, 0, 8)]);
     assert.equal(await loc('[data-slot]').filter({ hasText: '미발사 예상' }).count(), 2);

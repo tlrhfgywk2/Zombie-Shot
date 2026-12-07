@@ -53,7 +53,7 @@ async function fire(page, press) {
 async function manualMagazine(page, press) {
   const slots = page.locator('[data-slot]');
   const reinforced = page.locator('[data-round=reinforced] [data-stock]');
-  const available = await reinforced.count() ? Number((await reinforced.textContent()).split('/')[0]) : 0;
+  const available = await reinforced.count() ? Number(await reinforced.textContent()) : 0;
   for (let i = 0; i < await slots.count(); i++) {
     const desired = i < available ? 'reinforced' : 'standard';
     if (await slots.nth(i).getAttribute('data-round-id') === desired) continue;

@@ -52,12 +52,12 @@
 .lab-slots button {display:grid;grid-template-rows:auto 19px minmax(2.5em,auto) auto;align-items:start;padding:7px;line-height:1.2}
 .lab-slots button b {font-size:var(--combat-value-size);word-break:keep-all;overflow-wrap:anywhere}
 .lab-slots button>span {align-self:end;color:#adbba9;font-size:.83rem}
+.lab-slots .ammo-stat b { font-size: inherit; }
 .lab-slots .round-mark {height:16px;background:var(--ammo-tint)}
 .lab-slots [data-round-id=""] .round-mark {opacity:.15}
 .lab-recipes {gap:5px}.lab-recipes button {padding:5px 8px}
 .ammo-drawer,.compare-build,.combat-result {padding-top:10px;margin-top:10px;border-top:1px solid #39433a}
 .combat-lab summary {cursor:pointer;font-weight:650}
-.ammo-drawer .ammo-refill {margin:6px 0;color:#c4d1c0;line-height:1.4;word-break:keep-all}
 .lab-sort-tabs {margin-top:8px}
 .compare-build,.combat-result {margin:0;padding:12px 14px}
 .compare-build>div,.combat-result details {margin-top:8px}
@@ -98,8 +98,6 @@
   .recipe-strip {gap:3px}.recipe-strip span {display:grid;gap:2px;align-content:start;padding:5px 4px;font-size:.9rem}
   .lab-field {position:static}.lab-targets {padding:7px;gap:4px;grid-template-columns:repeat(2,minmax(0,1fr))}
   .target-card:only-child {grid-column:1/-1}.combat-lab .target-card {padding:6px 8px;gap:2px}
-  .lab-choices button {grid-template-columns:5px minmax(0,1fr) auto;align-items:start;row-gap:2px}
-  .lab-ammo-name {font-size:1rem}.lab-choices strong{grid-area:1/3}.lab-ammo-heat {grid-area:2/2/auto/4;justify-self:start}.lab-choices small {grid-area:3/2/auto/4}
   .run-head {align-items:end}.run-tools {justify-content:end;gap:4px}.run-tools button{padding:5px;font-size:.82rem}
   .lab-slots {gap:3px}.lab-slots button {padding:4px;grid-template-rows:auto 17px minmax(2.5em,auto) auto}
   .lab-slots button>span {font-size:.73rem}.lab-record li {display:block}

@@ -58,6 +58,10 @@
 .fork-grid:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
 .offer-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); align-items: stretch; }
 .offer-card { gap: 7px; border-top: 3px solid #8fa977; }
+.offer-card[data-offer-kind=ammo] { padding: 12px; }
+.ammo-offer-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.offer-card[data-offer-kind=ammo] .offer-control { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding-top: 4px; }
+.offer-card[data-offer-kind=ammo] .offer-control label { grid-column: 1 / -1; }
 .offer-card[data-offer-kind=attachment] { border-top-color: #dfb77e; }
 .offer-card h2 { margin: 0; font-size: clamp(1.18rem, 2vw, 1.6rem); }
 .offer-control { margin-top: auto; padding-top: 14px; display: grid; gap: 7px; }
@@ -73,7 +77,8 @@
 .kit-grid h3 { gap: 12px; }
 .kit-grid ul { padding: 0; margin: 8px 0 0; list-style: none; }
 .kit-grid li { justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #ffffff12; font-size: 1rem; }
-.kit-grid p { color: var(--dim); font-size: .9rem; }
+.kit-ammo { min-width: 0; display: grid; gap: 2px; }
+.kit-quantity { flex-shrink: 0; }
 .outcome { border-top: 3px solid var(--acid); }
 .fallen { border-top-color: #e09177; }
 .summary-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 580px; margin: 20px 0; }
@@ -94,7 +99,7 @@
 .sale-list li { min-width: 0; justify-content: space-between; padding: 14px; background: #232d24; border: 1px solid #53614f; }
 .sale-list li > div { display: grid; gap: 5px; }
 .sale-list li strong { overflow-wrap: anywhere; font-size: var(--combat-value-prominent); }
-.sale-list li span, .sale-empty { color: var(--dim); }
+.sale-list li > div > span:last-child, .sale-empty { color: var(--dim); }
 .sale-list button { min-height: 42px; flex-shrink: 0; }
 .ammo-transaction { color: #edf0e8; background: #1b261f; width: min(420px, calc(100vw - 28px)); max-height: 90dvh;
   border: 1px solid #718369; border-top: 3px solid var(--acid); border-radius: 8px; padding: 22px; }
