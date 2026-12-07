@@ -4,7 +4,7 @@ import { eligibleRunAttachment, fixedOffers } from './economy';
 import type { RunNode } from './content';
 import { MONSTERS, distanceLabel, arenaNeighbors } from '../prototype/labArena';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
-import { ammoStat, ammoStats } from '../prototype/AmmoStats';
+import { ammoStock, ammoStats } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
 import { ammo, isRound } from '../prototype/rules';
 import { ammoRemovalPreview, canManageAttachments, mapWindow, kindKnown, currentNode, KIND_NAMES, offerPreview, routeChoices, RUN_TUNING, stockSize, type RunState } from './campaign';
@@ -37,8 +37,8 @@ export function kit(run: RunState) {
   const total = stockSize(run.ownedAmmo);
   return `<details class="run-kit" data-inventory-revision="${run.revision}"><summary>휴대 장비 <span>P220 · ${getMagazineCapacity(run.attachments)}칸</span><span>탄약 ${total}발</span></summary>
     <div class="kit-grid"><section><h3>휴대 탄약</h3>
-    <ul><li><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard')}</span><b>∞</b></li>
-    ${stock.map(r => `<li><span class="kit-ammo">${ammo[r].name}${ammoStats(r)}</span><span class="kit-quantity"><b>${run.ownedAmmo[r]}발</b>
+    <ul><li data-ammo-info><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard')}</span>${ammoStock(Infinity)}</li>
+    ${stock.map(r => `<li data-ammo-info><span class="kit-ammo">${ammo[r].name}${ammoStats(r)}</span><span class="kit-quantity">${ammoStock(run.ownedAmmo[r] ?? 0, { unit: '발' })}
       ${ammoRemovalPreview(run, 'discard', r, 1).valid ? `<button data-open-discard="${r}" aria-label="${ammo[r].name} 폐기">폐기</button>` : ''}</span></li>`).join('')}</ul></section>
     <section><h3>부착물</h3><ul>${ATTACHMENT_SLOT_ORDER.map(slot => {
       const item = run.attachments[slot];
@@ -57,7 +57,7 @@ function reconnaissance(node: RunNode, run: RunState) {
         <span>${enemyIntent(e)}${adjacent.length ? ' · 인접 ' + adjacent.join('·') : ''}</span></li>`;
     }).join('');
   }
-  const rows = fixedOffers(node).map(o => `<li><b>${html(o.name)} · ${offerPreview(run, o).cost}</b>${o.effect.kind === 'ammo' ? ammoStats(o.effect.round) : `<span>${html(o.detail)}</span>`}</li>`);
+  const rows = fixedOffers(node).map(o => `<li${o.effect.kind === 'ammo' ? ' data-ammo-info' : ''}><b>${html(o.name)} · ${offerPreview(run, o).cost}</b>${o.effect.kind === 'ammo' ? ammoStats(o.effect.round) : `<span>${html(o.detail)}</span>`}</li>`);
   if (node.kind === 'shop' && ATTACHMENT_ORDER.some(id => eligibleRunAttachment(run, id))) {
     rows.push(`<li>호환 부착물 · 보급권 ${RUN_TUNING.prices.attachment}장</li>`);
   }
@@ -96,7 +96,7 @@ function saleList(run: RunState) {
   if (!stock.length) return '<p class="sale-empty">판매할 특수탄이 없습니다.</p>';
   return `<ul class="sale-list">${stock.map(r => {
     const p = ammoRemovalPreview(run, 'sell', r, 1);
-    return `<li><div><strong>${ammo[r].name}</strong>${ammoStats(r)}<span>${p.owned}발 · 보급권 ${p.unitPrice}장/발</span></div>
+    return `<li data-ammo-info><div><strong>${ammo[r].name}</strong>${ammoStats(r)}<span class="sale-terms">${ammoStock(p.owned, { unit: '발' })} · 보급권 ${p.unitPrice}장/발</span></div>
       <button data-open-sell="${r}" aria-label="${ammo[r].name} 판매">판매</button></li>`;
   }).join('')}</ul>`;
 }
@@ -119,8 +119,8 @@ export function offersScreen(run: RunState, shopTab: 'buy' | 'sell' = 'buy') {
       const r = o.effect.kind === 'ammo' ? o.effect.round : undefined;
       const item = o.effect.kind === 'attachment' ? ATTACHMENT_DEFINITIONS[o.effect.item] : undefined;
       const label = item ? [ATTACHMENT_SLOT_NAMES[item.slot], item.rarity === 'common' ? '일반' : '고급'].join(' · ') : symbol;
-      return `<article class="offer-card" data-offer-kind="${o.effect.kind}">
-      ${r ? `<div class="ammo-offer-head"><h2>${html(o.name)}</h2>${ammoStat('stock', '현재 탄약', run.ownedAmmo[r] ?? 0)}</div>${ammoStats(r)}`
+      return `<article class="offer-card" data-offer-kind="${o.effect.kind}"${r ? ' data-ammo-info' : ''}>
+      ${r ? `<div class="ammo-offer-head"><h2>${html(o.name)}</h2>${ammoStock(run.ownedAmmo[r] ?? 0)}</div>${ammoStats(r)}`
         : `<span class="sector-label">${label}</span><h2>${html(o.name)}</h2><p>${html(p.detail)}</p>`}
       <div class="offer-control">${p.discardOptions.length ? `<label>교환할 보유 탄약 1발<select data-discard="${index}">
         <option value="">탄종 선택</option>${p.discardOptions.map(r => `<option value="${r}">${ammo[r].name} −1발</option>`).join('')}</select></label>` : ''}
