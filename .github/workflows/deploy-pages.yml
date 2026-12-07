@@ -74,3 +74,11 @@ jobs:
       - name: GitHub Pages 게시
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: 공개 게임의 BUILD 표식 확인
+        env:
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pages-check" --no-save --ignore-scripts playwright-core@1.57.0
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/pages-check/node_modules/playwright-core/index.mjs" \
+            CHROMIUM_PATH="$(command -v google-chrome)" node tools/verify-pages-build.mjs "$PAGES_URL" "$GITHUB_SHA"

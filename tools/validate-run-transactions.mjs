@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
@@ -12,45 +12,10 @@ const { RUN_SAVE_KEY } = await server.ssrLoadModule('/src/run/save.ts');
 const { ammo } = await server.ssrLoadModule('/src/prototype/rules.ts');
 const output = process.env.RUN_CAPTURE_DIR || join(tmpdir(), 'zombie-shot-run-transactions');
 const stockSize = campaign.stockSize;
-const seed = '창고-검증-78';
-
-// 평상시의 전이와 실제 전투 결과로 상점 입구까지 이동한다. 시드·장비·재고를 도중에 변경하지 않는다.
-function shopCheckpoint(seed) {
-  let run = campaign.createRun(seed, 'LOCAL');
-  while (run.phase === 'route' && run.depth < 13) {
-    const branches = campaign.routeChoices(run).map(c => campaign.enterNode(run, c.id));
-    const wanted = run.depth + 1 === 13 ? 'lightweightMagazine' : 'extendedMagazine';
-    run = branches.find(b => b.offers.some(o => o.id === wanted))
-      ?? branches.find(b => campaign.currentNode(b).kind === 'danger')
-      ?? branches.find(b => b.phase === 'event' && b.offers.some(o => o.effect.kind === 'ammo'))
-      ?? branches[0];
-    if (run.phase === 'combat') {
-      const node = campaign.currentNode(run);
-      const { hp, turns, shots, hits } = measureFight(node.stage, run.ownedAmmo, run.attachments, run.hp, 'wound');
-      run = campaign.finishFight(run, node.id, { hp, turns, shots, hits });
-      if (run.phase === 'death') return null;
-    }
-    if (run.depth === 13) {
-      const enoughFunds = run.credits >= campaign.RUN_TUNING.prices.ammo + campaign.RUN_TUNING.prices.attachment;
-      const swapOffered = run.attachments.magazine === 'extendedMagazine' && run.offers.some(o => o.id === 'lightweightMagazine');
-      return run.phase === 'shop' && swapOffered && enoughFunds && stockSize(run.ownedAmmo) === run.capacity ? run : null;
-    }
-    const take = o => {
-      const p = campaign.offerPreview(run, o);
-      if (!p.disabled && !p.discardOptions.length) run = campaign.takeOffer(run, run.currentId, o.id);
-    };
-    const extended = run.offers.find(o => o.id === 'extendedMagazine');
-    if (extended) take(extended);
-    if (run.phase === 'shop') {
-      for (const o of run.offers.filter(o => o.effect.kind === 'ammo')) take(o);
-    } else if (run.phase === 'event' || run.phase === 'reward') {
-      const growth = run.offers.find(o => o.effect.kind === 'ammo');
-      if (growth) take(growth);
-    }
-    if (run.phase !== 'route') run = campaign.leaveNode(run, run.currentId);
-  }
-  return null;
-}
+// eac0946에서 실제 전투와 거래를 거쳐 만든 만재 상점. 현재 이관기와 UI를 함께 거친다.
+const source = await readFile(new URL('../src/run/fixtures/v3-shop.json', import.meta.url), 'utf8');
+const start = campaign.readRun({ getItem: () => source });
+const seed = start.seed;
 
 let browser;
 async function stored(page, minimumRevision) {
@@ -132,7 +97,7 @@ async function inspectConcurrentSales(start, url) {
 
 async function inspectSkip(viewport, url) {
   const begin = campaign.createRun('보급-건너뛰기');
-  const active = campaign.enterNode(begin, campaign.routeChoices(begin)[0].id);
+  const active = campaign.enterNode(begin, begin.route[0].find(n => n.kind === 'normal').id);
   const node = campaign.currentNode(active);
   const { hp, turns, shots, hits } = measureFight(node.stage, active.ownedAmmo, active.attachments, active.hp, 'wound');
   const reward = campaign.finishFight(active, node.id, { hp, turns, shots, hits });
@@ -358,7 +323,6 @@ async function inspect(viewport, start, url) {
 }
 
 try {
-  const start = shopCheckpoint(seed);
   assert.ok(start, '탄창 교체 및 휴대 한도 교환을 함께 제공하는 체크포인트가 필요합니다.');
   await mkdir(output, { recursive: true });
   await server.listen();
@@ -371,7 +335,7 @@ try {
   }
   const concurrent = await inspectConcurrentSales(start, url);
   await writeFile(join(output, 'transactions.json'), JSON.stringify({
-    시드: seed, 지점: start.depth, 준비: '실제 캠페인 전이와 전투 판정으로 도달한 두 번째 상점', 조우승리: start.encounters,
+    시드: seed, 지점: start.depth, 준비: 'v3 실제 전투·거래로 도달한 상점을 v4에서 재개', 조우승리: start.encounters,
     검증: checks, 동시판매: concurrent,
   }, null, 2) + '\n');
   console.log('장비 교체·탄약 교환·폐기·판매·확장·보상 건너뛰기·빈 탄창·저장 재개 통과', checks.map(r => r.화면));

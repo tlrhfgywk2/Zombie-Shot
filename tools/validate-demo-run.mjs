@@ -11,7 +11,7 @@ const output = process.env.RUN_CAPTURE_DIR || join(tmpdir(), 'zombie-shot-demo-r
 await mkdir(output, { recursive: true });
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: process.env.BROWSER_CHANNEL || 'msedge' }), args: ['--enable-unsafe-swiftshader'] });
-const seed = 'harbor-103';
+const seed = '탈출검사398';
 const url = `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/?seed=${encodeURIComponent(seed)}`;
 const key = 'zombie-shot.extraction.v1';
 const errors = [];
@@ -26,7 +26,7 @@ async function screen(touch) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(url);
   const click = async locator => {
-    const saves = await locator.evaluate(el => el.matches('[data-new],[data-enter],[data-map],[data-scan],[data-offer],[data-leave]'));
+    const saves = await locator.evaluate(el => el.matches('[data-new],[data-enter],[data-map],[data-offer],[data-leave]'));
     const previous = saves ? (await checkpoint(page))?.revision ?? null : null;
     if (touch) await locator.tap();
     else await locator.click();
@@ -85,7 +85,6 @@ async function success() {
     assert.notEqual(stage, 'death', '데스크톱 완주 정책이 사망했습니다.');
     if (stage === 'route') {
       const depth = (await checkpoint(page)).depth;
-      if ([0, 5, 11].includes(depth) && await page.locator('[data-scan]').first().isEnabled()) await press('[data-scan]');
       if (depth === 0) {
         await press('[data-map]');
         await once('route');
@@ -137,7 +136,7 @@ async function success() {
       if (run.depth === run.route.length && await artillery.count()) await click(artillery.first());
       await manualMagazine(page, press);
       await fire(page, press);
-    } else if (stage === 'reward' || stage === 'event' || stage === 'shop') {
+    } else if (['reward', 'event', 'shop', 'lockedCache', 'supply', 'medical', 'workshop'].includes(stage)) {
       if (stage === 'reward' && !sawRewardResume) {
         const offers = await page.locator('.offer-grid').innerText();
         await page.reload();
@@ -153,10 +152,11 @@ async function success() {
         if (await item.count()) await click(item);
         if (await heal.count()) await click(heal);
         await press('[data-leave]');
-      } else if (stage === 'event' && await heal.count()) await click(heal);
+      } else if (stage === 'event') await press('[data-leave]');
+      else if (stage === 'medical' && await heal.count()) await click(heal);
       else if (await item.count()) await click(item);
       else {
-        const preferred = page.locator('[data-offer="reinforced"]:enabled');
+        const preferred = page.locator('[data-reward-round="reinforced"] [data-offer]:enabled');
         const offered = await preferred.count() ? preferred : page.locator('[data-offer]:enabled').first();
         await click(await offered.count() ? offered : page.locator('[data-leave]'));
       }
@@ -177,7 +177,7 @@ async function success() {
 async function portrait(bossEntry) {
   const { page, press, click, capture } = await screen(true);
   await press('[data-new]');
-  await press('[data-scan]');
+  await press('[data-map]');
   await capture('route');
   await press('[data-enter]');
   const slots = page.locator('[data-slot]');

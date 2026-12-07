@@ -206,13 +206,15 @@ function lowHpEntry(g) {
 }
 
 function rewardStocks(g) {
-  const seed = 'ammo-decisions-calibration-001';
-  let start = g.createRun(seed, protocol.baseline);
-  start = g.enterNode(start, start.route[0][0].id);
+  const historical = g.createRun('ammo-decisions-calibration-001', protocol.baseline);
+  const startSeed = historical.version >= 4 ? g.createRun('경로계약0', protocol.baseline) : historical;
+  const seed = startSeed.seed;
+  let start = g.enterNode(startSeed, startSeed.route[0].find(n => n.kind === 'normal').id);
   const node = start.currentId;
   const reward = progressFight(g, start, () => standard);
   return ammoPairs.map(({ reward: id }) => {
-    const acquired = g.takeOffer(reward, node, id);
+    const choice = reward.offers.find(o => o.effect.kind === 'ammo' && o.effect.round === id);
+    const acquired = g.takeOffer(reward, node, choice.id);
     assert.equal(acquired.ownedAmmo[id], (start.ownedAmmo[id] ?? 0) + 1);
     return { seed, node, rewardId: id, inventory: acquired.ownedAmmo };
   });

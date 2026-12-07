@@ -124,9 +124,9 @@ function pickRoute(g, run, route, random) {
   if (route === 'right') return [run, choices.at(-1)];
   const ticket = random();
   const randomChoice = choices[Math.floor(ticket * choices.length)];
-  if (route !== 'scout' || choices.length < 2 || ![6, 12].includes(run.depth + 1)) return [run, randomChoice];
-  // Spend a legal starting charge at the two known risk forks. Read only revealed types afterwards.
-  run = g.scout(run, 'scout', choices[0].id);
+  if (!['map', 'scout'].includes(route) || choices.length < 2 || ![6, 12].includes(run.depth + 1)) return [run, randomChoice];
+  // 구버전 기준선 측정은 해당 리비전의 도구로 진행한다.
+  run = g.useMap ? g.useMap(run) : g.scout(run, 'scout', choices[0].id);
   return [run, g.routeChoices(run).find(choice => choice.kind === 'normal') ?? (g.routeChoices(run)[0].kind === 'danger' ? choices[1] : randomChoice)];
 }
 

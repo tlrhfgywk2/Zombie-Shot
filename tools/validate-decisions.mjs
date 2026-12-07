@@ -12,8 +12,8 @@ import { preview } from 'vite';
 const playwright = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 const { chromium } = playwright.default || playwright;
 const output = process.env.RUN_CAPTURE_DIR || join(tmpdir(), 'zombie-shot-decisions');
-const seed = process.env.RUN_DECISION_SEED || 'harbor-101';
-const routePath = process.env.RUN_DECISION_PATH || 'LLRLLLLLLLLLLLLLLL';
+const seed = process.env.RUN_DECISION_SEED || '경로계약4';
+const routePath = process.env.RUN_DECISION_PATH || 'LMLLRLLLLLLLLLMLML';
 const key = 'zombie-shot.extraction.v1';
 const standard = Array(4).fill('standard');
 const opening = ['reinforced', 'follow_up', 'split_round', 'reinforced'];
@@ -152,7 +152,7 @@ async function fight(ui, entry, recipe, { captureName, singleRound = false, targ
     const inventory = await page.locator('.lab-planner').evaluate(planner => {
       const selected = Number(planner.querySelector('[data-slot][aria-pressed=true]').dataset.slot);
       const stock = Object.fromEntries([...planner.querySelectorAll('[data-round]')].map(button => [button.dataset.round, {
-        shown: button.querySelector('[data-stock]').textContent,
+        shown: button.querySelector('[data-stock]').textContent, disabled: button.disabled,
       }]));
       return { selected, stock };
     });
@@ -275,9 +275,9 @@ async function run() {
     if (runPhase === 'victory' || runPhase === 'death') break;
     const entry = await save(page);
     if (runPhase === 'route') {
-      const side = Number(routePath[entry.depth] === 'R');
       const available = page.locator('[data-enter]');
-      const button = available.nth(Math.min(side, await available.count() - 1));
+      const position = routePath[entry.depth];
+      const button = position === 'R' ? available.last() : available.nth(position === 'M' ? 1 : 0);
       route.push(await button.getAttribute('data-enter'));
       await click(button);
       await page.waitForFunction(({ depth, key }) => JSON.parse(localStorage.getItem(key)).depth > depth, { depth: entry.depth, key });
@@ -291,7 +291,7 @@ async function run() {
       battles.push({ depth: result.depth, stage: id, hp: result.hp, turns: result.turns, shots: result.shots,
         hits: result.hits, used: result.used });
     } else {
-      assert.ok(['reward', 'shop', 'event'].includes(runPhase));
+      assert.ok(['reward', 'shop', 'event', 'supply', 'lockedCache', 'workshop', 'medical'].includes(runPhase));
       await click('[data-leave]');
       await page.waitForSelector('main[data-run-phase=route]');
     }

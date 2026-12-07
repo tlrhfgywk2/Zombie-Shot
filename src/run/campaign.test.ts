@@ -1,19 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { RUN_SAVE_KEY } from './save';
+import * as historical from './legacy/campaign';
+import { replayHistorical } from './legacy/save';
 import legacyShop from './fixtures/legacy-shop.json';
+import oldReward from './fixtures/v1-reward.json';
+import oldShop from './fixtures/v3-shop.json';
 import { routeScreen } from './RunScreens';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { seededRandom } from '../exploration/ExplorationRun';
-import { distanceLabel, MONSTERS } from '../prototype/labArena';
-import { enemyIntent, startLabEncounter } from '../prototype/labEncounter';
+import { startLabEncounter } from '../prototype/labEncounter';
 import { validStage } from '../prototype/labStorage';
 import { availableAmmo, restoreStock, spendRound } from '../prototype/labStock';
 import { ammo, isRound } from '../prototype/rules';
-import { ammoRemovalPreview, createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, routeChoices, scout, setEquipment,
+import { ammoRemovalPreview, createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, routeChoices, useMap, useRope, setEquipment,
   stockSize, takeOffer, writeRun, type RunOffer, type RunState } from './campaign';
 import { RUN_ENCOUNTERS, RUN_TUNING } from './content';
-import { nodeOffers, rollRunAttachment } from './economy';
+import { rollRunAttachment } from './economy';
 
 const result = (hp: number) => ({ hp, turns: 3, shots: 10, hits: 12 });
 function memory() {
@@ -21,99 +24,110 @@ function memory() {
   return { getItem: () => raw, setItem: (_key: string, json: string) => { raw = json; } };
 }
 function visit(run: RunState) {
-  return enterNode(run, routeChoices(run)[0]!.id);
+  const row = run.route[run.depth]!;
+  return enterNode(run, (row.find(n => n.kind === 'normal') ?? row[0]!).id);
+}
+function firstVisit(kind: string, seed = '초기') {
+  for (let i = 0; i < 1000; i++) {
+    const run = createRun(seed + i);
+    const node = run.route[0]!.find(n => n.kind === kind);
+    if (node) return enterNode(run, node.id);
+  }
+  throw new Error('해당 장소를 찾지 못했습니다.');
 }
 function pass(run: RunState) {
   let next = visit(run);
   if (next.phase === 'combat') next = finishFight(next, next.currentId!, result(next.hp));
   return leaveNode(next, next.currentId!);
 }
-function shopCheckpoint() {
-  let run = createRun('상점');
-  for (let depth = 1; depth < 5; depth++) run = pass(run);
-  return visit(run);
-}
+function shopCheckpoint() { return { ...firstVisit('shop'), credits: 10 }; }
 
-describe('탈출 경로', () => {
-  it('100개 시드의 모든 경로가 회복·성장·보스를 통과하며 위험전은 우회할 수 있다', () => {
+describe('갈래길 생성과 공개', () => {
+  it('가중 비복원 추출과 깊이별 전장, 배치 순서, 고정 보스를 재현한다', () => {
     expect(RUN_ENCOUNTERS.every(validStage)).toBe(true);
+    const kinds = new Set<string>();
+    const revealSlots = new Set<number>();
+    let two = 0, quiet = 0;
     for (let seed = 0; seed < 100; seed++) {
       const run = createRun(String(seed));
+      expect(run.route).toEqual(createRun(String(seed)).route);
       expect(run.route).toHaveLength(18);
-      expect(new Set(run.route.flat().map(n => n.id)).size).toBe(35);
-      expect(run.route.at(-1)!.map(n => n.kind)).toEqual(['boss']);
-      expect(run.route[0]!.every(n => n.kind === 'normal' && n.stage?.enemies.length === 1)).toBe(true);
-      const fights = (kind: string) => ['normal', 'danger', 'boss'].includes(kind);
-      const min = run.route.filter(row => row.every(n => fights(n.kind))).length;
-      const max = run.route.filter(row => row.some(n => fights(n.kind))).length;
-      expect([min, max]).toEqual([11, 13]);
-      for (const row of run.route) {
-        expect(row.every(n => !n.stage || (n.stage.enemies.length > 0 && n.stage.enemies.length <= 4))).toBe(true);
-        if (row.some(n => n.kind === 'danger')) expect(row.some(n => n.kind === 'normal')).toBe(true);
+      expect(run.route[17]!.map(n => n.kind)).toEqual(['boss']);
+      for (const [depth, row] of run.route.slice(0, 17).entries()) {
+        expect([2, 3]).toContain(row.length);
+        expect(new Set(row.map(n => n.kind)).size).toBe(row.length);
+        two += Number(row.length === 2);
+        quiet += Number(row.every(n => !n.stage));
+        for (const n of row) {
+          kinds.add(n.kind);
+          expect(!!n.stage).toBe(n.kind === 'normal' || n.kind === 'danger');
+          if (n.kind === 'normal' && depth === 8) expect(n.stage?.id).toBe('relay-crossfire');
+          if (n.kind === 'normal' && depth === 14) expect(n.stage?.id).toBe('valve-cluster');
+          if (n.kind === 'normal' && depth === 0) expect(n.stage?.enemies.length).toBe(1);
+        }
       }
-      expect(run.route[1]!.every(n => nodeOffers(n, run).some(o => o.effect.kind === 'heal'))).toBe(true);
-      const shops = run.route.flatMap((row, i) => row.every(n => n.kind === 'shop') ? [i + 1] : []);
-      expect(shops).toEqual([5, 13]);
-      for (const n of run.route[0]!) expect(new Set(nodeOffers(n, run).map(o => o.id)).size).toBe(3);
+      revealSlots.add(routeChoices(run).findIndex(c => c.known));
     }
+    expect([...kinds].sort()).toEqual(Object.keys(RUN_TUNING.weights).sort());
+    expect(revealSlots.size).toBe(3);
+    expect(two / 1700).toBeGreaterThan(.34);
+    expect(two / 1700).toBeLessThan(.46);
+    expect(quiet).toBeGreaterThan(0);
   });
 
-  it('중·후반 조우는 한쪽에만 나타나고 사이마다 일반전이 있다', () => {
-    const relayLanes = new Set<string>();
-    for (let seed = 0; seed < 32; seed++) {
-      const { route } = createRun(String(seed));
-      const variants = route.flat().filter(node => ['relay-crossfire', 'valve-cluster'].includes(node.stage?.id ?? ''));
-      const [relay, valves] = variants;
-      expect(variants).toHaveLength(2);
-      expect(route[8]).toContain(relay);
-      expect(route[14]).toContain(valves);
-      expect(relay?.stage?.id).toBe('relay-crossfire');
-      expect(valves?.stage?.id).toBe('valve-cluster');
-      expect(route[8]!.every(node => node.kind === 'normal')).toBe(true);
-      expect(route[14]!.some(node => node.kind === 'event')).toBe(true);
-      for (const depth of [8, 10, 14, 17]) {
-        expect(route[depth - 1]!.every(node => node.kind === 'normal' && !variants.includes(node))).toBe(true);
-      }
-      relayLanes.add(relay!.id);
+  it('최초 한 곳만 공개하며 지도와 카드에는 현재 종류만 표시한다', () => {
+    const run = createRun('경계');
+    expect(routeChoices(run).filter(n => n.known)).toHaveLength(1);
+    const mapped = useMap(run);
+    expect(mapped.mapCharges).toBe(0);
+    expect(useMap(mapped)).toBe(mapped);
+    expect(routeChoices(mapped).every(n => n.known)).toBe(true);
+    for (const c of routeChoices(run).filter(n => !n.known)) {
+      expect(c).toEqual({ id: c.id, known: false, name: '미확인 경로', kind: undefined });
     }
-    expect(relayLanes).toEqual(new Set(['9-1', '9-2']));
+    const screen = routeScreen(mapped);
+    for (const n of run.route.flat()) if (n.stage) expect(screen).not.toContain(n.stage.name);
+    expect(screen).not.toMatch(/정찰|그다음|다음 지점|적 배치/);
+    expect(routeChoices(pass(mapped)).filter(n => n.known)).toHaveLength(1);
   });
 
-  it('정찰은 생성된 갈림길에만 공개 정보를 더하고 읽은 정보는 다시 차감하지 않는다', () => {
-    const run = createRun('정찰');
-    expect(run.route).toEqual(createRun('정찰').route);
-    const blind = routeChoices(run);
-    expect(blind.every(n => !n.known && !n.kind && n.name === '목적지 미확인')).toBe(true);
-    const seen = scout(run, 'scout', blind[1]!.id);
-    expect(routeChoices(seen).map(n => [n.known, n.inspected])).toEqual([[false, false], [true, true]]);
-    expect(scout(seen, 'scout', blind[1]!.id)).toBe(seen);
-    expect(scout(seen, 'map', blind[0]!.id, run.revision)).toBe(seen);
-    const mapped = scout(seen, 'map', blind[0]!.id);
-    expect(mapped.route).toBe(run.route);
-    expect(mapped.mapCharges).toBe(run.mapCharges - 1);
-    expect(mapped.inspected).toEqual(seen.inspected);
-    expect([...mapped.scouted, ...mapped.inspected].sort()).toEqual(run.route.slice(0, 3).flat().map(n => n.id).sort());
-    expect(scout(mapped, 'map', blind[0]!.id)).toBe(mapped);
-    expect(scout(mapped, 'map', '18-1')).toBe(mapped);
-    expect(scout(mapped, 'scout', blind[0]!.id).inspected).toEqual([blind[1]!.id, blind[0]!.id]);
-    const nearEnd = scout({ ...run, depth: 16 }, 'map', '17-2');
-    expect(nearEnd.scouted).toEqual(['17-1', '17-2']);
-    const empty = { ...run, mapCharges: 0, scoutCharges: 0 };
-    expect(scout(empty, 'map', '1-1')).toBe(empty);
-    expect(scout(empty, 'scout', '1-2')).toBe(empty);
-    const last = { ...run, depth: 17 };
-    expect(routeChoices(last)[0]).toMatchObject({ known: true, inspected: false });
-    expect(scout(last, 'map', '18-1')).toBe(last);
-    expect(scout(last, 'scout', '18-1').inspected).toEqual(['18-1']);
-    expect(enterNode(mapped, '18-1')).toBe(mapped);
-    const active = visit(mapped);
-    expect(enterNode(active, blind[0]!.id)).toBe(active);
+  it('로프는 한 슬롯만 교체하고 지도 없이 유일한 공개 경로를 우회하면 전부 미확인이다', () => {
+    for (const mapped of [false, true]) {
+      const base = createRun('로프');
+      const target = routeChoices(base).find(n => n.known)!.id;
+      const run = mapped ? useMap(base) : base;
+      const next = useRope(run, target);
+      const other = run.route[0]!.filter(n => n.id !== target);
+      const replacement = next.route[0]!.find(n => !other.includes(n))!;
+      expect(run.route[0]!.map(n => n.kind)).not.toContain(replacement.kind);
+      expect(next.route[0]!.length).toBe(run.route[0]!.length);
+      expect(next.route.slice(1)).toEqual(run.route.slice(1));
+      expect(routeChoices(next).filter(n => n.known)).toHaveLength(mapped ? run.route[0]!.length : 0);
+      expect(next.depth).toBe(run.depth);
+      expect(next.ropes).toBe(1);
+      expect(useRope(next, target)).toBe(next);
+      expect(enterNode(next, target)).toBe(next);
+      expect(useRope(next, replacement.id, run.revision)).toBe(next);
+      const again = useRope(next, replacement.id);
+      expect(again.ropes).toBe(0);
+      expect(again.fork.replacements).toBe(2);
+      const storage = memory();
+      writeRun(again, storage);
+      expect(readRun(storage)).toEqual(again);
+    }
+    const base = createRun('다른 길');
+    expect(useRope(base, '18-1')).toBe(base);
+    expect(routeChoices(useRope(base, routeChoices(base).find(n => !n.known)!.id)).filter(n => n.known)).toHaveLength(1);
+    const boss = { ...base, depth: 17 };
+    expect(routeChoices(boss)[0]?.known).toBe(true);
+    expect(useRope(boss, '18-1')).toBe(boss);
+    expect(useMap(boss)).toBe(boss);
   });
 });
 
 describe('영구 보유량과 한 번만 커밋되는 거래', () => {
   it('발사 잔량은 조우 진입 때 보유량으로 복구하고 보상과 보급권은 한 번만 준다', () => {
-    const run = visit(createRun('정산'));
+    const run = firstVisit('normal');
     const stock = spendRound(restoreStock(run.ownedAmmo), 'reinforced');
     expect(availableAmmo(stock, 'reinforced')).toBe(1);
     expect(availableAmmo(stock, 'standard')).toBe(Infinity);
@@ -210,10 +224,9 @@ describe('영구 보유량과 한 번만 커밋되는 거래', () => {
 
 describe('특수탄 영구 폐기와 상점 판매', () => {
   it('진열 후 필요한 탄을 모두 팔면 부착물 구매 전에 현재 발동 가능 여부가 바뀐다', () => {
-    let run = createRun('처분점검-1');
-    for (let depth = 1; depth < 5; depth++) run = pass(run);
-    const shop = visit(run);
-    const grip = shop.offers.find(o => o.id === 'ergonomicGrip')!;
+    const shop = shopCheckpoint();
+    const grip: RunOffer = { id: 'ergonomicGrip', effect: { kind: 'attachment', item: 'ergonomicGrip' },
+      name: '인체공학 그립', detail: '', price: 4, hpCost: 0 };
     expect(offerPreview(shop, grip).detail).not.toContain('발동 불가');
     const sold = removeOwnedAmmo(shop, shop.revision, 'sell', 'follow_up', 1);
     expect(offerPreview(sold, grip)).toMatchObject({ disabled: false, detail: expect.stringContaining('현재 보유탄으로 발동 불가') });
@@ -239,7 +252,7 @@ describe('특수탄 영구 폐기와 상점 판매', () => {
     expect(totals(bought)).toEqual([8, 12, 6]);
     const expanded = takeOffer(bought, node, 'capacity', undefined, bought.revision);
     expect(totals(expanded)).toEqual([8, 15, 3]);
-    const next = visit(leaveNode(expanded, node));
+    const next = { ...firstVisit('normal'), ownedAmmo: expanded.ownedAmmo };
     const encounter = startLabEncounter(currentNode(next)!.stage!, next.ownedAmmo, undefined, next.hp);
     expect(encounter.remainingAmmo).toEqual(expanded.ownedAmmo);
     expect(availableAmmo(encounter.remainingAmmo, 'standard')).toBe(Infinity);
@@ -250,9 +263,9 @@ describe('특수탄 영구 폐기와 상점 판매', () => {
 
   it('판매는 상점에서, 폐기는 네 비전투 화면에서만 가능하고 유효한 보유 특수탄만 차감한다', () => {
     const route = createRun('재고 단계');
-    const combat = visit(route);
+    const combat = firstVisit('normal');
     const reward = finishFight(combat, combat.currentId!, result(combat.hp));
-    const event = visit(leaveNode(reward, reward.currentId!));
+    const event = firstVisit('event');
     const shop = shopCheckpoint();
     const dead = finishFight(combat, combat.currentId!, result(0));
     for (const run of [route, reward, event, shop]) {
@@ -292,7 +305,7 @@ describe('특수탄 영구 폐기와 상점 판매', () => {
   });
 
   it('보상에서 한 발을 폐기하고 건너뛰면 승리 보급권과 남은 보유량만 유지한다', () => {
-    const first = visit(createRun('건너뛰기'));
+    const first = firstVisit('normal');
     const reward = finishFight(first, first.currentId!, result(first.hp));
     const discarded = removeOwnedAmmo(reward, reward.revision, 'discard', 'reinforced', 1);
     const skipped = leaveNode(discarded, discarded.currentId!);
@@ -304,30 +317,8 @@ describe('특수탄 영구 폐기와 상점 판매', () => {
     expect(leaveNode(skipped, discarded.currentId!)).toBe(skipped);
   });
 
-  it('버전 1의 보유량과 공개 상품을 이어받고, 판매·폐기를 새 저장에서 한 번씩 재생한다', () => {
-    const storage = memory();
-    const shop = shopCheckpoint();
-    const oldJson = JSON.stringify({ ...shop, version: 1 });
-    storage.setItem('', oldJson);
-    const restored = readRun(storage)!;
-    expect(restored).toEqual({ ...shop, legacyRecords: shop.log.length });
-    expect(storage.getItem()).toBe(oldJson);
-    const discarded = removeOwnedAmmo(restored, restored.revision, 'discard', 'split_round', 1);
-    const sold = removeOwnedAmmo(discarded, discarded.revision, 'sell', 'reinforced', 1);
-    writeRun(sold, storage);
-    const resumed = readRun(storage)!;
-    expect(resumed).toEqual(sold);
-    expect(removeOwnedAmmo(resumed, discarded.revision, 'sell', 'reinforced', 1)).toBe(resumed);
-    const corrupt = structuredClone(sold);
-    corrupt.log.at(-1)!.quantity = 3;
-    writeRun(corrupt, storage);
-    expect(readRun(storage)).toBeNull();
-    storage.setItem('', JSON.stringify({ ...sold, version: 1 }));
-    expect(readRun(storage)).toBeNull();
-  });
-
   it('사망을 일으킨 공격을 마지막 전투 기록에 남기고 생존 결과에 섞인 사망 원인은 거부한다', () => {
-    const combat = visit(createRun('패배 원인'));
+    const combat = firstVisit('normal');
     for (const deathCause of ['artillery', 'contact', 'shockwave'] as const) {
       expect(finishFight(combat, combat.currentId!, { ...result(5), deathCause })).toBe(combat);
       const ended = finishFight(combat, combat.currentId!, { ...result(0), deathCause });
@@ -338,66 +329,96 @@ describe('특수탄 영구 폐기와 상점 판매', () => {
 });
 
 describe('저장 지점', () => {
-  it.each([1, 2])('v%i 원장의 장착·보관 장비, 이전 정찰과 상점 가격을 복구한다', version => {
-    // Captured with the d05dee1 writer. The unchanged seeded route is reconstructed to keep the fixture compact.
-    const route = createRun(legacyShop.seed).route;
+  it.each([oldReward, legacyShop, oldShop])('실제 v$version 기록의 원본과 현재 장소, 재고, 이미 낸 비용을 보존한다', fixture => {
     const storage = memory();
-    const raw = JSON.stringify({ ...legacyShop, route, version });
-    storage.setItem('', raw);
+    const original = JSON.stringify(fixture);
+    storage.setItem('', original);
     const run = readRun(storage)!;
-    expect(storage.getItem()).toBe(raw);
-    expect(run.ownedAttachments).toEqual(['texturedGrip', 'ergonomicGrip']);
-    expect(run.attachments).toEqual(legacyShop.attachments);
-    expect(run.mapped).toEqual(['1-2']);
-    expect(run.scouted).toEqual(['1-1']);
-    expect(run.inspected).toEqual([]);
-    expect(run.offers.find(o => o.id === 'map')?.price).toBe(1);
-    expect(run.offers).toEqual(legacyShop.offers);
-    const random = seededRandom('exclude-stored');
-    for (let i = 0; i < 200; i++) expect(run.ownedAttachments).not.toContain(rollRunAttachment(run, random));
-    const legacyRoute = createRun(legacyShop.seed);
-    const firstFork = { ...legacyRoute, legacyRecords: 3, log: run.log.slice(0, 3), mapped: run.mapped, scouted: run.scouted };
-    const clues = routeScreen(firstFork);
-    expect(clues).toContain(legacyRoute.route[0]![1]!.name);
-    expect(clues).not.toContain('class="recon"');
-    expect(clues.match(/특수탄 선택 · 보급권/g)).toHaveLength(2);
-    const duplicate = run.offers.find(o => o.id === 'ergonomicGrip')!;
-    expect(offerPreview(run, duplicate).disabled).toBe(true);
-    expect(takeOffer(run, run.currentId!, duplicate.id)).toBe(run);
-    const swapped = setEquipment(run, run.revision, 'grip', 'ergonomicGrip');
-    expect(swapped.offers).toBe(run.offers);
-    const wrongSlot = setEquipment(swapped, swapped.revision, 'optic', 'texturedGrip');
-    expect(wrongSlot).toBe(swapped);
-    const next = leaveNode(swapped, swapped.currentId!);
-    const scanned = scout(next, 'scout', '14-2');
-    const battle = enterNode(scanned, '14-2');
-    writeRun(battle, storage);
-    expect(readRun(storage)).toEqual(battle);
-    storage.setItem('', raw.replace('"texturedGrip"', '"unknown"'));
+    expect(storage.getItem()).toBe(original);
+    expect(run.version).toBe(4);
+    expect(run.baseline).toEqual({ kind: 'historical', source: original });
+    for (const key of ['hp', 'phase', 'credits', 'capacity', 'depth', 'ownedAmmo', 'attachments', 'currentId', 'mapCharges'] as const) {
+      expect(run[key]).toEqual(fixture[key]);
+    }
+    expect(run.ropes).toBe(fixture.scoutCharges);
+    expect(run.offers.map(o => o.id)).toEqual(fixture.offers.map(o => o.id === 'scout' ? 'rope' : o.id));
+    expect(run.route.slice(run.depth, 17).every(row => new Set(row.map(n => n.kind)).size === row.length)).toBe(true);
+    const next = run.phase === 'shop' ? removeOwnedAmmo(run, run.revision, 'sell', 'reinforced', 1)
+      : takeOffer(run, run.currentId!, run.offers[0]!.id);
+    expect(next.revision).toBe(run.revision + 1);
+    writeRun(next, storage);
+    expect(readRun(storage)).toEqual(next);
+    storage.setItem('', JSON.stringify({ ...fixture, credits: 999 }));
     expect(readRun(storage)).toBeNull();
   });
 
-  it('정찰 전후 표시가 선택한 전장의 실제 적, 상점, 사건에 맞는다', () => {
-    const base = createRun('카드');
-    for (const [depth, nodes] of base.route.entries()) for (const node of nodes) {
-      const run = { ...base, depth };
-      const mapped = scout(run, 'map', node.id);
-      expect(routeScreen(mapped)).not.toContain('class="recon"');
-      const seen = scout(mapped, 'scout', node.id);
-      const screen = routeScreen(seen);
-      expect(screen).toContain(node.name);
-      const entry = enterNode(seen, node.id);
-      expect(entry.offers).toEqual(enterNode(run, node.id).offers);
-      if (node.stage) {
-        const enemies = startLabEncounter(node.stage, run.ownedAmmo, undefined, run.hp).enemies;
-        expect(screen.split('class="recon"')[1]!.match(/<li><b>/g)).toHaveLength(enemies.length);
-        for (const e of enemies) {
-          expect(screen).toContain(e.order + ' · ' + MONSTERS[e.archetype].name);
-          expect(screen).toContain('체력 ' + e.hp + '/' + e.maxHp + ' · ' + distanceLabel(e.position));
-          expect(screen).toContain(enemyIntent(e));
-        }
-      } else for (const o of entry.offers.filter(o => o.effect.kind !== 'attachment')) expect(screen).toContain(o.name);
-    }
+  it('구형 상점의 가격과 교체되어 보관된 장비, v3 지도·전지 이력을 검증한다', () => {
+    const storage = memory();
+    storage.setItem('', JSON.stringify(legacyShop));
+    const migrated = readRun(storage)!;
+    expect(migrated.ownedAttachments).toEqual(['texturedGrip', 'ergonomicGrip']);
+    expect(migrated.offers.find(o => o.id === 'map')?.price).toBe(1);
+    expect(takeOffer(migrated, migrated.currentId!, 'ergonomicGrip')).toBe(migrated);
+    storage.setItem('', JSON.stringify(oldShop));
+    const v3 = readRun(storage)!;
+    expect(oldShop.log.some(r => r.type === 'scout')).toBe(true);
+    expect(oldShop.log.some(r => r.type === 'map')).toBe(true);
+    expect(v3.offers.find(o => o.id === 'map')?.price).toBe(2);
+    expect(v3.offers.find(o => o.id === 'rope')?.price).toBe(2);
+    const after = leaveNode(v3, v3.currentId!);
+    expect(after.fork.mapUsed).toBe(false);
+    expect(routeChoices(after).filter(c => c.known)).toHaveLength(1);
+    const rerouted = useRope(after, routeChoices(after)[0]!.id);
+    writeRun(rerouted, storage);
+    expect(readRun(storage)).toEqual(rerouted);
+  });
+
+  it('과거 현재 행에서 확인한 종류만 살리고 미래 지도 표시와 상세 정보를 없앤다', () => {
+    const old = replayHistorical(JSON.stringify(oldShop))!;
+    const base = historical.createRun(old.seed, old.buildId, old.route);
+    const inspected = historical.scout(base, 'scout', '1-2');
+    const storage = memory();
+    storage.setItem('', JSON.stringify(inspected));
+    const restored = readRun(storage)!;
+    expect(routeChoices(restored).filter(c => c.known)).toMatchObject([{ kind: 'normal', name: '일반 교전' }]);
+    expect(routeScreen(restored)).not.toContain(old.route[0]![1]!.name);
+    const mapped = historical.scout(inspected, 'map', '1-1');
+    storage.setItem('', JSON.stringify(mapped));
+    const converted = readRun(storage)!;
+    expect(converted.fork.mapUsed).toBe(true);
+    expect(routeChoices(converted).every(c => c.known)).toBe(true);
+    const combat = historical.enterNode(mapped, '1-1');
+    storage.setItem('', JSON.stringify(combat));
+    const active = readRun(storage)!;
+    expect(active.phase).toBe('combat');
+    expect(currentNode(active)?.stage).toEqual(historical.currentNode(combat)?.stage);
+    const next = historical.leaveNode(historical.finishFight(combat, '1-1', result(80)), '1-1');
+    storage.setItem('', JSON.stringify(next));
+    const onward = readRun(storage)!;
+    expect(next.scouted).toContain('2-1');
+    expect(onward.fork.mapUsed).toBe(false);
+    expect(routeChoices(onward).filter(c => c.known)).toHaveLength(1);
+  });
+
+  it('이전 상점에서 결제가 끝난 전지만 로프로 바꾸고 이전 판매 가격과 저장된 전장 수치를 존중한다', () => {
+    const historicalShop = replayHistorical(JSON.stringify(oldShop))!;
+    historicalShop.route[0]![0]!.stage!.enemies[0]!.hp += 3;
+    const old = replayHistorical(JSON.stringify(historicalShop))!;
+    const paid = historical.takeOffer(old, old.currentId!, 'scout');
+    const storage = memory();
+    storage.setItem('', JSON.stringify(paid));
+    const run = readRun(storage)!;
+    expect(run.route[0]![0]!.stage!.enemies[0]!.hp).toBe(historicalShop.route[0]![0]!.stage!.enemies[0]!.hp);
+    expect(run.purchased).toContain('rope');
+    expect(run.credits).toBe(old.credits - 2);
+    expect(run.ropes).toBe(old.scoutCharges + 1);
+    expect(takeOffer(run, run.currentId!, 'rope')).toBe(run);
+    writeRun(run, storage);
+    expect(readRun(storage)).toEqual(run);
+    const corrupt = structuredClone(run);
+    if (corrupt.baseline.kind === 'historical') corrupt.baseline.source = JSON.stringify({ ...paid, scoutCharges: paid.scoutCharges + 1 });
+    writeRun(corrupt, storage);
+    expect(readRun(storage)).toBeNull();
   });
 
   it('이전 저장 검증에 실패해도 새 작전을 시작할 때 원본을 보관한다', () => {
@@ -409,57 +430,28 @@ describe('저장 지점', () => {
     expect(data.get(RUN_SAVE_KEY + '.recovery')).toBe(original);
   });
 
-  it('이전 콘텐츠 조정판에서 저장한 전장 수치와 공개된 상점 가격을 유지한다', () => {
+  it('모든 단계에서 판본·공개·시간·재고·경로를 재생하며 훼손된 체크포인트는 거부한다', () => {
     const storage = memory();
-    const earlier = structuredClone(shopCheckpoint());
-    earlier.route[0]![0]!.stage!.enemies[0]!.hp += 3;
-    // The earlier ‘상점’ seed offered the original relay and valve lanes and the longer artillery windup.
-    for (const node of earlier.route.flat()) {
-      if (node.stage?.id === 'platform') delete node.stage.enemies[0]!.overrides;
-      const originalId = node.stage?.id === 'relay-crossfire' ? 'drums' : node.stage?.id === 'valve-cluster' ? 'junction' : null;
-      if (originalId) {
-        node.stage = RUN_ENCOUNTERS.find(stage => stage.id === originalId)!;
-        node.name = node.stage.name;
-      }
-    }
-    const offered = earlier.offers[0]!;
-    offered.price += 1;
-    writeRun(earlier, storage);
-    const restored = readRun(storage)!;
-    expect(restored).toEqual(earlier);
-    const bought = takeOffer(restored, restored.currentId!, offered.id);
-    expect(bought.credits).toBe(earlier.credits - offered.price);
-    writeRun(bought, storage);
-    expect(readRun(storage)).toEqual(bought);
-  });
-
-  it('모든 경로와 구매 완료·공개 정보·활동 시간·조우 시작 상태를 복구하고 입력이 손상된 저장은 무효화한다', () => {
-    const storage = memory();
-    let run = createRun('재개', '검증판');
-    run = scout(run, 'map', routeChoices(run)[0]!.id);
-    for (let i = 0; i < 5; i++) {
+    let run = useMap(createRun('재개', '검증판'));
+    for (let i = 0; i < 17; i++) {
       run = visit(run);
       run.activeMs += 490;
-      expect(writeRun(run, storage)).toBe(true);
+      writeRun(run, storage);
       expect(readRun(storage)).toEqual(run);
       if (run.phase === 'combat') run = finishFight(run, run.currentId!, result(run.hp));
-      if (run.phase === 'shop') break;
-      run = takeOffer(run, run.currentId!, run.offers.find(o => !offerPreview(run, o).disabled)!.id);
+      run = leaveNode(run, run.currentId!);
     }
-    run = takeOffer(run, run.currentId!, 'map');
-    writeRun(run, storage);
-    const restored = readRun(storage)!;
-    expect(restored).toEqual(run);
-    expect(takeOffer(restored, restored.currentId!, 'map')).toBe(restored);
-    writeRun({ ...run, credits: run.credits + 10 }, storage);
+    writeRun({ ...run, credits: run.credits + 1 }, storage);
     expect(readRun(storage)).toBeNull();
-    storage.setItem('', '{"version":2}');
+    const bad = structuredClone(run);
+    bad.route[0]![0]!.kind = 'boss';
+    writeRun(bad, storage);
     expect(readRun(storage)).toBeNull();
   });
 
   it('죽거나 탈출하면 이어할 수 없고 새 작전은 자원과 시드를 초기화한다', () => {
     const storage = memory();
-    const first = visit(createRun('사망'));
+    const first = firstVisit('normal');
     const dead = finishFight(first, first.currentId!, result(0));
     writeRun(dead, storage);
     expect(dead.phase).toBe('death');
@@ -473,6 +465,6 @@ describe('저장 지점', () => {
     writeRun(escaped, storage);
     expect(escaped.phase).toBe('victory');
     expect(readRun(storage)).toBeNull();
-    expect(JSON.parse(storage.getItem()!).log.at(-1).type).toBe('victory');
+    expect(JSON.parse(storage.getItem()!).phase).toBe('victory');
   });
 });

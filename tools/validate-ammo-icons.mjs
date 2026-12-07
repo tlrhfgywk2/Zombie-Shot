@@ -19,16 +19,13 @@ const { labTestSetup } = await server.ssrLoadModule('/src/prototype/labTestSetup
 
 function checkpoints() {
   let run = campaign.createRun('창고-검증-78');
-  let recon;
+
   let reward;
   let battle;
   while (run.phase === 'route') {
     const nodes = run.route[run.depth];
     const shop = nodes.find(node => node.kind === 'shop' && node.ammo.length && run.credits >= 4);
-    if (shop) {
-      recon = campaign.scout(run, 'scout', shop.id);
-      return { recon, reward, battle, shop: campaign.enterNode(recon, shop.id) };
-    }
+    if (shop && reward) return { reward, battle, shop: campaign.enterNode(run, shop.id) };
     run = campaign.enterNode(run, (nodes.find(node => node.kind === 'normal') ?? nodes[0]).id);
     if (run.phase === 'combat') {
       battle ??= run;
@@ -220,10 +217,10 @@ try {
     await page.goto(url);
     await loc('[data-continue]').tap();
     const card = loc({ battle: '.lab-choices button', reward: '.offer-card[data-offer-kind="ammo"]',
-      recon: '.recon li[data-ammo-info]', shop: '.offer-card[data-offer-kind="ammo"]' }[screen]).first();
+      shop: '.offer-card[data-offer-kind="ammo"]' }[screen]).first();
     await card.locator('[data-combat-icon="damage"]').waitFor();
     assert.equal(await shape(card, 'damage'), damageShape);
-    await audit(page, '.offer-card, .lab-choices button, .recon li, .ammo-stats-row');
+    await audit(page, '.offer-card, .lab-choices button, .ammo-stats-row');
     await card.scrollIntoViewIfNeeded();
     await page.screenshot({ timeout: 30000, path: join(output, `campaign-${screen}.png`) });
     if (screen === 'shop') {

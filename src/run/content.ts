@@ -4,27 +4,36 @@ import type { StagePreset } from '../prototype/labPresets';
 import type { Round } from '../prototype/rules';
 
 export const RUN_TUNING = {
-  length: 18, hp: 100, capacity: 12, capacityUpgrade: 3, startingMap: 1, startingScout: 2,
-  normalCredits: 2, dangerCredits: 4, heal: 24, eventHeal: 16, riskHp: 9,
-  salePrice: 1,
-  prices: { ammo: 2, attachment: 4, heal: 2, map: 2, scout: 2, capacity: 3 },
+  length: 18, hp: 100, capacity: 12, capacityUpgrade: 3,
+  startingMap: 1, startingRope: 2, startingPack: 0, startingInjector: 0,
+  normalCredits: 2, dangerCredits: 4, heal: 24, injectorHeal: 20, salePrice: 1,
+  prices: { ammo: 2, attachment: 4, heal: 2, map: 1, rope: 2, pack: 1, injector: 2, capacity: 3 },
   startingAmmo: { reinforced: 2, split_round: 1, follow_up: 1 },
+  twoChoices: 0.4,
+  weights: { normal: 30, danger: 15, shop: 10, supply: 12, medical: 8, workshop: 8, lockedCache: 7, event: 10 },
+  cacheCredits: 2, cacheHp: 15, searchHp: 9, foundCredits: 2, passageCredits: 3,
+  ammoOffers: 3, ammoReward: 1, tradeRounds: 2, doubleAmmo: 2, baggagePacks: 2,
+  gamblePrice: 1, gambleChance: 0.5,
 };
 
-export type NodeKind = 'normal' | 'danger' | 'boss' | 'shop' | 'event';
-export type EventId = 'clinic' | 'relay' | 'cache' | 'workbench';
-const eventNames: Record<EventId, string> = {
-  clinic: '임시 의무실', relay: '야간 관측소', cache: '무너진 보급고', workbench: '폐쇄된 정비소',
-};
+export type OrdinaryKind = keyof typeof RUN_TUNING.weights;
+export type NodeKind = OrdinaryKind | 'boss';
 export const KIND_NAMES: Record<NodeKind, string> = {
-  normal: '일반 조우', danger: '위험 조우', boss: '최종 조우', shop: '상점', event: '사건',
+  normal: '일반 교전', danger: '위험 교전', boss: '최종 보스', shop: '상점', supply: '보급소',
+  medical: '의료소', workshop: '정비소', lockedCache: '잠긴 보급 창고', event: '이벤트',
 };
+export const EVENT_NAMES = {
+  survivor: '부상당한 생존자', vehicle: '버려진 군용 차량', merchant: '의문의 상인', collapse: '무너진 건물',
+  lab: '버려진 연구소', keepsake: '생존자의 유품', tuner: '불법 개조 작업장', nest: '감염체 소굴',
+  passage: '차단된 피난 통로', medkit: '오염된 응급함', baggage: '생존자의 짐', sealed: '봉인된 군용 상자',
+};
+export type EventId = keyof typeof EVENT_NAMES;
+export const EVENT_IDS = Object.keys(EVENT_NAMES) as EventId[];
 export interface RunNode {
   id: string;
   kind: NodeKind;
   name: string;
   stage?: StagePreset;
-  event?: EventId;
   ammo: Round[];
   offerSeed: string;
 }
@@ -78,7 +87,7 @@ const tracks: Round[][] = [
   ['explosive', 'highExplosive', 'dispersal', 'residual', 'stickyCharge', 'copy'],
   ['reinforced', 'finisher', 'execution', 'mixed', 'resonance', 'copy'],
 ];
-function shuffle<T>(values: readonly T[], random: () => number): T[] {
+export function shuffle<T>(values: readonly T[], random: () => number): T[] {
   const items = [...values];
   for (let i = items.length - 1; i > 0; i--) {
     const index = Math.floor(random() * (i + 1));
@@ -87,42 +96,44 @@ function shuffle<T>(values: readonly T[], random: () => number): T[] {
   return items;
 }
 
-function routeKinds(depth: number): NodeKind[] {
-  if (depth === RUN_TUNING.length) return ['boss'];
-  if ([5, 13].includes(depth)) return ['shop', 'shop'];
-  if ([2, 11, 16].includes(depth)) return ['event', 'event'];
-  if ([6, 12].includes(depth)) return ['danger', 'normal'];
-  if ([7, 15].includes(depth)) return ['event', 'normal'];
-  return ['normal', 'normal'];
+const ordinaryKinds = Object.keys(RUN_TUNING.weights) as OrdinaryKind[];
+
+export function drawKind(random: () => number, excluded: readonly NodeKind[], eventsAvailable: boolean) {
+  const pool = ordinaryKinds.filter(k => !excluded.includes(k) && (eventsAvailable || k !== 'event'));
+  if (!pool.length) return undefined;
+  let roll = random() * pool.reduce((sum, k) => sum + RUN_TUNING.weights[k], 0);
+  return pool.find(k => (roll -= RUN_TUNING.weights[k]) < 0) ?? pool.at(-1);
+}
+
+export function makeNode(seed: string, depth: number, id: string, kind: NodeKind, previous: RunNode[][]): RunNode {
+  const random = seededRandom(seed + ':node:' + id);
+  const pool = kind === 'danger' ? danger : depth === 1 ? singles : depth <= 4 ? introductions : depth < 12 ? middle : late;
+  let stage: StagePreset | undefined;
+  if (kind === 'boss') stage = boss;
+  else if (kind === 'normal' || kind === 'danger') {
+    const last = new Map<string, number>();
+    previous.forEach((row, index) => row.forEach(n => { if (n.stage) last.set(n.stage.id, index + 1); }));
+    stage = shuffle(pool, random).sort((a, b) => (last.get(a.id) ?? 0) - (last.get(b.id) ?? 0))[0];
+    if (kind === 'normal' && depth === 9) stage = crossfire;
+    if (kind === 'normal' && depth === 15) stage = cluster;
+  }
+  const candidates = depth === 1 ? shuffle<Round>(['wounding_round', 'conduit_round', 'explosive'], random)
+    : shuffle(tracks, random).map(track => shuffle(track, random)[0]!);
+  return { id, kind, name: stage?.name ?? KIND_NAMES[kind], ...(stage && { stage }),
+    ammo: [...new Set(candidates)], offerSeed: seed + ':goods:' + id };
 }
 
 export function generateRoute(seed: string): RunNode[][] {
-  const random = seededRandom(seed + ':route');
-  const crossfireLane = Math.floor(seededRandom(seed + ':crossfire')() * 2);
   const route: RunNode[][] = [];
-  const lastOffered = new Map<string, number>();
   for (let depth = 1; depth <= RUN_TUNING.length; depth++) {
-    const kinds = shuffle(routeKinds(depth), random);
-    const stages = depth === 1 ? singles : depth <= 4 ? introductions : depth < 12 ? middle : late;
-    // Prefer the least recently offered composition, even across an intervening shop or event.
-    const byRecency = (a: StagePreset, b: StagePreset) => (lastOffered.get(a.id) ?? 0) - (lastOffered.get(b.id) ?? 0);
-    const normal = shuffle(stages, random).sort(byRecency);
-    const events = shuffle(Object.keys(eventNames) as EventId[], random);
-    route.push(kinds.map((kind, i): RunNode => {
-      const id = depth + '-' + (i + 1);
-      const nodeRandom = seededRandom(seed + ':node:' + id);
-      const original = kind === 'normal' ? normal.shift() : kind === 'danger' ? shuffle(danger, nodeRandom).sort(byRecency)[0] : kind === 'boss' ? boss : undefined;
-      // Retain the original draw and recency so other encounters and seeded supplies keep their sequence.
-      if (original) lastOffered.set(original.id, depth);
-      let stage = original;
-      if (depth === 9 && i === crossfireLane) stage = crossfire;
-      if (depth === 15 && kind === 'normal') stage = cluster;
-      const event = kind === 'event' ? events[i] : undefined;
-      const name = stage?.name ?? (event ? eventNames[event] : ['지하 보급소', '피난 상회'][i]!);
-      const candidates = depth === 1 ? shuffle<Round>(['wounding_round', 'conduit_round', 'explosive'], nodeRandom)
-        : shuffle(tracks, nodeRandom).map(pool => shuffle(pool, nodeRandom)[0]!);
-      return { id, kind, name, stage, event, ammo: [...new Set(candidates)], offerSeed: seed + ':goods:' + id };
-    }));
+    const random = seededRandom(seed + ':fork:' + depth);
+    const kinds: NodeKind[] = [];
+    if (depth === RUN_TUNING.length) kinds.push('boss');
+    else {
+      const count = random() < RUN_TUNING.twoChoices ? 2 : 3;
+      while (kinds.length < count) kinds.push(drawKind(random, kinds, true)!);
+    }
+    route.push(shuffle(kinds, random).map((kind, slot) => makeNode(seed, depth, depth + '-' + (slot + 1), kind, route)));
   }
   return route;
 }
