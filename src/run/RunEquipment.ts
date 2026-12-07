@@ -11,7 +11,7 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
   let selected: AttachmentSlot = 'barrel';
 
   function show(run: RunState) {
-    if (!canManageAttachments(run.phase)) return;
+    if (!canManageAttachments(run.phase) || run.pending) return;
     const current = run.attachments[selected];
     const stored = run.ownedAttachments.filter(id => id !== current && isAttachmentCompatible(id, 'p220', selected));
     const owned = current ? [current, ...stored] : stored;
@@ -40,7 +40,7 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
   }
   return { show, refresh(run: RunState | null) {
     if (!dialog.open) return;
-    if (run && canManageAttachments(run.phase)) show(run);
+    if (run && !run.pending && canManageAttachments(run.phase)) show(run);
     else dialog.close();
   } };
 }

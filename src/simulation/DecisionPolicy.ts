@@ -76,7 +76,7 @@ export function decisionOffer(run: RunState, policy: DecisionPolicy) {
   const mixed = policy === 'P5';
   const choices = run.offers.flatMap(offer => {
     const preview = offerPreview(run, offer);
-    if (preview.disabled) return [];
+    if (preview.disabled || preview.overflow > 1) return [];
     const e = offer.effect;
     let score = 0;
     if (e.kind === 'heal') score = Math.min(run.maxHp - run.hp, e.amount) * 3;

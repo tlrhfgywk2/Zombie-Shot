@@ -1,13 +1,11 @@
-import { ATTACHMENT_ORDER, ATTACHMENT_DEFINITIONS, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
-import { initialEnemies, enemyIntent } from '../prototype/labMonsters';
-import { eligibleRunAttachment, fixedOffers } from './economy';
-import type { RunNode } from './content';
-import { MONSTERS, distanceLabel, arenaNeighbors } from '../prototype/labArena';
+import { ATTACHMENT_DEFINITIONS, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
+import { itemInfo, type ItemKind, type RunOffer } from './economy';
+import { EVENT_NAMES, type NodeKind } from './content';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoStock, ammoStats } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
 import { ammo, isRound } from '../prototype/rules';
-import { ammoRemovalPreview, canManageAttachments, mapWindow, kindKnown, currentNode, KIND_NAMES, offerPreview, routeChoices, RUN_TUNING, stockSize, type RunState } from './campaign';
+import { ammoRemovalPreview, canManageAttachments, canUseInventoryItem, currentNode, currentOffers, materialKind, KIND_NAMES, offerPreview, routeChoices, RUN_TUNING, stockSize, type RunState } from './campaign';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
 
@@ -32,7 +30,7 @@ export function statusStrip(run: RunState) {
 
 const carriedRounds = (run: RunState) => Object.keys(run.ownedAmmo).filter(isRound).filter(r => r !== 'standard' && (run.ownedAmmo[r] ?? 0) > 0);
 
-export function kit(run: RunState) {
+export function kit(run: RunState, openingPack = false) {
   const stock = carriedRounds(run);
   const total = stockSize(run.ownedAmmo);
   return `<details class="run-kit" data-inventory-revision="${run.revision}"><summary>휴대 장비 <span>P220 · ${getMagazineCapacity(run.attachments)}칸</span><span>탄약 ${total}발</span></summary>
@@ -43,52 +41,48 @@ export function kit(run: RunState) {
     <section><h3>부착물</h3><ul>${ATTACHMENT_SLOT_ORDER.map(slot => {
       const item = run.attachments[slot];
       return `<li>${ATTACHMENT_SLOT_NAMES[slot]}<b title="${item ? html(ATTACHMENT_DEFINITIONS[item].summary) : ''}">${item ? ATTACHMENT_DEFINITIONS[item].name : '빈 슬롯'}</b></li>`;
+    }).join('')}</ul></section><section class="kit-items"><h3>탐색 물품</h3><ul>
+    ${(['map', 'rope', 'pack', 'injector'] as const).map(k => {
+      const count = { map: run.mapCharges, rope: run.ropes, pack: run.packs, injector: run.injectors }[k];
+      const available = count > 0 && canUseInventoryItem(run);
+      return `<li><span>${icon(k)} ${itemInfo[k].name} ×${count}</span>${k === 'pack' ? openingPack
+        ? '<span><button data-open-pack>1개 개봉</button> <button data-cancel-pack>취소</button></span>'
+        : `<button data-prepare-pack ${available ? '' : 'disabled'}>열기</button>`
+        : k === 'injector' ? `<button data-inject ${available && run.hp < run.maxHp ? '' : 'disabled'}>체력 +${RUN_TUNING.injectorHeal}</button>` : ''}</li>`;
     }).join('')}</ul></section></div></details>
-    <button data-manage ${canManageAttachments(run.phase) ? '' : 'disabled'}>부착물 관리</button>`;
+    <button data-manage ${canManageAttachments(run.phase) && !run.pending ? '' : 'disabled'}>부착물 관리</button>`;
 }
 
-function reconnaissance(node: RunNode, run: RunState) {
-  if (node.stage) {
-    const radius = node.stage.arena.neighborRadius;
-    const enemies = initialEnemies(node.stage.enemies, true).filter(e => e.hp > 0);
-    return enemies.map(e => {
-      const adjacent = arenaNeighbors(enemies, e, radius).map(n => n.order + '번');
-      return `<li><b>${e.order} · ${MONSTERS[e.archetype].name}</b><span>체력 ${e.hp}/${e.maxHp} · ${distanceLabel(e.position)}</span>
-        <span>${enemyIntent(e)}${adjacent.length ? ' · 인접 ' + adjacent.join('·') : ''}</span></li>`;
-    }).join('');
-  }
-  const rows = fixedOffers(node).map(o => `<li${o.effect.kind === 'ammo' ? ' data-ammo-info' : ''}><b>${html(o.name)} · ${offerPreview(run, o).cost}</b>${o.effect.kind === 'ammo' ? ammoStats(o.effect.round) : `<span>${html(o.detail)}</span>`}</li>`);
-  if (node.kind === 'shop' && ATTACHMENT_ORDER.some(id => eligibleRunAttachment(run, id))) {
-    rows.push(`<li>호환 부착물 · 보급권 ${RUN_TUNING.prices.attachment}장</li>`);
-  }
-  return rows.join('');
+const glyphs: Record<NodeKind | ItemKind | 'unknown', string> = {
+  normal: 'M3 12h5m8 0h5M12 3v5m0 8v5M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z',
+  danger: 'm12 3 10 17H2Zm0 5v6m0 2v1', boss: 'M4 9a8 8 0 0 1 16 0v6l-4 2v4H8v-4l-4-2Zm3 2 3 1m4 0 3-1',
+  shop: 'm3 9 2-5h14l2 5v3H3Zm2 3v8h14v-8m-10 8v-6h5v6',
+  supply: 'm3 7 9-4 9 4-9 4Zm0 0v10l9 4 9-4V7m-9 4v10',
+  medical: 'M8 3h8v5h5v8h-5v5H8v-5H3V8h5Z',
+  workshop: 'M15 3a6 6 0 0 0-7 8L3 17a2.5 2.5 0 0 0 4 4l6-7a6 6 0 0 0 8-7l-4 4-4-4Z',
+  lockedCache: 'M5 10h14v11H5Zm3 0V7a4 4 0 0 1 8 0v3m-4 5v2',
+  event: 'M5 21V3m0 1q4-3 8 0t7 0v9q-4 3-8 0t-7 0', unknown: 'M8 8a4 4 0 1 1 7 3c-2 1-3 2-3 5m0 3v1',
+  map: 'm2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3Zm7-3v15m6-12v15',
+  rope: 'M8 15c-7-1-5-11 2-12 7-2 12 3 11 9s-8 8-12 4C5 12 7 6 12 6s7 6 4 9c-3 2-6 0-6-3s3-4 4-2M8 15l-3 6',
+  pack: 'M3 7h18v13H3Zm2-3h14v3M8 11v5m4-5v5m4-5v5',
+  injector: 'm4 20 4-4m-2-3 7-7 5 5-7 7Zm6-9 8 8m-5-5 3-3m-2-2 5 5',
+};
+function icon(kind: keyof typeof glyphs) {
+  return `<svg class="route-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${glyphs[kind]}"/></svg>`;
 }
-
-export function routeScreen(run: RunState) {
+export function routeScreen(run: RunState, targeting = false) {
   const choices = routeChoices(run);
-  // Earlier battery cards also printed the generic reward for a revealed combat kind.
-  const legacyScan = run.log.slice(0, run.legacyRecords).some(r => r.type === 'scout' && r.depth === run.depth);
-  const rows = mapWindow(run);
-  const hidden = rows.flat().filter(node => !kindKnown(run, node)).length;
+  const ordinary = choices.length > 1;
   return `<section class="run-panel" data-inventory-revision="${run.revision}"><div class="panel-heading"><div><span class="sector-label">이동 · ${run.depth + 1}번째 지점</span>
-    <h1>${choices.length === 1 ? '마지막 검문선' : '갈림길'}</h1></div>
-    <button data-map="${html(choices[0]!.id)}" ${hidden && run.mapCharges ? '' : 'disabled'}>찢어진 지도 ×${run.mapCharges}<small>${run.depth + 1}–${run.depth + rows.length}지점 · 미확인 ${hidden}곳</small></button></div>
-    ${rows.some(row => row.some(n => kindKnown(run, n))) ? `<ol class="map-window">${rows.map((row, i) =>
-      `<li><b>${run.depth + i + 1}지점 · ${['현재', '다음', '그다음'][i]}</b> ${row.map(n => kindKnown(run, n) ? KIND_NAMES[n.kind] : '미확인').join(' / ')}</li>`).join('')}</ol>` : ''}
-    <div class="fork-grid">${choices.map((c, i) => {
-      const mapped = c.mapped ? run.route[run.depth]?.find(n => n.id === c.id) : undefined;
-      const roster = mapped?.stage?.enemies.map(e => MONSTERS[e.archetype].name);
-      const reward = c.kind === 'danger' ? `부착물 선택 · 보급권 +${RUN_TUNING.dangerCredits}`
-        : c.kind === 'normal' ? `특수탄 선택 · 보급권 +${RUN_TUNING.normalCredits}` : '';
-      const clue = [...(mapped ? [KIND_NAMES[mapped.kind], ...new Set(roster)] : []), mapped || legacyScan ? reward : ''].filter(Boolean).join(' · ');
-      return `<article class="fork-card" data-kind="${c.kind ?? 'unknown'}">
-      <div class="fork-glyph" aria-hidden="true">${choices.length === 1 ? '↑' : i === 0 ? '↖' : '↗'}</div>
-      <span class="sector-label">${choices.length === 1 ? '탈출로' : i === 0 ? '왼쪽 통로' : '오른쪽 통로'}</span>
-      <h2>${html(c.name)}</h2>${clue ? `<p class="map-clue">${clue}</p>` : ''}<div class="fork-actions"><button class="primary" data-enter="${html(c.id)}">진입 <span>→</span></button>
-      ${!c.inspected ? `<button data-scan="${html(c.id)}" ${run.scoutCharges ? '' : 'disabled'}>야시경 정찰 ×${run.scoutCharges}</button>` : ''}
-      </div>${c.inspected ? `<details class="recon" ${run.log.at(-1)?.type === 'scout' && run.log.at(-1)?.nodeId === c.id ? 'open' : ''}><summary>정찰 정보 · ${KIND_NAMES[c.kind!]}</summary><ul>${reconnaissance(run.route[run.depth]![i]!, run)}</ul></details>` : ''}</article>`;
-    }).join('')}</div>
-  </section>`;
+    <h1>${ordinary ? '갈래길' : '마지막 검문선'}</h1></div></div>
+    ${ordinary ? `<div class="route-tools"><button data-map title="${itemInfo.map.detail}" ${!targeting && run.mapCharges && choices.some(c => !c.known) ? '' : 'disabled'}>
+      ${icon('map')} 지도 ×${run.mapCharges}<small>${run.fork.mapUsed ? '확인 완료' : '모든 장소 확인'}</small></button>
+      <button data-target-rope title="${itemInfo.rope.detail}" aria-pressed="${targeting}" ${run.ropes ? '' : 'disabled'}>
+      ${icon('rope')} 로프 ×${run.ropes}<small>${targeting ? '선택 취소' : '우회로 확보'}</small></button></div>` : ''}
+    <div class="fork-grid">${choices.map((c, i) => `<article class="fork-card" data-kind="${c.kind ?? 'unknown'}">
+      <div class="fork-glyph">${icon(c.kind ?? 'unknown')}</div><div class="fork-title"><span class="sector-label">${ordinary ? '경로 ' + (i + 1) : '탈출로'}</span><h2>${html(c.name)}</h2></div>
+      <div class="fork-actions">${targeting ? `<button data-rope="${html(c.id)}">이 경로 우회</button>` :
+        `<button class="primary" data-enter="${html(c.id)}">진입 <span>→</span></button>`}</div></article>`).join('')}</div></section>`;
 }
 
 function saleList(run: RunState) {
@@ -101,32 +95,56 @@ function saleList(run: RunState) {
   }).join('')}</ul>`;
 }
 
+function materialControls(run: RunState) {
+  const kind = materialKind(run);
+  if (!kind) return '';
+  if (kind === 'attachment') return `<label class="material-picker">반납할 부착물<select data-material-item ${run.ownedAttachments.length ? '' : 'disabled'}><option value="">부착물 선택</option>
+    ${run.ownedAttachments.map(id => `<option value="${id}" ${id === run.materials.item ? 'selected' : ''}>${ATTACHMENT_DEFINITIONS[id].name}${Object.values(run.attachments).includes(id) ? ' · 장착 중' : ''}</option>`).join('')}</select></label>`;
+  const selected = run.materials.rounds;
+  return `<div class="material-picker"><b>반납할 보유 특수탄 · ${selected.length} / ${RUN_TUNING.tradeRounds}발</b>
+    <div>${carriedRounds(run).map(r => {
+      const remaining = run.ownedAmmo[r]! - selected.filter(s => s === r).length;
+      return `<button data-material-round="${r}" ${remaining && selected.length < RUN_TUNING.tradeRounds ? '' : 'disabled'}>${ammo[r].name} ×${remaining}</button>`;
+    }).join(' ') || '보유 특수탄 없음'}</div>${selected.length ? `<span>${selected.map(r => ammo[r].name).join(' + ')} <button data-clear-material>선택 초기화</button></span>` : ''}</div>`;
+}
+
+function offerCard(run: RunState, o: RunOffer, index: number) {
+  const p = offerPreview(run, o);
+  const k = o.effect.kind;
+  if (k === 'unavailable') return `<article class="offer-card" data-offer-kind="unavailable"><h2>${html(o.name)}</h2>
+    <div class="offer-control"><button disabled data-offer="${html(o.id)}">${html(p.reason)}</button></div></article>`;
+  const r = o.effect.kind === 'ammo' ? o.effect.round : undefined;
+  const item = o.effect.kind === 'attachment' ? ATTACHMENT_DEFINITIONS[o.effect.item] : undefined;
+  const labels = { ammo: '탄약', attachment: '부착물', heal: '치료', credits: '보급권', capacity: '휴대 용량',
+    map: '지도', rope: '로프', pack: '탄약팩', injector: '주사기', gamble: '도박', fight: '위험 교전', unavailable: '이용 불가' };
+  const label = item ? ATTACHMENT_SLOT_NAMES[item.slot] + ' · ' + ATTACHMENT_RARITY_NAMES[item.rarity] : labels[k];
+  const mark = k in itemInfo ? icon(k as ItemKind) : '';
+  const count = o.effect.kind === 'ammo' ? o.effect.amount ?? 1 : 0;
+  const family = r && run.activeEvent === 'lab' ? { HEALTH: '체력', WOUND: '상처', IMPACT: '충격', EXPLOSION: '폭발' }[ammo[r].family] + ' 계열 · ' : '';
+  return `<article class="offer-card" data-offer-kind="${k}"${r ? ` data-ammo-info data-reward-round="${r}"` : ''}>
+    ${r ? `<div class="ammo-offer-head"><h2>${html(o.name)}</h2>${ammoStock(run.ownedAmmo[r] ?? 0)}</div>${ammoStats(r)}<small>${family}획득 +${count}발</small>`
+      : `<span class="sector-label">${mark}${label}</span><h2>${html(o.name)}</h2><p>${html(p.detail)}</p>`}
+    <div class="offer-control">${p.overflow && p.discardOptions.length ? Array.from({ length: p.overflow }, (_, i) => `<label>교환할 보유 탄약 1발${p.overflow > 1 ? ' (' + (i + 1) + '/' + p.overflow + ')' : ''}<select data-discard="${index}">
+      <option value="">탄종 선택</option>${p.discardOptions.map(r => `<option value="${r}">${ammo[r].name} −1발</option>`).join('')}</select></label>`).join('') : ''}
+    <small>${html(p.cost)}</small><button class="primary" data-offer="${html(o.id)}" data-index="${index}" ${p.disabled || p.overflow ? 'disabled' : ''}>
+    ${html(p.reason || (o.roundCost || o.itemCost ? '교환 확정' : run.phase === 'shop' && !run.pending ? '구매' : '선택'))}</button></div></article>`;
+}
+
 export function offersScreen(run: RunState, shopTab: 'buy' | 'sell' = 'buy') {
-  const shop = run.phase === 'shop';
-  const reward = run.phase === 'reward';
-  const node = currentNode(run)!;
-  return `<section class="run-panel" data-inventory-revision="${run.revision}"><div class="panel-heading"><div><span class="sector-label">${KIND_NAMES[node.kind]} · ${run.depth}번째 지점</span>
-    <h1>${reward ? '전투 보급' : html(node.name)}</h1></div></div>
+  const pending = run.pending;
+  const shop = !pending && run.phase === 'shop';
+  const node = currentNode(run);
+  const title = pending ? (pending.kind === 'pack' ? '개봉한 비상 탄약팩' : '군용 상자 개봉 결과') :
+    run.phase === 'reward' ? '전투 보급' : run.activeEvent ? EVENT_NAMES[run.activeEvent] : node!.name;
+  return `<section class="run-panel" data-inventory-revision="${run.revision}"><div class="panel-heading"><div><span class="sector-label">
+    ${pending?.kind === 'pack' ? '휴대 장비' : KIND_NAMES[node!.kind] + ' · ' + run.depth + '번째 지점'}</span><h1>${html(title)}</h1></div></div>
+    ${pending ? '' : materialControls(run)}
     ${shop ? `<div class="shop-toolbar"><div class="shop-tabs" role="group" aria-label="상점 거래">
-      <button data-shop-tab="buy" aria-pressed="${shopTab === 'buy'}">구매</button>
-      <button data-shop-tab="sell" aria-pressed="${shopTab === 'sell'}">판매</button></div>
+      <button data-shop-tab="buy" aria-pressed="${shopTab === 'buy'}">구매</button><button data-shop-tab="sell" aria-pressed="${shopTab === 'sell'}">판매</button></div>
       <span>휴대 탄약 <b>${stockSize(run.ownedAmmo)}발</b></span></div>` : ''}
-    ${shop && shopTab === 'sell' ? saleList(run) : `
-    <div class="offer-grid">${run.offers.map((o, index) => {
-      const p = offerPreview(run, o);
-      const sold = run.purchased.includes(o.id);
-      const symbol = { ammo: '탄약', attachment: '부착물', heal: '치료', credits: '보급권', capacity: '휴대 용량', map: '지도', scout: '전지' }[o.effect.kind];
-      const r = o.effect.kind === 'ammo' ? o.effect.round : undefined;
-      const item = o.effect.kind === 'attachment' ? ATTACHMENT_DEFINITIONS[o.effect.item] : undefined;
-      const label = item ? [ATTACHMENT_SLOT_NAMES[item.slot], item.rarity === 'common' ? '일반' : '고급'].join(' · ') : symbol;
-      return `<article class="offer-card" data-offer-kind="${o.effect.kind}"${r ? ' data-ammo-info' : ''}>
-      ${r ? `<div class="ammo-offer-head"><h2>${html(o.name)}</h2>${ammoStock(run.ownedAmmo[r] ?? 0)}</div>${ammoStats(r)}`
-        : `<span class="sector-label">${label}</span><h2>${html(o.name)}</h2><p>${html(p.detail)}</p>`}
-      <div class="offer-control">${p.discardOptions.length ? `<label>교환할 보유 탄약 1발<select data-discard="${index}">
-        <option value="">탄종 선택</option>${p.discardOptions.map(r => `<option value="${r}">${ammo[r].name} −1발</option>`).join('')}</select></label>` : ''}
-      <small>${html(p.cost)}</small><button class="primary" data-offer="${html(o.id)}" data-index="${index}" ${p.disabled || p.discardOptions.length ? 'disabled' : ''}>
-      ${sold ? '구매 완료' : shop ? '구매' : '선택'} <span>→</span></button></div></article>`;
-    }).join('')}</div>`}<button class="leave-node" data-leave>${shop ? '보급소 떠나기' : '건너뛰기'} →</button></section>`;
+    ${shop && shopTab === 'sell' ? saleList(run) : `<div class="offer-grid">${currentOffers(run).map((o, index) => offerCard(run, o, index)).join('')}</div>`}
+    ${pending && !pending.offers.length ? '<p>빈 상자입니다.</p>' : ''}
+    <button class="leave-node" ${pending ? 'data-decline' : 'data-leave'}>${pending ? (pending.offers.length ? '보상 포기' : '떠나기') : shop ? '상점 떠나기' : '건너뛰기'} →</button></section>`;
 }
 
 export function summaryScreen(run: RunState) {

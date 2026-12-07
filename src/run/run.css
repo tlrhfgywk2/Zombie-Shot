@@ -53,7 +53,6 @@
 .fork-card[data-kind=danger] .sector-label, .fork-card[data-kind=boss] .sector-label { color: #f2bd8b; }
 .fork-card h2, .offer-card h2 { margin: 8px 0 18px; overflow-wrap: anywhere; }
 .fork-actions { flex-wrap: wrap; margin-top: auto; }
-.fork-card .map-clue { color: var(--dim); margin: -8px 0 16px; font-size: 1rem; }
 .fork-actions .primary, .offer-control button { flex: 1; justify-content: space-between; }
 .fork-grid:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
 .offer-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); align-items: stretch; }
@@ -134,13 +133,8 @@
   .kit-grid { grid-template-columns: 1fr; gap: 0; }.summary-stats { gap: 8px; }
   .kit-quantity button { min-height: 42px; }.run-kit summary { flex-wrap: wrap; }
 }
-[data-map] small, .equipment-slots small, .recon li > span:not(.ammo-stats-row) { display: block; }
-.map-window { padding: 0; list-style: none; color: var(--dim); }
-.map-window li, .recon li { padding: 6px 0; border-bottom: 1px solid var(--border); }
-.map-window b { color: var(--acid); margin-right: 12px; }
-.recon { margin-top: 10px; }
-.recon summary { cursor: pointer; padding: 12px 0; }
-.recon ul, .run-equipment ul { padding: 0; list-style: none; }
+.equipment-slots small { display: block; }
+.run-equipment ul { padding: 0; list-style: none; }
 .run-equipment { width: min(580px, calc(100vw - 24px)); box-sizing: border-box; }
 .equipment-slots { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin: 16px 0; }
 .equipment-slots button { overflow-wrap: anywhere; }
@@ -151,8 +145,27 @@
 @media (max-width: 480px) { .equipment-slots { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 
 .gear-receipt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0; color: var(--acid); }
-@media (max-width: 480px) {
-  .fork-grid:has(.recon) { grid-template-columns: 1fr; }
-  .fork-grid:has(.recon) .fork-glyph { display: none; }
-  .fork-grid:has(.recon) .fork-actions button { width: auto; }
+.route-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.route-tools button { display: grid; align-items: center; grid-template-columns: auto 1fr; gap: 2px 8px; text-align: left; }
+.route-tools button[aria-pressed=true] { border-color: var(--acid); }
+.route-tools small { grid-column: 2; color: var(--dim); }
+.route-icon { width: 1.25em; height: 1.25em; vertical-align: middle; }
+.fork-grid { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+.fork-glyph .route-icon { width: .85em; height: .85em; }
+.fork-card[data-kind=unknown] .fork-glyph { color: #b3bcb1; }
+.fork-title { min-width: 0; }
+.fork-actions button { min-height: 44px; }
+.fork-actions [data-rope] { border-color: var(--acid); flex: 1; }
+.material-picker { display: grid; gap: 8px; width: fit-content; max-width: 100%; }
+.material-picker select, .material-picker button, .offer-control select, .kit-items button { min-height: 44px; max-width: 100%; }
+.material-picker button { margin-bottom: 4px; }
+.kit-items li > span { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.offer-card .sector-label .route-icon { margin-right: 5px; }
+@media (max-width: 760px) {
+  .fork-grid { grid-template-columns: 1fr; margin-top: 12px; }
+  .fork-card { display: grid; align-items: center; grid-template-columns: 32px 1fr auto; gap: 10px; padding: 14px 10px; }
+  .fork-glyph { margin: 0; font-size: 2rem; }
+  .fork-card h2 { margin: 3px 0 0; }
+  .fork-actions { margin: 0; }
+  .fork-actions button { width: auto; }
 }

@@ -3,10 +3,10 @@ import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
 import { isRound } from '../prototype/rules';
-import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, setEquipment, scout, takeOffer, writeRun,
+import { createRun, currentNode, currentOffers, declinePending, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, openPack, selectMaterials, setEquipment, takeOffer, transactionId, useInjector, useMap, useRope, writeRun,
   type RunState } from './campaign';
 import { mountEquipment } from './RunEquipment';
-import { ATTACHMENT_DEFINITIONS, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
+import { ATTACHMENT_DEFINITIONS, isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
 import { kit, offersScreen, routeScreen, statusStrip, summaryScreen, titleScreen } from './RunScreens';
@@ -37,6 +37,8 @@ export function mountRun(root: HTMLElement) {
   let lastActive: number | null = null;
   let endBattle: (() => void) | undefined;
   let kitOpen = false;
+  let targeting = false;
+  let openingPack = false;
   let shopTab: 'buy' | 'sell' = 'buy';
   const transaction = mountAmmoTransaction(main, () => menu ? null : save, (revision, mode, round, quantity) => {
     if (save && !menu) commit(removeOwnedAmmo(save, revision, mode, round, quantity));
@@ -83,8 +85,9 @@ export function mountRun(root: HTMLElement) {
     endBattle = undefined;
     kitOpen = el<HTMLDetailsElement>('.run-kit')?.open ?? kitOpen;
     const atHome = menu || !save;
+    if (atHome) { targeting = false; openingPack = false; }
     equipment.refresh(atHome ? null : save);
-    const phase = atHome ? 'title' : save!.phase;
+    const phase = atHome ? 'title' : save!.pending?.kind ?? save!.phase;
     main.dataset.runPhase = phase;
     if (phase !== 'shop') shopTab = 'buy';
     main.scrollTop = 0;
@@ -93,7 +96,7 @@ export function mountRun(root: HTMLElement) {
     home.hidden = atHome || !playing(save);
     home.disabled = false;
     home.textContent = phase === 'combat' ? '중단 · 조우 입구 저장' : '작전 중단';
-    el('.kit-dock').innerHTML = atHome ? '' : kit(save!);
+    el('.kit-dock').innerHTML = atHome ? '' : kit(save!, openingPack);
     const kitDetails = el<HTMLDetailsElement>('.run-kit');
     if (kitDetails) kitDetails.open = kitOpen;
     delete content.dataset.phase;
@@ -110,8 +113,9 @@ export function mountRun(root: HTMLElement) {
       return;
     }
     const run = save!;
-    switch (run.phase) {
-      case 'route': content.innerHTML = routeScreen(run); break;
+    if (run.pending) content.innerHTML = offersScreen(run);
+    else switch (run.phase) {
+      case 'route': content.innerHTML = routeScreen(run, targeting); break;
       case 'combat': {
         const node = currentNode(run)!;
         const id = node.id;
@@ -119,16 +123,17 @@ export function mountRun(root: HTMLElement) {
           el('[data-hp]').textContent = String(hp);
           home.disabled = content.dataset.phase !== 'planning';
         }, result => {
-          if (!menu && save) commit(finishFight(save, id, result));
+          if (!menu && save) commit(finishFight(save, id, result, run.revision));
         });
         break;
       }
+      case 'supply': case 'medical': case 'workshop': case 'lockedCache':
       case 'reward': case 'shop': case 'event': content.innerHTML = offersScreen(run, shopTab); break;
       default: content.innerHTML = summaryScreen(run);
     }
     const last = run.log.at(-1);
-    const acquired = last?.offerId as AttachmentId;
-    if (last?.type === 'take' && isAttachmentCompatible(acquired, 'p220')) {
+    const acquired = last?.item;
+    if ((last?.type === 'take' || last?.type === 'fight') && acquired && isAttachmentCompatible(acquired, 'p220')) {
       const item = ATTACHMENT_DEFINITIONS[acquired];
       const receipt = document.createElement('div');
       receipt.className = 'gear-receipt';
@@ -162,7 +167,9 @@ export function mountRun(root: HTMLElement) {
           activeMs = checkpoint.activeMs;
         } catch { storageError(); }
       }
-      const keepPosition = previous.phase === next.phase && previous.depth === next.depth;
+      const keepPosition = previous.phase === next.phase && previous.depth === next.depth && previous.pending?.id === next.pending?.id;
+      targeting = false;
+      openingPack = false;
       syncClock();
       save = { ...next, activeMs: Math.max(activeMs, save?.activeMs ?? previous.activeMs) };
       syncClock();
@@ -184,6 +191,8 @@ export function mountRun(root: HTMLElement) {
     save = createRun(seed, BUILD_ID);
     menu = false;
     kitOpen = false;
+    targeting = false;
+    openingPack = false;
     lastActive = null;
     notice.textContent = persist ? '' : notice.textContent;
     syncClock();
@@ -195,9 +204,10 @@ export function mountRun(root: HTMLElement) {
     const b = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!b || b.disabled) return;
     if (b.closest('dialog')) return;
-    const screen = menu ? 'title' : save?.phase + '/' + save?.depth + '/' + save?.revision;
+    const screen = menu ? 'title' : save?.phase + '/' + save?.depth + '/' + save?.revision + '/' + targeting + '/' + openingPack;
     // 직전 화면에서 시작한 연타가 같은 위치에 새로 나타난 선택지로 넘어가는 경우만 막는다.
-    if (event.detail > 1 && lastClick && screen !== lastClick.screen &&
+    const togglesTool = b.matches('[data-prepare-pack],[data-cancel-pack],[data-target-rope]');
+    if (!togglesTool && event.detail > 1 && lastClick && screen !== lastClick.screen &&
         Math.hypot(event.clientX - lastClick.x, event.clientY - lastClick.y) < 10) {
       event.stopPropagation();
       return;
@@ -228,22 +238,42 @@ export function mountRun(root: HTMLElement) {
       } else if (isRound(d.openDiscard)) transaction.open('discard', d.openDiscard);
       else if (isRound(d.openSell)) transaction.open('sell', d.openSell);
       else if ('manage' in d) equipment.show(save);
-      else if (d.enter) commit(enterNode(save, d.enter));
-      else if (d.map || d.scan) commit(scout(save, d.map ? 'map' : 'scout', (d.map ?? d.scan)!, Number(shown)));
-      else if (d.offer && save.currentId) {
-        const discard = el<HTMLSelectElement>(`[data-discard="${Number(d.index)}"]`)?.value;
-        commit(takeOffer(save, save.currentId, d.offer, isRound(discard) ? discard : undefined, Number(shown)));
+      else if ('targetRope' in d) {
+        targeting = !targeting;
+        render(true);
+      } else if (d.rope && targeting) commit(useRope(save, d.rope, Number(shown)));
+      else if (d.enter && !targeting) commit(enterNode(save, d.enter, Number(shown)));
+      else if ('map' in d) commit(useMap(save, Number(shown)));
+      else if ('preparePack' in d || 'cancelPack' in d) { openingPack = 'preparePack' in d; render(true); }
+      else if ('openPack' in d && openingPack) commit(openPack(save, Number(shown)));
+      else if ('inject' in d) commit(useInjector(save, Number(shown)));
+      else if (isRound(d.materialRound) && save.currentId) {
+        commit(selectMaterials(save, save.currentId, { rounds: [...save.materials.rounds, d.materialRound], item: null }, Number(shown)));
+      } else if ('clearMaterial' in d && save.currentId) {
+        commit(selectMaterials(save, save.currentId, { rounds: [], item: null }, Number(shown)));
+      } else if ('decline' in d && save.pending) commit(declinePending(save, save.pending.id, Number(shown)));
+      else if (d.offer && transactionId(save)) {
+        const discards = Array.from(content.querySelectorAll<HTMLSelectElement>(`[data-discard="${Number(d.index)}"]`), select => select.value).filter(isRound);
+        commit(takeOffer(save, transactionId(save)!, d.offer, discards, Number(shown)));
       } else if ('leave' in d && save.currentId) commit(leaveNode(save, save.currentId, Number(shown)));
     }
   }
   function change(event: Event) {
-    if (!(event.target instanceof HTMLSelectElement) || !save || !('discard' in event.target.dataset)) return;
-    const index = Number(event.target.dataset.discard);
-    const offer = save.offers[index];
-    if (!offer) return;
-    const preview = offerPreview(save, offer);
-    const r = event.target.value;
-    el<HTMLButtonElement>(`[data-index="${index}"]`).disabled = preview.disabled || !isRound(r) || !preview.discardOptions.includes(r);
+    const select = event.target;
+    if (!(select instanceof HTMLSelectElement) || !save) return;
+    const revision = Number(select.closest<HTMLElement>('[data-inventory-revision]')?.dataset.inventoryRevision);
+    if ('materialItem' in select.dataset && save.currentId) {
+      const item = save.ownedAttachments.find(id => id === select.value) ?? null;
+      commit(selectMaterials(save, save.currentId, { rounds: [], item }, revision));
+    }
+    if (!('discard' in select.dataset) || revision !== save.revision) return;
+    const index = Number(select.dataset.discard);
+    const o = currentOffers(save)[index];
+    if (!o) return;
+    const preview = offerPreview(save, o);
+    const values = Array.from(content.querySelectorAll<HTMLSelectElement>(`[data-discard="${index}"]`), s => s.value);
+    el<HTMLButtonElement>(`[data-index="${index}"]`).disabled = preview.disabled || values.some(r =>
+      !isRound(r) || !preview.discardOptions.includes(r) || values.filter(v => v === r).length > (preview.remaining[r] ?? 0));
   }
   function visibility() {
     syncClock();

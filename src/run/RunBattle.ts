@@ -4,11 +4,11 @@ import { combatField, renderCombatField } from '../prototype/CombatField';
 import { mountCombatPlanner } from '../prototype/CombatPlanner';
 import type { LabFrame } from '../prototype/labEncounter';
 import type { LabSetup } from '../prototype/labPresets';
-import { currentNode, type FightResult, type RunState } from './campaign';
+import { currentStage, type FightResult, type RunState } from './campaign';
 import { html } from '../prototype/labDom';
 
 function entrySetup(run: RunState): LabSetup {
-  const stage = currentNode(run)?.stage;
+  const stage = currentStage(run);
   if (!stage) throw new Error('조우 배치를 찾을 수 없습니다.');
   return { version: 1, stage, build: { version: 1, weapon: 'p220', id: 'run', name: '탈출 장비', purpose: '',
     ownedAmmo: run.ownedAmmo, magazine: [], attachments: run.attachments } };

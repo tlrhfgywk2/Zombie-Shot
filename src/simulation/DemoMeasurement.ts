@@ -2,10 +2,10 @@ import { ATTACHMENT_DEFINITIONS, type LoadoutSnapshot } from '../data/attachment
 import { frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
 import type { StagePreset } from '../prototype/labPresets';
 import type { AmmoStock } from '../prototype/labStock';
-import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, removeOwnedAmmo, routeChoices, scout, setEquipment, stockSize, takeOffer,
+import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, removeOwnedAmmo, routeChoices, useMap, setEquipment, stockSize, takeOffer,
   type RunOffer, type RunState } from '../run/campaign';
 import { RUN_ENCOUNTERS } from '../run/content';
-import { isRound } from '../prototype/rules';
+import { isRound, type Round } from '../prototype/rules';
 import { ammoPreference, equipmentPreference, favoredRound, policyMagazine, policyNames, policyTarget, type Policy } from './DemoPolicies';
 
 export { policyNames };
@@ -97,20 +97,20 @@ function scoreOffer(run: RunState, offer: RunOffer, policy: Policy) {
     case 'heal': return Math.min(missingHp, effect.amount) * 3;
     case 'credits': return 15;
     case 'capacity': return run.capacity - stockSize(run.ownedAmmo) <= 2 ? 28 : 0;
-    case 'map': case 'scout': return 10;
+    case 'map': case 'rope': case 'pack': case 'injector': return 10;
+    default: return 0;
   }
 }
 
 function visitFork(run: RunState, policy: Policy) {
   let choices = routeChoices(run);
   if (policy !== 'direct' && choices.length > 1 && choices.some(c => !c.known)) {
-    if (run.mapCharges) run = scout(run, 'map', choices[0]!.id);
-    else if (run.scoutCharges) run = scout(run, 'scout', choices.find(c => !c.known)!.id);
+    run = useMap(run);
     choices = routeChoices(run);
   }
   const rank = (kind: typeof choices[number]['kind']) => {
     if (kind === 'danger') return run.hp >= 0.7 * run.maxHp ? 4 : -4;
-    if (kind === 'shop' || kind === 'event') return run.hp < 0.65 * run.maxHp ? 5 : 1;
+    if (kind === 'medical' || kind === 'shop' || kind === 'event') return run.hp < 0.65 * run.maxHp ? 5 : 1;
     return 0;
   };
   const chosen = policy === 'direct' ? choices[0]! : [...choices].sort((a, b) => rank(b.kind) - rank(a.kind))[0]!;
@@ -144,9 +144,8 @@ export function measureRun(seed: string, policy: Policy, revision: string, econo
       if (node.kind === 'shop') {
         const entry = { depth: run.depth, credits: run.credits, cartridges: stockSize(run.ownedAmmo), sale: 0 };
         // 별도 상태에서 실제 구매와 즉시 매각을 한 번씩 정산한다. 정책이 이어 갈 상점에는 영향을 주지 않는다.
-        if (!ledger.shopEntry.length) {
-          const cartridge = run.offers.find(offer => offer.effect.kind === 'ammo' && !offerPreview(run, offer).disabled);
-          if (!cartridge || cartridge.effect.kind !== 'ammo') throw new Error('첫 상점 왕복 시험에 사용할 탄약이 없습니다.');
+        const cartridge = run.offers.find(o => o.effect.kind === 'ammo' && !offerPreview(run, o).disabled && !offerPreview(run, o).overflow);
+        if (ledger.resaleLoss === null && cartridge?.effect.kind === 'ammo') {
           const bought = takeOffer(run, node.id, cartridge.id);
           const sold = removeOwnedAmmo(bought, bought.revision, 'sell', cartridge.effect.round, 1);
           ledger.resaleLoss = run.credits - sold.credits;
@@ -203,7 +202,8 @@ export function measureRun(seed: string, policy: Policy, revision: string, econo
       const best = legal.sort((a, b) => score(b) - score(a))[0];
       const chosen = best && score(best) > 0 ? best : undefined;
       const discard = chosen?.preview.discardOptions.slice().sort((a, b) =>
-        ammoPreference(policy, a, run.ownedAmmo) - ammoPreference(policy, b, run.ownedAmmo))[0];
+        ammoPreference(policy, a, run.ownedAmmo) - ammoPreference(policy, b, run.ownedAmmo))
+        .flatMap(r => Array<Round>(chosen.preview.remaining[r] ?? 0).fill(r)).slice(0, chosen.preview.overflow);
       selections.push({ node: nodeId, kind: run.phase, offered: run.offers.map(o => o.id), chosen: chosen?.offer.id ?? 'skip' });
       transactionChoices++;
       if (chosen) {
@@ -213,12 +213,13 @@ export function measureRun(seed: string, policy: Policy, revision: string, econo
         run = takeOffer(run, nodeId, offer.id, discard);
         if (run === checkpoint) throw new Error('선택 가능한 상품의 정산을 처리하지 못했습니다.');
         ledger.spent += offer.price;
+        ledger.earned += offer.extraCredits ?? 0;
         if (offer.effect.kind === 'credits') ledger.earned += offer.effect.amount;
         if (offer.effect.kind === 'capacity') ledger.upgrades++;
         if (offer.effect.kind === 'ammo') {
-          if (wasShop) ledger.ammoBought++;
-          else ledger.ammoRewarded++;
-          if (discard) ledger.ammoExchanged++;
+          if (wasShop) ledger.ammoBought += offer.effect.amount ?? 1;
+          else ledger.ammoRewarded += offer.effect.amount ?? 1;
+          ledger.ammoExchanged += discard?.length ?? 0;
         }
         if (offer.effect.kind === 'attachment') {
           const item = offer.effect.item;
