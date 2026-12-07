@@ -8,7 +8,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
   dialog.className = 'ammo-transaction';
   dialog.setAttribute('aria-labelledby', 'ammo-transaction-title');
   dialog.innerHTML = `<form><small class="sector-label" data-operation></small><h2 id="ammo-transaction-title"></h2>
-    <p data-terms></p><div class="quantity-row"><label for="ammo-transaction-quantity">수량</label>
+    <p data-terms hidden></p><div class="quantity-row"><label for="ammo-transaction-quantity">수량</label>
     <div class="quantity-stepper"><button type="button" data-less aria-label="한 발 줄이기">−</button>
     <input id="ammo-transaction-quantity" type="number" min="1" step="1" inputmode="numeric" required>
     <button type="button" data-more aria-label="한 발 늘리기">+</button></div></div>
@@ -32,7 +32,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
     more.disabled = !Number.isInteger(qty) || qty >= p.owned;
     confirm.disabled = !p.valid;
     find('dl').innerHTML = p.valid
-      ? line('보유량', `${p.owned} → ${p.remaining}발`) + line('휴대 탄약', `${p.usedAfter} / ${run.capacity}발`) +
+      ? line('거래 후 남는 탄약', `${p.remaining}발`) +
         (mode === 'sell' ? line('받을 보급권', `+${p.creditsGain}장`) : '')
       : line('선택 가능 수량', `1~${p.owned}발`);
     confirm.textContent = (p.valid ? qty + '발 ' : '') + (mode === 'sell' ? '판매 확정' : '영구 폐기');
@@ -63,7 +63,9 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       pending = { run, mode, round };
       find('[data-operation]').textContent = mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
       find('h2').textContent = ammo[round].name;
-      find('[data-terms]').textContent = mode === 'sell' ? `1발당 보급권 ${preview.unitPrice}장` : '폐기한 탄약은 다음 조우에서도 보충되지 않습니다.';
+      const terms = find('[data-terms]');
+      terms.hidden = mode !== 'sell';
+      terms.textContent = `1발당 보급권 ${preview.unitPrice}장`;
       field.max = String(preview.owned);
       field.value = '1';
       update();

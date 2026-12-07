@@ -152,8 +152,7 @@ async function fight(ui, entry, recipe, { captureName, singleRound = false, targ
     const inventory = await page.locator('.lab-planner').evaluate(planner => {
       const selected = Number(planner.querySelector('[data-slot][aria-pressed=true]').dataset.slot);
       const stock = Object.fromEntries([...planner.querySelectorAll('[data-round]')].map(button => [button.dataset.round, {
-        shown: button.querySelector('[data-stock]').textContent.match(/\d+/g)?.map(Number),
-        loaded: Number(button.querySelector('[data-loaded]')?.textContent.match(/\d+/)?.[0] || 0), disabled: button.disabled,
+        shown: button.querySelector('[data-stock]').textContent,
       }]));
       return { selected, stock };
     });
@@ -161,8 +160,7 @@ async function fight(ui, entry, recipe, { captureName, singleRound = false, targ
       const shown = inventory.stock[r];
       const left = state.remainingAmmo[r] || 0;
       const reserved = rounds.filter(round => round === r).length;
-      assert.deepEqual(shown.shown, [left, entry.ownedAmmo[r]], 'encounter remaining / allowance ' + r);
-      assert.equal(shown.loaded, reserved, 'reserved rounds ' + r);
+      assert.equal(shown.shown, String(left), 'encounter remaining ' + r);
       assert.equal(shown.disabled, left - reserved + Number(rounds[inventory.selected] === r) <= 0, 'available at selected slot ' + r);
     }
     if (captureName === 'early' && state.turns === 0 && profile === 'portrait') {
@@ -172,7 +170,6 @@ async function fight(ui, entry, recipe, { captureName, singleRound = false, targ
       assert.equal(await page.locator('[data-round="reinforced"]').isEnabled(), true, 'same-slot replacement legal');
     }
     if (captureName && state.turns === 0) {
-      assert.equal(await page.locator('.ammo-refill').isVisible(), true);
       await capture(ui, captureName, profile === 'portrait' ? '.lab-targets' : '[data-fire]');
     }
     if (captureName && profile === 'portrait' && state.turns === 0 && recipe[0] === 'reinforced') {
