@@ -236,7 +236,7 @@ try {
       const saleCard = sell.locator('xpath=ancestor::li');
       const saleDamage = await shape(saleCard, 'damage');
       await hold(page, cdp, sell, () => tip.waitFor());
-      const dialog = loc('.ammo-transaction');
+      const dialog = loc('[aria-labelledby="ammo-transaction-title"]');
       assert.equal(await dialog.isVisible(), false);
       await sell.tap();
       await dialog.waitFor();
@@ -245,7 +245,7 @@ try {
       await hold(page, cdp, dialog.locator('[data-confirm-ammo]'), () => dialog.locator(tipSelector).waitFor());
       assert.equal(await dialog.isVisible(), true);
       await page.screenshot({ timeout: 30000, path: join(output, 'campaign-transaction.png') });
-      await loc('[data-cancel]').tap();
+      await dialog.locator('[data-cancel]').tap();
       await loc('.run-kit summary').tap();
       const discard = loc('[data-open-discard]').first();
       await hold(page, cdp, discard, () => tip.waitFor());
