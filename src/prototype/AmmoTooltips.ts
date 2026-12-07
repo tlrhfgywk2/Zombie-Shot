@@ -1,0 +1,206 @@
+import { ammoStats } from './AmmoStats';
+import { isRound } from './rules';
+import { combatIcon, type CombatIcon } from './CombatIcons';
+
+const statSelector = '[data-ammo-stat]';
+const infoSelector = '[data-ammo-info]';
+const holdTime = 520;
+const moveThreshold = 8;
+
+export function mountAmmoTooltips(root: HTMLElement) {
+  const tip = document.createElement('div');
+  tip.id = 'ammo-stat-tooltip';
+  tip.className = 'ammo-stat-tooltip';
+  tip.setAttribute('role', 'tooltip');
+  tip.hidden = true;
+  let anchor: HTMLElement | undefined;
+  let previousDescription: string | null = null;
+  let origin: 'mouse' | 'keyboard' | 'touch' | undefined;
+  let hoverTimer: number | undefined;
+  let lastTouch = -Infinity;
+  let hold: { pointer: number; x: number; y: number; timer: number; fired: boolean } | undefined;
+  let blockedClickAt = -Infinity;
+  const listeners = new AbortController();
+
+  function clearHover() {
+    window.clearTimeout(hoverTimer);
+    hoverTimer = undefined;
+  }
+
+  function hide() {
+    clearHover();
+    if (anchor) {
+      if (previousDescription === null) anchor.removeAttribute('aria-describedby');
+      else anchor.setAttribute('aria-describedby', previousDescription);
+    }
+    anchor = undefined;
+    origin = undefined;
+    tip.hidden = true;
+    observer.disconnect();
+  }
+
+  function place() {
+    if (!anchor?.isConnected || !anchor.getClientRects().length) {
+      hide();
+      return;
+    }
+    const rect = anchor.getBoundingClientRect();
+    const scrollArea = anchor.closest('.lab-choices')?.getBoundingClientRect();
+    if (rect.bottom <= Math.max(scrollArea?.top ?? 0, 0) || rect.top >= Math.min(scrollArea?.bottom ?? Infinity, window.innerHeight)) {
+      hide();
+      return;
+    }
+    const { offsetWidth: width, offsetHeight: height } = tip;
+    const inset = 8;
+    const below = rect.bottom + inset;
+    const above = rect.top - height - inset;
+    const top = below + height <= window.innerHeight || above < inset ? below : above;
+    tip.style.top = `${Math.max(inset, Math.min(top, window.innerHeight - height - inset))}px`;
+    tip.style.left = `${Math.max(inset, Math.min(rect.left, window.innerWidth - width - inset))}px`;
+  }
+
+  const observer = new MutationObserver(place);
+
+  function show(target: HTMLElement, input: NonNullable<typeof origin>) {
+    if (target === anchor && input === origin) return;
+    hide();
+    const round = target.dataset.ammoInfoRound;
+    let source: HTMLElement | DocumentFragment = target;
+    if (isRound(round)) {
+      const template = document.createElement('template');
+      template.innerHTML = ammoStats(round, true);
+      source = template.content;
+    }
+    const stats = target.matches(statSelector) ? [target] : Array.from(source.querySelectorAll<HTMLElement>(statSelector));
+    const lines = stats.map(stat => {
+      const line = document.createElement('span');
+      line.innerHTML = combatIcon(stat.dataset.ammoStat as CombatIcon);
+      const value = stat.dataset.ammoDescription ?? stat.textContent ?? '';
+      line.append(value.trim());
+      return line;
+    });
+    if (!lines.length) return;
+    (target.closest('dialog[open]') ?? root).append(tip);
+    tip.replaceChildren(...lines);
+    tip.hidden = false;
+    anchor = target;
+    origin = input;
+    previousDescription = anchor.getAttribute('aria-describedby');
+    if (input === 'keyboard') {
+      anchor.setAttribute('aria-describedby', [previousDescription, tip.id].filter(Boolean).join(' '));
+    }
+    place();
+    if (anchor) observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open'] });
+  }
+
+  function targetAt(target: EventTarget | null, individual = false) {
+    if (!(target instanceof Element) || tip.contains(target) || target.closest('input, textarea, select')) return null;
+    return target.closest<HTMLElement>(individual ? `${statSelector}, ${infoSelector}` : infoSelector)
+      ?? target.closest<HTMLElement>(statSelector);
+  }
+
+  function cancelHold() {
+    if (hold) window.clearTimeout(hold.timer);
+  }
+
+  const { signal } = listeners;
+  // Some browsers synthesize mouse hover after a tap, even when the tap hit another control.
+  function mouseHover(event: PointerEvent) {
+    return event.pointerType === 'mouse' && performance.now() - lastTouch > 700 && origin !== 'touch';
+  }
+  tip.addEventListener('click', hide, { signal });
+  root.addEventListener('pointerover', event => {
+    if (!mouseHover(event)) return;
+    if (tip.contains(event.target as Node)) {
+      clearHover();
+      return;
+    }
+    const target = targetAt(event.target, true);
+    if (target && targetAt(event.relatedTarget, true) !== target) {
+      clearHover();
+      hoverTimer = window.setTimeout(() => show(target, 'mouse'), 180);
+    }
+  }, { signal });
+  root.addEventListener('pointerout', event => {
+    if (!mouseHover(event) || tip.contains(event.relatedTarget as Node | null)) return;
+    if (targetAt(event.target, true) === targetAt(event.relatedTarget, true) && !tip.contains(event.target as Node)) return;
+    clearHover();
+    if (origin === 'mouse') hoverTimer = window.setTimeout(hide, 180);
+  }, { signal });
+
+  root.addEventListener('focusin', event => {
+    const target = event.target;
+    if (target instanceof HTMLElement && target.matches(`${infoSelector}:focus-visible`)) show(target, 'keyboard');
+  }, { signal });
+  root.addEventListener('focusout', event => {
+    if (origin === 'keyboard' && event.target === anchor) hide();
+  }, { signal });
+
+  document.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    if (event.pointerType !== 'mouse') lastTouch = performance.now();
+    if (tip.contains(event.target as Node)) return;
+    blockedClickAt = -Infinity;
+    cancelHold();
+    hold = undefined;
+    hide();
+    const target = root.contains(event.target as Node) ? targetAt(event.target) : null;
+    if (event.pointerType === 'mouse' || !target) return;
+    hold = {
+      pointer: event.pointerId, x: event.clientX, y: event.clientY, fired: false,
+      timer: window.setTimeout(() => {
+        if (!hold) return;
+        hold.fired = true;
+        show(target, 'touch');
+      }, holdTime),
+    };
+  }, { signal, capture: true });
+  document.addEventListener('pointermove', event => {
+    if (hold?.pointer !== event.pointerId || Math.hypot(event.clientX - hold.x, event.clientY - hold.y) < moveThreshold) return;
+    cancelHold();
+    if (hold.fired) hide();
+  }, { signal, capture: true });
+  function finishHold(event: PointerEvent) {
+    if (event.pointerType !== 'mouse') lastTouch = performance.now();
+    if (hold?.pointer !== event.pointerId) return;
+    cancelHold();
+    if (hold.fired) blockedClickAt = performance.now();
+    hold = undefined;
+    if (event.type === 'pointercancel') hide();
+  }
+  document.addEventListener('pointerup', finishHold, { signal, capture: true });
+  document.addEventListener('pointercancel', finishHold, { signal, capture: true });
+  document.addEventListener('click', event => {
+    // Consume the compatibility click from the hold. A new press or a keyboard click keeps its normal action.
+    if (event.detail === 0 || performance.now() - blockedClickAt > 750) return;
+    blockedClickAt = -Infinity;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, { signal, capture: true });
+  root.addEventListener('contextmenu', event => {
+    if (hold) event.preventDefault();
+  }, { signal });
+  document.addEventListener('scroll', event => {
+    if (tip.contains(event.target as Node)) return;
+    cancelHold();
+    if (origin === 'keyboard') place();
+    else hide();
+  }, { signal, capture: true });
+  window.addEventListener('resize', hide, { signal });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { cancelHold(); hide(); }
+  }, { signal });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || (!anchor && !hold)) return;
+    event.preventDefault();
+    cancelHold();
+    hide();
+  }, { signal, capture: true });
+
+  return () => {
+    listeners.abort();
+    cancelHold();
+    hide();
+    tip.remove();
+  };
+}

@@ -38,8 +38,8 @@ try {
     await press('[data-continue]');
     await press('[data-enter="1-2"]');
     const standard = page.locator('[data-round="standard"]');
-    assert.equal(await standard.locator('strong').innerText(), '9');
-    assert.match(await standard.innerText(), /열\s*\+14/);
+    assert.equal(await standard.locator('[data-ammo-stat=damage] b').innerText(), '9');
+    assert.equal(await standard.locator('[data-ammo-stat=heat] b').innerText(), '+14');
     await press('[data-round="standard"]');
     const before = await page.locator('[data-slot="0"]').elementHandle();
     await press('.run-kit summary');
@@ -49,8 +49,8 @@ try {
     await capture('combat-lock');
     await page.goto(url + '?lab=1');
     await press('[data-start-recommended]');
-    assert.equal(await standard.locator('strong').innerText(), '9');
-    assert.match(await standard.innerText(), /열\s*\+14/);
+    assert.equal(await standard.locator('[data-ammo-stat=damage] b').innerText(), '9');
+    assert.equal(await standard.locator('[data-ammo-stat=heat] b').innerText(), '+14');
 
     // Render the production panel with a synthetic, fully owned inventory (layout stress fixture).
     await page.goto(url);

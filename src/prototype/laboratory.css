@@ -48,10 +48,11 @@
 .target-card .threat-forecast {color:#eed4a5;word-break:keep-all}
 .threat-forecast>span,.threat-forecast>strong {display:inline-block}
 .target-card .fatal-intent {color:#ffae98;font-size:var(--combat-value-prominent);white-space:nowrap}
-.target-card>em {color:#f5b4a1;font-style:normal}
+.lab-target-statuses { display: flex; flex-wrap: wrap; gap: 4px 10px; color: #f5b4a1; font-style: normal; }
+.lab-target-statuses > span { display: inline-flex; align-items: center; gap: 4px; }
 .lab-slots button {display:grid;grid-template-rows:auto 19px minmax(2.5em,auto) auto;align-items:start;padding:7px;line-height:1.2}
 .lab-slots button b {font-size:var(--combat-value-size);word-break:keep-all;overflow-wrap:anywhere}
-.lab-slots button>span {align-self:end;color:#adbba9;font-size:.83rem}
+.lab-slots button>span {display:flex;align-items:center;min-height:17px;color:#adbba9;font-size:.83rem}
 .lab-slots .ammo-stat b { font-size: inherit; }
 .lab-slots .round-mark {height:16px;background:var(--ammo-tint)}
 .lab-slots [data-round-id=""] .round-mark {opacity:.15}

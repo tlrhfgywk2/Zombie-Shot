@@ -1,5 +1,6 @@
 import type { GamePresentation } from '../presentation/GamePresentation';
 import type { CombatController } from './CombatController';
+import { combatIcon } from './CombatIcons';
 import { heatDamageMultiplier } from './combatBalance';
 import { MONSTERS, arenaNeighbors, distanceLabel } from './labArena';
 import { enemyIntent, enemyPrepared, type LabFrame } from './labEncounter';
@@ -17,7 +18,7 @@ const phaseNames = {
   defeat: '패배',
 };
 
-export const combatField = `<div class="run-scene-dock"></div><div class="lab-targets" aria-label="표적 순서"></div><div class="lab-heat"><div>무기 열 <b data-weapon-heat></b></div><div>피해 배율 <b data-heat-multiplier></b></div><div>완료 턴 <b data-turns></b></div></div>`;
+export const combatField = `<div class="run-scene-dock"></div><div class="lab-targets" aria-label="표적 순서"></div><div class="lab-heat"><div>${combatIcon('heat')} 무기 열 <b data-weapon-heat></b></div><div>피해 배율 <b data-heat-multiplier></b></div><div>완료 턴 <b data-turns></b></div></div>`;
 
 export function renderCombatField(root: HTMLElement, scene: GamePresentation, game: CombatController, kind?: LabFrame['kind'] | 'reset') {
   const el = (selector: string) => root.querySelector<HTMLElement>(selector)!;
@@ -59,13 +60,13 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
         warning = `<span class="threat-forecast" data-threat-turn="${inTurns}"><span>${inTurns === 1 ? '이번 턴' : '다음 턴'} 예상</span> <strong${fatal && inTurns === 1 ? ' class="fatal-intent"' : ''}>${attack}</strong></span>`;
       }
       const statuses = [
-        neighbors.length ? '인접 ' + neighbors.map(n => n.order + '번').join('·') : '',
-        e.ownerId ? '새끼' : '',
-        e.wound ? `상처 ${e.wound}` : '',
-        e.vulnerable ? `취약 ${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴` : '',
-        e.explosionStack ? `폭발치 ${e.explosionStack}` : '',
+        neighbors.length ? `<span>인접 ${neighbors.map(n => n.order + '번').join('·')}</span>` : '',
+        e.ownerId ? '<span>새끼</span>' : '',
+        e.wound ? `<span>${combatIcon('wound')} 상처 ${e.wound}</span>` : '',
+        e.vulnerable ? `<span>${combatIcon('vulnerability')} 취약 +${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴</span>` : '',
+        e.explosionStack ? `<span>${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
       ].filter(Boolean);
-      return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${state.targetId === e.id}" ${state.phase === 'planning' ? '' : 'disabled'}><strong>${e.order} · ${MONSTERS[e.archetype].name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} 체력</b><i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i><span>${distanceLabel(e.position)} · ${enemyIntent(e)}</span>${warning}${statuses.length ? `<em>${statuses.join(' · ')}</em>` : ''}</button>`;
+      return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${state.targetId === e.id}" ${state.phase === 'planning' ? '' : 'disabled'}><strong>${e.order} · ${MONSTERS[e.archetype].name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} 체력</b><i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i><span>${distanceLabel(e.position)} · ${enemyIntent(e)}</span>${warning}${statuses.length ? `<em class="lab-target-statuses">${statuses.join('')}</em>` : ''}</button>`;
     })
     .join('');
 }

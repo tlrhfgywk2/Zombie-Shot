@@ -46,7 +46,8 @@ async function inspect(viewport, base, route) {
     await newRun(first.find(n => n.stage.id === 'springwell'));
     await click('[data-round=split_round]');
     await click('[data-round=follow_up]');
-    assert.match(await loc('[data-round=follow_up]').innerText(), /잔량\/보유 1\/1 \(장전 1\)/);
+    assert.equal(await loc('[data-round=follow_up] [data-stock]').textContent(), '1');
+    assert.deepEqual(await slots(), ['split_round', 'follow_up', '', '']);
     await click('[data-slot="0"]');
     await click('[data-shift="1"]');
     assert.deepEqual(await slots(), ['follow_up', 'split_round', '', '']);

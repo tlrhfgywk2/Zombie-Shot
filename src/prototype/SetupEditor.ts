@@ -1,3 +1,4 @@
+import { ammoStock } from './AmmoStats';
 import { DEFAULT_ARENA } from './labArena';
 import {
   ATTACHMENT_DEFINITIONS,
@@ -45,7 +46,7 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
   let generation = 0;
   root.innerHTML = `<div class="section-title editor-title"><div><h2>사용자 전투</h2><span data-draft-title></span></div><button class="primary" data-start-custom>전투 시작</button></div>
     <div class="arena-editor"></div><section class="editor-build"><div class="section-title"><h2>시작 빌드</h2><select data-editor-build aria-label="시작 빌드"></select></div>
-    <div class="editor-magazine"></div><details><summary>장비 · 보유 탄약</summary><div class="editor-equipment editor-fields"></div><h3>보유 탄약 <small>표준탄 ∞</small></h3><div class="editor-stock editor-fields"></div></details></section>
+    <div class="editor-magazine"></div><details><summary>장비 · 보유 탄약</summary><div class="editor-equipment editor-fields"></div><h3>보유 탄약 <small>표준탄 ${ammoStock(Infinity)}</small></h3><div class="editor-stock editor-fields"></div></details></section>
     <details class="editor-saves"><summary>설정 저장 · 불러오기</summary><div class="save-controls">
     <label>설정 이름<input data-save-name placeholder="내 전투 실험"></label><button data-save>저장</button><label>저장된 설정<select data-saved></select></label><button data-load>불러오기</button>
     <button data-export>JSON 내보내기</button><label class="file-button">JSON 가져오기<input data-import type="file" accept=".json,application/json"></label></div></details><output class="editor-message" role="status"></output>`;

@@ -1,3 +1,4 @@
+import { mountAmmoTooltips } from '../prototype/AmmoTooltips';
 import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
@@ -21,6 +22,7 @@ export function mountRun(root: HTMLElement) {
     <div><button data-home hidden>작전 중단</button><small class="build-id">${html(BUILD_LABEL)}</small></div></header>
     <div class="save-alert" role="status"></div><div class="run-hud"></div><div class="run-content"></div>
     <div class="kit-dock"></div></main>`;
+  const destroyAmmoTooltips = mountAmmoTooltips(root);
   const el = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const main = el('main');
   const content = el('.run-content');
@@ -279,6 +281,7 @@ export function mountRun(root: HTMLElement) {
     window.removeEventListener('pagehide', pagehide);
     window.removeEventListener('pageshow', visibility);
     window.removeEventListener('storage', externalChange);
+    destroyAmmoTooltips();
     root.replaceChildren();
   };
 }

@@ -1,3 +1,5 @@
+import { ammoStats } from '../prototype/AmmoStats';
+import { combatIcon } from '../prototype/CombatIcons';
 import { ammo, type Round } from '../prototype/rules';
 import { ammoRemovalPreview, type AmmoRemovalMode, type RunState } from './campaign';
 
@@ -7,7 +9,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
   const dialog = document.createElement('dialog');
   dialog.className = 'ammo-transaction';
   dialog.setAttribute('aria-labelledby', 'ammo-transaction-title');
-  dialog.innerHTML = `<form><small class="sector-label" data-operation></small><h2 id="ammo-transaction-title"></h2>
+  dialog.innerHTML = `<form data-ammo-info><small class="sector-label" data-operation></small><h2 id="ammo-transaction-title"></h2><div data-transaction-stats></div>
     <p data-terms hidden></p><div class="quantity-row"><label for="ammo-transaction-quantity">수량</label>
     <div class="quantity-stepper"><button type="button" data-less aria-label="한 발 줄이기">−</button>
     <input id="ammo-transaction-quantity" type="number" min="1" step="1" inputmode="numeric" required>
@@ -32,7 +34,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
     more.disabled = !Number.isInteger(qty) || qty >= p.owned;
     confirm.disabled = !p.valid;
     find('dl').innerHTML = p.valid
-      ? line('거래 후 남는 탄약', `${p.remaining}발`) +
+      ? line('거래 후 남는 탄약', `${combatIcon('stock')}${p.remaining}발`) +
         (mode === 'sell' ? line('받을 보급권', `+${p.creditsGain}장`) : '')
       : line('선택 가능 수량', `1~${p.owned}발`);
     confirm.textContent = (p.valid ? qty + '발 ' : '') + (mode === 'sell' ? '판매 확정' : '영구 폐기');
@@ -63,6 +65,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       pending = { run, mode, round };
       find('[data-operation]').textContent = mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
       find('h2').textContent = ammo[round].name;
+      find('[data-transaction-stats]').innerHTML = ammoStats(round);
       const terms = find('[data-terms]');
       terms.hidden = mode !== 'sell';
       terms.textContent = `1발당 보급권 ${preview.unitPrice}장`;

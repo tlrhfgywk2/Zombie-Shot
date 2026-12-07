@@ -52,15 +52,33 @@
 .lab-ammo-name { font-size: var(--combat-value-prominent); overflow-wrap: anywhere; word-break: keep-all; }
 .lab-choices .ammo-stats-row { grid-column: 1 / -1; column-gap: 7px; }
 .lab-choices .round-mark { width: 6px; height: 16px; }
-.ammo-stats-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; min-width: 0; }
-.ammo-stat { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; color: #e6ebe4; }
-.ammo-stat i { font-style: normal; }
-.ammo-stat b { font-size: var(--combat-value-size); }
-.ammo-stat[data-ammo-stat="heat"] { color: #f5bc9b; }
-.ammo-stat:is([data-ammo-stat="explosive"], [data-ammo-stat="spread"], [data-ammo-stat="consumption"]) { color: #ffd084; }
-.ammo-stat[data-ammo-stat="transfer"] { color: #a6d8dd; }
-.ammo-stat[data-ammo-stat="wound"] { color: #f5adbb; }
-.ammo-stat[data-ammo-stat="stock"] { color: #c6d9b9; }
+.combat-icon {
+  display: inline-block; vertical-align: -.2em;
+  width: 17px; height: 17px; flex: none;
+}
+.combat-icon[data-icon-color="heat"] { color: #f5bc9b; }
+.combat-icon[data-icon-color="explosion"] { color: #ffd084; }
+.combat-icon[data-icon-color="impact"] { color: #a6d8dd; }
+.combat-icon[data-icon-color="wound"] { color: #f5adbb; }
+.combat-icon[data-icon-color="vulnerability"] { color: #ddc77e; }
+.combat-icon[data-icon-color="stock"] { color: #c6d9b9; }
+.ammo-stats-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; min-width: 0; }
+.ammo-stat { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; color: #e6ebe4; }
+.ammo-stat b { font-size: var(--combat-value-size); font-variant-numeric: tabular-nums; line-height: 1.15; }
+.ammo-stats-row:focus-visible { outline: 1px solid var(--acid); outline-offset: 3px; border-radius: 2px; }
+.ammo-stat-tooltip {
+  position: fixed; z-index: 30; width: max-content; max-width: min(290px, calc(100vw - 16px));
+  padding: 7px 9px; border: 1px solid #66765d; border-radius: 5px;
+  background: #171f19; color: #edf2e9; box-shadow: 0 4px 14px #0008;
+  font-size: .85rem; line-height: 1.36; word-break: keep-all; font-variant-numeric: tabular-nums;
+}
+.ammo-stat-tooltip > span { display: flex; align-items: start; gap: 6px; }
+.ammo-stat-tooltip > span + span { margin-top: 4px; }
+.ammo-stat-tooltip .combat-icon { margin-top: 1px; }
+@media (any-pointer: coarse) {
+  [data-ammo-info], [data-ammo-stat] { -webkit-touch-callout: none; user-select: none; }
+  [data-ammo-info] :is(input, textarea, select) { -webkit-touch-callout: default; user-select: auto; }
+}
 [data-round=standard] { --ammo-color: #ccd7bd; } [data-round=reinforced] { --ammo-color: #efa45a; }
 [data-round=follow_up] { --ammo-color: #81c4cf; } [data-round=finisher] { --ammo-color: #d0a0eb; }
 [data-round=execution] { --ammo-color: #ed887a; } [data-round=vulnerability] { --ammo-color: #ddc77e; }
@@ -111,9 +129,11 @@
   .lab-heat { padding: 4px 9px; font-size: .84rem; }
   .lab-slots { margin-top: 8px; }
   .lab-choices { gap: 4px; }
+  .lab-choices .ammo-stats-row { column-gap: 4px; }
+  .lab-choices .ammo-stat { gap: 2px; }
   .lab-choices button { min-height: 44px; padding: 4px 5px; column-gap: 5px; }
   .combat-lab h3 { margin: 7px 0 5px; }
-  .lab-slots button { padding: 5px 7px; }
+  .lab-slots button { padding: 5px; }
   .lab-edit button { min-height: 30px; }
   .combat-lab .lab-fire { margin-top: 7px; }
   .lab-record li { grid-template-columns: minmax(0,1fr); gap: 4px; }

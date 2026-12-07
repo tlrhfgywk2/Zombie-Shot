@@ -1,3 +1,4 @@
+import { mountAmmoTooltips } from './AmmoTooltips';
 import { BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { combatField, renderCombatField } from './CombatField';
@@ -43,6 +44,7 @@ export function mountCombat(root: HTMLElement) {
       <details class="compare-build"><summary>다른 빌드로 시험</summary><div><select data-run-build aria-label="비교 빌드">${buildOptions()}</select><button data-apply-build>이 전장으로 새 시험</button><button data-restore>추천 설정으로 복원</button></div></details></section>
       <section class="lab-planner" aria-label="탄창 편집"></section></div></section>
     </main>`;
+  const destroyAmmoTooltips = mountAmmoTooltips(root);
   const el = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const main = el('main');
   let scenario = SCENARIOS[0]!;
@@ -216,6 +218,7 @@ export function mountCombat(root: HTMLElement) {
     planner.destroy();
     scene.destroy();
     root.removeEventListener('click', click);
+    destroyAmmoTooltips();
     root.replaceChildren();
   };
 }
