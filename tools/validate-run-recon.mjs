@@ -16,7 +16,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const seed = '경로화면1';
 function checkpoints() {
   const cases = {};
-  for (let i = 0; i < 100 && Object.keys(cases).length < 7; i++) {
+  for (let i = 0; i < 100 && Object.keys(cases).length < 8; i++) {
     let run = c.createRun('화면거래' + i);
     for (let depth = 0; depth < 17; depth++) {
       const row = run.route[depth];
@@ -24,6 +24,7 @@ function checkpoints() {
         const entry = c.enterNode(run, n.id);
         if (entry.phase === 'lockedCache' && !entry.credits) cases.poor ??= entry;
         if (entry.phase === 'workshop' && !entry.ownedAttachments.length) cases.empty ??= entry;
+        if (entry.activeEvent === 'nest' && entry.offers.some(o => o.id === 'enter-nest')) cases.nest ??= entry;
         if (entry.activeEvent === 'merchant') cases.trade ??= entry;
         if (entry.activeEvent === 'medkit' && entry.hp < entry.maxHp) {
           const onward = c.takeOffer(entry, n.id, 'injector');
@@ -42,7 +43,7 @@ function checkpoints() {
       run = c.leaveNode(run, n.id);
     }
   }
-  assert.deepEqual(Object.keys(cases).sort(), ['empty', 'injector', 'loss', 'pack', 'poor', 'prize', 'trade']);
+  assert.deepEqual(Object.keys(cases).sort(), ['empty', 'injector', 'loss', 'nest', 'pack', 'poor', 'prize', 'trade']);
   return cases;
 }
 try {
@@ -80,6 +81,7 @@ try {
     await capture('free');
     await press('[data-target-rope]');
     assert.equal(await loc('[data-enter]').count(), 0);
+    await capture('rope-target');
     await press('[data-target-rope]');
     assert.equal((await saved()).revision, initial.revision);
     await press('[data-target-rope]');
@@ -161,6 +163,18 @@ try {
     await page.reload();
     await press('[data-continue]');
     assert.equal(await loc('[data-hp]').innerText(), String(healed.hp));
+
+    await restore(cases.nest);
+    await press('[data-offer="enter-nest"]');
+    await loc('main[data-run-phase=combat] [data-fire]').waitFor();
+    const battle = await saved();
+    assert.equal(battle.depth, cases.nest.depth);
+    assert.equal(battle.currentId, cases.nest.currentId);
+    await page.reload();
+    await press('[data-continue]');
+    assert.equal(await loc('.field-head h2').innerText(), battle.eventFight.stage.name);
+    assert.equal(await loc('[data-turns]').innerText(), '0');
+    assert.deepEqual((await saved()).eventFight, battle.eventFight);
 
     // 장비 슬롯을 모두 채운 화면은 검증 브라우저에서만 구성한다.
     await page.goto(url);

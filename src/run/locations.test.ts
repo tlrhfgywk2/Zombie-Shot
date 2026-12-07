@@ -168,6 +168,8 @@ describe('반복 없는 열두 이벤트', () => {
       const b = owned(a, ['reinforced', 'reinforced']);
       const again = resume(owned(b, ['follow_up', 'reinforced']));
       expect(again.offers).toEqual(a.offers);
+      const nextPack = (r: RunState) => openPack({ ...leaveNode(r, r.currentId!), packs: 1 }).pending;
+      expect(nextPack(again)).toEqual(nextPack(a));
       expect(again.ownedAmmo).toEqual(run.ownedAmmo);
       expect(removeOwnedAmmo(again, again.revision, 'discard', 'reinforced', 1)).toBe(again);
       const choice = again.offers[0]!;
