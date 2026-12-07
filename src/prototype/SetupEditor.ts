@@ -1,4 +1,3 @@
-import { ammoInspect } from './AmmoDescription';
 import { DEFAULT_ARENA } from './labArena';
 import {
   ATTACHMENT_DEFINITIONS,
@@ -73,7 +72,7 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
     el('.editor-magazine').innerHTML = plan.slots
       .map(
         (r, i) =>
-          `<div><label>${i + 1}번 칸<select data-editor-slot="${i}"><option value="">빈 칸</option>${rounds
+          `<label>${i + 1}번 칸<select data-editor-slot="${i}"><option value="">빈 칸</option>${rounds
             .map(
               (id) =>
                 `<option value="${id}" ${r === id ? 'selected' : ''} ${
@@ -86,7 +85,7 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
                     : 'disabled'
                 }>${ammo[id].name}</option>`,
             )
-            .join('')}</select></label>${r ? ammoInspect(r, draft.stage.arena.neighborRadius) : ''}</div>`,
+            .join('')}</select></label>`,
       )
       .join('');
     el('.editor-equipment').innerHTML = ATTACHMENT_SLOT_ORDER.map(
@@ -104,7 +103,7 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
       .filter((r) => r !== 'standard')
       .map(
         (r) =>
-          `<div><label>${ammo[r].name}<input data-owned="${r}" type="number" min="0" step="1" value="${draft.build.ownedAmmo[r] ?? 0}"></label>${ammoInspect(r, draft.stage.arena.neighborRadius)}</div>`,
+          `<label>${ammo[r].name}<input data-owned="${r}" type="number" min="0" step="1" value="${draft.build.ownedAmmo[r] ?? 0}"></label>`,
       )
       .join('');
   }
