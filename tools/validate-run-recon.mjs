@@ -16,7 +16,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const seed = '경로화면1';
 function checkpoints() {
   const cases = {};
-  for (let i = 0; i < 100 && Object.keys(cases).length < 6; i++) {
+  for (let i = 0; i < 100 && Object.keys(cases).length < 7; i++) {
     let run = c.createRun('화면거래' + i);
     for (let depth = 0; depth < 17; depth++) {
       const row = run.route[depth];
@@ -25,6 +25,11 @@ function checkpoints() {
         if (entry.phase === 'lockedCache' && !entry.credits) cases.poor ??= entry;
         if (entry.phase === 'workshop' && !entry.ownedAttachments.length) cases.empty ??= entry;
         if (entry.activeEvent === 'merchant') cases.trade ??= entry;
+        if (entry.activeEvent === 'medkit' && entry.hp < entry.maxHp) {
+          const onward = c.takeOffer(entry, n.id, 'injector');
+          const service = onward.route[onward.depth].find(n => ['medical', 'supply', 'workshop', 'lockedCache'].includes(n.kind));
+          if (service) cases.injector ??= c.enterNode(onward, service.id);
+        }
         if (entry.activeEvent === 'baggage') cases.pack ??= c.takeOffer(entry, n.id, 'pack');
         if (entry.activeEvent === 'sealed' && entry.credits) {
           const paid = c.takeOffer(entry, n.id, 'pay-seal');
@@ -33,11 +38,11 @@ function checkpoints() {
       }
       const n = row.find(n => n.kind === 'normal') ?? row[0];
       run = c.enterNode(run, n.id);
-      if (run.phase === 'combat') run = c.finishFight(run, n.id, { hp: run.hp, turns: 2, shots: 8, hits: 8 });
+      if (run.phase === 'combat') run = c.finishFight(run, n.id, { hp: Math.max(1, run.hp - 5), turns: 2, shots: 8, hits: 8 });
       run = c.leaveNode(run, n.id);
     }
   }
-  assert.deepEqual(Object.keys(cases).sort(), ['empty', 'loss', 'pack', 'poor', 'prize', 'trade']);
+  assert.deepEqual(Object.keys(cases).sort(), ['empty', 'injector', 'loss', 'pack', 'poor', 'prize', 'trade']);
   return cases;
 }
 try {
@@ -144,6 +149,18 @@ try {
       await press('[data-decline]');
       await loc('[data-enter]').first().waitFor();
     }
+
+    await restore(cases.injector);
+    await press('.run-kit summary');
+    await press('[data-inject]');
+    await loc('[data-inject]:disabled').waitFor();
+    const healed = await saved();
+    assert.equal(healed.hp, Math.min(cases.injector.maxHp, cases.injector.hp + 20));
+    assert.equal(healed.injectors, 0);
+    assert.equal(healed.depth, cases.injector.depth);
+    await page.reload();
+    await press('[data-continue]');
+    assert.equal(await loc('[data-hp]').innerText(), String(healed.hp));
 
     // 장비 슬롯을 모두 채운 화면은 검증 브라우저에서만 구성한다.
     await page.goto(url);

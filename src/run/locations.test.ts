@@ -280,7 +280,7 @@ describe('반복 없는 열두 이벤트', () => {
 });
 
 describe('탐색 물품과 만재 교환', () => {
-  it('갈래길과 상점에서만 안전하게 개봉·치료하며 재개해도 비용과 후보 세 개가 고정된다', () => {
+  it('갈래길과 상점에서 팩을 개봉하고 재개해도 비용과 후보 세 개가 고정된다', () => {
     const route = take(event('baggage'), 'pack');
     const opened = resume(openPack(route));
     expect(opened.depth).toBe(route.depth);
@@ -314,6 +314,18 @@ describe('탐색 물품과 만재 교환', () => {
     const returned = resume(take(unpacked, currentOffers(unpacked)[0]!.id));
     expect(returned.phase).toBe('shop');
     expect(returned.purchased).toEqual(bought.purchased);
+  });
+
+  it('주사기는 비전투 장소에서도 사용하며 진행 중인 거래와 전투에서는 재고를 보존한다', () => {
+    for (const [kind, entry] of locations) {
+      const run = { ...entry, hp: 55, injectors: 1 };
+      if (kind === 'danger' || kind === 'normal') expect(useInjector(run)).toBe(run);
+      else expect(useInjector(run)).toMatchObject({ hp: 75, maxHp: run.maxHp, injectors: 0, phase: run.phase, depth: run.depth });
+    }
+    const trade = owned({ ...event('merchant'), injectors: 1 }, ['reinforced']);
+    expect(useInjector(trade)).toBe(trade);
+    const pack = openPack({ ...take(event('baggage'), 'pack'), injectors: 1 });
+    expect(useInjector(pack)).toBe(pack);
   });
 
   it('두 발 보상이 넘칠 때 수량·반납 비용을 검증한 뒤 한꺼번에 정산한다', () => {

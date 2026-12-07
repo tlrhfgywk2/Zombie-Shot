@@ -5,7 +5,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoStock, ammoStats } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
 import { ammo, isRound } from '../prototype/rules';
-import { ammoRemovalPreview, canManageAttachments, canUseInventoryItem, currentNode, currentOffers, materialKind, KIND_NAMES, offerPreview, routeChoices, RUN_TUNING, stockSize, type RunState } from './campaign';
+import { ammoRemovalPreview, canManageAttachments, canOpenPack, canUseInjector, currentNode, currentOffers, materialKind, KIND_NAMES, offerPreview, routeChoices, RUN_TUNING, stockSize, type RunState } from './campaign';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
 
@@ -44,11 +44,10 @@ export function kit(run: RunState, openingPack = false) {
     }).join('')}</ul></section><section class="kit-items"><h3>탐색 물품</h3><ul>
     ${(['map', 'rope', 'pack', 'injector'] as const).map(k => {
       const count = { map: run.mapCharges, rope: run.ropes, pack: run.packs, injector: run.injectors }[k];
-      const available = count > 0 && canUseInventoryItem(run);
       return `<li><span>${icon(k)} ${itemInfo[k].name} ×${count}</span>${k === 'pack' ? openingPack
         ? '<span><button data-open-pack>1개 개봉</button> <button data-cancel-pack>취소</button></span>'
-        : `<button data-prepare-pack ${available ? '' : 'disabled'}>열기</button>`
-        : k === 'injector' ? `<button data-inject ${available && run.hp < run.maxHp ? '' : 'disabled'}>체력 +${RUN_TUNING.injectorHeal}</button>` : ''}</li>`;
+        : `<button data-prepare-pack ${count && canOpenPack(run) ? '' : 'disabled'}>열기</button>`
+        : k === 'injector' ? `<button data-inject ${canUseInjector(run) ? '' : 'disabled'}>체력 +${RUN_TUNING.injectorHeal}</button>` : ''}</li>`;
     }).join('')}</ul></section></div></details>
     <button data-manage ${canManageAttachments(run.phase) && !run.pending ? '' : 'disabled'}>부착물 관리</button>`;
 }

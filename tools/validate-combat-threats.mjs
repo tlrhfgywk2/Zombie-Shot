@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 const output = process.env.RUN_CAPTURE_DIR || 'docs/validation/demo-run';
 const seed = '경로계약46';
 const springSeed = '경로계약2';
-const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 let browser;
 

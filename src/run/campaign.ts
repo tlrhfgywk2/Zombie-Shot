@@ -198,13 +198,15 @@ export function selectMaterials(run: RunState, nodeId: string, materials: Materi
   return next;
 }
 
-export const canUseInventoryItem = (run: RunState) => !run.pending && (run.phase === 'route' || run.phase === 'shop');
+export const canOpenPack = (run: RunState) => !run.pending && (run.phase === 'route' || run.phase === 'shop');
+export const canUseInjector = (run: RunState) => safePhase(run.phase) && !run.pending && !run.materials.rounds.length && !run.materials.item
+  && run.injectors > 0 && run.hp < run.maxHp;
 export function useInjector(run: RunState, revision = run.revision): RunState {
-  if (run.revision !== revision || !canUseInventoryItem(run) || !run.injectors || run.hp >= run.maxHp) return run;
+  if (run.revision !== revision || !canUseInjector(run)) return run;
   return record(run, { type: 'injector' }, { injectors: run.injectors - 1, hp: Math.min(run.maxHp, run.hp + T.injectorHeal) });
 }
 export function openPack(run: RunState, revision = run.revision): RunState {
-  if (run.revision !== revision || !canUseInventoryItem(run) || !run.packs) return run;
+  if (run.revision !== revision || !canOpenPack(run) || !run.packs) return run;
   const id = 'pack-' + revision;
   const offers = ammoSample(run.seed + ':' + id).map(o => ({ ...o, id: id + '-' + o.id }));
   return record(run, { type: 'pack' }, { packs: run.packs - 1, pending: { kind: 'pack', id, offers } });
