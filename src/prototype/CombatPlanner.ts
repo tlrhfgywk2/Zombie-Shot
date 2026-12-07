@@ -51,7 +51,7 @@ function activationText(event: Activation) {
   return `${hit}${ATTACHMENT_DEFINITIONS[event.id].name} · ${eventNames[event.kind]} ${damageFormat.format(event.before / unit)}${percent} → ${damageFormat.format(event.after / unit)}${percent} (${delta > 0 ? '+' : ''}${damageFormat.format(delta)}${percent ? '%p' : ''})`;
 }
 
-function shotRecord(shot: Shot, target: string, labels: string[]): string {
+function shotRecord(shot: Shot, target: string, labels: string[], radius: number): string {
   const health = Number.isFinite(shot.before)
     ? `체력 ${shot.before} → ${shot.after}${shot.damage !== shot.removed ? ` · 실제 감소 ${shot.removed}` : ''}`
     : '';
@@ -68,7 +68,7 @@ function shotRecord(shot: Shot, target: string, labels: string[]): string {
     blast || shot.hits.length > 1 || shot.hits.some((hit) => hit.woundDamage || hit.impactBonus)
       ? `<div class="lab-hits">${shot.hits.map((hit) => damageIndicator(hit, `${hit.directIndex! + 1}타`)).join('')}${blast}</div>`
       : '';
-  return `<li><strong class="lab-shot-name">${shot.index + 1} · ${ammo[shot.round].name}</strong>
+  return `<li><strong class="lab-shot-name">${shot.index + 1} · ${ammoInspect(shot.round, radius, ammo[shot.round].name)}</strong>
     <div class="lab-shot-damage">
       <div><span>기본 피해</span><b data-base-damage>${damageFormat.format(shot.baseDamage)}</b></div>
       <div><span>열 적용 전</span><b data-pre-heat-damage>${damageFormat.format(shot.preHeatDamage)}</b></div>
@@ -248,7 +248,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
       ? `<ol>${preview
           .map((f) =>
             f.kind === 'shot'
-              ? `<li>${ammo[f.shot.round].name} → ${targetName(f.targetId)} · 피해 ${f.shot.damage}${
+              ? `<li>${ammoInspect(f.shot.round, state.arena.neighborRadius, ammo[f.shot.round].name)} → ${targetName(f.targetId)} · 피해 ${f.shot.damage}${
                   f.shot.explosion?.hits
                     .filter((h) => h.lane !== f.shot.explosion?.origin)
                     .map((h) => ` · ${targetName(f.state.enemies[h.lane]!.id)} 폭발 ${h.hit.damage}`)
@@ -270,6 +270,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
                   f.shot,
                   targetName(f.targetId),
                   f.state.enemies.map((e) => targetName(e.id)),
+                  state.arena.neighborRadius,
                 )
               : f.kind === 'echo'
                 ? echoRecord(f.echo, targetName(f.targetId))

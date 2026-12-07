@@ -31,29 +31,33 @@ function wound(value: number) {
 function stack(value: number) {
   return effect(`사격 후 살아남은 표적의 폭발치를 ${value}만큼 높입니다.`, '폭발치', '기폭');
 }
-function transfer(bps: number, hits: number) {
-  return effect(`같은 표적을 ${hits}회 타격합니다. 이번 턴 이 적에게 준 직전 타격 피해의 ${bps / 100}%를 더합니다. 다음 타격도 이 탄의 피해를 같은 비율로 이어받습니다.`, '충격 전이');
+function transfer(id: 'pulse_round' | 'conduit_round') {
+  const round = ammo[id];
+  const hits = 'hits' in round
+    ? Array.from({ length: round.hits }, (_, i) => `${i + 1}타`).join(' → ')
+    : round.name;
+  return effect(`직전 타격 → ${hits} → 다음 타격\n같은 턴에 같은 적을 맞히면 피해의 ${round.transferBps / 100}%씩 넘깁니다.`, '충격 전이');
 }
 const effects = {
   standard: () => effect('표적을 한 번 타격합니다.', '직접 타격'),
   reinforced: () => effect('표적을 한 번 타격합니다.', '직접 타격'),
-  follow_up: () => effect(`직전 탄약의 직접 타격 피해를 합산해 그중 ${percent(ammo.follow_up.previousRatio)}%를 이번 표적의 기본 피해에 더합니다. 열과 취약은 반영하고 상처·전이·폭발은 제외합니다.`, '직전 탄약', '추가 피해'),
-  finisher: () => effect(`탄창의 발사 순서에서 마지막 탄이면 표적에 대한 기본 피해가 ${1 + ammo.finisher.lastBonus}배가 됩니다.`, '탄창 내 위치'),
+  follow_up: () => effect(`직전 탄약의 직접 타격 피해 합계 중 ${percent(ammo.follow_up.previousRatio)}%를 이번 탄의 기본 피해에 더합니다.`, '직전 탄약', '추가 피해'),
+  finisher: () => effect(`탄창에서 마지막으로 발사하면 기본 피해가 ${1 + ammo.finisher.lastBonus}배가 됩니다.`, '탄창 내 위치'),
   execution: () => effect(`표적의 남은 체력이 최대 체력의 ${ammo.execution.threshold}% 이하면 기본 피해가 ${1 + ammo.execution.bonus}배가 됩니다.`, '기본 피해'),
   vulnerability: () => effect(`사격 후 생존한 표적에게 ${ammo.vulnerability.turns}턴 동안 받는 피해가 ${ammo.vulnerability.percent}% 증가하는 취약을 부여합니다.`, '취약'),
   pain: () => effect(`취약한 표적을 맞히면 이번 타격에 적용하는 취약 증폭률이 ${ammo.pain.bonusFactor}배가 됩니다.`, '취약'),
-  resonance: () => effect(`탄창에서 가장 많이 장전한 한 탄종의 수를 셉니다. 그 탄약 한 발당 표적에 대한 기본 피해가 ${ammo.resonance.perRound} 증가합니다.`, '탄종'),
-  mixed: () => effect(`이번 탄창에 장전한 서로 다른 탄종 하나당 표적에 대한 기본 피해가 ${ammo.mixed.perType} 증가합니다.`, '탄종'),
+  resonance: () => effect(`가장 많이 장전한 탄종을 기준으로 한 발당 기본 피해가 ${ammo.resonance.perRound} 증가합니다.`, '탄종'),
+  mixed: () => effect(`탄창에 든 서로 다른 탄종 하나당 기본 피해가 ${ammo.mixed.perType} 증가합니다.`, '탄종'),
   copy: () => effect('직전 탄약의 타격과 특수 효과를 현재 표적에게 반복합니다. 첫 발이면 효과가 없습니다.', '직전 탄약', '탄약 계열'),
   wounding_round: () => wound(ammo.wounding_round.wound),
   serrated_round: () => wound(ammo.serrated_round.wound),
   split_round: () => effect(`같은 표적을 연속으로 ${ammo.split_round.hits}회 타격합니다.`, '직접 타격'),
   pursuit_round: () => effect(`직전 탄약의 계열이 이 탄과 다르면 같은 표적을 기본 피해 ${ammo.pursuit_round.pursuitDamage}로 한 번 더 타격합니다.`, '탄약 계열', '직전 탄약'),
   echo_round: () => effect(`탄창 사격이 끝날 때 처음 맞힌 표적이 살아 있으면 기본 피해 ${ammo.echo_round.echoDamage}로 한 번 더 타격합니다.`, '직접 타격'),
-  conduit_round: () => effect(`직전 타격 → ${ammo.conduit_round.name} → 다음 타격\n같은 턴에 같은 적을 맞히면 피해의 ${ammo.conduit_round.transferBps / 100}%씩 넘깁니다.`, '충격 전이'),
-  pulse_round: () => transfer(ammo.pulse_round.transferBps, ammo.pulse_round.hits),
+  conduit_round: () => transfer('conduit_round'),
+  pulse_round: () => transfer('pulse_round'),
   wedge_round: () => effect(`같은 표적을 기본 피해 ${ammo.wedge_round.base}, ${ammo.wedge_round.secondHit} 순서로 타격합니다.`, '직접 타격'),
-  convergence_round: () => effect(`이번 턴 이 표적에 앞서 적중한 직접 타격과 반향 한 번당 기본 피해가 ${ammo.convergence_round.perPriorHit} 증가합니다. 폭발은 세지 않습니다.`, '직접 타격'),
+  convergence_round: () => effect(`이번 턴 이 표적이 받은 직접 타격과 반향 한 번당 기본 피해가 ${ammo.convergence_round.perPriorHit} 증가합니다.`, '직접 타격'),
   explosive: () => stack(ammo.explosive.stack),
   highExplosive: () => stack(ammo.highExplosive.stack),
   stickyCharge: () => stack(ammo.stickyCharge.stack),
@@ -114,15 +118,29 @@ function relatedEquipment(id: Round) {
   return rows.length ? `<section class="ammo-equipment"><b>관련 부착물</b><dl>${rows.join('')}</dl></section>` : '';
 }
 
+const detailedNotes: Partial<Record<Round, string>> = {
+  copy: '원본에서 성립한 조건부 추가 피해도 이어받습니다. 현재 열과 표적의 취약, 부착물로 피해를 다시 계산하며 발열은 복제탄 자체의 값을 씁니다. 연속 복제하면 같은 원본을 반복합니다.',
+  echo_round: '반향에는 발사 직전의 열과 반향 시점 표적의 취약이 적용됩니다.',
+  follow_up: '직전 탄의 각 직접 타격에 열과 취약을 적용한 값을 합산합니다. 상처·충격 전이·폭발로 준 피해는 계승량에서 제외합니다.',
+  convergence_round: '표적마다 타격 횟수를 따로 셉니다. 폭발과 자폭은 횟수에 포함되지 않으며, 다음 턴에는 처음부터 셉니다.',
+};
+
+function magazineExample(id: 'resonance' | 'mixed') {
+  const slots = ['standard', 'standard', 'resonance', 'mixed'] as const;
+  const counted = id === 'resonance'
+    ? `가장 많은 탄종은 ${ammo.standard.name}입니다. 두 발 모두 셉니다.`
+    : '이름이 다른 탄약 세 종류를 셉니다. 같은 이름은 한 번만 셉니다.';
+  return `<section class="ammo-example"><b>탄창 예시</b><ol class="ammo-example-slots">${slots.map(r => `<li>${ammo[r].name}</li>`).join('')}</ol><p>${counted}</p></section>`;
+}
+
 export function ammoDetail(id: Round, radius: number) {
   const d = describeAmmo(id, radius);
   const terms = new Set<Keyword>([...d.terms, '기본 피해', '발열', '탄약 계열']);
-  const note = id === 'copy' ? '원본에서 성립한 조건부 추가 피해도 이어받습니다. 현재 열과 표적의 취약, 부착물로 피해를 다시 계산하며 발열은 복제탄 자체의 값을 씁니다. 연속 복제하면 같은 원본을 반복합니다.'
-    : id === 'echo_round' ? '반향에는 발사 직전의 열과 반향 시점 표적의 취약이 적용됩니다.'
-    : '';
+  const note = detailedNotes[id];
   const example = id === 'dispersal' ? `<section class="ammo-example"><b>축적 예시</b><p>모두 폭발치가 0이고 사격 후 생존한 경우</p><dl>
     <dt>표적</dt><dd>직접 타격 · 폭발치 0 → ${ammo.dispersal.stack}</dd>
     <dt>${radius}m 이내의 다른 적</dt><dd>직접 타격 없음 · 폭발치 0 → ${ammo.dispersal.adjacentStack}</dd>
-    <dt>범위 밖의 적</dt><dd>변화 없음</dd></dl></section>` : '';
+    <dt>범위 밖의 적</dt><dd>변화 없음</dd></dl></section>`
+    : id === 'mixed' || id === 'resonance' ? magazineExample(id) : '';
   return `<h3>${d.name}</h3>${ammoSummary(id, radius)}${note ? `<p>${note}</p>` : ''}${example}<dl class="ammo-glossary">${[...terms].map(term => `<dt>${term}</dt><dd>${glossary[term]}${term === '기폭' ? ` 이 전장의 범위는 표적 중심 ${radius}m 이내입니다.` : ''}</dd>`).join('')}</dl>${relatedEquipment(id)}`;
 }

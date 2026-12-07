@@ -47,3 +47,5 @@
 .stock-description > .ammo-inspect { font-weight:700; padding-inline:0; }
 [data-loaded-info]:not(:empty) { border-left:2px solid #607052; padding:0 8px; margin:6px 0; }
 .lab-sort-tabs button { padding-inline:4px; word-break:keep-all; }
+.ammo-example .ammo-example-slots { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0; padding:0; list-style:none; }
+.ammo-example-slots li { padding:2px 6px; background:#283328; border:1px solid #53654e; border-radius:3px; }

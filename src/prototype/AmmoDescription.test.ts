@@ -35,3 +35,14 @@ it('충격 전이의 부착물 보정과 잔류탄 소모율의 단위를 구분
   expect(ammoDetail('pulse_round', 3)).toContain('전이율이 10%포인트 증가');
   expect(ammoDetail('pulse_round', 3)).toContain('전이율이 20%포인트 증가');
 });
+
+it('같은 탄창에서 동조탄은 최대 중복 수, 혼합탄은 서로 다른 탄종 수를 센다', () => {
+  const slots = ['standard', 'standard', 'resonance', 'mixed'] as const;
+  const magazine = magazineResolution(slots, {});
+  for (const [index, id, count] of [[2, 'resonance', 2], [3, 'mixed', 3]] as const) {
+    const result = magazine.fire([startEncounter(defaultScenario)], 0, index, { weaponHeat: 0, hasFired: true });
+    const unit = id === 'mixed' ? ammo.mixed.perType : ammo.resonance.perRound;
+    expect(result.shot.bonus).toBe(count * unit);
+    expect(ammoDetail(id, 3)).toContain(slots.map(r => `<li>${ammo[r].name}</li>`).join(''));
+  }
+});
