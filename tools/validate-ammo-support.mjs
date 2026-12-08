@@ -99,6 +99,11 @@ try {
     await filter.selectOption('');
     assert.equal(await loc('[data-round="reinforced"] [data-stock]').textContent(), '12');
     assert.equal(await loc('[data-slot]').filter({ hasText: '미발사 예상' }).count(), 3);
+    for (const child of ['.round-mark', ':scope > b', ':scope > span']) {
+      const tops = await loc('[data-slot]').evaluateAll((slots, selector) =>
+        slots.map(slot => slot.querySelector(selector).getBoundingClientRect().top), child);
+      assert(Math.max(...tops) - Math.min(...tops) <= 1, '슬롯 그림·이름·수치의 기준선');
+    }
     await capture('victory-preview');
     await click('[data-fire]');
     await loc('main[data-phase="victory"]').waitFor();
