@@ -20,7 +20,7 @@ function convertOffer(o: HistoricalOffer): RunOffer {
 
 /** 이미 방문한 행과 진행 중인 거래는 보존하고, 아직 진입하지 않은 행에만 새 생성기를 적용한다. */
 function migrate(old: HistoricalState, source: string): RunState {
-  const fresh = createRun(old.seed, old.buildId);
+  const fresh = createRun(old.seed, old.buildId, 4);
   const history = old.route.slice(0, old.depth).map(row => row.map(n => ({
     id: n.id, kind: n.kind, name: n.name, ammo: n.ammo, offerSeed: n.offerSeed, ...(n.stage && { stage: n.stage }),
   })));
@@ -93,11 +93,11 @@ export function readRun(storage: Pick<Storage, 'getItem'> = localStorage): RunSt
     const data = JSON.parse(source);
     if (!data || data.phase === 'death' || data.phase === 'victory') return null;
     if ([1, 2, 3].includes(data.version)) return fromHistorical(source);
-    if (data.version !== 4 || typeof data.seed !== 'string' || typeof data.buildId !== 'string' ||
+    if (![4, 5].includes(data.version) || typeof data.seed !== 'string' || typeof data.buildId !== 'string' ||
         !Number.isFinite(data.activeMs) || data.activeMs < 0 || !Array.isArray(data.log) || !data.log.length) return null;
-    let run = data.baseline?.kind === 'seed' ? createRun(data.seed, data.buildId) :
+    let run = data.baseline?.kind === 'seed' ? createRun(data.seed, data.buildId, data.version) :
       data.baseline?.kind === 'historical' && typeof data.baseline.source === 'string' ? fromHistorical(data.baseline.source) : null;
-    if (!run) return null;
+    if (!run || run.version !== data.version) return null;
     for (const action of data.log.slice(1)) {
       const next = replay(run, action);
       if (next === run) return null;

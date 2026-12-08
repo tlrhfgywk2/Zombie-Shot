@@ -1,7 +1,7 @@
 import { createRun, enterNode, finishFight, leaveNode, removeOwnedAmmo, replayLegacyTake, replayLegacyScout, setEquipment, scout, takeOffer, type RunState } from './campaign';
 import { isAttachmentCompatible } from '../../data/attachmentDefinitions';
 import { validStage } from '../../prototype/labStorage';
-import { isRound } from '../../prototype/rules';
+import { isClassicRound as isRound } from '../../prototype/rules';
 import type { RunNode } from './content';
 import type { RunOffer } from './economy';
 

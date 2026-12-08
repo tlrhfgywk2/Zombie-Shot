@@ -1,0 +1,39 @@
+import { seededRandom } from '../exploration/ExplorationRun';
+import { ammo, isSupport, type Round, type SupportRound } from '../prototype/ammoCatalog';
+import type { AmmoStock } from '../prototype/labStock';
+import { shuffle } from './content';
+
+export type Generation = 4 | 5;
+// 셔플 입력 순서까지 저장 형식의 일부다.
+export const classicRounds: readonly Round[] = Object.freeze([
+  'reinforced', 'follow_up', 'finisher', 'execution', 'vulnerability', 'pain',
+  'resonance', 'mixed', 'copy', 'wounding_round', 'serrated_round', 'split_round',
+  'pursuit_round', 'echo_round', 'conduit_round', 'pulse_round', 'wedge_round', 'convergence_round',
+  'explosive', 'highExplosive', 'stickyCharge', 'dispersal', 'residual',
+]);
+export const expandedRounds: readonly Round[] = Object.freeze([...classicRounds,
+  'vent_round', 'bequest_round', 'relay_round', 'transmute_round', 'fork_round',
+  'linked_round', 'amplify_round', 'lead_round', 'repeat_round', 'overheat_round',
+  'terminal_round', 'insulate_round', 'heat_charge_round', 'preserve_round', 'bank_round',
+  'conduct_round',
+]);
+export const catalogFor = (version: Generation) => version === 4 ? classicRounds : expandedRounds;
+
+export function usableSupport(round: SupportRound, owned: AmmoStock) {
+  switch (round) {
+    case 'amplify_round': return expandedRounds.some(id => {
+      const d = ammo[id];
+      return !!owned[id] && ('wound' in d || ('stack' in d && d.stack > 0));
+    });
+    case 'terminal_round': return !!owned.finisher;
+    case 'preserve_round': return expandedRounds.some(id => !isSupport(id) && !!owned[id]);
+    default: return true; // 무제한 표준탄으로 발열·직접 타격·선행 공격 조건을 달성할 수 있다.
+  }
+}
+
+export function sampleRounds(seed: string, pool: readonly Round[], reserve?: AmmoStock) {
+  const shuffled = shuffle(pool, seededRandom(seed));
+  const firstSupport = shuffled.find(r => isSupport(r) && (!reserve || usableSupport(r, reserve)));
+  if (reserve && firstSupport) return [...shuffled.filter(r => !isSupport(r)).slice(0, 2), firstSupport];
+  return shuffled.filter(r => !isSupport(r) || r === firstSupport).slice(0, 3);
+}

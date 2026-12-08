@@ -119,7 +119,7 @@ function offerCard(run: RunState, o: RunOffer, index: number) {
   const label = item ? ATTACHMENT_SLOT_NAMES[item.slot] + ' · ' + ATTACHMENT_RARITY_NAMES[item.rarity] : labels[k];
   const mark = k in itemInfo ? icon(k as ItemKind) : '';
   const count = o.effect.kind === 'ammo' ? o.effect.amount ?? 1 : 0;
-  const family = r && run.activeEvent === 'lab' ? { HEALTH: '체력', WOUND: '상처', IMPACT: '충격', EXPLOSION: '폭발' }[ammo[r].family] + ' 계열 · ' : '';
+  const family = r && run.activeEvent === 'lab' ? { SUPPORT: '지원', HEALTH: '체력', WOUND: '상처', IMPACT: '충격', EXPLOSION: '폭발' }[ammo[r].family] + ' 계열 · ' : '';
   return `<article class="offer-card" data-offer-kind="${k}"${r ? ` data-ammo-info data-reward-round="${r}"` : ''}>
     ${r ? `<div class="ammo-offer-head"><h2>${html(o.name)}</h2>${ammoStock(run.ownedAmmo[r] ?? 0)}</div>${ammoStats(r)}<small>${family}획득 +${count}발</small>`
       : `<span class="sector-label">${mark}${label}</span><h2>${html(o.name)}</h2><p>${html(p.detail)}</p>`}
