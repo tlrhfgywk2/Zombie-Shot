@@ -48,10 +48,10 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 function build(id: string, name: string, purpose: string, magazine: Round[], ownedAmmo: BuildPreset['ownedAmmo'],
-  items: [AttachmentId?, AttachmentId?, AttachmentId?, AttachmentId?, AttachmentId?, AttachmentId?]): BuildPreset {
+  items: [AttachmentId?, AttachmentId?, AttachmentId?, AttachmentId?, AttachmentId?, AttachmentId?], recipes?: Round[][]): BuildPreset {
   const attachments: LoadoutSnapshot = {};
   ATTACHMENT_SLOT_ORDER.forEach((slot, i) => { const item = items[i]; if (item) attachments[slot] = item; });
-  return { version: 1, id, name, purpose, weapon: 'p220', magazine, ownedAmmo, attachments };
+  return { version: 1, id, name, purpose, weapon: 'p220', magazine, ownedAmmo, attachments, ...(recipes && { recipes }) };
 }
 export const BUILDS: readonly BuildPreset[] = deepFreeze([
   build('B0', '표준 대조군', '표준탄 네 발의 기준 피해', ['standard', 'standard', 'standard', 'standard'], {}, []),
@@ -83,11 +83,11 @@ export const BUILDS: readonly BuildPreset[] = deepFreeze([
   build('B11', '선도와 연동', '선도탄을 맨 앞에 두고 서로 다른 두 지원으로 연동탄을 강화한다.', ['lead_round', 'repeat_round', 'linked_round', 'standard'],
     { lead_round: 2, repeat_round: 2, linked_round: 2 }, []),
   build('B12', '열 소모와 보온', '발열을 두 배로 늘리고 열을 소비한 뒤 냉각을 막는다.', ['overheat_round', 'standard', 'vent_round', 'insulate_round'],
-    { overheat_round: 2, vent_round: 2, insulate_round: 2 }, []),
+    { overheat_round: 2, vent_round: 2, insulate_round: 2 }, [], [['overheat_round', 'vent_round', 'standard', 'insulate_round']]),
   build('B13', '열전환과 축적', '현재 열은 다음 타격에, 선행 공격 횟수는 다음 턴에 사용한다.', ['standard', 'heat_charge_round', 'reinforced', 'bank_round'],
     { heat_charge_round: 2, reinforced: 2, bank_round: 2 }, []),
   build('B14', '종결과 보존', '종결탄을 보존해 다음 탄창에서도 사용한다.', ['terminal_round', 'preserve_round', 'finisher', 'standard'],
-    { terminal_round: 2, preserve_round: 2, finisher: 2 }, []),
+    { terminal_round: 1, preserve_round: 1, finisher: 1 }, [], [['standard', 'standard', 'standard', 'finisher']]),
   build('B15', '상속과 인계', '상처를 남긴 표적을 유산탄으로 처치한 뒤 자동 전환된 표적을 공격한다.', ['serrated_round', 'reinforced', 'bequest_round', 'relay_round'],
     { serrated_round: 2, reinforced: 2, bequest_round: 2, relay_round: 2 }, []),
   build('B16', '인접 전도', '같은 배열을 밀집 전장과 산개 전장에서 비교한다.', ['standard', 'conduct_round', 'fork_round', 'standard'],

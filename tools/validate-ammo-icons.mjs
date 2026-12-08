@@ -121,7 +121,7 @@ try {
       name: e.dataset.combatIcon, width: e.getBoundingClientRect().width, stroke: e.getAttribute('stroke'),
     })));
     assert.ok(icons.every(icon => icon.width === 17 && icon.stroke === 'currentColor'));
-    assert.equal(new Set(icons.map(icon => icon.name)).size, 19);
+    assert.equal(new Set(icons.map(icon => icon.name)).size, 20);
     for (const key of ['base', 'heat', 'category']) {
       await tap('#ammo-sort-' + key);
       assert.equal(await cards.count(), Object.keys(ammo).length);
@@ -216,8 +216,9 @@ try {
     }, { key: RUN_SAVE_KEY, save: state });
     await page.goto(url);
     await loc('[data-continue]').tap();
-    const card = loc({ battle: '.lab-choices button', reward: '.offer-card[data-offer-kind="ammo"]',
-      shop: '.offer-card[data-offer-kind="ammo"]' }[screen]).first();
+    const group = loc({ battle: '.lab-choices button', reward: '.offer-card[data-offer-kind="ammo"]',
+      shop: '.offer-card[data-offer-kind="ammo"]' }[screen]);
+    const card = group.filter({has:loc('[data-combat-icon="damage"]')}).first();
     await card.locator('[data-combat-icon="damage"]').waitFor();
     assert.equal(await shape(card, 'damage'), damageShape);
     await audit(page, '.offer-card, .lab-choices button, .ammo-stats-row');

@@ -37,6 +37,7 @@ function shotNote(shot: Shot) {
 
 function resourceNote(shot: Shot, labels: string[]) {
   const parts = [];
+  if (shot.source === 'vent_round' && !shot.spentHeat) parts.push('사용할 열 없음');
   if (shot.spentHeat) parts.push('열 ' + (shot.heatBefore + shot.spentHeat) + ' → ' + shot.heatBefore);
   if (shot.convertedWound) parts.push('상처 −' + shot.convertedWound + ' · 폭발치 +' + (shot.after ? shot.convertedWound * 2 : 0));
   if (shot.bankUsed) parts.push('축적 +' + shot.bankUsed + (shot.hits.length ? ' 사용' : ' · 타격 없이 소모'));
@@ -221,23 +222,33 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     const last = game.frames.at(-1);
     const cells = game.slots.flatMap((r, i) => r ? [i] : []);
     const selectedIndex = cells.indexOf(selected);
-    const supportText = (index: number, frames: typeof predicted, mapping: readonly number[], completed = true) => {
-      const f = frames.find(f => f.kind === 'support' && f.support.index === index);
-      if (f?.kind !== 'support') return '';
-      const a = f.support;
-      const d = ammo[a.round];
-      const recipients = frames.flatMap(f => f.kind === 'shot' && f.shot.supportUses.some(u => u.index === index)
-        ? [String((mapping[f.shot.index] ?? f.shot.index) + 1) + '번 칸' + (f.shot.supportUses.some(u => u.index === index && u.useful) ? '' : ' · 적용 효과 없음')] : []);
-      const missing = (d.scope === '다음 탄' || d.scope === '남은 탄') && !recipients.length && a.accepted && completed;
-      return [d.name, d.scope, a.note, ...recipients, missing ? '남은 대상 없음' : '',
-        a.heatBefore !== a.heatAfter ? '열 ' + a.heatBefore + ' → ' + a.heatAfter : ''].filter(Boolean).join(' · ');
-    };
+    function supportDetails(frames: typeof predicted, mapping: readonly number[], completed: boolean) {
+      const details = new Map<number, { text: string; warning: boolean }>();
+      for (const f of frames) {
+        if (f.kind !== 'support') continue;
+        const a = f.support;
+        const d = ammo[a.round];
+        const recipients = frames.flatMap(frame => {
+          if (frame.kind !== 'shot') return [];
+          const use = frame.shot.supportUses.find(u => u.index === a.index);
+          return use ? [{ slot: mapping[frame.shot.index]! + 1, useful: use.useful }] : [];
+        });
+        const missing = (d.scope === '다음 탄' || d.scope === '남은 탄') && !recipients.length && a.applied && completed;
+        const text = [d.name, d.scope, a.note, ...recipients.map(r => r.slot + '번 칸' + (r.useful ? '' : ' · 적용 효과 없음')),
+          missing ? '남은 대상 없음' : '', a.heatBefore !== a.heatAfter ? '열 ' + a.heatBefore + ' → ' + a.heatAfter : ''];
+        details.set(a.index, { text: text.filter(Boolean).join(' · '),
+          warning: !a.applied || missing || recipients.length > 0 && recipients.every(r => !r.useful) });
+      }
+      return details;
+    }
+    const forecasts = supportDetails(predicted, cells, true);
+    const records = supportDetails(fired, game.committedCells, state.phase !== 'firing');
     const notices = (state.effects ?? []).map(a => ammo[a.round].scope + ' · ' + a.note);
-    if (!planning && last?.kind === 'support' && !last.support.accepted) notices.push(ammo[last.support.round].name + ' · ' + last.support.note);
+    if (!planning && last?.kind === 'support' && !last.support.applied) notices.push(ammo[last.support.round].name + ' · ' + last.support.note);
     if (state.bank) notices.push('이번 턴 첫 공격 +' + state.bank);
     if (planning && cells.length && game.slots.every(r => !r || isSupport(r))) notices.push('지원탄만 장전 · 적 행동 진행');
     if (planning && predicted.length < cells.length) notices.push('승리 후 남은 탄 미사용');
-    if (planning && selectedIndex >= 0) notices.push(supportText(selectedIndex, predicted, cells));
+    if (planning && selectedIndex >= 0) notices.push(forecasts.get(selectedIndex)?.text ?? '');
     el('.volley-effects').textContent = notices.filter(Boolean).join(' / ');
     const focused = document.activeElement as HTMLElement | null;
     const focusedSlot = focused?.dataset.slot;
@@ -255,9 +266,12 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const unfired = r !== null && (
           (state.phase === 'victory' && !activated.has(shotIndex)) ||
           (planning && predicted.length > 0 && shotIndex >= predicted.length));
-        const recipient = predicted.some(f => f.kind === 'shot' && f.shot.index === shotIndex && f.shot.supportUses.some(u => u.index === selectedIndex));
+        const warning = planning && forecasts.get(shotIndex)?.warning;
+        const selectedRound = game.slots[selected];
+        const needsApplied = selectedRound && isSupport(selectedRound) && ammo[selectedRound].scope === '남은 탄';
+        const recipient = predicted.some(f => f.kind === 'shot' && f.shot.index === shotIndex && f.shot.supportUses.some(u => u.index === selectedIndex && (!needsApplied || u.useful)));
         const activating = last?.kind === 'support' && last.support.index === shotIndex && !planning;
-        return `<button ${recipient && r ? 'data-recipient' : ''} ${activating && r ? 'data-activating' : ''} data-slot="${i}" data-round-id="${r ?? ''}" data-family="${r ? ammo[r].family : ''}" aria-pressed="${i === selected}" ${planning ? '' : 'disabled'}${r ? ` data-ammo-info data-ammo-info-round="${r}"` : ''}><small>${i + 1}${recipient && r ? ' · 대상' : ''}</small><i class="round-mark"></i><b>${r ? ammo[r].name : '빈 칸'}</b><span>${unfired ? (planning ? '미발사 예상' : '미발사') : r ? ammoDamage(r) : '—'}</span></button>`;
+        return `<button ${recipient && r ? 'data-recipient' : ''} ${activating && r ? 'data-activating' : ''} data-slot="${i}" data-round-id="${r ?? ''}" data-family="${r ? ammo[r].family : ''}" aria-pressed="${i === selected}" ${planning ? '' : 'disabled'}${r ? ` data-ammo-info data-ammo-info-round="${r}"` : ''}><small>${i + 1}${recipient && r ? ' · 대상' : warning ? ' · 효과 없음' : ''}</small><i class="round-mark"></i><b>${r ? ammo[r].name : '빈 칸'}</b><span>${unfired ? (planning ? '미발사 예상' : '미발사') : r ? ammoDamage(r) : '—'}</span></button>`;
       })
       .join('');
     if (focusedSlot !== undefined && planning) root.querySelector<HTMLElement>(`[data-slot="${focusedSlot}"]`)?.focus({ preventScroll: true });
@@ -291,7 +305,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
           .map((f) =>
             f.kind === 'shot'
               ? shotPreview(f, targetName)
-              : f.kind === 'support' ? `<li>${supportText(f.support.index, predicted, cells)}</li>`
+              : f.kind === 'support' ? `<li>${forecasts.get(f.support.index)?.text}</li>`
               : f.kind === 'echo'
                 ? `<li>${combatIcon('echo')} 반향 → ${targetName(f.targetId)} · 피해 ${f.echo.hit.damage}</li>`
                 : '',
@@ -309,7 +323,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
                   targetName(f.targetId),
                   f.state.enemies.map((e) => targetName(e.id)),
                 )
-              : f.kind === 'support' ? `<li>${supportText(f.support.index, fired, game.committedCells, state.phase !== 'firing')}</li>`
+              : f.kind === 'support' ? `<li>${records.get(f.support.index)?.text}</li>`
               : f.kind === 'echo'
                 ? echoRecord(f.echo, targetName(f.targetId))
                 : f.kind === 'turn'
