@@ -150,3 +150,12 @@
 .lab-shot-detail { grid-column: 1 / -1; }
 .lab-shot-detail div { display: grid; gap: 3px; color: #c3d3b2; margin: 5px 12px; }
 .lab-neighbor { padding: 5px 16px; color: #ffd084; }
+
+.volley-effects {display:block;color:#e2d4a5;overflow-wrap:anywhere}
+.volley-effects:empty {display:none}
+.lab-slots [data-recipient] {border-bottom:3px solid #89ddd4}
+.lab-slots [data-activating] {outline:2px solid #89ddd4;background:#28403b}
+.lab-ammo-name small {font-size:.75em;color:#bac8b7;font-weight:normal}
+.lab-planner [data-family=SUPPORT] {--ammo-tint:#89ddd4;--ammo-color:#89ddd4}
+.ammo-drawer select {margin-top:6px;min-height:32px}
+.lab-choices [data-ammo-stat=support] {white-space:normal}

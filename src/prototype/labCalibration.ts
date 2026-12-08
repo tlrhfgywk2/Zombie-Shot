@@ -24,6 +24,7 @@ export function calibrate(stage: StagePreset, build: BuildPreset, policy: Calibr
     }
     const useRecipe = canReserve(state.remainingAmmo, build.magazine);
     const targetIds: string[] = [];
+    const priorCartridges = state.stats.cartridges;
     for (const frame of resolveLabVolley(state, useRecipe ? build.magazine : standard, build.attachments)) {
       state = frame.state;
       if (frame.kind === 'shot') targetIds.push(frame.targetId);
@@ -32,7 +33,7 @@ export function calibrate(stage: StagePreset, build: BuildPreset, policy: Calibr
         if (frame.action === 'skipSummon') skippedSummons++;
       }
     }
-    if (!targetIds.length) break;
+    if (state.stats.cartridges === priorCartridges) break;
     actions++;
     actionTargets.push(targetIds);
     magazineKinds.push(useRecipe ? 'recipe' : 'standard-fallback');

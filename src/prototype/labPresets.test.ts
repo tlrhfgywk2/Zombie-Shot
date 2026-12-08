@@ -13,7 +13,7 @@ const memoryStorage = (): Storage => {
 
 describe('시험장 설정과 저장', () => {
   it('실제 탄약·장착물·탄창으로 12개 추천과 비교 조합을 시작할 수 있다', () => {
-    expect(BUILDS).toHaveLength(10);
+    expect(BUILDS).toHaveLength(18);
     expect(SCENARIOS).toHaveLength(12);
     expect(BUILDS.every(validBuild)).toBe(true);
     expect(STAGES.every(validStage)).toBe(true);

@@ -6,6 +6,7 @@ export interface SupportActivation {
   value: number;
   heatBefore: number;
   heatAfter: number;
+  accepted: boolean;
   note: string;
 }
 
@@ -25,7 +26,7 @@ export class SupportEffects {
       : !value ? (round === 'bank_round' ? '앞선 공격 없음' : '사용할 열 없음')
       : previous && previous.value >= value ? '중복 · 추가 효과 없음' : '';
     const activation = { index, round, value, heatBefore: heat, heatAfter: heat - (reason ? 0 : cost),
-      note: reason || ((round === 'bank_round' || round === 'heat_charge_round') ? '+' + value : ammo[round].summary) };
+      accepted: !reason, note: reason || ((round === 'bank_round' || round === 'heat_charge_round') ? '+' + value : ammo[round].summary) };
     this.activated.add(round);
     if (!reason) {
       this.pending.set(round, activation);

@@ -14,6 +14,7 @@ export class CombatController {
   get slots() { return this.plan.slots; }
   get loadout() { return this.plan.loadout; }
   get snapshot() { return structuredClone(this.starting); }
+  committedCells: number[] = [];
   lastMagazine?: readonly Round[];
   private intended?: readonly Round[];
   modified = false;
@@ -102,6 +103,7 @@ export class CombatController {
     if (!this.canFire) return false;
     const volley = resolveLabVolley(this.state, locked, { ...this.loadout });
     const action = { targetId:this.state.targetId, magazine:[...locked], attachments:{...this.loadout}, fired:[] as {targetId:string; round:Round; damage:number}[] };
+    this.committedCells = this.slots.flatMap((r, i) => r ? [i] : []);
     this.history.push(action);
     this.intended = this.lastMagazine = locked;
     this.frames = [];
@@ -136,6 +138,7 @@ export class CombatController {
     this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo);
     this.frames = [];
     this.history = [];
+    this.committedCells = [];
     this.lastMagazine = this.intended = undefined;
     this.modified = false;
     this.onChange('reset');
