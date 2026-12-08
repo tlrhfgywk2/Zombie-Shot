@@ -21,6 +21,7 @@ export interface DamageTarget {
 export interface DamageInstance {
   source: DamageSource;
   directIndex?: number;
+  lane?: number;
   ownTransferBps: number;
   impactBonus: number;
   appliedTransferBps: number;
@@ -91,27 +92,30 @@ export interface ExplosionEvent {
 /** The arena supplies a spatial query snapshot. Legacy fixed-lane fixtures retain their original default. */
 export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], origin: number, round: Round | null,
   directDamage: readonly (number | ((target: T) => DamagePower))[], transferBps = 0, payload?: ExplosionPayload,
-  effects?: AttachmentEffects, log: Activation[] = [], affectedIndices?: readonly number[]) {
+  effects?: AttachmentEffects, log: Activation[] = [], affectedIndices?: readonly number[],
+  hitLanes: readonly number[] = [], firstTransfer = transferBps) {
   const formation = [...start];
   const target = formation[origin];
   const hits: DamageInstance[] = [];
   let attemptedHits = 0;
   let explosion: ExplosionEvent | null = null;
   if (!round || !target || target.hp <= 0 || target.phase === 'victory' || target.phase === 'defeat') {
-    return { formation, hits, attemptedHits, explosion };
+    return { formation, hits, attemptedHits, explosion, remainingAtOrigin: 0 };
   }
 
   const area = affectedIndices ?? formation.flatMap((enemy, lane) =>
     enemy.hp > 0 && Math.abs(lane - origin) <= EXPLOSION_BALANCE.radius ? [lane] : []);
   const power = target.explosionStack;
-  for (const value of directDamage) {
+  for (const [index, value] of directDamage.entries()) {
+    const lane = hitLanes[index] ?? origin;
+    const enemy = formation[lane]!;
+    if (enemy.hp <= 0) continue;
     attemptedHits++;
-    const enemy = formation[origin]!;
-    const result = resolveDamage(enemy, round, typeof value === 'number' ? value : value(enemy), transferBps, effects, log, attemptedHits - 1);
+    const result = resolveDamage(enemy, round, typeof value === 'number' ? value : value(enemy), index === 0 ? firstTransfer : transferBps, effects, log, index);
     if (!result) continue;
-    hits.push({ ...result.hit, directIndex: attemptedHits - 1 });
-    formation[origin] = { ...result.state, directHitsThisTurn: enemy.directHitsThisTurn + 1 };
-    if (!result.state.hp) break;
+    hits.push({ ...result.hit, directIndex: index, lane });
+    formation[lane] = { ...result.state, directHitsThisTurn: enemy.directHitsThisTurn + 1 };
+
   }
 
   if (power > 0) {
@@ -134,5 +138,5 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     const explosionStack = remaining + (addition ?? 0);
     if (explosionStack !== enemy.explosionStack) formation[lane] = { ...enemy, explosionStack };
   }
-  return { formation, hits, attemptedHits, explosion };
+  return { formation, hits, attemptedHits, explosion, remainingAtOrigin };
 }

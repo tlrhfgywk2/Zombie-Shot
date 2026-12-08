@@ -10,7 +10,9 @@ export function restoreStock(owned: AmmoStock): AmmoStock {
 
 export function availableAmmo(stock: AmmoStock, round: Round, reserved: Slots = []): number {
   if (round === 'standard') return Infinity;
-  return (stock[round] ?? 0) - reserved.filter(slot => slot === round).length;
+  const count = stock[round] ?? 0;
+  if (!Number.isSafeInteger(count) || count < 0) return 0;
+  return count - reserved.filter(slot => slot === round).length;
 }
 
 /** The leftmost visible reservations take precedence after a capacity or stock change. */
