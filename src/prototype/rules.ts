@@ -8,39 +8,11 @@ import type { DamageInstance, ExplosionEvent, DamageTarget } from './shotImpact'
 export { resolveDamage } from './shotImpact';
 export type { DamageInstance } from './shotImpact';
 
+import { SupportEffects, type SupportActivation } from './supportEffects';
 export const P220 = { name: 'P220', capacity: WEAPON_DEFINITIONS.p220.baseMagazineCapacity } as const;
 
-export const ammo = {
-  standard: { name: '표준탄', family: 'HEALTH', base: 9, heat: 14 },
-  reinforced: { name: '강화탄', family: 'HEALTH', base: 20, heat: 3 },
-  follow_up: { name: '후속탄', family: 'HEALTH', base: 8, previousRatio: 0.5, heat: 5 },
-  finisher: { name: '종결탄', family: 'HEALTH', base: 8, lastBonus: 1, heat: 12 },
-  execution: { name: '처형탄', family: 'HEALTH', base: 6, threshold: 30, bonus: 2.5, heat: 9 },
-  vulnerability: { name: '취약탄', family: 'HEALTH', base: 0, percent: 25, turns: 2, heat: 5 },
-  pain: { name: '고통탄', family: 'HEALTH', base: 10, bonusFactor: 2, heat: 7 },
-  resonance: { name: '동조탄', family: 'HEALTH', base: 6, perRound: 4, heat: 4 },
-  mixed: { name: '혼합탄', family: 'HEALTH', base: 8, perType: 2, heat: 6 },
-  copy: { name: '복제탄', family: 'HEALTH', base: 0, heat: 0 },
-  wounding_round: { name: '절개탄', family: 'WOUND', base: 5, wound: 3, heat: 5 },
-  serrated_round: { name: '톱니탄', family: 'WOUND', base: 3, wound: 6, heat: 5 },
-  split_round: { name: '분열탄', family: 'HEALTH', base: 3, hits: 3, heat: 5 },
-  pursuit_round: { name: '추격탄', family: 'HEALTH', base: 7, pursuitDamage: 5, heat: 5 },
-  echo_round: { name: '반향탄', family: 'HEALTH', base: 5, echoDamage: 5, heat: 5 },
-  conduit_round: { name: '매개탄', family: 'IMPACT', base: 4, transferBps: 4000, heat: 5 },
-  pulse_round: { name: '맥동탄', family: 'IMPACT', base: 4, hits: 2, transferBps: 2000, heat: 5 },
-  wedge_round: { name: '쐐기탄', family: 'HEALTH', base: 2, secondHit: 8, heat: 5 },
-  convergence_round: { name: '집속탄', family: 'HEALTH', base: 4, perPriorHit: 2, heat: 5 },
-  explosive: { name: '폭발탄', family: 'EXPLOSION', base: 5, heat: 5, stack: 4 },
-  highExplosive: { name: '고폭탄', family: 'EXPLOSION', base: 6, heat: 5, stack: 6 },
-  stickyCharge: { name: '접착폭약탄', family: 'EXPLOSION', base: 1, heat: 5, stack: 8 },
-  dispersal: { name: '확산탄', family: 'EXPLOSION', base: 3, heat: 5, stack: 2, adjacentStack: 2 },
-  residual: { name: '잔류탄', family: 'EXPLOSION', base: 8, heat: 5, stack: 0, consumption: 0.25 },
-} as const satisfies Record<string, { name: string; family: AmmoFamily; base: number; heat: number } & Record<string, string | number>>;
-export type Round = keyof typeof ammo;
-export function isRound(value: unknown): value is Round {
-  return typeof value === 'string' && Object.hasOwn(ammo, value);
-}
-
+export * from './ammoCatalog';
+import { ammo, isRound, isSupport, type Round, type SupportRound } from './ammoCatalog';
 export interface Scenario {
   maxHp: number;
   distance: number;
@@ -61,6 +33,7 @@ export function validScenario({ maxHp, distance, approach, initialHp, initialHea
 }
 export interface Encounter extends Scenario, DamageTarget {
   adjacentTarget?: Encounter;
+  bank?: number;
   hasFired: boolean;
   weaponHeat: number;
   turns: number;
@@ -83,7 +56,7 @@ export function startEncounter(scenario: Scenario): Encounter {
   };
 }
 interface ShotEffect {
-  source: Exclude<Round, 'copy'> | null;
+  source: Exclude<Round, 'copy' | SupportRound> | null;
   bonus: number;
 }
 export interface Shot extends ShotEffect {
@@ -104,6 +77,12 @@ export interface Shot extends ShotEffect {
   explosion: ExplosionEvent | null;
   appliedVulnerability: number;
   activations: Activation[];
+  supportUses: { index: number; useful: boolean }[];
+  preserved: boolean;
+  bankUsed: number;
+  spentHeat: number;
+  convertedWound: number;
+  inheritance?: { lane: number; wound: number; explosionStack: number };
   directBases: { original: number; adjusted: number }[];
 }
 
@@ -114,24 +93,38 @@ export function lockMagazine(slots: readonly (Round | null)[], capacity: number)
   return capacity > 0 && copy.length === capacity && copy.every(isRound) ? Object.freeze(copy) : null;
 }
 
-type Event = { kind: 'shot'; shot: Shot } | { kind: 'echo'; echo: EchoHit } | { kind: 'turn'; cooling: number; activations: Activation[] } | { kind: 'approach' | 'cleanup' | 'victory' | 'defeat' };
+type Event = { kind: 'support'; support: SupportActivation } | { kind: 'shot'; shot: Shot } | { kind: 'echo'; echo: EchoHit } | { kind: 'turn'; cooling: number; activations: Activation[] } | { kind: 'approach' | 'cleanup' | 'victory' | 'defeat' };
 export type Frame = Event & { state: Encounter };
 
 /** Per-magazine state follows actual cartridges across target changes. */
-export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot) {
+export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0) {
   const counts = new Map<Round, number>();
   for (const round of locked) counts.set(round, (counts.get(round) ?? 0) + 1);
   const largestGroup = Math.max(0, ...counts.values());
-  let effect: ShotEffect & { pursuitDamage?: number } = { source: null, bonus: 0 };
+  let effect: ShotEffect & { pursuitDamage?: number; linkedHits?: number } = { source: null, bonus: 0 };
+  const support = new SupportEffects(bank);
+  let previousOrigin: number | undefined;
   let previousDamage = 0;
   let previousFamily: AmmoFamily | undefined;
   let statusOnlyBefore = false;
   const equipment = new AttachmentEffects(loadout);
 
+  function activate(round: SupportRound, index: number, weapon: { weaponHeat: number; hasFired: boolean }) {
+    const activations: Activation[] = [];
+    const heat = weapon.hasFired ? weapon.weaponHeat : equipment.adjust('openingHeat', weapon.weaponHeat, activations);
+    const result = support.activate(round, index, heat);
+    result.heatAfter += equipment.adjust('heatOnShot', 0, activations, { shot: index + 1 });
+    previousFamily = undefined;
+    statusOnlyBefore = false;
+    return { ...result, activations };
+  }
+
   function fire<T extends DamageTarget>(formation: readonly T[], origin: number, index: number,
-    weapon: { weaponHeat: number; hasFired: boolean }, affectedIndices?: readonly number[]) {
+    weapon: { weaponHeat: number; hasFired: boolean }, affectedIndices?: readonly number[], secondary?: number) {
     const round = locked[index]!;
+    if (isSupport(round)) throw new Error('지원탄에는 공격 표적을 지정할 수 없습니다.');
     let state = formation[origin]!;
+    const pending = support.pending;
     const activations: Activation[] = [];
     // 복제탄은 원본 탄의 조건부 보너스를 보존하고, 발사 시점의 배율로 피해를 계산한다.
     if (round !== 'copy') {
@@ -148,13 +141,24 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       if (round === 'resonance') bonus = largestGroup * ammo.resonance.perRound;
       if (round === 'mixed') bonus = counts.size * ammo.mixed.perType;
       if (round === 'convergence_round') bonus = state.qualifyingHitCount * ammo[round].perPriorHit;
+      if (round === 'relay_round' && previousOrigin !== undefined && origin !== previousOrigin) {
+        bonus = Math.min(24, Math.floor(previousDamage * 0.75));
+      }
       effect = { source: round, bonus };
+      if (round === 'linked_round') effect.linkedHits = Math.min(2, support.activated.size);
       if (round === 'pursuit_round' && previousFamily !== undefined && previousFamily !== ammo[round].family) {
         effect.pursuitDamage = ammo[round].pursuitDamage;
       }
     }
     const { source, bonus } = effect;
-    const heatBefore = weapon.hasFired ? weapon.weaponHeat : equipment.adjust('openingHeat', weapon.weaponHeat, activations);
+    let heatBefore = weapon.hasFired ? weapon.weaponHeat : equipment.adjust('openingHeat', weapon.weaponHeat, activations);
+    const vent = source === 'vent_round' ? Math.min(heatBefore, 20) : 0;
+    heatBefore -= vent;
+    const converted = source === 'transmute_round' ? Math.min(4, state.wound) : 0;
+    if (converted) {
+      state = { ...state, wound: state.wound - converted };
+      formation = formation.map((enemy, lane) => lane === origin ? state : enemy);
+    }
     let percent = source ? state.vulnerable?.percent ?? 0 : 0;
     if (source === 'pain') percent *= ammo.pain.bonusFactor;
     const definition = source ? ammo[source] : undefined;
@@ -163,40 +167,69 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const baseHits: number[] = base > 0 ? Array(hitCount).fill(base) : [];
     if (definition && 'secondHit' in definition) baseHits.push(definition.secondHit);
     if (effect.pursuitDamage) baseHits.push(effect.pursuitDamage);
+    const lanes: number[] = [];
+    if (source === 'fork_round' && secondary !== undefined) {
+      lanes[baseHits.length] = secondary;
+      baseHits.push(base);
+    }
+    for (let i = 0; i < (effect.linkedHits ?? 0); i++) baseHits.push(4);
+    if (pending.has('repeat_round') && base) baseHits.push(base);
+    const terminal = source === 'finisher' && !bonus && pending.has('terminal_round') ? base : 0;
+    const flat = vent + terminal + support.bank + (pending.get('heat_charge_round')?.value ?? 0)
+      + (pending.has('lead_round') ? 6 : 0);
+    const amplified = pending.has('amplify_round') ? 2 : 1;
     const transferBps = definition && 'transferBps' in definition ? definition.transferBps : 0;
     const before = state.hp;
+    let preHeatDamage = 0;
     const directBases: Shot['directBases'] = [];
     const powers = baseHits.map((baseHit, hit) => (target: T) => {
-      const adjusted = equipment.direct(baseHit + (hit === 0 ? bonus : 0), {
+      const adjusted = equipment.direct(baseHit + (hit === 0 ? bonus + flat : 0), {
         magazine: locked, slot: index, hit, hits: baseHits.length, statusOnlyBefore, target,
       }, activations);
       directBases.push({ original: baseHit, adjusted });
-      return { base: adjusted, vulnerabilityPercent: percent, heatPercent: heatDamagePercent(heatBefore) };
+      const vulnerabilityPercent = lanes[hit] === undefined ? percent : target.vulnerable?.percent ?? 0;
+      preHeatDamage += adjusted * (100 + vulnerabilityPercent) / 100;
+      return { base: adjusted, vulnerabilityPercent, heatPercent: heatDamagePercent(heatBefore) };
     });
-    const payload = definition && 'stack' in definition ? definition : undefined;
-    const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices);
+    const payload = definition && 'stack' in definition ? { ...definition, stack: definition.stack * amplified,
+      adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified } : undefined;
+    const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices, lanes,
+      pending.has('conduct_round') ? Math.max(3000, transferBps) : transferBps);
     state = impact.formation[origin]!;
     const { hits, explosion, attemptedHits } = impact;
     const baseDamage = baseHits.slice(0, attemptedHits).reduce((sum, value) => sum + value, 0);
-    const preHeatDamage = directBases.reduce((sum, { adjusted }) => sum + adjusted * (100 + percent) / 100, 0);
     const damage = hits.reduce((sum, hit) => sum + hit.damage, 0) + (explosion?.hits.find(entry => entry.lane === origin)?.hit.damage ?? 0);
     previousDamage = hits.reduce((sum, hit) => sum + hit.modifiedDamage, 0);
     const after = state.hp;
     const applied = source === 'vulnerability' && after > 0;
-    const woundApplied = after > 0 && definition && 'wound' in definition ? definition.wound : 0;
+    const woundApplied = after > 0 && definition && 'wound' in definition ? definition.wound * amplified : 0;
     const appliedVulnerability = applied ? equipment.adjust('vulnerabilityPercent', ammo.vulnerability.percent, activations) : 0;
     statusOnlyBefore = applied && !hits.length && !explosion?.hits.length;
     const vulnerable = applied ? { percent: appliedVulnerability, remaining: ammo.vulnerability.turns } : state.vulnerable;
-    const heatAfter = heatBefore + equipment.adjust('heatOnShot', ammo[round].heat, activations, { shot: index + 1 });
+    const heatAfter = heatBefore + equipment.adjust('heatOnShot', ammo[round].heat * (pending.has('overheat_round') ? 2 : 1), activations, { shot: index + 1 });
+    previousOrigin = origin;
     previousFamily = ammo[round].family;
     const echoPower = after > 0 && definition && 'echoDamage' in definition ? definition.echoDamage : undefined;
-    impact.formation[origin] = { ...state, shotsThisTurn: state.shotsThisTurn + 1, wound: state.wound + woundApplied, vulnerable };
+    impact.formation[origin] = { ...state, shotsThisTurn: state.shotsThisTurn + 1, wound: state.wound + woundApplied, explosionStack: state.explosionStack + (after > 0 ? converted * 2 : 0), vulnerable };
     const removed = before === Infinity ? 0 : before - after;
+    const applicable: Record<SupportRound, boolean> = {
+      amplify_round: !!woundApplied || !!payload?.stack && after > 0 || !!payload?.adjacentStack && impact.formation.some((e, i) => i !== origin && affectedIndices?.includes(i) && e.hp > 0),
+      conduct_round: !!base && transferBps < 3000, repeat_round: !!base && hits.some(h => h.directIndex === baseHits.length - 1),
+      preserve_round: round !== 'standard', terminal_round: !!terminal, overheat_round: ammo[round].heat > 0,
+      lead_round: !!base, heat_charge_round: !!base, bank_round: false, insulate_round: false,
+    };
+    const supportUses = [...pending.values()].filter(a => ['다음 탄', '남은 탄'].includes(ammo[a.round].scope))
+      .map(a => ({ index: a.index, useful: applicable[a.round] }));
+    const preserved = pending.has('preserve_round') && round !== 'standard';
+    const bankUsed = support.bank;
+    support.consumeAttack();
     const shot: Shot = {
-      index, round, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
+      index, round, supportUses, preserved, bankUsed, spentHeat: vent, convertedWound: converted, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
       hits, woundApplied, source, bonus, explosion, appliedVulnerability, activations, directBases,
     };
-    return { formation: impact.formation, shot, echoPower };
+    const inheritance = source === 'bequest_round' && hits.some(h => h.lane === origin && h.after === 0)
+      ? { wound: Math.floor(formation[origin]!.wound / 2), explosionStack: Math.floor(impact.remainingAtOrigin / 2) } : undefined;
+    return { formation: impact.formation, shot, echoPower, inheritance };
   }
 
   function echo<T extends DamageTarget>(target: T, power: number, heat: number) {
@@ -208,10 +241,10 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
 
   function cool(weaponHeat: number) {
     const activations: Activation[] = [];
-    const cooling = equipment.adjust('cooling', weaponHeat * WEAPON_HEAT_BALANCE.turnCoolingRate, activations);
+    const cooling = support.pending.has('insulate_round') ? 0 : equipment.adjust('cooling', weaponHeat * WEAPON_HEAT_BALANCE.turnCoolingRate, activations);
     return { cooling, activations };
   }
-  return { fire, echo, cool };
+  return { fire, echo, cool, activate, support };
 }
 
 export function endTargetTurn<T extends DamageTarget>(target: T): T {
@@ -228,12 +261,22 @@ export function tickVulnerability<T extends DamageTarget>(target: T): T {
 export function* resolveVolley(start: Encounter, locked: readonly Round[], loadout: LoadoutSnapshot = {}): Generator<Frame, void> {
   if (start.phase !== 'planning' || !locked.every(isRound)) return;
   let state: Encounter = { ...start, phase: 'firing' };
-  const magazine = magazineResolution(locked, loadout);
+  const magazine = magazineResolution(locked, loadout, start.bank);
   const echoes: { shotIndex: number; power: number; heat: number }[] = [];
-  for (const [index] of locked.entries()) {
+  for (const [index, round] of locked.entries()) {
     if (state.hp <= 0) break;
+    if (isSupport(round)) {
+      const support = magazine.activate(round, index, state);
+      state = { ...state, hasFired: true, weaponHeat: support.heatAfter };
+      yield { kind: 'support', state, support };
+      continue;
+    }
     const formation = state.adjacentTarget ? [state, state.adjacentTarget] : [state];
-    const { formation: next, shot, echoPower } = magazine.fire(formation, 0, index, state);
+    const { formation: next, shot, echoPower, inheritance } = magazine.fire(formation, 0, index, state, undefined, state.adjacentTarget && state.adjacentTarget.hp > 0 ? 1 : undefined);
+    if (inheritance && next[1]?.hp) {
+      next[1] = { ...next[1], wound: next[1].wound + inheritance.wound, explosionStack: next[1].explosionStack + inheritance.explosionStack };
+      shot.inheritance = { ...inheritance, lane: 1 };
+    }
     state = { ...next[0]!, adjacentTarget: next[1], hasFired: true, weaponHeat: shot.heatAfter };
     if (echoPower) echoes.push({ shotIndex: index, power: echoPower, heat: shot.heatBefore });
     yield { kind: 'shot', state, shot };
@@ -245,16 +288,16 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     yield { kind: 'echo', state, echo: { shotIndex, hit: result.hit, activations: result.activations } };
   }
   const { cooling, activations } = magazine.cool(state.weaponHeat);
-  state = { ...endTargetTurn(state), turns: state.turns + 1, weaponHeat: state.weaponHeat - cooling };
+  state = { ...endTargetTurn(state), bank: magazine.support.prepared, turns: state.turns + 1, weaponHeat: state.weaponHeat - cooling };
   yield { kind: 'turn', state, cooling, activations };
   if (!state.hp) {
-    yield { kind: 'victory', state: { ...state, phase: 'victory', weaponHeat: WEAPON_HEAT_BALANCE.initial } };
+    yield { kind: 'victory', state: { ...state, phase: 'victory', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial } };
     return;
   }
   state = { ...state, phase: 'approach', actions: state.actions + 1, distance: Math.max(0, state.distance - state.approach) };
   yield { kind: 'approach', state };
   if (!state.distance) {
-    yield { kind: 'defeat', state: { ...state, phase: 'defeat', weaponHeat: WEAPON_HEAT_BALANCE.initial } };
+    yield { kind: 'defeat', state: { ...state, phase: 'defeat', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial } };
     return;
   }
   yield { kind: 'cleanup', state: { ...tickVulnerability(state), phase: 'planning' } };

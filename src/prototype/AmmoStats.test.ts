@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ammoDamage, ammoStats, ammoStock } from './AmmoStats';
 import { combatIcon, type CombatIcon } from './CombatIcons';
-import { ammo, isRound, type Round } from './rules';
+import { ammo, isRound, isClassicRound, type Round } from './rules';
 
 const specialStats = {
   standard: [], reinforced: [], split_round: [], wedge_round: [],
@@ -13,16 +13,22 @@ const specialStats = {
   conduit_round: [['transfer', '40%']], pulse_round: [['transfer', '20%']], convergence_round: [['convergence', '+2']],
   explosive: [['explosive', '+4']], highExplosive: [['explosive', '+6']], stickyCharge: [['explosive', '+8']],
   dispersal: [['explosive', '+2'], ['spread', '+2']], residual: [['consumption', '25%']],
-} satisfies Record<Round, [CombatIcon, string][]>;
+} satisfies Partial<Record<Round, [CombatIcon, string][]>>;
 
 describe('탄약 능력치', () => {
   it.each(Object.keys(ammo).filter(isRound))('%s의 능력치, 표시 순서와 값', round => {
     const markup = ammoStats(round);
     const d = ammo[round];
+    if (d.role === 'support') {
+      expect(markup).toContain(d.summary);
+      expect(markup).toContain(d.detail);
+      expect(markup).not.toContain('data-ammo-stat="damage"');
+      return;
+    }
     const damage = 'secondHit' in d ? `${d.base}→${d.secondHit}` : 'hits' in d ? `${d.base}×${d.hits}` : String(d.base);
     const expected = [
       ...(round === 'copy' ? [] : [['damage', damage]]),
-      ['heat', '+' + d.heat], ...specialStats[round],
+      ['heat', '+' + d.heat], ...(isClassicRound(round) ? specialStats[round] : []),
     ];
     const stats = [...markup.matchAll(/data-ammo-stat="([^"]+)"[^>]*>(.*?)<\/span>(?:<b>(.*?)<\/b>)?/g)];
     expect(stats.map(([, id,, value]) => [id, value ?? ''])).toEqual(expected);
@@ -32,7 +38,7 @@ describe('탄약 능력치', () => {
   it('일곱 조건부 효과가 각자 구별되는 아이콘을 사용한다', () => {
     const ids = [
       'follow_up', 'finisher', 'execution', 'resonance', 'mixed', 'convergence_round', 'pursuit_round',
-    ].filter(isRound).map(round => specialStats[round][0]![0]);
+    ].filter(isClassicRound).map(round => specialStats[round][0]![0]);
     expect(new Set(ids).size).toBe(7);
     expect(new Set(ids.map(id => combatIcon(id).match(/aria-hidden="true">(.*)<\/svg>/)?.[1])).size).toBe(7);
   });

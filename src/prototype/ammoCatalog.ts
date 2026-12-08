@@ -1,0 +1,64 @@
+import type { AmmoFamily } from '../combat/types';
+
+export const classicAmmo = {
+  standard: { role: 'attack', name: '표준탄', family: 'HEALTH', base: 9, heat: 14 },
+  reinforced: { role: 'attack', name: '강화탄', family: 'HEALTH', base: 20, heat: 3 },
+  follow_up: { role: 'attack', name: '후속탄', family: 'HEALTH', base: 8, previousRatio: 0.5, heat: 5 },
+  finisher: { role: 'attack', name: '종결탄', family: 'HEALTH', base: 8, lastBonus: 1, heat: 12 },
+  execution: { role: 'attack', name: '처형탄', family: 'HEALTH', base: 6, threshold: 30, bonus: 2.5, heat: 9 },
+  vulnerability: { role: 'attack', name: '취약탄', family: 'HEALTH', base: 0, percent: 25, turns: 2, heat: 5 },
+  pain: { role: 'attack', name: '고통탄', family: 'HEALTH', base: 10, bonusFactor: 2, heat: 7 },
+  resonance: { role: 'attack', name: '동조탄', family: 'HEALTH', base: 6, perRound: 4, heat: 4 },
+  mixed: { role: 'attack', name: '혼합탄', family: 'HEALTH', base: 8, perType: 2, heat: 6 },
+  copy: { role: 'attack', name: '복제탄', family: 'HEALTH', base: 0, heat: 0 },
+  wounding_round: { role: 'attack', name: '절개탄', family: 'WOUND', base: 5, wound: 3, heat: 5 },
+  serrated_round: { role: 'attack', name: '톱니탄', family: 'WOUND', base: 3, wound: 6, heat: 5 },
+  split_round: { role: 'attack', name: '분열탄', family: 'HEALTH', base: 3, hits: 3, heat: 5 },
+  pursuit_round: { role: 'attack', name: '추격탄', family: 'HEALTH', base: 7, pursuitDamage: 5, heat: 5 },
+  echo_round: { role: 'attack', name: '반향탄', family: 'HEALTH', base: 5, echoDamage: 5, heat: 5 },
+  conduit_round: { role: 'attack', name: '매개탄', family: 'IMPACT', base: 4, transferBps: 4000, heat: 5 },
+  pulse_round: { role: 'attack', name: '맥동탄', family: 'IMPACT', base: 4, hits: 2, transferBps: 2000, heat: 5 },
+  wedge_round: { role: 'attack', name: '쐐기탄', family: 'HEALTH', base: 2, secondHit: 8, heat: 5 },
+  convergence_round: { role: 'attack', name: '집속탄', family: 'HEALTH', base: 4, perPriorHit: 2, heat: 5 },
+  explosive: { role: 'attack', name: '폭발탄', family: 'EXPLOSION', base: 5, heat: 5, stack: 4 },
+  highExplosive: { role: 'attack', name: '고폭탄', family: 'EXPLOSION', base: 6, heat: 5, stack: 6 },
+  stickyCharge: { role: 'attack', name: '접착폭약탄', family: 'EXPLOSION', base: 1, heat: 5, stack: 8 },
+  dispersal: { role: 'attack', name: '확산탄', family: 'EXPLOSION', base: 3, heat: 5, stack: 2, adjacentStack: 2 },
+  residual: { role: 'attack', name: '잔류탄', family: 'EXPLOSION', base: 8, heat: 5, stack: 0, consumption: 0.25 },
+} as const satisfies Record<string, { role: string; name: string; family: AmmoFamily; base: number; heat: number } & Record<string, string | number>>;
+
+function support(name: string, scope: '다음 탄' | '남은 탄' | '턴 종료' | '다음 턴', summary: string, detail: string) {
+  return { role: 'support', family: 'SUPPORT', base: 0, heat: 0, name, scope, summary, detail } as const;
+}
+
+export const supports = {
+  amplify_round: support('증폭탄', '다음 탄', '중첩 ×2', '고유 상처·폭발치 부여량을 두 배로 늘립니다. 인접 부여도 포함합니다.'),
+  lead_round: support('선도탄', '남은 탄', '첫 타격 +6', '첫 발로 장전하면 뒤따르는 공격탄마다 첫 타격의 기본 피해가 6 증가합니다.'),
+  repeat_round: support('반복탄', '다음 탄', '첫 타격 1회 추가', '첫 고유 타격의 기본값으로 주 표적을 한 번 더 타격합니다.'),
+  overheat_round: support('과열탄', '남은 탄', '고유 발열 ×2', '이후 공격탄의 고유 발열만 두 배로 늘립니다.'),
+  terminal_round: support('종착탄', '다음 탄', '종결 조건 충족', '다음 공격이 종결탄 또는 그 복제이면 마지막 탄 조건을 충족합니다. 다른 공격도 효과를 소모합니다.'),
+  insulate_round: support('보온탄', '턴 종료', '냉각량 0', '이번 턴의 일반 냉각을 건너뜁니다. 적은 평소처럼 행동합니다.'),
+  heat_charge_round: support('열전환탄', '다음 탄', '소모 열 ×1.5', '현재 열의 절반을 내림하여 최대 20 소모하고 그 1.5배를 내림해 첫 타격에 더합니다.'),
+  preserve_round: support('보존탄', '다음 탄', '특수탄 1발 보존', '다음 공격탄이 특수탄이면 재고를 보존합니다. 표준탄도 효과를 소모합니다.'),
+  bank_round: support('축적탄', '다음 턴', '선행 공격당 +6', '앞서 활성화한 공격탄마다 다음 턴 첫 공격의 첫 타격에 +6, 최대 +18.'),
+  conduct_round: support('전도탄', '다음 탄', '전이율 ≥30%', '첫 직접 타격의 고유 충격 전이율을 최소 30%로 올립니다.'),
+};
+export type SupportRound = keyof typeof supports;
+export const ammo = {
+  ...classicAmmo,
+  vent_round: { role: 'attack', name: '방열탄', family: 'HEALTH', base: 8, heat: 0, detail: '열을 최대 20 소모해 첫 타격에 더하고 남은 열로 피해를 계산합니다.' },
+  bequest_round: { role: 'attack', name: '유산탄', family: 'HEALTH', base: 10, heat: 3, detail: '직접 처치 시 남은 상처·기폭 후 폭발치의 절반을 가장 가까운 이웃에게 넘깁니다.' },
+  relay_round: { role: 'attack', name: '중계탄', family: 'HEALTH', base: 6, heat: 5, detail: '주 표적 전환 시 직전 공격의 직접 피해 75%를 내림해 최대 24 더합니다.' },
+  transmute_round: { role: 'attack', name: '전환탄', family: 'HEALTH', base: 6, heat: 4, detail: '상처를 최대 4 소모합니다. 기폭 후 표적이 생존하면 소모량의 두 배를 폭발치로 부여합니다.' },
+  fork_round: { role: 'attack', name: '분기탄', family: 'HEALTH', base: 6, heat: 4, detail: '주 표적과 가장 가까운 인접 적에게 각각 기본 피해 6을 줍니다.' },
+  linked_round: { role: 'attack', name: '연동탄', family: 'HEALTH', base: 6, heat: 4, detail: '앞서 활성화한 지원탄 종류마다 기본 피해 4의 타격을 최대 두 번 추가합니다.' },
+  ...supports,
+} as const;
+export type Round = keyof typeof ammo;
+export function isRound(value: unknown): value is Round {
+  return typeof value === 'string' && Object.hasOwn(ammo, value);
+}
+export function isClassicRound(value: unknown): value is keyof typeof classicAmmo {
+  return typeof value === 'string' && Object.hasOwn(classicAmmo, value);
+}
+export function isSupport(round: Round): round is SupportRound { return ammo[round].role === 'support'; }

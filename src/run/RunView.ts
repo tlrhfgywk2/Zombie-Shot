@@ -52,7 +52,15 @@ export function mountRun(root: HTMLElement) {
     persist = false;
     notice.textContent = '이 브라우저에 작전을 저장할 수 없습니다. 창을 닫으면 진행 상황이 사라집니다.';
   }
-  try { save = readRun(localStorage); } catch { storageError(); }
+  try {
+    save = readRun(localStorage);
+    const raw = localStorage.getItem(RUN_SAVE_KEY);
+    if (!save && raw) {
+      let completed = false;
+      try { completed = ['death', 'victory'].includes(JSON.parse(raw)?.phase); } catch { /* 원본은 보존한다. */ }
+      if (!completed) notice.textContent = '저장된 작전을 읽을 수 없습니다. 새 작전을 시작하면 기존 기록을 복구용으로 보관합니다.';
+    }
+  } catch { storageError(); }
   function store() {
     if (save && persist) {
       try { if (!writeRun(save, localStorage)) storageError(); } catch { storageError(); }

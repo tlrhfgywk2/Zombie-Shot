@@ -5,12 +5,17 @@ export type AmmoStock = Partial<Record<Round, number>>;
 type Slots = readonly (Round | null)[];
 
 export function restoreStock(owned: AmmoStock): AmmoStock {
+  if (!Object.entries(owned).every(([round, count]) => isRound(round) && round !== 'standard' && Number.isSafeInteger(count) && count >= 0)) {
+    throw new RangeError('특수탄 보유량은 0 이상의 정수여야 합니다.');
+  }
   return { ...owned };
 }
 
 export function availableAmmo(stock: AmmoStock, round: Round, reserved: Slots = []): number {
   if (round === 'standard') return Infinity;
-  return (stock[round] ?? 0) - reserved.filter(slot => slot === round).length;
+  const count = stock[round] ?? 0;
+  if (!Number.isSafeInteger(count) || count < 0) return 0;
+  return count - reserved.filter(slot => slot === round).length;
 }
 
 /** The leftmost visible reservations take precedence after a capacity or stock change. */

@@ -3,7 +3,7 @@ import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, isAttachmentCompatible, type 
 import { seededRandom } from '../../exploration/ExplorationRun';
 import { generateAttachmentReward } from '../../progression/AttachmentRewards';
 import type { AmmoStock } from '../../prototype/labStock';
-import { ammo, isRound, type Round } from '../../prototype/rules';
+import { ammo, isClassicRound as isRound, type Round } from '../../prototype/rules';
 import { RUN_TUNING as T, type RunNode } from './content';
 import type { RunPhase } from './campaign';
 

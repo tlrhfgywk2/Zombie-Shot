@@ -18,16 +18,21 @@ const percent = (ratio: number) => ratio * 100 + '%';
 export function ammoDamage(round: Round) {
   if (round === 'copy') return copy();
   const d = ammo[round];
+  if (d.role === 'support') return ammoStat('support', d.scope, d.detail);
   if ('secondHit' in d) return ammoStat('damage', `${d.base}→${d.secondHit}`, `기본 피해 · 첫 타격 ${d.base}, 두 번째 타격 ${d.secondHit}`);
   if ('hits' in d) return ammoStat('damage', `${d.base}×${d.hits}`, `기본 피해 ${d.base}씩 ${d.hits}회 타격`);
-  return ammoStat('damage', d.base);
+  return ammoStat('damage', d.base, 'detail' in d ? d.detail : undefined);
 }
 
 // Interactive cards provide their own focus target. Static rows get one stop for the entire stat group.
 export function ammoStats(round: Round, insideButton = false) {
   const d = ammo[round];
-  const stats = round === 'copy' ? [] : [ammoDamage(round)];
-  stats.push(ammoStat('heat', '+' + d.heat));
+  const stats: string[] = [];
+  if (d.role === 'support') stats.push(ammoStat('support', d.scope + ' · ' + d.summary, d.detail));
+  else {
+    if (round !== 'copy') stats.push(ammoDamage(round));
+    stats.push(ammoStat('heat', '+' + d.heat));
+  }
   if (round === 'copy') stats.push(copy());
   if ('stack' in d && d.stack) stats.push(ammoStat('explosive', '+' + d.stack, `표적에 폭발치 +${d.stack}`));
   if ('adjacentStack' in d) stats.push(ammoStat('spread', '+' + d.adjacentStack, `인접한 적에게 폭발치 +${d.adjacentStack}`));

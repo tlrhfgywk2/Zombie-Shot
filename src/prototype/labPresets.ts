@@ -48,10 +48,10 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 function build(id: string, name: string, purpose: string, magazine: Round[], ownedAmmo: BuildPreset['ownedAmmo'],
-  items: [AttachmentId?, AttachmentId?, AttachmentId?, AttachmentId?, AttachmentId?, AttachmentId?]): BuildPreset {
+  items: [AttachmentId?, AttachmentId?, AttachmentId?, AttachmentId?, AttachmentId?, AttachmentId?], recipes?: Round[][]): BuildPreset {
   const attachments: LoadoutSnapshot = {};
   ATTACHMENT_SLOT_ORDER.forEach((slot, i) => { const item = items[i]; if (item) attachments[slot] = item; });
-  return { version: 1, id, name, purpose, weapon: 'p220', magazine, ownedAmmo, attachments };
+  return { version: 1, id, name, purpose, weapon: 'p220', magazine, ownedAmmo, attachments, ...(recipes && { recipes }) };
 }
 export const BUILDS: readonly BuildPreset[] = deepFreeze([
   build('B0', '표준 대조군', '표준탄 네 발의 기준 피해', ['standard', 'standard', 'standard', 'standard'], {}, []),
@@ -78,6 +78,22 @@ export const BUILDS: readonly BuildPreset[] = deepFreeze([
   build('B9', '대형 표적 지속전', '톱니탄 두 발의 상처를 다단 타격으로 누적', ['serrated_round', 'serrated_round', 'conduit_round', 'pulse_round', 'convergence_round'],
     { serrated_round: 20, conduit_round: 10, pulse_round: 10, convergence_round: 10 },
     ['matchBarrel', 'compensator', 'extendedMagazine', 'pistolScope', 'tacticalLight', 'texturedGrip']),
+  build('B10', '증폭과 전환', '상처 6을 12로 늘린 뒤 일부를 폭발치로 바꾼다.', ['amplify_round', 'serrated_round', 'transmute_round', 'split_round'],
+    { amplify_round: 2, serrated_round: 2, transmute_round: 2, split_round: 2 }, []),
+  build('B11', '선도와 연동', '선도탄을 맨 앞에 두고 서로 다른 두 지원으로 연동탄을 강화한다.', ['lead_round', 'repeat_round', 'linked_round', 'standard'],
+    { lead_round: 2, repeat_round: 2, linked_round: 2 }, []),
+  build('B12', '열 소모와 보온', '발열을 두 배로 늘리고 열을 소비한 뒤 냉각을 막는다.', ['overheat_round', 'standard', 'vent_round', 'insulate_round'],
+    { overheat_round: 2, vent_round: 2, insulate_round: 2 }, [], [['overheat_round', 'vent_round', 'standard', 'insulate_round']]),
+  build('B13', '열전환과 축적', '현재 열은 다음 타격에, 선행 공격 횟수는 다음 턴에 사용한다.', ['standard', 'heat_charge_round', 'reinforced', 'bank_round'],
+    { heat_charge_round: 2, reinforced: 2, bank_round: 2 }, []),
+  build('B14', '종결과 보존', '종결탄을 보존해 다음 탄창에서도 사용한다.', ['terminal_round', 'preserve_round', 'finisher', 'standard'],
+    { terminal_round: 1, preserve_round: 1, finisher: 1 }, [], [['standard', 'standard', 'standard', 'finisher']]),
+  build('B15', '상속과 인계', '상처를 남긴 표적을 유산탄으로 처치한 뒤 자동 전환된 표적을 공격한다.', ['serrated_round', 'reinforced', 'bequest_round', 'relay_round'],
+    { serrated_round: 2, reinforced: 2, bequest_round: 2, relay_round: 2 }, []),
+  build('B16', '인접 전도', '같은 배열을 밀집 전장과 산개 전장에서 비교한다.', ['standard', 'conduct_round', 'fork_round', 'standard'],
+    { conduct_round: 2, fork_round: 2 }, []),
+  build('B17', '공격 전용 비교', '지원 슬롯을 모두 공격에 사용한다.', ['standard', 'reinforced', 'fork_round', 'vent_round'],
+    { reinforced: 2, fork_round: 2, vent_round: 2 }, []),
 ]);
 function enemy(order: number, archetype: Archetype, hp: number, x: number, z: number, ownerId?: string): EnemySetup {
   return { id: 'e' + order, order, archetype, hp, position: { x, z }, ...(ownerId ? { ownerId } : {}) };
@@ -117,8 +133,8 @@ function scenario(id: string, buildId: string, difficulty: string, actions: numb
     calibration: '기준 정책 승리', notes: actions + '탄창 · ' + fired + '발' };
 }
 export const SCENARIOS: readonly ScenarioPreset[] = deepFreeze([
-  scenario('T01', 'B0', '입문', 3, 10), scenario('T02', 'B6', '입문', 2, 6), scenario('T03', 'B6', '표준', 2, 5, ['B8']),
-  scenario('T04', 'B1', '표준', 2, 10), scenario('T05', 'B5', '표준', 2, 8), scenario('T06', 'B5', '배치 비교', 4, 16),
+  scenario('T01', 'B0', '입문', 3, 10, ['B10', 'B11', 'B13', 'B14', 'B17']), scenario('T02', 'B6', '입문', 2, 6, ['B15']), scenario('T03', 'B6', '표준', 2, 5, ['B8']),
+  scenario('T04', 'B1', '표준', 2, 10), scenario('T05', 'B5', '표준', 2, 8, ['B16', 'B12', 'B15']), scenario('T06', 'B5', '배치 비교', 4, 16),
   scenario('T07', 'B6', '표준', 2, 6), scenario('T08', 'B1', '압박', 3, 12, ['B2']), scenario('T09', 'B4', '압박', 4, 18),
   scenario('T10', 'B3', '압박', 6, 28), scenario('T11', 'B9', '지속전 시험', 9, 45), scenario('T12', 'B2', '소환 시험', 3, 12, ['B7']),
 ]);

@@ -50,7 +50,7 @@
 .target-card .fatal-intent {color:#ffae98;font-size:var(--combat-value-prominent);white-space:nowrap}
 .lab-target-statuses { display: flex; flex-wrap: wrap; gap: 4px 10px; color: #f5b4a1; font-style: normal; }
 .lab-target-statuses > span { display: inline-flex; align-items: center; gap: 4px; }
-.lab-slots button {display:grid;grid-template-rows:auto 19px minmax(2.5em,auto) auto;align-items:start;padding:7px;line-height:1.2}
+.lab-slots button {display:grid;grid-template-rows:1.2em 19px minmax(2.5em,auto) auto;align-content:start;align-items:start;padding:7px;line-height:1.2}
 .lab-slots button b {font-size:var(--combat-value-size);word-break:keep-all;overflow-wrap:anywhere}
 .lab-slots button>span {display:flex;align-items:center;min-height:17px;color:#adbba9;font-size:.83rem}
 .lab-slots .ammo-stat b { font-size: inherit; }
@@ -100,7 +100,7 @@
   .lab-field {position:static}.lab-targets {padding:7px;gap:4px;grid-template-columns:repeat(2,minmax(0,1fr))}
   .target-card:only-child {grid-column:1/-1}.combat-lab .target-card {padding:6px 8px;gap:2px}
   .run-head {align-items:end}.run-tools {justify-content:end;gap:4px}.run-tools button{padding:5px;font-size:.82rem}
-  .lab-slots {gap:3px}.lab-slots button {padding:4px;grid-template-rows:auto 17px minmax(2.5em,auto) auto}
+  .lab-slots {gap:3px}.lab-slots button {padding:4px;grid-template-rows:1.2em 17px minmax(2.5em,auto) auto}
   .lab-slots button>span {font-size:.73rem}.lab-record li {display:block}
   .editor-magazine {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row}
   .compare-build>div select {width:100%}

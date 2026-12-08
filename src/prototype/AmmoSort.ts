@@ -11,6 +11,10 @@ const categories = {
   conduit_round: '충격 피해', pulse_round: '충격 피해', convergence_round: '충격 피해',
   explosive: '폭발 피해', highExplosive: '폭발 피해', stickyCharge: '폭발 피해', dispersal: '폭발 피해', residual: '폭발 피해',
   copy: '미분류',
+  vent_round: '열 소모', bequest_round: '처치 효과', relay_round: '추가 피해', transmute_round: '상처 전환',
+  fork_round: '다회 피해', linked_round: '다회 피해',
+  amplify_round: '지원', lead_round: '지원', repeat_round: '지원', overheat_round: '지원', terminal_round: '지원',
+  insulate_round: '지원', heat_charge_round: '지원', preserve_round: '지원', bank_round: '지원', conduct_round: '지원',
 } satisfies Record<Round, string>;
 
 const sortLabels = { category: '탄종별', base: '피해량', heat: '발열' } as const;
@@ -23,8 +27,15 @@ export function mountAmmoSort(tabList: HTMLElement, panel: HTMLElement, isOwned:
     if (isRound(button.dataset.round)) cards.set(button.dataset.round, button);
   }
   const rounds = Object.keys(categories).filter(isRound);
+  const categoryOrder = [...new Set(rounds.map(r => categories[r]))];
   let active: SortKey = 'category';
   const ascending = { base: false, heat: true };
+
+  const filter = document.createElement('select');
+  filter.setAttribute('aria-label', '탄약 분류');
+  filter.innerHTML = '<option value="">전체</option><option value="attack">공격</option><option value="support">지원</option>';
+  tabList.before(filter);
+  filter.addEventListener('change', update);
 
   function update() {
     for (const [index, key] of sortKeys.entries()) {
@@ -42,9 +53,10 @@ export function mountAmmoSort(tabList: HTMLElement, panel: HTMLElement, isOwned:
     }
 
     const content = document.createDocumentFragment();
-    const ownedRounds = rounds.filter(isOwned);
+    const ownedRounds = rounds.filter(r => isOwned(r) && (!filter.value || ammo[r].role === filter.value));
     if (active === 'category') {
       let previous = '';
+      ownedRounds.sort((a, b) => categoryOrder.indexOf(categories[a]) - categoryOrder.indexOf(categories[b]));
       for (const round of ownedRounds) {
         const category = categories[round];
         if (category !== previous) {

@@ -3,9 +3,11 @@ import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, isAttachmentCompatible, type 
 import { seededRandom } from '../exploration/ExplorationRun';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import type { AmmoStock } from '../prototype/labStock';
-import { ammo, isRound, type Round } from '../prototype/rules';
+import { ammo, isSupport, isRound, type Round } from '../prototype/rules';
 import { RUN_TUNING as T, shuffle, type RunNode } from './content';
 import type { RunPhase } from './campaign';
+
+import { catalogFor, expandedRounds, sampleRounds, type Generation } from './ammoGeneration';
 
 export interface Inventory {
   hp: number;
@@ -46,16 +48,16 @@ const needsAmmo: Partial<Record<AttachmentId, (owned: AmmoStock) => boolean>> = 
   laserSight: owned => !!owned.vulnerability,
   slimGrip: owned => !!owned.vulnerability,
   ergonomicGrip: owned => !!owned.follow_up,
-  tacticalLight: owned => !!(owned.conduit_round || owned.pulse_round),
-  laserLightModule: owned => !!owned.vulnerability && !!(owned.conduit_round || owned.pulse_round),
-  infraredAimingModule: owned => !!(owned.explosive || owned.highExplosive || owned.stickyCharge || owned.dispersal),
+  tacticalLight: owned => !!(owned.conduct_round || owned.conduit_round || owned.pulse_round),
+  laserLightModule: owned => !!owned.vulnerability && !!(owned.conduct_round || owned.conduit_round || owned.pulse_round),
+  infraredAimingModule: owned => !!(owned.transmute_round && (owned.wounding_round || owned.serrated_round) || owned.explosive || owned.highExplosive || owned.stickyCharge || owned.dispersal),
   matchBarrel: hasMultiHit,
   heavyBarrel: hasMultiHit,
   rubberGrip: owned => stockSize(owned) > 0,
 };
 function hasMultiHit(owned: AmmoStock) {
-  return !!(owned.split_round || owned.pulse_round || owned.wedge_round || (owned.pursuit_round &&
-    Object.entries(owned).some(([r, n]) => n && isRound(r) && ammo[r].family !== 'HEALTH')));
+  return !!(owned.fork_round || owned.repeat_round || (owned.linked_round && expandedRounds.some(r => isSupport(r) && owned[r])) || owned.split_round || owned.pulse_round || owned.wedge_round || (owned.pursuit_round &&
+    Object.entries(owned).some(([r, n]) => n && isRound(r) && !isSupport(r) && ammo[r].family !== 'HEALTH')));
 }
 export function eligibleRunAttachment(bag: MaterialBag, id: AttachmentId) {
   return isAttachmentCompatible(id, 'p220') && !Object.values(bag.attachments).includes(id)
@@ -81,7 +83,7 @@ export function ammoRemovalPreview(run: Inventory & { phase: RunPhase; pending?:
   return { valid, owned, remaining: owned - removed, usedAfter: stockSize(run.ownedAmmo) - removed, unitPrice, creditsGain: unitPrice * removed };
 }
 export const safePhase = (phase: RunPhase) => !['combat', 'victory', 'death'].includes(phase);
-export const specialRounds = Object.keys(ammo).filter(isRound).filter(r => r !== 'standard');
+export const specialRounds = expandedRounds;
 export const freshMaterials = (): Materials => ({ rounds: [], item: null });
 export const itemInfo = {
   map: { name: '찢어진 지도', detail: '현재 갈래길의 모든 장소 종류를 확인합니다.' },
@@ -103,21 +105,24 @@ export const itemOffer = (kind: ItemKind, amount = 1, price = 0) =>
   offer(kind, { kind, amount }, itemInfo[kind].name + (amount > 1 ? ' ×' + amount : ''), itemInfo[kind].detail, price);
 export const unavailable = (name: string, detail: string) => offer('unavailable', { kind: 'unavailable' }, name, detail);
 
-export function ammoSample(seed: string, pool: readonly Round[] = specialRounds, amount = T.ammoReward) {
-  return shuffle(pool, seededRandom(seed)).slice(0, T.ammoOffers).map((r, i) => ammoOffer(i, r, amount));
+export function ammoSample(seed: string, pool: readonly Round[] = specialRounds, amount = T.ammoReward, version: Generation = 5) {
+  const candidates = version === 4 ? shuffle(pool, seededRandom(seed)).slice(0, T.ammoOffers) : sampleRounds(seed, pool);
+  return candidates.map((r, i) => ammoOffer(i, r, amount));
 }
 export function rarityItem(bag: MaterialBag, rarity: AttachmentRarity, seed: string) {
   return shuffle(ATTACHMENT_ORDER.filter(id => ATTACHMENT_DEFINITIONS[id].rarity === rarity && eligibleRunAttachment(bag, id)),
     seededRandom(seed))[0];
 }
 
-export function nodeOffers(node: RunNode, bag: Inventory): RunOffer[] {
-  const rounds = node.ammo.slice(0, T.ammoOffers).map((r, i) => ammoOffer(i, r));
+export function nodeOffers(node: RunNode, bag: Inventory, version: Generation = 5, reserve = false): RunOffer[] {
+  const candidates = version === 4 || node.id.startsWith('1-') && node.kind === 'normal' ? node.ammo
+    : sampleRounds(node.offerSeed + ':p220-v5', expandedRounds, reserve ? bag.ownedAmmo : undefined);
+  const rounds = candidates.slice(0, T.ammoOffers).map((r, i) => ammoOffer(i, r));
   const random = seededRandom(node.offerSeed);
   switch (node.kind) {
     case 'boss': case 'event': return [];
     case 'normal': return rounds;
-    case 'supply': return ammoSample(node.offerSeed);
+    case 'supply': return ammoSample(node.offerSeed, catalogFor(version), T.ammoReward, version);
     case 'danger': {
       const gear: AttachmentId[] = [];
       for (let i = 0; i < T.ammoOffers; i++) {
@@ -128,7 +133,7 @@ export function nodeOffers(node: RunNode, bag: Inventory): RunOffer[] {
     }
     case 'shop': {
       const id = rollRunAttachment(bag, random);
-      return [...node.ammo.slice(0, 2).map((r, i) => ammoOffer(i, r, T.ammoReward, T.prices.ammo)),
+      return [...candidates.slice(0, 2).map((r, i) => ammoOffer(i, r, T.ammoReward, T.prices.ammo)),
         ...(id ? [attachmentOffer('gear', id, T.prices.attachment)] : []), healing(T.prices.heal),
         ...(['map', 'rope', 'pack', 'injector'] as const).map(k => itemOffer(k, 1, T.prices[k])), capacity(T.prices.capacity)];
     }

@@ -13,6 +13,8 @@ export { KIND_NAMES, RUN_TUNING, type NodeKind, type RunNode } from './content';
 export { ammoRemovalPreview, offerPreview, stockSize, type AmmoRemovalMode, type RunEffect, type RunOffer } from './economy';
 export { readRun, writeRun } from './save';
 
+import { catalogFor, type Generation } from './ammoGeneration';
+
 export type RunPhase = 'route' | 'combat' | 'reward' | 'victory' | 'death' | Exclude<NodeKind, 'normal' | 'danger' | 'boss'>;
 export interface FightResult { hp: number; turns: number; shots: number; hits: number; deathCause?: DeathCause }
 export interface RunRecord {
@@ -31,7 +33,9 @@ export interface RunRecord {
   quantity?: number;
 }
 export interface RunState extends Inventory {
-  version: 4;
+  version: Generation;
+  generation?: 'p220-40-v1';
+  supportOffered?: boolean;
   baseline: { kind: 'seed' } | { kind: 'historical'; source: string };
   seed: string;
   buildId: string;
@@ -81,9 +85,9 @@ export function activateFork(run: RunState): RunState {
   return { ...run, route, fork: { revealed, mapUsed: false, replacements: 0 } };
 }
 
-export function createRun(seed: string, buildId = 'LOCAL'): RunState {
+export function createRun(seed: string, buildId = 'LOCAL', version: Generation = 5): RunState {
   return activateFork({
-    version: 4, baseline: { kind: 'seed' }, seed, buildId, revision: 0, phase: 'route', depth: 0, route: generateRoute(seed), currentId: null,
+    version, ...(version === 5 && { generation: 'p220-40-v1' as const, supportOffered: false }), baseline: { kind: 'seed' }, seed, buildId, revision: 0, phase: 'route', depth: 0, route: generateRoute(seed), currentId: null,
     hp: T.hp, maxHp: T.hp, credits: 0, capacity: T.capacity, ownedAmmo: { ...T.startingAmmo }, attachments: {}, ownedAttachments: [],
     mapCharges: T.startingMap, ropes: T.startingRope, packs: T.startingPack, injectors: T.startingInjector,
     seenEvents: [], activeEvent: null, eventFight: null, materialBag: null, materials: freshMaterials(), pending: null,
@@ -131,8 +135,8 @@ export function materialKind(run: RunState) {
 }
 function serviceOffers(run: RunState, node: RunNode) {
   const bag = run.materialBag ?? run;
-  if (run.activeEvent) return eventOffers(run.activeEvent, node.offerSeed, bag, run.materials);
-  const offers = nodeOffers(node, run);
+  if (run.activeEvent) return eventOffers(run.activeEvent, node.offerSeed, bag, run.materials, run.version);
+  const offers = nodeOffers(node, run, run.version);
   if (node.kind === 'workshop') offers.push(exchangeOffer(bag, run.materials, node.offerSeed));
   return offers;
 }
@@ -169,10 +173,11 @@ export function finishFight(run: RunState, nodeId: string, result: FightResult, 
   const phase = result.hp === 0 ? 'death' : node.kind === 'boss' ? 'victory' : 'reward';
   const victory = phase === 'reward';
   const nest = run.eventFight;
+  const reserve = run.version === 5 && !run.supportOffered && victory && !nest && node.kind === 'normal' && run.depth > 1;
   const next = record(run, { type: 'fight', nodeId, stageId: currentStage(run)?.id, result: { ...result }, ...(victory && nest && { item: nest.item }) },
-    { phase, hp: result.hp, encounters: run.encounters + Number(result.hp > 0),
+    { phase, ...(reserve && { supportOffered: true }), hp: result.hp, encounters: run.encounters + Number(result.hp > 0),
       credits: run.credits + (victory ? (nest || node.kind === 'danger' ? T.dangerCredits : T.normalCredits) : 0),
-      offers: victory && !nest ? nodeOffers(node, run) : [], purchased: [] });
+      offers: victory && !nest ? nodeOffers(node, run, run.version, reserve) : [], purchased: [] });
   return victory && nest ? onward({ ...next, ...grantAttachment(next, nest.item) }) : next;
 }
 const canTransact = (run: RunState, id: string) => run.currentId === id && safePhase(run.phase) && run.phase !== 'route' && !run.pending;
@@ -210,7 +215,7 @@ export function openPack(run: RunState, revision = run.revision): RunState {
   // 재료 미리보기나 장비 편집의 판본은 다음 팩의 추첨 순서에 영향을 주지 않는다.
   const opened = run.log.filter(action => action.type === 'pack').length;
   const id = 'pack-' + (opened + 1);
-  const offers = ammoSample(run.seed + ':' + id).map(o => ({ ...o, id: id + '-' + o.id }));
+  const offers = ammoSample(run.seed + ':' + id, catalogFor(run.version), T.ammoReward, run.version).map(o => ({ ...o, id: id + '-' + o.id }));
   return record(run, { type: 'pack' }, { packs: run.packs - 1, pending: { kind: 'pack', id, offers } });
 }
 export function declinePending(run: RunState, id: string, revision = run.revision): RunState {
@@ -257,7 +262,7 @@ export function takeOffer(run: RunState, nodeId: string, offerId: string, discar
       const stage = makeNode(run.seed, run.depth, nodeId + '-nest', 'danger', run.route.slice(0, run.depth - 1)).stage!;
       return { ...next, phase: 'combat', offers: [], eventFight: { stage, item: effect.item } };
     }
-    case 'gamble': return { ...next, offers: [], pending: { kind: 'gamble', id: nodeId + '-seal', offers: gambleOffers(currentNode(run)!.offerSeed) } };
+    case 'gamble': return { ...next, offers: [], pending: { kind: 'gamble', id: nodeId + '-seal', offers: gambleOffers(currentNode(run)!.offerSeed, run.version) } };
     case 'unavailable': return run;
   }
   if (run.pending?.kind === 'pack') return { ...next, pending: null };

@@ -1,4 +1,4 @@
-import { ammoStock } from './AmmoStats';
+import { ammoStock, ammoStats } from './AmmoStats';
 import { DEFAULT_ARENA } from './labArena';
 import {
   ATTACHMENT_DEFINITIONS,
@@ -84,7 +84,7 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
                   ) > 0
                     ? ''
                     : 'disabled'
-                }>${ammo[id].name}</option>`,
+                }>${ammo[id].name} · ${ammo[id].role === 'support' ? '지원' : '공격'}</option>`,
             )
             .join('')}</select></label>`,
       )
@@ -104,7 +104,7 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
       .filter((r) => r !== 'standard')
       .map(
         (r) =>
-          `<label>${ammo[r].name}<input data-owned="${r}" type="number" min="0" step="1" value="${draft.build.ownedAmmo[r] ?? 0}"></label>`,
+          `<label>${ammo[r].name}${ammoStats(r)}<input data-owned="${r}" type="number" min="0" step="1" value="${draft.build.ownedAmmo[r] ?? 0}"></label>`,
       )
       .join('');
   }

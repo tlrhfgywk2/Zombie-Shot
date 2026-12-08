@@ -2,9 +2,10 @@ import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { ammo } from '../prototype/rules';
 import { RUN_TUNING as T, type EventId } from './content';
-import { afterRounds, ammoSample, attachmentOffer, capacity, healing, itemOffer, offer, rarityItem, specialRounds, unavailable,
+import { afterRounds, ammoSample, attachmentOffer, capacity, healing, itemOffer, offer, rarityItem, unavailable,
   type MaterialBag, type Materials, type RunOffer } from './economy';
 
+import { catalogFor, type Generation } from './ammoGeneration';
 const credits = () => offer('credits', { kind: 'credits', amount: T.foundCredits }, '보급권 회수', '보급권 +' + T.foundCredits + '장');
 const noGear = () => unavailable('부착물 확보', '받을 수 있는 호환 부착물 없음');
 
@@ -15,7 +16,8 @@ export function exchangeOffer(bag: MaterialBag, materials: Materials, seed: stri
   return item ? { ...attachmentOffer('exchange-' + input, item), itemCost: input } : noGear();
 }
 
-export function eventOffers(id: EventId, seed: string, bag: MaterialBag, materials: Materials): RunOffer[] {
+export function eventOffers(id: EventId, seed: string, bag: MaterialBag, materials: Materials, version: Generation = 5): RunOffer[] {
+  const specialRounds = catalogFor(version);
   const { rounds } = materials;
   switch (id) {
     case 'survivor': case 'merchant': {
@@ -27,7 +29,7 @@ export function eventOffers(id: EventId, seed: string, bag: MaterialBag, materia
         const item = rarityItem({ ...bag, ownedAmmo: remaining }, 'common', key);
         return [item ? { ...attachmentOffer('donate', item), roundCost: rounds } : noGear()];
       }
-      return ammoSample(key, specialRounds.filter(r => !rounds.includes(r)), T.doubleAmmo).map(o => ({ ...o, roundCost: rounds }));
+      return ammoSample(key, specialRounds.filter(r => !rounds.includes(r)), T.doubleAmmo, version).map(o => ({ ...o, roundCost: rounds }));
     }
     case 'vehicle': case 'collapse': {
       const item = rarityItem(bag, id === 'vehicle' ? 'common' : 'advanced', seed);
@@ -36,9 +38,9 @@ export function eventOffers(id: EventId, seed: string, bag: MaterialBag, materia
     }
     case 'lab': {
       const family = ammo[specialRounds[Math.floor(seededRandom(seed + ':family-kind')() * specialRounds.length)]!].family;
-      return [...ammoSample(seed + ':family', specialRounds.filter(r => ammo[r].family === family), T.doubleAmmo), credits()];
+      return [...ammoSample(seed + ':family', specialRounds.filter(r => ammo[r].family === family), T.doubleAmmo, version), credits()];
     }
-    case 'keepsake': return [itemOffer('map'), ammoSample(seed)[0]!];
+    case 'keepsake': return [itemOffer('map'), ammoSample(seed, specialRounds, T.ammoReward, version)[0]!];
     case 'tuner': return [exchangeOffer(bag, materials, seed)];
     case 'nest': {
       const item = rarityItem(bag, 'advanced', seed);
@@ -52,6 +54,7 @@ export function eventOffers(id: EventId, seed: string, bag: MaterialBag, materia
   }
 }
 
-export function gambleOffers(seed: string) {
-  return seededRandom(seed + ':seal')() < T.gambleChance ? ammoSample(seed + ':prize', specialRounds, T.doubleAmmo).slice(0, 1) : [];
+export function gambleOffers(seed: string, version: Generation = 5) {
+  const specialRounds = catalogFor(version);
+  return seededRandom(seed + ':seal')() < T.gambleChance ? ammoSample(seed + ':prize', specialRounds, T.doubleAmmo, version).slice(0, 1) : [];
 }
