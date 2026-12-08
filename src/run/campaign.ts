@@ -215,7 +215,7 @@ export function openPack(run: RunState, revision = run.revision): RunState {
   // 재료 미리보기나 장비 편집의 판본은 다음 팩의 추첨 순서에 영향을 주지 않는다.
   const opened = run.log.filter(action => action.type === 'pack').length;
   const id = 'pack-' + (opened + 1);
-  const offers = ammoSample(run.seed + ':' + id, catalogFor(run.version)).map(o => ({ ...o, id: id + '-' + o.id }));
+  const offers = ammoSample(run.seed + ':' + id, catalogFor(run.version), T.ammoReward, run.version).map(o => ({ ...o, id: id + '-' + o.id }));
   return record(run, { type: 'pack' }, { packs: run.packs - 1, pending: { kind: 'pack', id, offers } });
 }
 export function declinePending(run: RunState, id: string, revision = run.revision): RunState {

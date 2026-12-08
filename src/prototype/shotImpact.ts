@@ -115,7 +115,6 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     if (!result) continue;
     hits.push({ ...result.hit, directIndex: index, lane });
     formation[lane] = { ...result.state, directHitsThisTurn: enemy.directHitsThisTurn + 1 };
-
   }
 
   if (power > 0) {

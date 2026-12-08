@@ -105,8 +105,9 @@ export const itemOffer = (kind: ItemKind, amount = 1, price = 0) =>
   offer(kind, { kind, amount }, itemInfo[kind].name + (amount > 1 ? ' ×' + amount : ''), itemInfo[kind].detail, price);
 export const unavailable = (name: string, detail: string) => offer('unavailable', { kind: 'unavailable' }, name, detail);
 
-export function ammoSample(seed: string, pool: readonly Round[] = specialRounds, amount = T.ammoReward) {
-  return sampleRounds(seed, pool).map((r, i) => ammoOffer(i, r, amount));
+export function ammoSample(seed: string, pool: readonly Round[] = specialRounds, amount = T.ammoReward, version: Generation = 5) {
+  const candidates = version === 4 ? shuffle(pool, seededRandom(seed)).slice(0, T.ammoOffers) : sampleRounds(seed, pool);
+  return candidates.map((r, i) => ammoOffer(i, r, amount));
 }
 export function rarityItem(bag: MaterialBag, rarity: AttachmentRarity, seed: string) {
   return shuffle(ATTACHMENT_ORDER.filter(id => ATTACHMENT_DEFINITIONS[id].rarity === rarity && eligibleRunAttachment(bag, id)),
@@ -121,7 +122,7 @@ export function nodeOffers(node: RunNode, bag: Inventory, version: Generation = 
   switch (node.kind) {
     case 'boss': case 'event': return [];
     case 'normal': return rounds;
-    case 'supply': return ammoSample(node.offerSeed, catalogFor(version));
+    case 'supply': return ammoSample(node.offerSeed, catalogFor(version), T.ammoReward, version);
     case 'danger': {
       const gear: AttachmentId[] = [];
       for (let i = 0; i < T.ammoOffers; i++) {

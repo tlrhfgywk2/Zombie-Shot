@@ -29,7 +29,7 @@ export function eventOffers(id: EventId, seed: string, bag: MaterialBag, materia
         const item = rarityItem({ ...bag, ownedAmmo: remaining }, 'common', key);
         return [item ? { ...attachmentOffer('donate', item), roundCost: rounds } : noGear()];
       }
-      return ammoSample(key, specialRounds.filter(r => !rounds.includes(r)), T.doubleAmmo).map(o => ({ ...o, roundCost: rounds }));
+      return ammoSample(key, specialRounds.filter(r => !rounds.includes(r)), T.doubleAmmo, version).map(o => ({ ...o, roundCost: rounds }));
     }
     case 'vehicle': case 'collapse': {
       const item = rarityItem(bag, id === 'vehicle' ? 'common' : 'advanced', seed);
@@ -38,9 +38,9 @@ export function eventOffers(id: EventId, seed: string, bag: MaterialBag, materia
     }
     case 'lab': {
       const family = ammo[specialRounds[Math.floor(seededRandom(seed + ':family-kind')() * specialRounds.length)]!].family;
-      return [...ammoSample(seed + ':family', specialRounds.filter(r => ammo[r].family === family), T.doubleAmmo), credits()];
+      return [...ammoSample(seed + ':family', specialRounds.filter(r => ammo[r].family === family), T.doubleAmmo, version), credits()];
     }
-    case 'keepsake': return [itemOffer('map'), ammoSample(seed, specialRounds)[0]!];
+    case 'keepsake': return [itemOffer('map'), ammoSample(seed, specialRounds, T.ammoReward, version)[0]!];
     case 'tuner': return [exchangeOffer(bag, materials, seed)];
     case 'nest': {
       const item = rarityItem(bag, 'advanced', seed);
@@ -56,5 +56,5 @@ export function eventOffers(id: EventId, seed: string, bag: MaterialBag, materia
 
 export function gambleOffers(seed: string, version: Generation = 5) {
   const specialRounds = catalogFor(version);
-  return seededRandom(seed + ':seal')() < T.gambleChance ? ammoSample(seed + ':prize', specialRounds, T.doubleAmmo).slice(0, 1) : [];
+  return seededRandom(seed + ':seal')() < T.gambleChance ? ammoSample(seed + ':prize', specialRounds, T.doubleAmmo, version).slice(0, 1) : [];
 }

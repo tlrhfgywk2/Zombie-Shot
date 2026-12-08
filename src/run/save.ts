@@ -93,6 +93,7 @@ export function readRun(storage: Pick<Storage, 'getItem'> = localStorage): RunSt
     const data = JSON.parse(source);
     if (!data || data.phase === 'death' || data.phase === 'victory') return null;
     if ([1, 2, 3].includes(data.version)) return fromHistorical(source);
+    if ((data.version === 4 && data.generation !== undefined) || (data.version === 5 && data.generation !== 'p220-40-v1')) return null;
     if (![4, 5].includes(data.version) || typeof data.seed !== 'string' || typeof data.buildId !== 'string' ||
         !Number.isFinite(data.activeMs) || data.activeMs < 0 || !Array.isArray(data.log) || !data.log.length) return null;
     let run = data.baseline?.kind === 'seed' ? createRun(data.seed, data.buildId, data.version) :

@@ -4,7 +4,7 @@ import { arenaNeighbors, planarDistance, MAX_LIVING, type Arena } from './labAre
 import type { StagePreset } from './labPresets';
 import { act, initialEnemies, settleDeaths, type DeathCause, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
 import { canReserve, restoreStock, spendRound, type AmmoStock } from './labStock';
-import type { SupportActivation } from "./supportEffects";
+import type { SupportActivation } from './supportEffects';
 import { isSupport, endTargetTurn, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type Round, type Shot } from './rules';
 import type { Activation } from './attachmentEffects';
 import type { CombatPhase, DamageInstance } from './shotImpact';
@@ -108,8 +108,6 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   const locked = lockMagazine(slots, slots.length);
   if (!locked || !canReserve(start.remainingAmmo, locked) || !start.enemies.some(e => e.hp > 0)) return;
   const state = structuredClone(start);
-  const current = state.enemies.find(e => e.id === state.targetId && e.hp > 0) ?? state.enemies.find(e => e.hp > 0)!;
-  state.targetId = current.id;
   state.phase = 'firing';
   const magazine = magazineResolution(locked, loadout, start.bank);
   const echoes: { shotIndex: number; targetId: string; power: number; heat: number }[] = [];
@@ -138,13 +136,12 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
       yield frame({ kind: 'support', support });
       continue;
     }
-    const origin = state.enemies.findIndex(e => e.id === state.targetId && e.hp > 0);
-    if (origin < 0) break;
-    const target = state.enemies[origin]!;
+    const target = state.enemies.find(e => e.id === state.targetId && e.hp > 0) ?? state.enemies.find(e => e.hp > 0)!;
+    state.targetId = target.id;
+    const origin = state.enemies.indexOf(target);
     const neighbors = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, state.arena.neighborRadius);
     const affected = state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : []);
-    const nearest = (pool: LabEnemy[]) => arenaNeighbors(pool.filter(e => e.hp > 0), target, state.arena.neighborRadius)
-      .sort((a, b) => planarDistance(a.position, target.position) - planarDistance(b.position, target.position)
+    const nearest = (pool: LabEnemy[]) => [...pool].sort((a, b) => planarDistance(a.position, target.position) - planarDistance(b.position, target.position)
         || a.order - b.order || a.id.localeCompare(b.id))[0];
     const secondary = nearest(neighbors);
     const { formation, shot, echoPower, inheritance } = magazine.fire(state.enemies, origin, index, state, affected, secondary && state.enemies.indexOf(secondary));
@@ -160,8 +157,9 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     if (echoPower) echoes.push({ shotIndex: index, targetId: target.id, power: echoPower, heat: shot.heatBefore });
     const events = settleDeaths(state.enemies);
     if (inheritance) {
-      const recipient = nearest(state.enemies);
+      const recipient = nearest(arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, state.arena.neighborRadius));
       if (recipient) {
+        shot.inheritance = { ...inheritance, lane: state.enemies.indexOf(recipient) };
         recipient.wound += inheritance.wound;
         recipient.explosionStack += inheritance.explosionStack;
       }

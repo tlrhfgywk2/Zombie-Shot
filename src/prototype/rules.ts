@@ -79,6 +79,10 @@ export interface Shot extends ShotEffect {
   activations: Activation[];
   supportUses: { index: number; useful: boolean }[];
   preserved: boolean;
+  bankUsed: number;
+  spentHeat: number;
+  convertedWound: number;
+  inheritance?: { lane: number; wound: number; explosionStack: number };
   directBases: { original: number; adjusted: number }[];
 }
 
@@ -176,13 +180,16 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const amplified = pending.has('amplify_round') ? 2 : 1;
     const transferBps = definition && 'transferBps' in definition ? definition.transferBps : 0;
     const before = state.hp;
+    let preHeatDamage = 0;
     const directBases: Shot['directBases'] = [];
     const powers = baseHits.map((baseHit, hit) => (target: T) => {
       const adjusted = equipment.direct(baseHit + (hit === 0 ? bonus + flat : 0), {
         magazine: locked, slot: index, hit, hits: baseHits.length, statusOnlyBefore, target,
       }, activations);
       directBases.push({ original: baseHit, adjusted });
-      return { base: adjusted, vulnerabilityPercent: lanes[hit] === undefined ? percent : target.vulnerable?.percent ?? 0, heatPercent: heatDamagePercent(heatBefore) };
+      const vulnerabilityPercent = lanes[hit] === undefined ? percent : target.vulnerable?.percent ?? 0;
+      preHeatDamage += adjusted * (100 + vulnerabilityPercent) / 100;
+      return { base: adjusted, vulnerabilityPercent, heatPercent: heatDamagePercent(heatBefore) };
     });
     const payload = definition && 'stack' in definition ? { ...definition, stack: definition.stack * amplified,
       adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified } : undefined;
@@ -191,7 +198,6 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     state = impact.formation[origin]!;
     const { hits, explosion, attemptedHits } = impact;
     const baseDamage = baseHits.slice(0, attemptedHits).reduce((sum, value) => sum + value, 0);
-    const preHeatDamage = directBases.reduce((sum, { adjusted }) => sum + adjusted * (100 + percent) / 100, 0);
     const damage = hits.reduce((sum, hit) => sum + hit.damage, 0) + (explosion?.hits.find(entry => entry.lane === origin)?.hit.damage ?? 0);
     previousDamage = hits.reduce((sum, hit) => sum + hit.modifiedDamage, 0);
     const after = state.hp;
@@ -215,9 +221,10 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const supportUses = [...pending.values()].filter(a => ['다음 탄', '남은 탄'].includes(ammo[a.round].scope))
       .map(a => ({ index: a.index, useful: applicable[a.round] }));
     const preserved = pending.has('preserve_round') && round !== 'standard';
+    const bankUsed = support.bank;
     support.consumeAttack();
     const shot: Shot = {
-      index, round, supportUses, preserved, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
+      index, round, supportUses, preserved, bankUsed, spentHeat: vent, convertedWound: converted, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
       hits, woundApplied, source, bonus, explosion, appliedVulnerability, activations, directBases,
     };
     const inheritance = source === 'bequest_round' && hits.some(h => h.lane === origin && h.after === 0)
@@ -265,7 +272,11 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
       continue;
     }
     const formation = state.adjacentTarget ? [state, state.adjacentTarget] : [state];
-    const { formation: next, shot, echoPower } = magazine.fire(formation, 0, index, state, undefined, state.adjacentTarget && state.adjacentTarget.hp > 0 ? 1 : undefined);
+    const { formation: next, shot, echoPower, inheritance } = magazine.fire(formation, 0, index, state, undefined, state.adjacentTarget && state.adjacentTarget.hp > 0 ? 1 : undefined);
+    if (inheritance && next[1]?.hp) {
+      next[1] = { ...next[1], wound: next[1].wound + inheritance.wound, explosionStack: next[1].explosionStack + inheritance.explosionStack };
+      shot.inheritance = { ...inheritance, lane: 1 };
+    }
     state = { ...next[0]!, adjacentTarget: next[1], hasFired: true, weaponHeat: shot.heatAfter };
     if (echoPower) echoes.push({ shotIndex: index, power: echoPower, heat: shot.heatBefore });
     yield { kind: 'shot', state, shot };
@@ -280,13 +291,13 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
   state = { ...endTargetTurn(state), bank: magazine.support.prepared, turns: state.turns + 1, weaponHeat: state.weaponHeat - cooling };
   yield { kind: 'turn', state, cooling, activations };
   if (!state.hp) {
-    yield { kind: 'victory', state: { ...state, phase: 'victory', weaponHeat: WEAPON_HEAT_BALANCE.initial } };
+    yield { kind: 'victory', state: { ...state, phase: 'victory', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial } };
     return;
   }
   state = { ...state, phase: 'approach', actions: state.actions + 1, distance: Math.max(0, state.distance - state.approach) };
   yield { kind: 'approach', state };
   if (!state.distance) {
-    yield { kind: 'defeat', state: { ...state, phase: 'defeat', weaponHeat: WEAPON_HEAT_BALANCE.initial } };
+    yield { kind: 'defeat', state: { ...state, phase: 'defeat', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial } };
     return;
   }
   yield { kind: 'cleanup', state: { ...tickVulnerability(state), phase: 'planning' } };

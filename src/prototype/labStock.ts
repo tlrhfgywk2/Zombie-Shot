@@ -5,6 +5,9 @@ export type AmmoStock = Partial<Record<Round, number>>;
 type Slots = readonly (Round | null)[];
 
 export function restoreStock(owned: AmmoStock): AmmoStock {
+  if (!Object.entries(owned).every(([round, count]) => isRound(round) && round !== 'standard' && Number.isSafeInteger(count) && count >= 0)) {
+    throw new RangeError('특수탄 보유량은 0 이상의 정수여야 합니다.');
+  }
   return { ...owned };
 }
 

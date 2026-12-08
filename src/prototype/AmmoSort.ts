@@ -27,6 +27,7 @@ export function mountAmmoSort(tabList: HTMLElement, panel: HTMLElement, isOwned:
     if (isRound(button.dataset.round)) cards.set(button.dataset.round, button);
   }
   const rounds = Object.keys(categories).filter(isRound);
+  const categoryOrder = [...new Set(rounds.map(r => categories[r]))];
   let active: SortKey = 'category';
   const ascending = { base: false, heat: true };
 
@@ -55,6 +56,7 @@ export function mountAmmoSort(tabList: HTMLElement, panel: HTMLElement, isOwned:
     const ownedRounds = rounds.filter(r => isOwned(r) && (!filter.value || ammo[r].role === filter.value));
     if (active === 'category') {
       let previous = '';
+      ownedRounds.sort((a, b) => categoryOrder.indexOf(categories[a]) - categoryOrder.indexOf(categories[b]));
       for (const round of ownedRounds) {
         const category = categories[round];
         if (category !== previous) {
