@@ -1,5 +1,6 @@
 import type { GamePresentation } from '../presentation/GamePresentation';
 import type { CombatController } from './CombatController';
+import { activeNeutral, rescueVitals } from './combatMission';
 import { combatIcon } from './CombatIcons';
 import { heatDamageMultiplier } from './combatBalance';
 import { MONSTERS, arenaNeighbors, distanceLabel } from './labArena';
@@ -36,10 +37,15 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   if (kind === 'approach' && last?.kind === 'approach') scene.showLabAction(last.actorId, last.action);
   if (kind && last?.kind === kind)
     for (const event of last.events) if (event.type === 'burst') scene.showLabBurst(event.enemyId);
+  const mission = state.mission;
+  const visible = mission && (mission.status === 'offered' || mission.status === 'active');
+  const markedId = visible && mission.definition.kind === 'specimen' ? mission.definition.markedId : undefined;
   scene.setLabEnemies(
     state.enemies.map((e) => ({ ...e, ...e.position, prepared: enemyPrepared(e) })),
     state.targetId,
     state.arena,
+    visible ? { id: mission.definition.id, kind: mission.definition.kind, selectable: !!activeNeutral(mission),
+      webIntact: mission.definition.kind === 'rescue' && rescueVitals(mission).web > 0, markedId } : undefined,
   );
   scene.setWeaponHeat(state.weaponHeat, kind === 'reset' || kind === 'victory' || kind === 'defeat');
   el('[data-weapon-heat]').textContent = format.format(state.weaponHeat);
@@ -66,7 +72,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
         e.vulnerable ? `<span>${combatIcon('vulnerability')} 취약 +${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴</span>` : '',
         e.explosionStack ? `<span>${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
       ].filter(Boolean);
-      return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${state.targetId === e.id}" ${state.phase === 'planning' ? '' : 'disabled'}><strong>${e.order} · ${MONSTERS[e.archetype].name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} 체력</b><i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i><span>${distanceLabel(e.position)} · ${enemyIntent(e)}</span>${warning}${statuses.length ? `<em class="lab-target-statuses">${statuses.join('')}</em>` : ''}</button>`;
+      return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${state.targetId === e.id}" ${state.phase === 'planning' ? '' : 'disabled'}><strong>${e.order} · ${MONSTERS[e.archetype].name}${markedId === e.id ? ' <small class="specimen-mark">◆ 표본</small>' : ''}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} 체력</b><i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i><span>${distanceLabel(e.position)} · ${enemyIntent(e)}</span>${warning}${statuses.length ? `<em class="lab-target-statuses">${statuses.join('')}</em>` : ''}</button>`;
     })
     .join('');
 }

@@ -1,7 +1,8 @@
 import type { AttachmentSlot } from '../combat/types';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
-import { frameDelayMs, startLabEncounter, resolveLabVolley, selectStartingTarget, type LabFrame } from './labEncounter';
+import { frameDelayMs, startLabEncounter, resolveLabVolley, selectStartingTarget, setMissionParticipation, type LabFrame } from './labEncounter';
 import type { LabSetup, BuildPreset } from './labPresets';
+import type { MissionDefinition } from './combatMission';
 import { canReserve } from './labStock';
 import { validateSetup } from './labStorage';
 import { MagazinePlan } from './MagazinePlan';
@@ -24,10 +25,10 @@ export class CombatController {
   private timer?: ReturnType<typeof setTimeout>;
 
   constructor(setup: LabSetup, private readonly onChange: (kind?: LabFrame['kind'] | 'reset') => void,
-    private readonly entryHp?: number) {
+    private readonly entryHp?: number, private readonly mission?: MissionDefinition) {
     if (!validateSetup(setup, entryHp !== undefined) || !setup.stage.enemies.length) throw new Error('시작 배치를 확인하세요.');
     this.starting = structuredClone(setup);
-    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp);
+    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mission);
     this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo);
   }
 
@@ -87,8 +88,17 @@ export class CombatController {
     return true;
   }
   selectTarget(id: string) {
-    if (this.state.phase !== 'planning' || !this.state.enemies.some(e => e.id === id && e.hp > 0)) return false;
-    this.state = selectStartingTarget(this.state, id);
+    const next = selectStartingTarget(this.state, id);
+    if (next === this.state) return false;
+    this.state = next;
+    this.onChange();
+    return true;
+  }
+
+  participate(enabled: boolean) {
+    const next = setMissionParticipation(this.state, enabled);
+    if (next === this.state) return false;
+    this.state = next;
     this.onChange();
     return true;
   }
@@ -134,7 +144,7 @@ export class CombatController {
     if (!validateSetup(setup, this.entryHp !== undefined) || !setup.stage.enemies.length) return false;
     this.cancel();
     this.starting = structuredClone(setup);
-    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp);
+    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mission);
     this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo);
     this.frames = [];
     this.history = [];

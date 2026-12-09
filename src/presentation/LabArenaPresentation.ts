@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Archetype, Arena } from '../prototype/labArena';
+import { createMissionProp, type MissionVisual } from './MissionProp';
 import { createLabMonster } from './LabMonsters';
 
 export interface LabEnemyVisual {
@@ -48,6 +49,7 @@ export class LabArenaPresentation {
   private readonly actors = new Map<string, Actor>();
   private readonly effects: Effect[] = [];
   private bounds: Pick<Arena, 'halfWidth' | 'depth'> = { halfWidth: 8, depth: 16 };
+  private prop?: { visual: MissionVisual; model: ReturnType<typeof createMissionProp> };
   private selected: string | null = null;
   private fresh = true;
   private time = 0;
@@ -129,13 +131,13 @@ export class LabArenaPresentation {
     this.arena.updateMatrixWorld(true);
   }
 
-  private place(enemy: LabEnemyVisual) {
+  private place(enemy: Pick<LabEnemyVisual, 'x' | 'z'>) {
     return new THREE.Vector3(
       enemy.x * floorHalfWidth / this.bounds.halfWidth, floorY + .016, floorFront - enemy.z * floorDepth / this.bounds.depth,
     );
   }
 
-  sync(enemies: readonly LabEnemyVisual[], selected: string | null, arena?: Pick<Arena, 'halfWidth' | 'depth'>) {
+  sync(enemies: readonly LabEnemyVisual[], selected: string | null, arena?: Pick<Arena, 'halfWidth' | 'depth'>, mission?: MissionVisual) {
     if (arena) this.bounds = arena;
     this.selected = selected;
     const living = new Set<string>();
@@ -183,11 +185,36 @@ export class LabArenaPresentation {
       actor.ring.visible = false;
       actor.death = 0;
     }
+    this.syncMission(mission);
     this.fresh = false;
     this.arena.updateMatrixWorld(true);
   }
 
+  private syncMission(visual?: MissionVisual) {
+    if (this.prop && this.prop.visual.id !== visual?.id) {
+      this.prop.model.dispose();
+      this.prop = undefined;
+    }
+    if (!visual) return;
+    if (!this.prop) {
+      const model = createMissionProp(visual.kind);
+      this.prop = { visual, model };
+      this.arena.add(model.root);
+      if (visual.markedId) {
+        const actor = this.actors.get(visual.markedId);
+        if (actor) {
+          actor.model.root.add(model.root);
+          model.root.position.y = actor.model.aimHeight + 1;
+        }
+      } else model.root.position.copy(this.place({ x: -5.1, z: 6.3 }));
+    }
+    this.prop.visual = visual;
+    this.prop.model.ring.visible = visual.selectable && this.selected === visual.id;
+    if (this.prop.model.web) this.prop.model.web.visible = !!visual.webIntact;
+  }
+
   target(id = this.selected) {
+    if (this.prop && this.prop.visual.id === id) return this.prop.model.root.localToWorld(new THREE.Vector3(0, .75, .07));
     const actor = id && this.actors.get(id);
     if (!actor) return new THREE.Vector3(0, .65, -4);
     return actor.model.root.localToWorld(new THREE.Vector3(0, actor.model.aimHeight, .07));
@@ -200,6 +227,10 @@ export class LabArenaPresentation {
       if (actor.death !== null) continue;
       const hit = ray.intersectObject(actor.model.rig, true).find(({object}) => object.visible);
       if (hit && hit.distance < nearest) { nearest = hit.distance; selected = id; }
+    }
+    if (this.prop?.visual.selectable) {
+      const hit = ray.intersectObject(this.prop.model.root, true).find(({ object }) => object.visible);
+      if (hit && hit.distance < nearest) selected = this.prop.visual.id;
     }
     return selected;
   }
@@ -308,6 +339,7 @@ export class LabArenaPresentation {
   }
 
   reset() {
+    this.syncMission();
     this.actors.forEach((_, id) => this.removeActor(id));
     this.effects.forEach(effect => removeEffect(effect.mesh));
     this.effects.length = 0;

@@ -6,6 +6,7 @@ export type CombatPhase = 'planning' | 'firing' | 'approach' | 'victory' | 'defe
 
 /** Hit history belongs to one individual target. Weapon and magazine state live elsewhere. */
 export interface DamageTarget {
+  recipient?: 'neutral';
   hp: number;
   maxHp: number;
   wound: number;

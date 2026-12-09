@@ -8,6 +8,7 @@ import { mountAmmoSort } from './AmmoSort';
 import type { LabFrame } from './labEncounter';
 import type { CombatController } from './CombatController';
 import { ammo, isRound, isSupport, type DamageInstance, type EchoHit, type Round, type Shot } from './rules';
+import { MISSIONS } from './combatMission';
 import { MONSTERS } from './labArena';
 import { availableAmmo, canReserve } from './labStock';
 
@@ -107,7 +108,7 @@ function shotRecord(shot: Shot, target: string, labels: string[]): string {
 
 function shotPreview(frame: Extract<LabFrame, { kind: 'shot' }>, targetName: (id: string) => string) {
   const { shot, state } = frame;
-  const labels = state.enemies.map(e => targetName(e.id));
+  const labels = frame.targetId === state.mission?.definition.id ? [targetName(frame.targetId)] : state.enemies.map(e => targetName(e.id));
   const parts = [ammo[shot.round].name + ' → ' + targetName(frame.targetId), combatIcon('damage') + ' 피해 ' + shot.damage];
   if (shot.source === 'fork_round') {
     parts.push(...shot.hits.map(h => labels[h.lane!] + ' 직접 ' + h.damage));
@@ -213,7 +214,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     }
   }
   window.addEventListener('keydown', keydown);
-  function render() {
+  function render(preview = game.preview()) {
     if (displayedLoadout !== game.loadout) {
       displayedLoadout = game.loadout;
       effects = new AttachmentEffects(displayedLoadout);
@@ -224,7 +225,6 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     const state = game.state;
     const planning = state.phase === 'planning';
     const snapshot = game.snapshot;
-    const preview = game.preview();
     const predicted = preview.filter(f => f.kind === 'shot' || f.kind === 'support');
     const fired = game.frames.filter(f => f.kind === 'shot' || f.kind === 'support');
     const activated = new Set(fired.map(f => f.kind === 'support' ? f.support.index : f.shot.index));
@@ -265,6 +265,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     const focusedSlot = focused?.dataset.slot;
     const focusedRecipe = focused?.dataset.recipe;
     const targetName = (id: string) => {
+      if (id === state.mission?.definition.id) return MISSIONS[state.mission.definition.kind].name;
       const enemy = state.enemies.find((e) => e.id === id) ?? snapshot.stage.enemies.find((e) => e.id === id);
       return enemy ? `${MONSTERS[enemy.archetype].name} ${enemy.order}` : '표적';
     };
@@ -342,7 +343,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
               ? shotRecord(
                   f.shot,
                   targetName(f.targetId),
-                  f.state.enemies.map((e) => targetName(e.id)),
+                  f.targetId === state.mission?.definition.id ? [targetName(f.targetId)] : f.state.enemies.map((e) => targetName(e.id)),
                 )
               : f.kind === 'support' ? `<li>${records.get(f.support.index)?.text}</li>`
               : f.kind === 'echo'
