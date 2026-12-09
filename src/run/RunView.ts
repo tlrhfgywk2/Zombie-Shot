@@ -3,15 +3,14 @@ import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
 import { isRound } from '../prototype/rules';
-import { canUseMysteriousInjector, createRun, currentNode, currentOffers, declinePending, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, openPack, selectMaterials, setEquipment, takeOffer, transactionId, useInjector, useMap, useMysteriousInjector, useRope, writeRun,
+import { advanceRun, cancelExchange, createRun, currentEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
   type RunState } from './campaign';
 import { mountEquipment } from './RunEquipment';
-import { ATTACHMENT_DEFINITIONS, isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
-import { kit, offersScreen, outcomeMessage, routeScreen, statusStrip, summaryScreen, titleScreen } from './RunScreens';
-import { itemInfo } from './economy';
-import { RUN_SAVE_KEY } from './save';
+import { kit, offersScreen, statusStrip, summaryScreen, titleScreen } from './RunScreens';
+import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
+import { hasLegacyRun, readRun, RUN_SAVE_KEY, writeRun } from './save';
 import '../prototype/combat.css';
 import '../prototype/laboratory.css';
 import './run.css';
@@ -22,25 +21,12 @@ export function mountRun(root: HTMLElement) {
   root.innerHTML = `<main class="combat-lab campaign"><header class="mission-mast"><div class="mission-brand"><i class="round-mark"></i>좀비 샷</div>
     <div><button data-home hidden>작전 중단</button><small class="build-id">${html(BUILD_LABEL)}</small></div></header>
     <div class="save-alert" role="status"></div><div class="run-hud"></div><div class="run-content"></div>
-    <div class="kit-dock"></div>
-    <dialog class="ammo-transaction" aria-labelledby="injector-title" data-injector-dialog>
-      <h2 id="injector-title">${itemInfo.mysteriousInjector.name}</h2>
-      <p>${html(itemInfo.mysteriousInjector.detail)} 체력이 다하면 사망합니다.</p>
-      <div class="trade-actions"><button data-cancel-injector autofocus>취소</button><button class="primary" data-confirm-injector>1개 사용</button></div>
-    </dialog></main>`;
+    <div class="kit-dock"></div></main>`;
   const destroyAmmoTooltips = mountAmmoTooltips(root);
   const el = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const main = el('main');
   const content = el('.run-content');
   const notice = el('.save-alert');
-  const injectorDialog = el<HTMLDialogElement>('[data-injector-dialog]');
-  let injectorRevision = -1;
-  el('[data-cancel-injector]').onclick = () => injectorDialog.close();
-  el('[data-confirm-injector]').onclick = () => {
-    if (!injectorDialog.open) return;
-    injectorDialog.close();
-    if (!menu && save) commit(useMysteriousInjector(save, injectorRevision));
-  };
   const canvas = document.createElement('div');
   canvas.className = 'lab-scene';
   let scene: GamePresentation | undefined;
@@ -51,8 +37,6 @@ export function mountRun(root: HTMLElement) {
   let lastActive: number | null = null;
   let endBattle: (() => void) | undefined;
   let kitOpen = false;
-  let targeting = false;
-  let openingPack = false;
   let shopTab: 'buy' | 'sell' = 'buy';
   const transaction = mountAmmoTransaction(main, () => menu ? null : save, (revision, mode, round, quantity) => {
     if (save && !menu) commit(removeOwnedAmmo(save, revision, mode, round, quantity));
@@ -60,7 +44,7 @@ export function mountRun(root: HTMLElement) {
   const equipment = mountEquipment(main, (revision, slot, item) => {
     if (save && !menu) commit(setEquipment(save, revision, slot, item));
   });
-  let lastClick: { screen: string; x: number; y: number } | undefined;
+  let lastClick: { screen: string; x: number; y: number; time: number } | undefined;
 
   function storageError() {
     persist = false;
@@ -68,13 +52,10 @@ export function mountRun(root: HTMLElement) {
   }
   try {
     save = readRun(localStorage, true);
-    if (save?.phase === 'death' && save.log.at(-1)?.outcome) menu = false;
+    if (save?.phase === 'death' || save?.phase === 'victory') menu = false;
     const raw = localStorage.getItem(RUN_SAVE_KEY);
-    if (!save && raw) {
-      let completed = false;
-      try { completed = ['death', 'victory'].includes(JSON.parse(raw)?.phase); } catch { /* 원본은 보존한다. */ }
-      if (!completed) notice.textContent = '저장된 작전을 읽을 수 없습니다. 새 작전을 시작하면 기존 기록을 복구용으로 보관합니다.';
-    }
+    if (!save && raw) notice.textContent = '저장된 작전을 읽을 수 없습니다. 새 작전을 시작하면 기존 기록을 복구용으로 보관합니다.';
+    else if (!save && hasLegacyRun(localStorage)) notice.textContent = '이전 갈래길 작전 기록은 보관되어 있습니다. 새 작전으로 동굴 탈출을 시작하세요.';
   } catch { storageError(); }
   function store() {
     if (save && persist) {
@@ -91,7 +72,7 @@ export function mountRun(root: HTMLElement) {
     withSaveLock(() => {
       try {
         const current = readRun(localStorage);
-        if (current?.seed !== snapshot.seed || current.revision !== snapshot.revision || current.activeMs >= snapshot.activeMs) return;
+        if (current?.instanceId !== snapshot.instanceId || current.revision !== snapshot.revision || current.activeMs >= snapshot.activeMs) return;
         if (!writeRun({ ...current, activeMs: snapshot.activeMs }, localStorage)) storageError();
       } catch { storageError(); }
     });
@@ -104,14 +85,12 @@ export function mountRun(root: HTMLElement) {
   function render(keepPosition = false) {
     const scrollTop = keepPosition ? main.scrollTop : 0;
     transaction.close();
-    if (injectorDialog.open) injectorDialog.close();
     endBattle?.();
     endBattle = undefined;
     kitOpen = el<HTMLDetailsElement>('.run-kit')?.open ?? kitOpen;
     const atHome = menu || !save;
-    if (atHome) { targeting = false; openingPack = false; }
     equipment.refresh(atHome ? null : save);
-    const phase = atHome ? 'title' : save!.pending?.kind ?? save!.phase;
+    const phase = atHome ? 'title' : save!.phase;
     main.dataset.runPhase = phase;
     if (phase !== 'shop') shopTab = 'buy';
     main.scrollTop = 0;
@@ -120,7 +99,7 @@ export function mountRun(root: HTMLElement) {
     home.hidden = atHome || !playing(save);
     home.disabled = false;
     home.textContent = phase === 'combat' ? '중단 · 조우 입구 저장' : '작전 중단';
-    el('.kit-dock').innerHTML = atHome ? '' : kit(save!, openingPack);
+    el('.kit-dock').innerHTML = atHome ? '' : kit(save!);
     const kitDetails = el<HTMLDetailsElement>('.run-kit');
     if (kitDetails) kitDetails.open = kitOpen;
     delete content.dataset.phase;
@@ -137,12 +116,9 @@ export function mountRun(root: HTMLElement) {
       return;
     }
     const run = save!;
-    if (run.pending) content.innerHTML = offersScreen(run);
-    else switch (run.phase) {
-      case 'route': content.innerHTML = routeScreen(run, targeting); break;
+    switch (run.phase) {
       case 'combat': {
-        const node = currentNode(run)!;
-        const id = node.id;
+        const id = currentEncounter(run).id;
         endBattle = mountRunBattle(content, canvas, getScene(), run, hp => {
           el('[data-hp]').textContent = String(hp);
           home.disabled = content.dataset.phase !== 'planning';
@@ -151,26 +127,21 @@ export function mountRun(root: HTMLElement) {
         });
         break;
       }
-      case 'supply': case 'medical': case 'workshop': case 'lockedCache':
-      case 'reward': case 'shop': case 'event': content.innerHTML = offersScreen(run, shopTab); break;
+      case 'reward': case 'shop': content.innerHTML = offersScreen(run, shopTab); break;
       default: content.innerHTML = summaryScreen(run);
     }
     const last = run.log.at(-1);
-    const acquired = last?.item;
-    const item = (last?.type === 'take' || last?.type === 'fight') && acquired && isAttachmentCompatible(acquired, 'p220')
-      ? ATTACHMENT_DEFINITIONS[acquired] : null;
-    const message = outcomeMessage(last);
-    if (playing(run) && (item || message)) {
+    const acquired = last?.type === 'take' && run.ownedAttachments.find(id => last.offerId.endsWith('/' + id));
+    if (acquired) {
+      const item = ATTACHMENT_DEFINITIONS[acquired];
       const receipt = document.createElement('div');
       receipt.className = 'gear-receipt';
       receipt.setAttribute('role', 'status');
-      receipt.textContent = message || (item && item.name + (run.attachments[item.slot] === acquired ? ' 장착' : ' 보관')) || '';
-      if (item) {
-        const manage = document.createElement('button');
-        manage.dataset.manage = '';
-        manage.textContent = '부착물 관리';
-        receipt.append(manage);
-      }
+      receipt.textContent = item.name + (run.attachments[item.slot] === acquired ? ' 장착' : ' 보관');
+      const manage = document.createElement('button');
+      manage.dataset.manage = '';
+      manage.textContent = '부착물 관리';
+      receipt.append(manage);
       content.querySelector('.panel-heading')?.after(receipt);
     }
     main.scrollTop = scrollTop;
@@ -180,12 +151,12 @@ export function mountRun(root: HTMLElement) {
     if (next === save || !save) return;
     const previous = save;
     withSaveLock(() => {
-      if (menu || save?.seed !== previous.seed || save.revision !== previous.revision) return;
+      if (menu || save?.instanceId !== previous.instanceId || save.revision !== previous.revision) return;
       let activeMs = save.activeMs;
       if (persist) {
         try {
           const checkpoint = readRun(localStorage);
-          if (!checkpoint || checkpoint.seed !== save.seed || checkpoint.revision !== save.revision) {
+          if (!checkpoint || checkpoint.instanceId !== save.instanceId || checkpoint.revision !== save.revision) {
             save = checkpoint;
             menu = true;
             lastActive = null;
@@ -195,10 +166,7 @@ export function mountRun(root: HTMLElement) {
           activeMs = checkpoint.activeMs;
         } catch { storageError(); }
       }
-      const keepPosition = !next.log.at(-1)?.outcome && previous.phase === next.phase && previous.depth === next.depth
-        && previous.pending?.id === next.pending?.id;
-      targeting = false;
-      openingPack = false;
+      const keepPosition = previous.phase === next.phase && previous.depth === next.depth;
       syncClock();
       save = { ...next, activeMs: Math.max(activeMs, save?.activeMs ?? previous.activeMs) };
       syncClock();
@@ -212,16 +180,25 @@ export function mountRun(root: HTMLElement) {
     const fromMenu = menu;
     withSaveLock(() => {
       if (save !== previous || menu !== fromMenu) return;
+      if (persist) {
+        const checkpoint = readRun(localStorage, true);
+        if (checkpoint?.instanceId !== previous?.instanceId || checkpoint?.revision !== previous?.revision) {
+          save = checkpoint;
+          menu = true;
+          lastActive = null;
+          render();
+          return;
+        }
+      }
       startLocked();
     });
   }
   function startLocked() {
-    const seed = new URLSearchParams(location.search).get('seed')?.slice(0, 96) || crypto.getRandomValues(new Uint32Array(2)).join('-');
-    save = createRun(seed, BUILD_ID);
+    const instanceId = crypto.getRandomValues(new Uint32Array(3)).join('-');
+    const seed = new URLSearchParams(location.search).get('seed')?.slice(0, 96) || instanceId;
+    save = createRun(seed, BUILD_ID, instanceId);
     menu = false;
     kitOpen = false;
-    targeting = false;
-    openingPack = false;
     lastActive = null;
     notice.textContent = persist ? '' : notice.textContent;
     syncClock();
@@ -233,15 +210,15 @@ export function mountRun(root: HTMLElement) {
     const b = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!b || b.disabled) return;
     if (b.closest('dialog')) return;
-    const screen = menu ? 'title' : save?.phase + '/' + save?.depth + '/' + save?.revision + '/' + targeting + '/' + openingPack;
-    // 직전 화면에서 시작한 연타가 같은 위치에 새로 나타난 선택지로 넘어가는 경우만 막는다.
-    const togglesTool = b.matches('[data-prepare-pack],[data-cancel-pack],[data-target-rope]');
-    if (!togglesTool && event.detail > 1 && lastClick && screen !== lastClick.screen &&
+    const screen = menu ? 'title' : save?.phase + '/' + save?.depth + '/' + save?.revision;
+    // 터치 기기는 연타도 detail=1로 보내는 경우가 있다.
+    if (event.detail > 0 && lastClick && screen !== lastClick.screen &&
+        (event.detail > 1 || event.timeStamp - lastClick.time < 360) &&
         Math.hypot(event.clientX - lastClick.x, event.clientY - lastClick.y) < 10) {
       event.stopPropagation();
       return;
     }
-    lastClick = { screen, x: event.clientX, y: event.clientY };
+    lastClick = { screen, x: event.clientX, y: event.clientY, time: event.timeStamp };
     const d = b.dataset;
     if ('new' in d) {
       if (!menu || !playing(save)) start();
@@ -259,7 +236,7 @@ export function mountRun(root: HTMLElement) {
       const shown = b.closest<HTMLElement>('[data-inventory-revision]')?.dataset.inventoryRevision;
       if (shown !== undefined && Number(shown) !== save.revision) return;
       if (d.shopTab === 'buy' || d.shopTab === 'sell') {
-        if (save.phase === 'shop' && shopTab !== d.shopTab) {
+        if (save.phase === 'shop' && !save.pending && shopTab !== d.shopTab) {
           shopTab = d.shopTab;
           render(true);
           el(`[data-shop-tab="${shopTab}"]`).focus({ preventScroll: true });
@@ -267,46 +244,20 @@ export function mountRun(root: HTMLElement) {
       } else if (isRound(d.openDiscard)) transaction.open('discard', d.openDiscard);
       else if (isRound(d.openSell)) transaction.open('sell', d.openSell);
       else if ('manage' in d) equipment.show(save);
-      else if ('targetRope' in d) {
-        targeting = !targeting;
-        render(true);
-      } else if (d.rope && targeting) commit(useRope(save, d.rope, Number(shown)));
-      else if (d.enter && !targeting) commit(enterNode(save, d.enter, Number(shown)));
-      else if ('map' in d) commit(useMap(save, Number(shown)));
-      else if ('preparePack' in d || 'cancelPack' in d) { openingPack = 'preparePack' in d; render(true); }
-      else if ('openPack' in d && openingPack) commit(openPack(save, Number(shown)));
-      else if ('inject' in d) commit(useInjector(save, Number(shown)));
-      else if ('injectMysterious' in d && canUseMysteriousInjector(save)) {
-        injectorRevision = save.revision;
-        injectorDialog.showModal();
-      }
-      else if (isRound(d.materialRound) && save.currentId) {
-        commit(selectMaterials(save, save.currentId, { rounds: [...save.materials.rounds, d.materialRound], item: null }, Number(shown)));
-      } else if ('clearMaterial' in d && save.currentId) {
-        commit(selectMaterials(save, save.currentId, { rounds: [], item: null }, Number(shown)));
-      } else if ('decline' in d && save.pending) commit(declinePending(save, save.pending.id, Number(shown)));
-      else if (d.offer && transactionId(save)) {
-        const discards = Array.from(content.querySelectorAll<HTMLSelectElement>(`[data-discard="${Number(d.index)}"]`), select => select.value).filter(isRound);
-        commit(takeOffer(save, transactionId(save)!, d.offer, discards, Number(shown)));
-      } else if ('leave' in d && save.currentId) commit(leaveNode(save, save.currentId, Number(shown)));
+      else if (d.offer) {
+        const round = content.querySelector<HTMLSelectElement>('[data-exchange]')?.value;
+        commit(takeOffer(save, d.offer, Number(shown), isRound(round) ? [round] : []));
+      } else if ('cancelExchange' in d && save.pending) commit(cancelExchange(save, save.pending.offerId, Number(shown)));
+      else if ('advance' in d) commit(advanceRun(save, Number(shown)));
+      else if ('reroll' in d) commit(rerollShop(save, Number(shown)));
     }
   }
   function change(event: Event) {
     const select = event.target;
-    if (!(select instanceof HTMLSelectElement) || !save) return;
-    const revision = Number(select.closest<HTMLElement>('[data-inventory-revision]')?.dataset.inventoryRevision);
-    if ('materialItem' in select.dataset && save.currentId) {
-      const item = save.ownedAttachments.find(id => id === select.value) ?? null;
-      commit(selectMaterials(save, save.currentId, { rounds: [], item }, revision));
-    }
-    if (!('discard' in select.dataset) || revision !== save.revision) return;
-    const index = Number(select.dataset.discard);
-    const o = currentOffers(save)[index];
-    if (!o) return;
-    const preview = offerPreview(save, o);
-    const values = Array.from(content.querySelectorAll<HTMLSelectElement>(`[data-discard="${index}"]`), s => s.value);
-    el<HTMLButtonElement>(`[data-index="${index}"]`).disabled = preview.disabled || values.some(r =>
-      !isRound(r) || !preview.discardOptions.includes(r) || values.filter(v => v === r).length > (preview.remaining[r] ?? 0));
+    if (!(select instanceof HTMLSelectElement) || !select.matches('[data-exchange]') || !save?.pending) return;
+    const card = select.closest('.offer-card');
+    const button = card?.querySelector<HTMLButtonElement>('[data-offer]');
+    if (button && button.dataset.offer === save.pending.offerId) button.disabled = !isRound(select.value);
   }
   function visibility() {
     syncClock();
@@ -319,8 +270,8 @@ export function mountRun(root: HTMLElement) {
   }
   function externalChange(event: StorageEvent) {
     if (!persist || event.storageArea !== localStorage || (event.key !== null && event.key !== RUN_SAVE_KEY)) return;
-    const next = readRun(localStorage);
-    if (next?.seed === save?.seed && next?.revision === save?.revision) return;
+    const next = readRun(localStorage, true);
+    if (next?.instanceId === save?.instanceId && next?.revision === save?.revision) return;
     save = next;
     menu = true;
     lastActive = null;

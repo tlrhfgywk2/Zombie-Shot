@@ -4,9 +4,9 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammo, type Round } from '../prototype/rules';
 import { createRun, currentOffers, currentStage, declinePending, enterNode, finishFight, leaveNode, openPack, readRun,
   removeOwnedAmmo, routeChoices, selectMaterials, setEquipment, stockSize, takeOffer, transactionId, useInjector,
-  useMap, useRope, writeRun, type RunState } from './campaign';
-import { LEGACY_EVENT_IDS as EVENT_IDS, LEGACY_TUNING as T, type EventId, type NodeKind } from './content';
-import { offerPreview } from './economy';
+  useMap, useRope, writeRun, type RunState } from './legacy/branching/campaign';
+import { LEGACY_EVENT_IDS as EVENT_IDS, LEGACY_TUNING as T, type EventId, type NodeKind } from './legacy/branching/content';
+import { offerPreview } from './legacy/branching/economy';
 
 function resume(run: RunState) {
   let raw = '';

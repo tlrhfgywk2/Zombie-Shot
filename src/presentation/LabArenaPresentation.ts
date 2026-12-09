@@ -228,9 +228,9 @@ export class LabArenaPresentation {
       const hit = ray.intersectObject(actor.model.rig, true).find(({object}) => object.visible);
       if (hit && hit.distance < nearest) { nearest = hit.distance; selected = id; }
     }
-    if (this.prop?.visual.selectable) {
+    if (this.prop && (this.prop.visual.selectable || this.prop.visual.markedId)) {
       const hit = ray.intersectObject(this.prop.model.root, true).find(({ object }) => object.visible);
-      if (hit && hit.distance < nearest) selected = this.prop.visual.id;
+      if (hit && hit.distance < nearest) selected = this.prop.visual.markedId ?? this.prop.visual.id;
     }
     return selected;
   }

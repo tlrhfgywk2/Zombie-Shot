@@ -3,8 +3,8 @@ import { frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter
 import type { StagePreset } from '../prototype/labPresets';
 import type { AmmoStock } from '../prototype/labStock';
 import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, removeOwnedAmmo, routeChoices, useMap, setEquipment, stockSize, takeOffer,
-  type RunOffer, type RunState } from '../run/campaign';
-import { RUN_ENCOUNTERS } from '../run/content';
+  type RunOffer, type RunState } from '../run/legacy/branching/campaign';
+import { RUN_ENCOUNTERS } from '../run/legacy/branching/content';
 import { isRound, type Round } from '../prototype/rules';
 import { ammoPreference, equipmentPreference, favoredRound, policyMagazine, policyNames, policyTarget, type Policy } from './DemoPolicies';
 

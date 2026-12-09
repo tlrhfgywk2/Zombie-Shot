@@ -1,7 +1,7 @@
 import { seededRandom } from '../exploration/ExplorationRun';
 import { ammo, isSupport, type Round, type SupportRound } from '../prototype/ammoCatalog';
 import type { AmmoStock } from '../prototype/labStock';
-import { shuffle } from './content';
+import { shuffle } from './random';
 
 export type Generation = 4 | 5 | 6;
 // 셔플 입력 순서까지 저장 형식의 일부다.

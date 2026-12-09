@@ -4,7 +4,7 @@ import { arenaNeighbors } from '../prototype/labArena';
 import { enemyIntent, enemyThreat, type LabEncounter } from '../prototype/labEncounter';
 import { availableAmmo, type AmmoStock } from '../prototype/labStock';
 import type { Round } from '../prototype/rules';
-import { offerPreview, type RunState } from '../run/campaign';
+import { offerPreview, type RunState } from '../run/legacy/branching/campaign';
 
 export const decisionPolicies = ['P0', 'P1', 'P2', 'P3', 'P4', 'P5'] as const;
 export type DecisionPolicy = typeof decisionPolicies[number];

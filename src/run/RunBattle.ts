@@ -4,12 +4,13 @@ import { combatField, renderCombatField } from '../prototype/CombatField';
 import { mountCombatPlanner } from '../prototype/CombatPlanner';
 import type { LabFrame } from '../prototype/labEncounter';
 import type { LabSetup } from '../prototype/labPresets';
-import { currentStage, type FightResult, type RunState } from './campaign';
+import { missionForecast, missionPanel } from './MissionPanel';
+import { missionResult } from '../prototype/combatMission';
+import { currentEncounter, type FightResult, type RunState } from './campaign';
 import { html } from '../prototype/labDom';
 
 function entrySetup(run: RunState): LabSetup {
-  const stage = currentStage(run);
-  if (!stage) throw new Error('조우 배치를 찾을 수 없습니다.');
+  const stage = currentEncounter(run).stage;
   return { version: 1, stage, build: { version: 1, weapon: 'p220', id: 'run', name: '탈출 장비', purpose: '',
     ownedAmmo: run.ownedAmmo, magazine: [], attachments: run.attachments } };
 }
@@ -19,11 +20,14 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
   const setup = entrySetup(run);
   root.innerHTML = `<div class="lab-columns"><section class="lab-field" aria-label="전투 상황">
     <div class="field-head"><h2>${html(setup.stage.name)}</h2><strong data-phase-label role="status"></strong></div>
-    ${combatField}</section><section class="lab-planner" aria-label="탄창 편집"></section></div>`;
+    <div data-mission-panel></div>${combatField}</section><section class="lab-planner" aria-label="탄창 편집"></section></div>`;
   root.querySelector('.run-scene-dock')!.append(canvas);
   let active = true;
-  const game = new CombatController(setup, render, run.hp);
+  const game = new CombatController(setup, render, run.hp, currentEncounter(run).mission);
   const planner = mountCombatPlanner(root.querySelector('.lab-planner')!, game, () => active, 'extraction');
+
+  const forecast = document.createElement('div');
+  root.querySelector('[data-fire]')!.before(forecast);
 
   function render(kind?: LabFrame['kind'] | 'reset') {
     if (!active) return;
@@ -36,14 +40,20 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
     renderCombatField(root, scene, game, kind);
     onHealth(state.playerHp ?? run.hp);
     if (state.phase === 'defeat' || state.phase === 'victory') {
-      onEnd({ hp: state.playerHp ?? 0, turns: state.turns, shots: state.stats.cartridges, hits: state.stats.hits,
+      const mission = missionResult(state.mission);
+      onEnd({ ...(mission && { mission }), hp: state.playerHp ?? 0, turns: state.turns, shots: state.stats.cartridges, hits: state.stats.hits,
         ...(state.deathCause ? { deathCause: state.deathCause } : {}) });
       return;
     }
-    planner.render();
+    const preview = game.preview();
+    root.querySelector<HTMLElement>('[data-mission-panel]')!.innerHTML = missionPanel(state);
+    forecast.innerHTML = missionForecast(state, preview);
+    planner.render(preview);
   }
   function target(event: MouseEvent) {
-    const button = (event.target as Element).closest<HTMLButtonElement>('button[data-target]');
+    const clicked = event.target as Element;
+    if (clicked.closest('[data-participate]')) game.participate(game.state.mission?.status !== 'active');
+    const button = clicked.closest<HTMLButtonElement>('button[data-target]');
     if (button && !button.disabled) game.selectTarget(button.dataset.target!);
   }
   root.addEventListener('click', target);

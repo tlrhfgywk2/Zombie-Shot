@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { RUN_SAVE_KEY } from './save';
+import { RUN_SAVE_KEY } from './legacy/branching/save';
 import * as historical from './legacy/campaign';
 import { replayHistorical } from './legacy/save';
 import legacyShop from './fixtures/legacy-shop.json';
 import oldReward from './fixtures/v1-reward.json';
 import oldShop from './fixtures/v3-shop.json';
-import { routeScreen } from './RunScreens';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { seededRandom } from '../exploration/ExplorationRun';
@@ -14,9 +13,9 @@ import { validStage } from '../prototype/labStorage';
 import { availableAmmo, restoreStock, spendRound } from '../prototype/labStock';
 import { ammo, isRound } from '../prototype/rules';
 import { ammoRemovalPreview, createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, routeChoices, useMap, useRope, setEquipment,
-  stockSize, takeOffer, writeRun, type RunOffer, type RunState } from './campaign';
-import { RUN_ENCOUNTERS, RUN_TUNING } from './content';
-import { rollRunAttachment } from './economy';
+  stockSize, takeOffer, writeRun, type RunOffer, type RunState } from './legacy/branching/campaign';
+import { RUN_ENCOUNTERS, RUN_TUNING } from './legacy/branching/content';
+import { rollRunAttachment } from './legacy/branching/economy';
 
 const result = (hp: number) => ({ hp, turns: 3, shots: 10, hits: 12 });
 function memory() {
@@ -89,7 +88,7 @@ describe('갈래길 생성과 공개', () => {
     for (const c of routeChoices(run).filter(n => !n.known)) {
       expect(c).toEqual({ id: c.id, known: false, name: '미확인 경로', kind: undefined });
     }
-    const screen = routeScreen(mapped);
+    const screen = JSON.stringify(routeChoices(mapped));
     for (const n of run.route.flat()) if (n.stage) expect(screen).not.toContain(n.stage.name);
     expect(screen).not.toMatch(/정찰|그다음|다음 지점|적 배치/);
     expect(routeChoices(pass(mapped)).filter(n => n.known)).toHaveLength(1);
@@ -381,7 +380,7 @@ describe('저장 지점', () => {
     storage.setItem('', JSON.stringify(inspected));
     const restored = readRun(storage)!;
     expect(routeChoices(restored).filter(c => c.known)).toMatchObject([{ kind: 'normal', name: '일반 교전' }]);
-    expect(routeScreen(restored)).not.toContain(old.route[0]![1]!.name);
+    expect(JSON.stringify(routeChoices(restored))).not.toContain(old.route[0]![1]!.name);
     const mapped = historical.scout(inspected, 'map', '1-1');
     storage.setItem('', JSON.stringify(mapped));
     const converted = readRun(storage)!;
