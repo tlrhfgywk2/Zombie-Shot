@@ -12,23 +12,29 @@ export interface Activation {
   hit?: number;
 }
 
-interface HitContext {
-  magazine: readonly Round[];
-  slot: number;
+interface HitShape {
   hit: number;
   hits: number;
+}
+
+interface HitContext extends HitShape {
+  magazine: readonly Round[];
+  slot: number;
   statusOnlyBefore: boolean;
   target: DamageTarget;
 }
-const first = (c: HitContext) => c.hit === 0;
+const first = (c: HitShape) => c.hit === 0;
 const lastSlot = (c: HitContext) => c.slot === c.magazine.length - 1;
 const previousSame = (c: HitContext) => c.magazine[c.slot] === c.magazine[c.slot - 1];
 
-const conditions: Record<HitCondition, (c: HitContext, threshold: number) => boolean> = {
+const hitConditions: Partial<Record<HitCondition, (c: HitShape) => boolean>> = {
   single: c => c.hits === 1,
   afterFirst: c => c.hit > 0,
   firstMulti: c => c.hits > 1 && first(c),
   lastMulti: c => c.hits > 1 && c.hit === c.hits - 1,
+};
+
+const conditions: Partial<Record<HitCondition, (c: HitContext, threshold: number) => boolean>> = {
   matchingEnds: c => first(c) && lastSlot(c) && c.magazine[0] === c.magazine[c.slot],
   edge: c => first(c) && (c.slot === 0 || lastSlot(c)),
   firstAgainst: c => c.target.directHitsThisTurn === 0,
@@ -51,15 +57,23 @@ export class AttachmentEffects {
       ATTACHMENT_DEFINITIONS[id].modifiers.map(mod => ({ mod, id })));
   }
 
-  direct(base: number, context: HitContext, log: Activation[]): number {
+  direct(base: number, context: HitShape | HitContext, log: Activation[] = []): number {
     let power = base;
     for (const { id, mod } of this.modifiers) {
-      if (mod.kind !== 'baseDamage' || !conditions[mod.condition](context, mod.threshold ?? 0)) continue;
+      if (mod.kind !== 'baseDamage') continue;
+      const applies = hitConditions[mod.condition]?.(context)
+        ?? ('target' in context && conditions[mod.condition]?.(context, mod.threshold ?? 0));
+      if (!applies) continue;
       const after = Math.max(0, power + mod.value);
       log.push({ id, kind: mod.kind, before: power, after, hit: context.hit });
       power = after;
     }
     return power;
+  }
+
+  transferRate(base: number, vulnerable: boolean, log: Activation[], hit?: number) {
+    const rate = this.adjust('transferBps', base, log, { hit });
+    return vulnerable ? this.adjust('vulnerableTransferBps', rate, log, { hit }) : rate;
   }
 
   adjust(kind: ScalarHook, base: number, log: Activation[], options: { shot?: number; hit?: number; max?: number } = {}) {

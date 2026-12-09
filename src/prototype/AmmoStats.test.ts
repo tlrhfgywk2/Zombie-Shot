@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { AttachmentEffects } from './attachmentEffects';
 import { ammoDamage, ammoStats, ammoStock } from './AmmoStats';
 import { combatIcon, type CombatIcon } from './CombatIcons';
-import { ammo, isRound, isClassicRound, type Round } from './rules';
+import { ammo, isRound, isClassicRound, resolveVolley, startEncounter, defaultScenario, type Round } from './rules';
 
 const specialStats = {
   standard: [], reinforced: [], split_round: [], wedge_round: [],
@@ -61,4 +62,34 @@ describe('탄약 능력치', () => {
     expect(ammoStats('convergence_round')).toContain('이번 턴 같은 표적');
     expect(ammoStats('echo_round')).toContain('턴 종료 시');
   });
+
+  it('장착 상태에 따라 탄약의 능력치와 설명을 갱신한다', () => {
+    const setup = new AttachmentEffects({ grip: 'ergonomicGrip', barrel: 'matchBarrel', rail: 'laserSight' });
+    expect(ammoStats('follow_up', false, setup)).toContain('보정 직접 피해 중 65% 추가');
+    expect(ammoStats('follow_up')).toContain('보정 직접 피해 중 50% 추가');
+    expect(ammoStats('vulnerability', false, setup)).toContain('받는 피해 +35%');
+    expect(ammoStats('wedge_round', false, setup)).toContain('1타 2 · 2타 10');
+
+    const infrared = new AttachmentEffects({ rail: 'infraredAimingModule' });
+    expect(ammoStats('residual', false, infrared)).toContain('폭발치 15% 소모');
+    expect(ammoStats('standard', false, infrared)).toContain('폭발치 40% 소모');
+
+    const module = new AttachmentEffects({ rail: 'laserLightModule' });
+    expect(ammoStats('conduit_round', false, module)).toContain('취약한 표적에게는 60%');
+  });
+
+  it('장전한 탄의 설명에 해석된 타격, 지원 효과, 계승과 복제 수치를 표시한다', () => {
+    const loadout = { grip: 'ergonomicGrip', muzzle: 'muzzleBrake', optic: 'reflexSight' } as const;
+    const effects = new AttachmentEffects(loadout);
+    const frames = [...resolveVolley(startEncounter(defaultScenario),
+      ['reinforced', 'overheat_round', 'follow_up', 'copy'], loadout)];
+    const shots = frames.flatMap(frame => frame.kind === 'shot' ? [frame.shot] : []);
+    expect(ammoStats('follow_up', true, effects, { shot: shots[1] })).toContain('65% 추가 · 이번 추가 피해 +15.6');
+    const copied = ammoStats('copy', true, effects, { shot: shots[2] });
+    expect(copied).toContain('후속탄 복제');
+    expect(copied).toContain('복제한 추가 피해 +15.6');
+    expect(copied).toContain('>+1</b>');
+    expect(ammoStats('follow_up', true, effects, { shot: shots[1] })).toContain('>+10</b>');
+  });
+
 });
