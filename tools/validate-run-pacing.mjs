@@ -1,4 +1,4 @@
-/* global document, localStorage */
+/* global document */
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
