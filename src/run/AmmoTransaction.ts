@@ -1,3 +1,4 @@
+import { AttachmentEffects } from '../prototype/attachmentEffects';
 import { ammoStats } from '../prototype/AmmoStats';
 import { combatIcon } from '../prototype/CombatIcons';
 import { ammo, type Round } from '../prototype/rules';
@@ -65,7 +66,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       pending = { run, mode, round };
       find('[data-operation]').textContent = mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
       find('h2').textContent = ammo[round].name;
-      find('[data-transaction-stats]').innerHTML = ammoStats(round);
+      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(run.attachments));
       const terms = find('[data-terms]');
       terms.hidden = mode !== 'sell';
       terms.textContent = `1발당 보급권 ${preview.unitPrice}장`;

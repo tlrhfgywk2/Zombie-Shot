@@ -1,3 +1,4 @@
+import { AttachmentEffects } from '../prototype/attachmentEffects';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { itemInfo, type ItemKind, type RunOffer } from './economy';
 import { EVENT_NAMES, type NodeKind } from './content';
@@ -31,12 +32,13 @@ export function statusStrip(run: RunState) {
 const carriedRounds = (run: RunState) => Object.keys(run.ownedAmmo).filter(isRound).filter(r => r !== 'standard' && (run.ownedAmmo[r] ?? 0) > 0);
 
 export function kit(run: RunState, openingPack = false) {
+  const effects = new AttachmentEffects(run.attachments);
   const stock = carriedRounds(run);
   const total = stockSize(run.ownedAmmo);
   return `<details class="run-kit" data-inventory-revision="${run.revision}"><summary>휴대 장비 <span>P220 · ${getMagazineCapacity(run.attachments)}칸</span><span>탄약 ${total}발</span></summary>
     <div class="kit-grid"><section><h3>휴대 탄약</h3>
-    <ul><li data-ammo-info><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard')}</span>${ammoStock(Infinity)}</li>
-    ${stock.map(r => `<li data-ammo-info><span class="kit-ammo">${ammo[r].name}${ammoStats(r)}</span><span class="kit-quantity">${ammoStock(run.ownedAmmo[r] ?? 0, { unit: '발' })}
+    <ul><li data-ammo-info><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard', false, effects)}</span>${ammoStock(Infinity)}</li>
+    ${stock.map(r => `<li data-ammo-info><span class="kit-ammo">${ammo[r].name}${ammoStats(r, false, effects)}</span><span class="kit-quantity">${ammoStock(run.ownedAmmo[r] ?? 0, { unit: '발' })}
       ${ammoRemovalPreview(run, 'discard', r, 1).valid ? `<button data-open-discard="${r}" aria-label="${ammo[r].name} 폐기">폐기</button>` : ''}</span></li>`).join('')}</ul></section>
     <section><h3>부착물</h3><ul>${ATTACHMENT_SLOT_ORDER.map(slot => {
       const item = run.attachments[slot];
@@ -85,11 +87,12 @@ export function routeScreen(run: RunState, targeting = false) {
 }
 
 function saleList(run: RunState) {
+  const effects = new AttachmentEffects(run.attachments);
   const stock = carriedRounds(run);
   if (!stock.length) return '<p class="sale-empty">판매할 특수탄이 없습니다.</p>';
   return `<ul class="sale-list">${stock.map(r => {
     const p = ammoRemovalPreview(run, 'sell', r, 1);
-    return `<li data-ammo-info><div><strong>${ammo[r].name}</strong>${ammoStats(r)}<span class="sale-terms">${ammoStock(p.owned, { unit: '발' })} · 보급권 ${p.unitPrice}장/발</span></div>
+    return `<li data-ammo-info><div><strong>${ammo[r].name}</strong>${ammoStats(r, false, effects)}<span class="sale-terms">${ammoStock(p.owned, { unit: '발' })} · 보급권 ${p.unitPrice}장/발</span></div>
       <button data-open-sell="${r}" aria-label="${ammo[r].name} 판매">판매</button></li>`;
   }).join('')}</ul>`;
 }
@@ -108,6 +111,7 @@ function materialControls(run: RunState) {
 }
 
 function offerCard(run: RunState, o: RunOffer, index: number) {
+  const effects = new AttachmentEffects(run.attachments);
   const p = offerPreview(run, o);
   const k = o.effect.kind;
   if (k === 'unavailable') return `<article class="offer-card" data-offer-kind="unavailable"><h2>${html(o.name)}</h2>
@@ -121,7 +125,7 @@ function offerCard(run: RunState, o: RunOffer, index: number) {
   const count = o.effect.kind === 'ammo' ? o.effect.amount ?? 1 : 0;
   const family = r && run.activeEvent === 'lab' ? { SUPPORT: '지원', HEALTH: '체력', WOUND: '상처', IMPACT: '충격', EXPLOSION: '폭발' }[ammo[r].family] + ' 계열 · ' : '';
   return `<article class="offer-card" data-offer-kind="${k}"${r ? ` data-ammo-info data-reward-round="${r}"` : ''}>
-    ${r ? `<div class="ammo-offer-head"><h2>${html(o.name)}</h2>${ammoStock(run.ownedAmmo[r] ?? 0)}</div>${ammoStats(r)}<small>${family}획득 +${count}발</small>`
+    ${r ? `<div class="ammo-offer-head"><h2>${html(o.name)}</h2>${ammoStock(run.ownedAmmo[r] ?? 0)}</div>${ammoStats(r, false, effects)}<small>${family}획득 +${count}발</small>`
       : `<span class="sector-label">${mark}${label}</span><h2>${html(o.name)}</h2><p>${html(p.detail)}</p>`}
     <div class="offer-control">${p.overflow && p.discardOptions.length ? Array.from({ length: p.overflow }, (_, i) => `<label>교환할 보유 탄약 1발${p.overflow > 1 ? ' (' + (i + 1) + '/' + p.overflow + ')' : ''}<select data-discard="${index}">
       <option value="">탄종 선택</option>${p.discardOptions.map(r => `<option value="${r}">${ammo[r].name} −1발</option>`).join('')}</select></label>`).join('') : ''}

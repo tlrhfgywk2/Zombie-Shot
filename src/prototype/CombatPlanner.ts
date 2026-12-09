@@ -1,6 +1,6 @@
 import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
 import { mountAttachmentPanel } from './AttachmentPanel';
-import type { Activation } from './attachmentEffects';
+import { AttachmentEffects, type Activation } from './attachmentEffects';
 import { heatDamageMultiplier } from './combatBalance';
 import { ammoDamage, ammoStock, ammoStats } from './AmmoStats';
 import { combatIcon } from './CombatIcons';
@@ -152,6 +152,8 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
   );
   const refreshEquipment = laboratory ? mountAttachmentPanel(el('.lab-equipment'), game) : undefined;
   let selected = 0;
+  let displayedLoadout: typeof game.loadout | undefined;
+  let effects = new AttachmentEffects();
   let recipes: readonly (readonly Round[])[] = [];
   const message = el('.recipe-error');
   root.addEventListener('click', (e) => {
@@ -212,6 +214,13 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
   }
   window.addEventListener('keydown', keydown);
   function render() {
+    if (displayedLoadout !== game.loadout) {
+      displayedLoadout = game.loadout;
+      effects = new AttachmentEffects(displayedLoadout);
+      allCards.forEach(button => {
+        button.querySelector('.ammo-stats-row')!.outerHTML = ammoStats(button.dataset.round as Round, true, effects);
+      });
+    }
     const state = game.state;
     const planning = state.phase === 'planning';
     const snapshot = game.snapshot;
@@ -219,6 +228,8 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     const predicted = preview.filter(f => f.kind === 'shot' || f.kind === 'support');
     const fired = game.frames.filter(f => f.kind === 'shot' || f.kind === 'support');
     const activated = new Set(fired.map(f => f.kind === 'support' ? f.support.index : f.shot.index));
+    const resolved = planning ? predicted : fired;
+    const echoes = planning ? preview : game.frames;
     const last = game.frames.at(-1);
     const cells = game.slots.flatMap((r, i) => r ? [i] : []);
     const selectedIndex = cells.indexOf(selected);
@@ -262,7 +273,17 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     el('[data-selected]').textContent = planning ? `${selected + 1}번 칸 편집` : '';
     el('.lab-slots').innerHTML = game.slots
       .map((r, i) => {
-        const shotIndex = cells.indexOf(i);
+        const shotIndex = (planning ? cells : game.committedCells).indexOf(i);
+        const frame = resolved.find(f => (f.kind === 'shot' ? f.shot.index : f.support.index) === shotIndex);
+        const shot = frame?.kind === 'shot' && frame.shot.round === r ? frame.shot : undefined;
+        const amplified = shot?.supportUses.some(use => use.useful && resolved.some(f =>
+          f.kind === 'support' && f.support.index === use.index && f.support.round === 'amplify_round'));
+        const echo = echoes.find(f => f.kind === 'echo' && f.echo.shotIndex === shotIndex);
+        const supportDetail = (planning ? forecasts : records).get(shotIndex)?.text;
+        const detail = r ? ammoStats(r, true, effects, {
+          shot, amplified, supportDetail, echo: echo?.kind === 'echo' ? echo.echo.hit : undefined,
+          resourceDetail: shot && frame ? resourceNote(shot, frame.state.enemies.map(enemy => targetName(enemy.id))) : undefined,
+        }) : '';
         const unfired = r !== null && (
           (state.phase === 'victory' && !activated.has(shotIndex)) ||
           (planning && predicted.length > 0 && shotIndex >= predicted.length));
@@ -271,7 +292,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const needsApplied = selectedRound && isSupport(selectedRound) && ammo[selectedRound].scope === '남은 탄';
         const recipient = predicted.some(f => f.kind === 'shot' && f.shot.index === shotIndex && f.shot.supportUses.some(u => u.index === selectedIndex && (!needsApplied || u.useful)));
         const activating = last?.kind === 'support' && last.support.index === shotIndex && !planning;
-        return `<button ${recipient && r ? 'data-recipient' : ''} ${activating && r ? 'data-activating' : ''} data-slot="${i}" data-round-id="${r ?? ''}" data-family="${r ? ammo[r].family : ''}" aria-pressed="${i === selected}" ${planning ? '' : 'disabled'}${r ? ` data-ammo-info data-ammo-info-round="${r}"` : ''}><small>${i + 1}${recipient && r ? ' · 대상' : warning ? ' <span aria-hidden="true">⚠</span><span class="sr-only">효과 없음</span>' : ''}</small><i class="round-mark"></i><b>${r ? ammo[r].name : '빈 칸'}</b><span>${unfired ? (planning ? '미발사 예상' : '미발사') : r ? ammoDamage(r) : '—'}</span></button>`;
+        return `<button ${recipient && r ? 'data-recipient' : ''} ${activating && r ? 'data-activating' : ''} data-slot="${i}" data-round-id="${r ?? ''}" data-family="${r ? ammo[r].family : ''}" aria-pressed="${i === selected}" ${planning ? '' : 'disabled'}${r ? ` data-ammo-info` : ''}><small>${i + 1}${recipient && r ? ' · 대상' : warning ? ' <span aria-hidden="true">⚠</span><span class="sr-only">효과 없음</span>' : ''}</small><i class="round-mark"></i><b>${r ? ammo[r].name : '빈 칸'}</b><span>${unfired ? (planning ? '미발사 예상' : '미발사') : r ? ammoDamage(r, effects, shot) : '—'}</span>${r ? `<template data-ammo-details>${detail}</template>` : ''}</button>`;
       })
       .join('');
     if (focusedSlot !== undefined && planning) root.querySelector<HTMLElement>(`[data-slot="${focusedSlot}"]`)?.focus({ preventScroll: true });

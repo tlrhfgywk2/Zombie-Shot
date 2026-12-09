@@ -1,6 +1,8 @@
 import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
 import { html } from './labDom';
-import { ammo, type Round } from './rules';
+import { AttachmentEffects } from './attachmentEffects';
+import { EXPLOSION_BALANCE, heatDamageMultiplier } from './combatBalance';
+import { ammo, type DamageInstance, type Round, type Shot } from './rules';
 
 export function ammoStat(icon: CombatIcon, value: string | number, description?: string) {
   const label = combatIconLabel(icon);
@@ -13,36 +15,91 @@ export function ammoStock(count: number, { live = false, unit = '' } = {}) {
 }
 
 const copy = () => ammoStat('copy', '', '같은 탄창에서 직전 원본 탄의 효과 복제 · 원본 없이 발사하면 효과 없음');
-const percent = (ratio: number) => ratio * 100 + '%';
+const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 }).format;
 
-export function ammoDamage(round: Round) {
+function damageHits(bases: readonly number[], label: string, detail?: string) {
+  const value = bases.length > 1 && bases.every(base => base === bases[0])
+    ? `${number(bases[0]!)}×${bases.length}` : bases.map(number).join('→');
+  return ammoStat('damage', value, [label, ...bases.map((base, i) => `${i + 1}타 ${number(base)}`), detail].filter(Boolean).join(' · '));
+}
+
+export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot?: Shot) {
+  const d = ammo[shot?.source ?? round];
+  const detail = 'detail' in d ? d.detail : undefined;
+  if (shot?.directBases.length) {
+    const bases = shot.directBases.map(hit => hit.adjusted);
+    return damageHits(bases, '보너스 반영 기본 피해', detail);
+  }
   if (round === 'copy') return copy();
-  const d = ammo[round];
   if (d.role === 'support') return ammoStat('support', d.scope, d.detail);
+  const bases = 'secondHit' in d ? [d.base, d.secondHit] : Array<number>('hits' in d ? d.hits : 1).fill(d.base);
+  // These rounds can change their hit count even before support effects are considered.
+  if (d.base && round !== 'pursuit_round' && round !== 'linked_round' && round !== 'fork_round') {
+    const adjusted = bases.map((base, hit) => effects.direct(base, { hit, hits: bases.length }));
+    if (adjusted.some((base, i) => base !== bases[i])) return damageHits(adjusted, '장착 효과 반영 기본 피해', detail);
+  }
   if ('secondHit' in d) return ammoStat('damage', `${d.base}→${d.secondHit}`, `기본 피해 · 첫 타격 ${d.base}, 두 번째 타격 ${d.secondHit}`);
   if ('hits' in d) return ammoStat('damage', `${d.base}×${d.hits}`, `기본 피해 ${d.base}씩 ${d.hits}회 타격`);
-  return ammoStat('damage', d.base, 'detail' in d ? d.detail : undefined);
+  return ammoStat('damage', d.base, detail);
 }
 
 // Interactive cards provide their own focus target. Static rows get one stop for the entire stat group.
-export function ammoStats(round: Round, insideButton = false) {
-  const d = ammo[round];
+export function ammoStats(round: Round, insideButton = false, effects = new AttachmentEffects(),
+  context?: { shot?: Shot; amplified?: boolean; supportDetail?: string; resourceDetail?: string; echo?: DamageInstance }) {
+  const shot = context?.shot;
+  const d = ammo[shot?.source ?? round];
   const stats: string[] = [];
-  if (d.role === 'support') stats.push(ammoStat('support', d.scope + ' · ' + d.summary, d.detail));
+  if (d.role === 'support') stats.push(ammoStat('support', d.scope + ' · ' + d.summary,
+    context?.supportDetail ? `${context.supportDetail} · ${d.detail}` : d.detail));
   else {
-    if (round !== 'copy') stats.push(ammoDamage(round));
-    stats.push(ammoStat('heat', '+' + d.heat));
+    if (round !== 'copy' || shot?.directBases.length) stats.push(ammoDamage(round, effects, shot));
+    const heat = shot ? shot.heatAfter - shot.heatBefore : ammo[round].heat;
+    stats.push(ammoStat('heat', '+' + number(heat), shot
+      ? `발열 +${number(heat)} · 타격 시 열 ${number(shot.heatBefore)} (피해 ×${number(heatDamageMultiplier(shot.heatBefore))})`
+      : undefined));
   }
-  if (round === 'copy') stats.push(copy());
-  if ('stack' in d && d.stack) stats.push(ammoStat('explosive', '+' + d.stack, `표적에 폭발치 +${d.stack}`));
-  if ('adjacentStack' in d) stats.push(ammoStat('spread', '+' + d.adjacentStack, `인접한 적에게 폭발치 +${d.adjacentStack}`));
-  if ('consumption' in d) stats.push(ammoStat('consumption', percent(d.consumption), `기폭할 때 표적의 폭발치 ${percent(d.consumption)} 소모`));
-  if ('wound' in d) stats.push(ammoStat('wound', '+' + d.wound, `생존한 표적에 상처 +${d.wound}`));
-  if ('transferBps' in d) stats.push(ammoStat('transfer', percent(d.transferBps / 10_000),
-    `같은 표적의 이번 턴 직전 유효 타격 피해 중 ${percent(d.transferBps / 10_000)} 전이 · 두 타격 중 높은 전이율 적용`));
-  if ('turns' in d) stats.push(ammoStat('vulnerability', `+${d.percent}%`, `취약 상태인 표적이 받는 피해 +${d.percent}%`),
-    ammoStat('turns', `${d.turns}턴`, `취약 상태가 ${d.turns}턴 동안 지속`));
-  if ('previousRatio' in d) stats.push(ammoStat('followUp', percent(d.previousRatio), `직전 탄의 직접 피해 중 ${percent(d.previousRatio)} 추가`));
+  if (round === 'copy') stats.push(shot?.source
+    ? ammoStat('copy', '', `${ammo[shot.source].name} 복제`) : copy());
+  const stackMultiplier = context?.amplified ? 2 : 1;
+  if ('stack' in d && d.stack) {
+    const stack = d.stack * stackMultiplier;
+    stats.push(ammoStat('explosive', '+' + stack, `생존한 표적에 폭발치 +${stack}`));
+  }
+  if ('adjacentStack' in d) {
+    const stack = d.adjacentStack * stackMultiplier;
+    stats.push(ammoStat('spread', '+' + stack, `인접한 적에게 폭발치 +${stack}`));
+  }
+  if (d.role === 'attack' && (round !== 'copy' || shot?.source)) {
+    const base = ('consumption' in d ? d.consumption : EXPLOSION_BALANCE.consumption) * 100;
+    const consumption = effects.adjust('explosionConsumptionPercent', base, [], { max: 100 });
+    if ('consumption' in d || consumption !== base) stats.push(ammoStat('consumption', number(consumption) + '%',
+      `기폭할 때 표적의 폭발치 ${number(consumption)}% 소모`));
+  }
+  if ('wound' in d) {
+    const wound = shot?.woundApplied ?? d.wound;
+    stats.push(ammoStat('wound', '+' + wound, shot ? `표적에 적용된 상처 +${wound}` : `생존한 표적에 상처 +${wound}`));
+  }
+  if ('transferBps' in d) {
+    const rate = effects.transferRate(d.transferBps, false, []) / 100;
+    const vulnerableRate = effects.transferRate(d.transferBps, true, []) / 100;
+    stats.push(ammoStat('transfer', number(rate) + '%',
+      `같은 표적의 이번 턴 직전 유효 타격 피해 중 ${number(rate)}% 전이 · 두 타격 중 높은 고유 전이율 적용`
+      + (rate !== vulnerableRate ? ` · 취약한 표적에게는 ${number(vulnerableRate)}%` : '')));
+  }
+  const transfers = shot?.hits.filter(hit => hit.appliedTransferBps);
+  if (transfers?.length) stats.push(ammoStat('transfer', '', transfers.map(hit =>
+    `${hit.directIndex! + 1}타 전이율 ${number(hit.appliedTransferBps / 100)}% · 전이 피해 +${hit.impactBonus}`).join(' · ')));
+  if ('turns' in d) {
+    const vulnerability = shot ? shot.appliedVulnerability : effects.adjust('vulnerabilityPercent', d.percent, []);
+    stats.push(ammoStat('vulnerability', `+${vulnerability}%`, `취약 상태인 표적이 받는 피해 +${vulnerability}%`),
+      ammoStat('turns', `${d.turns}턴`, `취약 상태가 ${d.turns}턴 동안 지속`));
+  }
+  if ('previousRatio' in d) {
+    const ratio = effects.adjust('inheritancePercent', d.previousRatio * 100, []);
+    stats.push(ammoStat('followUp', number(ratio) + '%',
+      `직전 공격탄의 보정 직접 피해 중 ${number(ratio)}% 추가`
+      + (shot ? ` · ${round === 'copy' ? '복제한' : '이번'} 추가 피해 +${number(shot.bonus)}` : '')));
+  }
   if ('lastBonus' in d) stats.push(ammoStat('finisher', `×${1 + d.lastBonus}`, `탄창의 마지막 탄일 때 기본 피해 ${1 + d.lastBonus}배`));
   if ('threshold' in d) stats.push(ammoStat('execution', `×${1 + d.bonus}`, `표적의 남은 체력이 ${d.threshold}% 이하일 때 기본 피해 ${1 + d.bonus}배`));
   if ('bonusFactor' in d) stats.push(ammoStat('vulnerability', `×${d.bonusFactor}`, `표적이 취약 상태일 때 이 탄에 적용되는 취약 추가 피해율 ${d.bonusFactor}배`));
@@ -51,5 +108,14 @@ export function ammoStats(round: Round, insideButton = false) {
   if ('perPriorHit' in d) stats.push(ammoStat('convergence', '+' + d.perPriorHit, `이번 턴 같은 표적에 먼저 적중한 직접 타격당 피해 +${d.perPriorHit}`));
   if ('pursuitDamage' in d) stats.push(ammoStat('pursuit', '+' + d.pursuitDamage, `직전 탄의 계열이 다를 때 추가 타격 +${d.pursuitDamage}`));
   if ('echoDamage' in d) stats.push(ammoStat('echo', '+' + d.echoDamage, `표적이 살아 있으면 턴 종료 시 추가 타격 +${d.echoDamage}`));
+  if (shot?.bonus && !('previousRatio' in d)) stats.push(ammoStat('damage', '', `탄 고유 조건으로 기본 피해 +${number(shot.bonus)}`));
+  if (context?.resourceDetail) stats.push(ammoStat('support', '', context.resourceDetail));
+  if (shot?.hits.length) stats.push(ammoStat('damage', '', `직접 타격 피해 · ${shot.hits.map(hit => `${hit.directIndex! + 1}타 ${hit.damage}`).join(' · ')}`));
+  if (shot?.explosion?.hits.length) stats.push(ammoStat('explosive', '', `기폭 피해 · ${shot.explosion.hits.map(({ hit }) => hit.damage).join(' / ')}`));
+  if (context?.echo) {
+    const hit = context.echo;
+    const transfer = hit.appliedTransferBps ? ` · 전이율 ${number(hit.appliedTransferBps / 100)}% · 전이 피해 +${hit.impactBonus}` : '';
+    stats.push(ammoStat('echo', '', `턴 종료 반향 피해 ${hit.damage}${transfer}`));
+  }
   return `<span class="ammo-stats-row"${insideButton ? '' : ` data-ammo-info tabindex="0" role="group" aria-label="${ammo[round].name} 능력치"`}>${stats.join('')}</span>`;
 }

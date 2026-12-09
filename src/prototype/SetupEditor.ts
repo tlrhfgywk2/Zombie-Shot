@@ -1,3 +1,4 @@
+import { AttachmentEffects } from './attachmentEffects';
 import { ammoStock, ammoStats } from './AmmoStats';
 import { DEFAULT_ARENA } from './labArena';
 import {
@@ -61,6 +62,7 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
     return validateSetup(snapshot) ? structuredClone(snapshot) : undefined;
   };
   function refresh() {
+    const effects = new AttachmentEffects(plan.loadout);
     const ready = !!prepared();
     el<HTMLButtonElement>('[data-start-custom]').disabled = !draft.stage.enemies.length || !ready;
     el('[data-draft-title]').textContent = draft.stage.name;
@@ -104,7 +106,7 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
       .filter((r) => r !== 'standard')
       .map(
         (r) =>
-          `<label>${ammo[r].name}${ammoStats(r)}<input data-owned="${r}" type="number" min="0" step="1" value="${draft.build.ownedAmmo[r] ?? 0}"></label>`,
+          `<label>${ammo[r].name}${ammoStats(r, false, effects)}<input data-owned="${r}" type="number" min="0" step="1" value="${draft.build.ownedAmmo[r] ?? 0}"></label>`,
       )
       .join('');
   }

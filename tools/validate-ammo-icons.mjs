@@ -199,6 +199,30 @@ try {
     assert.equal(await loc('.lab-slots button').filter({ hasText: '미발사 예상' }).count(), 3);
     await audit(page, '.lab-slots button, .lab-planner');
     await capture('unfired');
+    await openLab(page, ['reinforced', 'overheat_round', 'follow_up', 'copy']);
+    const followUp = loc('[data-round="follow_up"] [data-ammo-stat="followUp"]');
+    const slot = loc('[data-slot="2"]');
+    const grip = loc('[data-equipment="grip"]');
+    assert.equal(await followUp.locator('b').textContent(), '50%');
+    await tap('.lab-equipment summary');
+    await grip.selectOption('ergonomicGrip');
+    assert.equal(await followUp.locator('b').textContent(), '65%');
+    if (touch) {
+      await hold(page, cdp, slot, async () => {
+        await tip.getByText(/보정 직접 피해 중 65% 추가/).waitFor();
+        await tip.getByText(/발열 \+10/).waitFor();
+      });
+      await tip.waitFor();
+    } else {
+      await slot.hover();
+      await tip.getByText(/보정 직접 피해 중 65% 추가/).waitFor();
+      await tip.getByText(/발열 \+10/).waitFor();
+    }
+    await audit(page, '.lab-slots button, .lab-planner, #ammo-stat-tooltip');
+    await capture('effective-tooltip');
+    await grip.selectOption('');
+    assert.equal(await followUp.locator('b').textContent(), '50%');
+
     assert.deepEqual(errors, []);
     console.log(`${name} ${width}×${height} · 탄약, 입력, 탄창, 표적 상태 통과`);
     await page.context().close();

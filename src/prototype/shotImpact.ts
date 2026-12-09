@@ -53,8 +53,7 @@ export function resolveDamage<T extends DamageTarget>(state: T, source: DamageSo
   // 체력 입력 범위의 큰 정수에서도 곱셈 중간값의 반올림 없이 한 번만 내린다.
   let appliedTransferBps = qualifies && previous ? Math.max(previous.ownTransferBps, ownTransferBps) : 0;
   if (appliedTransferBps && effects) {
-    appliedTransferBps = effects.adjust('transferBps', appliedTransferBps, log, { hit: hitIndex });
-    if (state.vulnerable) appliedTransferBps = effects.adjust('vulnerableTransferBps', appliedTransferBps, log, { hit: hitIndex });
+    appliedTransferBps = effects.transferRate(appliedTransferBps, !!state.vulnerable, log, hitIndex);
   }
   const inherited = qualifies && previous
     ? Number(BigInt(previous.finalDamage) * BigInt(appliedTransferBps) / 10_000n) : 0;

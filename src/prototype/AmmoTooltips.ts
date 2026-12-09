@@ -1,5 +1,3 @@
-import { ammoStats } from './AmmoStats';
-import { isRound } from './rules';
 import { combatIcon, type CombatIcon } from './CombatIcons';
 
 const statSelector = '[data-ammo-stat]';
@@ -59,18 +57,17 @@ export function mountAmmoTooltips(root: HTMLElement) {
     tip.style.left = `${Math.max(inset, Math.min(rect.left, window.innerWidth - width - inset))}px`;
   }
 
-  const observer = new MutationObserver(place);
+  const observer = new MutationObserver(records => {
+    if (anchor && records.some(record => record.target === anchor &&
+      Array.from(record.removedNodes).some(node => node instanceof Element && node.matches('.ammo-stats-row')))) {
+      hide();
+    } else place();
+  });
 
   function show(target: HTMLElement, input: NonNullable<typeof origin>) {
     if (target === anchor && input === origin) return;
     hide();
-    const round = target.dataset.ammoInfoRound;
-    let source: HTMLElement | DocumentFragment = target;
-    if (isRound(round)) {
-      const template = document.createElement('template');
-      template.innerHTML = ammoStats(round, true);
-      source = template.content;
-    }
+    const source = target.querySelector<HTMLTemplateElement>('[data-ammo-details]')?.content ?? target;
     const stats = target.matches(statSelector) ? [target] : Array.from(source.querySelectorAll<HTMLElement>(statSelector));
     const lines = stats.map(stat => {
       const line = document.createElement('span');
@@ -95,6 +92,8 @@ export function mountAmmoTooltips(root: HTMLElement) {
 
   function targetAt(target: EventTarget | null, individual = false) {
     if (!(target instanceof Element) || tip.contains(target) || target.closest('input, textarea, select')) return null;
+    const info = target.closest<HTMLElement>(infoSelector);
+    if (info?.querySelector('[data-ammo-details]')) return info;
     return target.closest<HTMLElement>(individual ? `${statSelector}, ${infoSelector}` : infoSelector)
       ?? target.closest<HTMLElement>(statSelector);
   }
