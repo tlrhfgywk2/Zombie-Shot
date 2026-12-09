@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 
 const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
 const campaign = await server.ssrLoadModule('/src/run/campaign.ts');
+const { LEGACY_TUNING } = await server.ssrLoadModule('/src/run/content.ts');
 const { measureFight } = await server.ssrLoadModule('/src/simulation/DemoMeasurement.ts');
 const { RUN_SAVE_KEY } = await server.ssrLoadModule('/src/run/save.ts');
 const { ammo } = await server.ssrLoadModule('/src/prototype/rules.ts');
@@ -287,8 +288,8 @@ async function inspect(viewport, start, url) {
     await click('[data-offer="capacity"]');
     const expanded = await checkpoint(sold.revision + 2);
     assert.deepEqual(expanded.ownedAmmo, expected);
-    assert.equal(expanded.capacity, start.capacity + campaign.RUN_TUNING.capacityUpgrade);
-    assert.equal(expanded.credits, sold.credits - secondOrder.price - campaign.RUN_TUNING.prices.capacity);
+    assert.equal(expanded.capacity, start.capacity + LEGACY_TUNING.capacityUpgrade);
+    assert.equal(expanded.credits, sold.credits - secondOrder.price - LEGACY_TUNING.shopCapacityPrice);
     await page.reload();
     await click('[data-continue]');
     assert.deepEqual((await checkpoint()).ownedAmmo, expected);
@@ -297,8 +298,8 @@ async function inspect(viewport, start, url) {
     // 실제 다음 조우에서 줄어든 정원과 전량 재충전을 재확인한다.
     await click('[data-leave]');
     await press(page.locator('[data-enter]').first());
-    await page.locator('[data-slot]').first().waitFor();
-    assert.equal(await page.locator('[data-slot]').count(), 3);
+    await page.locator('.lab-slots [data-slot]').nth(2).waitFor();
+    assert.equal(await page.locator('.lab-slots [data-slot]').count(), 3);
     assert.equal(await page.locator('[data-slot][data-round-id=""]').count(), 3);
     assert.ok(await page.locator('[data-fire]').isDisabled());
     assert.equal(await page.locator('[data-open-discard],[data-open-sell]').count(), 0);

@@ -3,7 +3,7 @@ import { ammo, isSupport, type Round, type SupportRound } from '../prototype/amm
 import type { AmmoStock } from '../prototype/labStock';
 import { shuffle } from './content';
 
-export type Generation = 4 | 5;
+export type Generation = 4 | 5 | 6;
 // 셔플 입력 순서까지 저장 형식의 일부다.
 export const classicRounds: readonly Round[] = Object.freeze([
   'reinforced', 'follow_up', 'finisher', 'execution', 'vulnerability', 'pain',

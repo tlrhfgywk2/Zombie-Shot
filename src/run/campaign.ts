@@ -4,10 +4,10 @@ import { seededRandom } from '../exploration/ExplorationRun';
 import type { DeathCause } from '../prototype/labMonsters';
 import type { StagePreset } from '../prototype/labPresets';
 import { type Round } from '../prototype/rules';
-import { drawKind, EVENT_IDS, generateRoute, KIND_NAMES, makeNode, RUN_TUNING as T, shuffle, type EventId, type NodeKind, type RunNode } from './content';
+import { combatCredits, donationRounds, drawKind, generateRoute, KIND_NAMES, makeNode, PACING_GENERATION, randomInteger, RUN_TUNING as T, shuffle, type EventId, type NodeKind, type RunNode } from './content';
 import { afterRounds, ammoRemovalPreview, ammoSample, freshMaterials, nodeOffers, offerPreview, safePhase, type AmmoRemovalMode,
   type Inventory, type MaterialBag, type Materials, type RunOffer } from './economy';
-import { eventOffers, exchangeOffer, gambleOffers } from './events';
+import { availableEvents, eventOffers, exchangeOffer, gambleOffers, searchResult, type EventUnlock } from './events';
 
 export { KIND_NAMES, RUN_TUNING, type NodeKind, type RunNode } from './content';
 export { ammoRemovalPreview, offerPreview, stockSize, type AmmoRemovalMode, type RunEffect, type RunOffer } from './economy';
@@ -17,8 +17,12 @@ import { catalogFor, type Generation } from './ammoGeneration';
 
 export type RunPhase = 'route' | 'combat' | 'reward' | 'victory' | 'death' | Exclude<NodeKind, 'normal' | 'danger' | 'boss'>;
 export interface FightResult { hp: number; turns: number; shots: number; hits: number; deathCause?: DeathCause }
+export type RunOutcome =
+  | { kind: 'injector'; hpChange: number }
+  | { kind: 'search'; site: 'vehicle' | 'collapse'; hpChange: number; injury: number };
+
 export interface RunRecord {
-  type: 'start' | 'route' | 'map' | 'rope' | 'fight' | 'take' | 'leave' | 'equipment' | 'materials' | 'pack' | 'injector' | 'decline' | AmmoRemovalMode;
+  type: 'start' | 'route' | 'map' | 'rope' | 'fight' | 'take' | 'leave' | 'equipment' | 'materials' | 'pack' | 'injector' | 'mysteriousInjector' | 'decline' | AmmoRemovalMode;
   depth: number;
   atRevision?: number;
   nodeId?: string;
@@ -31,10 +35,13 @@ export interface RunRecord {
   item?: AttachmentId | null;
   round?: Round;
   quantity?: number;
+  outcome?: RunOutcome;
+  unlock?: EventUnlock;
 }
 export interface RunState extends Inventory {
   version: Generation;
-  generation?: 'p220-40-v1';
+  generation?: 'p220-40-v1' | typeof PACING_GENERATION;
+  eventUnlocks?: EventUnlock[];
   supportOffered?: boolean;
   baseline: { kind: 'seed' } | { kind: 'historical'; source: string };
   seed: string;
@@ -61,11 +68,10 @@ export const currentNode = (run: RunState) => run.route[run.depth - 1]?.find(n =
 export const currentStage = (run: RunState) => run.eventFight?.stage ?? currentNode(run)?.stage;
 export const currentOffers = (run: RunState) => run.pending?.offers ?? run.offers;
 export const transactionId = (run: RunState) => run.pending?.id ?? run.currentId;
-const eventsAvailable = (run: RunState) => run.seenEvents.length < EVENT_IDS.length;
 
 function replaceSlot(run: RunState, slot: number, id: string, random: () => number) {
   const row = run.route[run.depth]!;
-  const kind = drawKind(random, row.map(n => n.kind), eventsAvailable(run));
+  const kind = drawKind(random, row.map(n => n.kind), availableEvents(run).length > 0, run.version);
   if (!kind) return undefined;
   const next = [...run.route];
   next[run.depth] = row.map((n, i) => i === slot ? makeNode(run.seed, run.depth + 1, id, kind, next.slice(0, run.depth)) : n);
@@ -76,18 +82,20 @@ function replaceSlot(run: RunState, slot: number, id: string, random: () => numb
 export function activateFork(run: RunState): RunState {
   let route = run.route;
   const row = route[run.depth]!;
-  if (!eventsAvailable(run)) {
+  if (!availableEvents(run).length) {
     const slot = row.findIndex(n => n.kind === 'event');
     if (slot >= 0) route = replaceSlot(run, slot, row[slot]!.id, seededRandom(run.seed + ':exhausted:' + run.depth))!;
   }
   const random = seededRandom(run.seed + ':free:' + run.depth);
-  const revealed = [route[run.depth]![Math.floor(random() * row.length)]!.id];
+  const facility = run.version === 6 && row.find(n => n.kind === 'shop' || n.kind === 'medical');
+  const revealed = [facility ? facility.id : route[run.depth]![Math.floor(random() * row.length)]!.id];
   return { ...run, route, fork: { revealed, mapUsed: false, replacements: 0 } };
 }
 
-export function createRun(seed: string, buildId = 'LOCAL', version: Generation = 5): RunState {
+export function createRun(seed: string, buildId = 'LOCAL', version: Generation = 6): RunState {
   return activateFork({
-    version, ...(version === 5 && { generation: 'p220-40-v1' as const, supportOffered: false }), baseline: { kind: 'seed' }, seed, buildId, revision: 0, phase: 'route', depth: 0, route: generateRoute(seed), currentId: null,
+    version, ...(version !== 4 && { generation: version === 6 ? PACING_GENERATION : 'p220-40-v1' as const, supportOffered: false }),
+    ...(version === 6 && { eventUnlocks: [], mysteriousInjectors: 0 }), baseline: { kind: 'seed' }, seed, buildId, revision: 0, phase: 'route', depth: 0, route: generateRoute(seed, version), currentId: null,
     hp: T.hp, maxHp: T.hp, credits: 0, capacity: T.capacity, ownedAmmo: { ...T.startingAmmo }, attachments: {}, ownedAttachments: [],
     mapCharges: T.startingMap, ropes: T.startingRope, packs: T.startingPack, injectors: T.startingInjector,
     seenEvents: [], activeEvent: null, eventFight: null, materialBag: null, materials: freshMaterials(), pending: null,
@@ -146,7 +154,7 @@ export function enterNode(run: RunState, nodeId: string, revision = run.revision
   if (!node) return run;
   let activeEvent: EventId | null = null;
   if (node.kind === 'event') {
-    const unseen = EVENT_IDS.filter(id => !run.seenEvents.includes(id));
+    const unseen = availableEvents(run);
     const id = shuffle(unseen, seededRandom(node.offerSeed + ':event'))[0];
     if (!id) return run;
     activeEvent = id;
@@ -173,10 +181,10 @@ export function finishFight(run: RunState, nodeId: string, result: FightResult, 
   const phase = result.hp === 0 ? 'death' : node.kind === 'boss' ? 'victory' : 'reward';
   const victory = phase === 'reward';
   const nest = run.eventFight;
-  const reserve = run.version === 5 && !run.supportOffered && victory && !nest && node.kind === 'normal' && run.depth > 1;
+  const reserve = run.version !== 4 && !run.supportOffered && victory && !nest && node.kind === 'normal' && run.depth > 1;
   const next = record(run, { type: 'fight', nodeId, stageId: currentStage(run)?.id, result: { ...result }, ...(victory && nest && { item: nest.item }) },
     { phase, ...(reserve && { supportOffered: true }), hp: result.hp, encounters: run.encounters + Number(result.hp > 0),
-      credits: run.credits + (victory ? (nest || node.kind === 'danger' ? T.dangerCredits : T.normalCredits) : 0),
+      credits: run.credits + (victory ? combatCredits(run.version, !!nest || node.kind === 'danger') : 0),
       offers: victory && !nest ? nodeOffers(node, run, run.version, reserve) : [], purchased: [] });
   return victory && nest ? onward({ ...next, ...grantAttachment(next, nest.item) }) : next;
 }
@@ -190,7 +198,7 @@ export function selectMaterials(run: RunState, nodeId: string, materials: Materi
   if (revision !== run.revision || !canTransact(run, nodeId) || !run.materialBag) return run;
   const kind = materialKind(run);
   if (kind === 'rounds') {
-    if (materials.item !== null || !Array.isArray(materials.rounds) || materials.rounds.length > T.tradeRounds ||
+    if (materials.item !== null || !Array.isArray(materials.rounds) || materials.rounds.length > donationRounds(run.version) ||
       !afterRounds(run.ownedAmmo, materials.rounds)) return run;
   } else if (kind === 'attachment') {
     if (materials.rounds.length || (materials.item !== null && (!run.ownedAttachments.includes(materials.item) ||
@@ -204,12 +212,25 @@ export function selectMaterials(run: RunState, nodeId: string, materials: Materi
 }
 
 export const canOpenPack = (run: RunState) => !run.pending && (run.phase === 'route' || run.phase === 'shop');
-export const canUseInjector = (run: RunState) => safePhase(run.phase) && !run.pending && !run.materials.rounds.length && !run.materials.item
-  && run.injectors > 0 && run.hp < run.maxHp;
+const canUseHealingItem = (run: RunState) => safePhase(run.phase) && !run.pending && !run.materials.rounds.length && !run.materials.item;
+export const canUseInjector = (run: RunState) => canUseHealingItem(run) && run.injectors > 0 && run.hp < run.maxHp;
+export const canUseMysteriousInjector = (run: RunState) => run.version === 6 && canUseHealingItem(run) && (run.mysteriousInjectors ?? 0) > 0;
+
 export function useInjector(run: RunState, revision = run.revision): RunState {
   if (run.revision !== revision || !canUseInjector(run)) return run;
   return record(run, { type: 'injector' }, { injectors: run.injectors - 1, hp: Math.min(run.maxHp, run.hp + T.injectorHeal) });
 }
+export function useMysteriousInjector(run: RunState, revision = run.revision): RunState {
+  if (revision !== run.revision || !canUseMysteriousInjector(run)) return run;
+  const uses = run.log.filter(action => action.type === 'mysteriousInjector').length;
+  const { min, max } = T.mysteriousInjector;
+  const rolled = randomInteger(seededRandom(run.seed + ':mysterious-injector:' + uses), min, max);
+  const hp = Math.max(0, Math.min(run.maxHp, run.hp + rolled));
+  return record(run, { type: 'mysteriousInjector', outcome: { kind: 'injector', hpChange: hp - run.hp } }, {
+    mysteriousInjectors: run.mysteriousInjectors! - 1, hp, ...(hp === 0 && { phase: 'death', offers: [] }),
+  });
+}
+
 export function openPack(run: RunState, revision = run.revision): RunState {
   if (run.revision !== revision || !canOpenPack(run) || !run.packs) return run;
   // 재료 미리보기나 장비 편집의 판본은 다음 팩의 추첨 순서에 영향을 주지 않는다.
@@ -234,9 +255,21 @@ export function takeOffer(run: RunState, nodeId: string, offerId: string, discar
   const ownedAmmo = afterRounds(p.remaining, discarded);
   if (!ownedAmmo) return run;
 
+  const effect = o.effect;
+  if (effect.kind === 'search') {
+    const { item, injury } = searchResult(effect.target, currentNode(run)!.offerSeed, run);
+    const hp = Math.max(0, run.hp - o.hpCost - injury);
+    const outcome: RunOutcome = { kind: 'search', site: effect.target === 'vehicle' ? 'vehicle' : 'collapse', hpChange: hp - run.hp, injury };
+    const next = record(run, { type: 'take', nodeId, offerId, ...(item && { item }), outcome },
+      { hp, ...(item && grantAttachment(run, item)) });
+    return hp > 0 ? onward(next) : { ...next, phase: 'death', offers: [] };
+  }
+
   const next = record(run, { type: 'take', nodeId, offerId, ...(discarded.length && { discarded: [...discarded] }),
-    ...(o.effect.kind === 'attachment' && { item: o.effect.item }) }, {
+    ...(effect.kind === 'attachment' && { item: effect.item }), ...(effect.kind === 'unlock' && { unlock: effect.unlock }) }, {
     ownedAmmo, hp: run.hp - o.hpCost, credits: run.credits - o.price + (o.extraCredits ?? 0), ropes: run.ropes - (o.ropeCost ?? 0),
+    ...(o.healingCost?.item === 'injector' && { injectors: run.injectors - o.healingCost.amount }),
+    ...(o.healingCost?.item === 'mysteriousInjector' && { mysteriousInjectors: run.mysteriousInjectors! - o.healingCost.amount }),
     purchased: run.pending ? run.purchased : [...run.purchased, offerId],
   });
   if (o.itemCost) {
@@ -247,7 +280,6 @@ export function takeOffer(run: RunState, nodeId: string, offerId: string, discar
       delete next.attachments[slot];
     }
   }
-  const effect = o.effect;
   switch (effect.kind) {
     case 'ammo': ownedAmmo[effect.round] = (ownedAmmo[effect.round] ?? 0) + (effect.amount ?? 1); break;
     case 'attachment': Object.assign(next, grantAttachment(next, effect.item)); break;
@@ -258,6 +290,8 @@ export function takeOffer(run: RunState, nodeId: string, offerId: string, discar
     case 'rope': next.ropes += effect.amount; break;
     case 'pack': next.packs += effect.amount; break;
     case 'injector': next.injectors += effect.amount; break;
+    case 'mysteriousInjector': next.mysteriousInjectors = (next.mysteriousInjectors ?? 0) + effect.amount; break;
+    case 'unlock': next.eventUnlocks = [...new Set([...(next.eventUnlocks ?? []), effect.unlock])]; break;
     case 'fight': {
       const stage = makeNode(run.seed, run.depth, nodeId + '-nest', 'danger', run.route.slice(0, run.depth - 1)).stage!;
       return { ...next, phase: 'combat', offers: [], eventFight: { stage, item: effect.item } };
@@ -276,7 +310,9 @@ export function removeOwnedAmmo(run: RunState, expectedRevision: number, mode: A
   const ownedAmmo = { ...run.ownedAmmo };
   if (preview.remaining > 0) ownedAmmo[round] = preview.remaining;
   else delete ownedAmmo[round];
-  return record(run, { type: mode, nodeId: run.currentId ?? undefined, round, quantity }, { ownedAmmo, credits: run.credits + preview.creditsGain });
+  const next = record(run, { type: mode, nodeId: run.currentId ?? undefined, round, quantity }, { ownedAmmo, credits: run.credits + preview.creditsGain });
+  if (next.activeEvent === 'recoveredSurvivor') next.offers = serviceOffers(next, currentNode(next)!);
+  return next;
 }
 export const canManageAttachments = safePhase;
 export function setEquipment(run: RunState, expectedRevision: number, slot: AttachmentSlot, item: AttachmentId | null): RunState {

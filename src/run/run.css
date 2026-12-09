@@ -89,6 +89,11 @@
 }
 .kit-quantity { flex-shrink: 0; }
 .kit-quantity button { padding: 4px 10px; min-height: 36px; }
+.shop-offers .offer-card { padding: clamp(12px, 1.5vw, 20px); }
+.shop-offers .offer-card[data-offer-kind=ammo] .offer-control { grid-template-columns: minmax(0, 1fr); padding-top: 14px; }
+@media (min-width: 900px) {
+  .shop-offers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .shop-toolbar { justify-content: space-between; flex-wrap: wrap; margin: 8px 0 14px; }
 .shop-toolbar > span { color: var(--dim); }.shop-toolbar b { color: #eef2df; }
 .shop-tabs { gap: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
@@ -144,6 +149,7 @@
 .kit-dock > button { margin: 10px 0; }
 @media (max-width: 480px) { .equipment-slots { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 
+.event-brief { margin: 0 0 16px; max-width: 54ch; line-height: 1.5; color: var(--dim); }
 .gear-receipt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0; color: var(--acid); }
 .route-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .route-tools button { display: grid; align-items: center; grid-template-columns: auto 1fr; gap: 2px 8px; text-align: left; }

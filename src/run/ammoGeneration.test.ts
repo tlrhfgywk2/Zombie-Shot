@@ -84,7 +84,7 @@ describe('탄약 생성 정책과 저장', () => {
     const r = createRun('validation');
     for (const data of [
       { ...r, generation: 'future' },
-      { ...r, version: 6 },
+      { ...r, version: 5 },
       { ...r, ownedAmmo: { unknown: 2 } },
       { ...r, ownedAmmo: { ...r.ownedAmmo, reinforced: -1 } },
       { ...r, route: [...r.route, r.route[0]] },

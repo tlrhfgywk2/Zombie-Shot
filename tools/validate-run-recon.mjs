@@ -13,11 +13,11 @@ const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.
 const c = await server.ssrLoadModule('/src/run/campaign.ts');
 const { RUN_SAVE_KEY: key } = await server.ssrLoadModule('/src/run/save.ts');
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'] });
-const seed = '경로화면1';
+const seed = '경로화면13';
 function checkpoints() {
   const cases = {};
   for (let i = 0; i < 100 && Object.keys(cases).length < 8; i++) {
-    let run = c.createRun('화면거래' + i);
+    let run = c.createRun('화면거래' + i, 'LOCAL', 5);
     for (let depth = 0; depth < 17; depth++) {
       const row = run.route[depth];
       for (const n of row) {
@@ -97,8 +97,8 @@ try {
     await press('[data-map]');
     await loc(known).nth(2).waitFor();
     await press('[data-target-rope]');
-    await press('[data-rope="1-1"]');
-    await loc('[data-enter="1-1-r2"]').waitFor();
+    await press('[data-rope="1-2"]');
+    await loc('[data-enter="1-2-r2"]').waitFor();
     assert.equal(await loc(known).count(), 3);
     assert.ok(await loc('[data-map]').isDisabled() && await loc('[data-target-rope]').isDisabled());
     assert.deepEqual((await saved()).fork, { revealed: [], mapUsed: true, replacements: 2 });

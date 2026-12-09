@@ -1,12 +1,13 @@
 import { AttachmentEffects } from '../prototype/attachmentEffects';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
-import { itemInfo, type ItemKind, type RunOffer } from './economy';
-import { EVENT_NAMES, type NodeKind } from './content';
+import { itemCount, itemInfo, type ItemKind, type RunOffer } from './economy';
+import { donationRounds, EVENT_NAMES, type NodeKind } from './content';
+import { eventBriefs } from './events';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoStock, ammoStats } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
 import { ammo, isRound } from '../prototype/rules';
-import { ammoRemovalPreview, canManageAttachments, canOpenPack, canUseInjector, currentNode, currentOffers, materialKind, KIND_NAMES, offerPreview, routeChoices, RUN_TUNING, stockSize, type RunState } from './campaign';
+import { ammoRemovalPreview, canManageAttachments, canOpenPack, canUseInjector, canUseMysteriousInjector, currentNode, currentOffers, materialKind, KIND_NAMES, offerPreview, routeChoices, RUN_TUNING, stockSize, type RunRecord, type RunState } from './campaign';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
 
@@ -44,17 +45,18 @@ export function kit(run: RunState, openingPack = false) {
       const item = run.attachments[slot];
       return `<li>${ATTACHMENT_SLOT_NAMES[slot]}<b title="${item ? html(ATTACHMENT_DEFINITIONS[item].summary) : ''}">${item ? ATTACHMENT_DEFINITIONS[item].name : '빈 슬롯'}</b></li>`;
     }).join('')}</ul></section><section class="kit-items"><h3>탐색 물품</h3><ul>
-    ${(['map', 'rope', 'pack', 'injector'] as const).map(k => {
-      const count = { map: run.mapCharges, rope: run.ropes, pack: run.packs, injector: run.injectors }[k];
+    ${(Object.keys(itemInfo) as ItemKind[]).filter(k => k !== 'mysteriousInjector' || run.version === 6).map(k => {
+      const count = itemCount(run, k);
       return `<li><span>${icon(k)} ${itemInfo[k].name} ×${count}</span>${k === 'pack' ? openingPack
         ? '<span><button data-open-pack>1개 개봉</button> <button data-cancel-pack>취소</button></span>'
         : `<button data-prepare-pack ${count && canOpenPack(run) ? '' : 'disabled'}>열기</button>`
-        : k === 'injector' ? `<button data-inject ${canUseInjector(run) ? '' : 'disabled'}>체력 +${RUN_TUNING.injectorHeal}</button>` : ''}</li>`;
+        : k === 'injector' ? `<button data-inject ${canUseInjector(run) ? '' : 'disabled'}>체력 +${RUN_TUNING.injectorHeal}</button>`
+        : k === 'mysteriousInjector' ? `<button data-inject-mysterious title="${html(itemInfo[k].detail)}" ${canUseMysteriousInjector(run) ? '' : 'disabled'}>사용</button>` : ''}</li>`;
     }).join('')}</ul></section></div></details>
     <button data-manage ${canManageAttachments(run.phase) && !run.pending ? '' : 'disabled'}>부착물 관리</button>`;
 }
 
-const glyphs: Record<NodeKind | ItemKind | 'unknown', string> = {
+const glyphs: Record<NodeKind | Exclude<ItemKind, 'mysteriousInjector'> | 'unknown', string> = {
   normal: 'M3 12h5m8 0h5M12 3v5m0 8v5M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z',
   danger: 'm12 3 10 17H2Zm0 5v6m0 2v1', boss: 'M4 9a8 8 0 0 1 16 0v6l-4 2v4H8v-4l-4-2Zm3 2 3 1m4 0 3-1',
   shop: 'm3 9 2-5h14l2 5v3H3Zm2 3v8h14v-8m-10 8v-6h5v6',
@@ -68,8 +70,8 @@ const glyphs: Record<NodeKind | ItemKind | 'unknown', string> = {
   pack: 'M3 7h18v13H3Zm2-3h14v3M8 11v5m4-5v5m4-5v5',
   injector: 'm4 20 4-4m-2-3 7-7 5 5-7 7Zm6-9 8 8m-5-5 3-3m-2-2 5 5',
 };
-function icon(kind: keyof typeof glyphs) {
-  return `<svg class="route-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${glyphs[kind]}"/></svg>`;
+function icon(kind: keyof typeof glyphs | 'mysteriousInjector') {
+  return `<svg class="route-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${glyphs[kind === 'mysteriousInjector' ? 'injector' : kind]}"/></svg>`;
 }
 export function routeScreen(run: RunState, targeting = false) {
   const choices = routeChoices(run);
@@ -103,10 +105,12 @@ function materialControls(run: RunState) {
   if (kind === 'attachment') return `<label class="material-picker">반납할 부착물<select data-material-item ${run.ownedAttachments.length ? '' : 'disabled'}><option value="">부착물 선택</option>
     ${run.ownedAttachments.map(id => `<option value="${id}" ${id === run.materials.item ? 'selected' : ''}>${ATTACHMENT_DEFINITIONS[id].name}${Object.values(run.attachments).includes(id) ? ' · 장착 중' : ''}</option>`).join('')}</select></label>`;
   const selected = run.materials.rounds;
-  return `<div class="material-picker"><b>반납할 보유 특수탄 · ${selected.length} / ${RUN_TUNING.tradeRounds}발</b>
+  const limit = donationRounds(run.version);
+  const action = run.version === 6 ? '기부할' : '반납할';
+  return `<div class="material-picker"><b>${action} 보유 특수탄 · ${selected.length} / ${limit}발</b>
     <div>${carriedRounds(run).map(r => {
       const remaining = run.ownedAmmo[r]! - selected.filter(s => s === r).length;
-      return `<button data-material-round="${r}" ${remaining && selected.length < RUN_TUNING.tradeRounds ? '' : 'disabled'}>${ammo[r].name} ×${remaining}</button>`;
+      return `<button data-material-round="${r}" ${remaining && selected.length < limit ? '' : 'disabled'}>${ammo[r].name} ×${remaining}</button>`;
     }).join(' ') || '보유 특수탄 없음'}</div>${selected.length ? `<span>${selected.map(r => ammo[r].name).join(' + ')} <button data-clear-material>선택 초기화</button></span>` : ''}</div>`;
 }
 
@@ -119,9 +123,12 @@ function offerCard(run: RunState, o: RunOffer, index: number) {
   const r = o.effect.kind === 'ammo' ? o.effect.round : undefined;
   const item = o.effect.kind === 'attachment' ? ATTACHMENT_DEFINITIONS[o.effect.item] : undefined;
   const labels = { ammo: '탄약', attachment: '부착물', heal: '치료', credits: '보급권', capacity: '휴대 용량',
-    map: '지도', rope: '로프', pack: '탄약팩', injector: '주사기', gamble: '도박', fight: '위험 교전', unavailable: '이용 불가' };
+    map: '지도', rope: '로프', pack: '탄약팩', injector: '주사기', mysteriousInjector: '주사기', unlock: '기부', search: '수색', gamble: '도박', fight: '위험 교전', unavailable: '이용 불가' };
   const label = item ? ATTACHMENT_SLOT_NAMES[item.slot] + ' · ' + ATTACHMENT_RARITY_NAMES[item.rarity] : labels[k];
   const mark = k in itemInfo ? icon(k as ItemKind) : '';
+  const action = k === 'unlock' ? '기부하기' : k === 'search' ? '수색하기' :
+    o.roundCost || o.itemCost ? '교환 확정' : run.phase === 'shop' && !run.pending ? '구매' :
+      run.phase === 'medical' && run.version === 6 ? '치료받기' : '선택';
   const count = o.effect.kind === 'ammo' ? o.effect.amount ?? 1 : 0;
   const family = r && run.activeEvent === 'lab' ? { SUPPORT: '지원', HEALTH: '체력', WOUND: '상처', IMPACT: '충격', EXPLOSION: '폭발' }[ammo[r].family] + ' 계열 · ' : '';
   return `<article class="offer-card" data-offer-kind="${k}"${r ? ` data-ammo-info data-reward-round="${r}"` : ''}>
@@ -130,35 +137,51 @@ function offerCard(run: RunState, o: RunOffer, index: number) {
     <div class="offer-control">${p.overflow && p.discardOptions.length ? Array.from({ length: p.overflow }, (_, i) => `<label>교환할 보유 탄약 1발${p.overflow > 1 ? ' (' + (i + 1) + '/' + p.overflow + ')' : ''}<select data-discard="${index}">
       <option value="">탄종 선택</option>${p.discardOptions.map(r => `<option value="${r}">${ammo[r].name} −1발</option>`).join('')}</select></label>`).join('') : ''}
     <small>${html(p.cost)}</small><button class="primary" data-offer="${html(o.id)}" data-index="${index}" ${p.disabled || p.overflow ? 'disabled' : ''}>
-    ${html(p.reason || (o.roundCost || o.itemCost ? '교환 확정' : run.phase === 'shop' && !run.pending ? '구매' : '선택'))}</button></div></article>`;
+    ${html(p.reason || action)}</button></div></article>`;
 }
 
 export function offersScreen(run: RunState, shopTab: 'buy' | 'sell' = 'buy') {
   const pending = run.pending;
   const shop = !pending && run.phase === 'shop';
   const node = currentNode(run);
+  const brief = run.version === 6 && !pending && run.activeEvent && eventBriefs[run.activeEvent];
   const title = pending ? (pending.kind === 'pack' ? '개봉한 비상 탄약팩' : '군용 상자 개봉 결과') :
     run.phase === 'reward' ? '전투 보급' : run.activeEvent ? EVENT_NAMES[run.activeEvent] : node!.name;
   return `<section class="run-panel" data-inventory-revision="${run.revision}"><div class="panel-heading"><div><span class="sector-label">
     ${pending?.kind === 'pack' ? '휴대 장비' : KIND_NAMES[node!.kind] + ' · ' + run.depth + '번째 지점'}</span><h1>${html(title)}</h1></div></div>
+    ${brief ? `<p class="event-brief">${html(brief)}</p>` : ''}
     ${pending ? '' : materialControls(run)}
     ${shop ? `<div class="shop-toolbar"><div class="shop-tabs" role="group" aria-label="상점 거래">
       <button data-shop-tab="buy" aria-pressed="${shopTab === 'buy'}">구매</button><button data-shop-tab="sell" aria-pressed="${shopTab === 'sell'}">판매</button></div>
       <span>휴대 탄약 <b>${stockSize(run.ownedAmmo)}발</b></span></div>` : ''}
-    ${shop && shopTab === 'sell' ? saleList(run) : `<div class="offer-grid">${currentOffers(run).map((o, index) => offerCard(run, o, index)).join('')}</div>`}
+    ${shop && shopTab === 'sell' ? saleList(run) : `<div class="offer-grid${shop && run.version === 6 ? ' shop-offers' : ''}">${currentOffers(run).map((o, index) => offerCard(run, o, index)).join('')}</div>`}
     ${pending && !pending.offers.length ? '<p>빈 상자입니다.</p>' : ''}
-    <button class="leave-node" ${pending ? 'data-decline' : 'data-leave'}>${pending ? (pending.offers.length ? '보상 포기' : '떠나기') : shop ? '상점 떠나기' : '건너뛰기'} →</button></section>`;
+    <button class="leave-node" ${pending ? 'data-decline' : 'data-leave'}>${pending ? (pending.offers.length ? '보상 포기' : '떠나기') : shop ? '상점 떠나기' : run.phase === 'medical' && run.version === 6 ? '치료 없이 떠나기' : '건너뛰기'} →</button></section>`;
+}
+
+export function outcomeMessage(entry?: RunRecord) {
+  if (entry?.unlock === 'helpedSurvivor') return '생존자에게 물품을 건넸습니다.';
+  const result = entry?.outcome;
+  if (!result) return '';
+  const change = result.hpChange;
+  const hp = change === 0 ? '체력 변화 없음' : change > 0 ? `체력 ${change} 회복` : `체력 ${-change} 감소`;
+  if (result.kind === 'injector') return '의문의 주사기 사용 · ' + hp;
+  const found = entry.item ? ATTACHMENT_DEFINITIONS[entry.item].name + ' 발견' : '부착물을 찾지 못했습니다.';
+  return [found, result.injury ? '추가 부상' : '', change ? hp : ''].filter(Boolean).join(' · ');
 }
 
 export function summaryScreen(run: RunState) {
   const victory = run.phase === 'victory';
   const cause = run.log.find(entry => entry.type === 'fight' && entry.result?.hp === 0)?.result?.deathCause;
-  const causeText = cause && { contact: '근접 접촉 · 즉사', artillery: '포격체의 포격 · 체력 소진', shockwave: '성채수의 충격파 · 체력 소진' }[cause];
+  const last = run.log.at(-1);
+  const nonCombat = last?.outcome;
+  const causeText = nonCombat ? (nonCombat.kind === 'injector' ? '의문의 주사기 · 체력 소진' : '건물 수색 중 부상 · 체력 소진') : cause && { contact: '근접 접촉 · 즉사', artillery: '포격체의 포격 · 체력 소진', shockwave: '성채수의 충격파 · 체력 소진' }[cause];
   const gear = Object.values(run.attachments).map(id => ATTACHMENT_DEFINITIONS[id].name);
   const rounds = Object.keys(run.ownedAmmo).filter(isRound).sort((a,b) => (run.ownedAmmo[b] ?? 0) - (run.ownedAmmo[a] ?? 0)).slice(0, 3);
   return `<section class="run-panel outcome ${victory ? 'extracted' : 'fallen'}"><span class="sector-label">작전 종료</span>
     <h1>${victory ? '탈출 성공' : '작전 중 사망'}</h1>
     ${!victory && causeText ? `<p class="death-cause">${causeText}</p>` : ''}
+    ${!victory && nonCombat ? `<p>${html(outcomeMessage(last))}</p>` : ''}
     <div class="summary-stats"><div>활동 시간<b>${formatTime(run.activeMs)}</b></div>
       <div>조우 승리<b>${run.encounters}회</b></div><div>도달 지점<b>${run.depth} / ${run.route.length}</b></div></div>
     <p>P220 · ${rounds.map(r => ammo[r].name + ' ' + run.ownedAmmo[r] + '발').join(' · ') || '표준탄'}</p>
