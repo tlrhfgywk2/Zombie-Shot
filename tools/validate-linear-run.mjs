@@ -44,7 +44,8 @@ try {
   const url = `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/?seed=${encodeURIComponent(full.run.seed)}`;
   for (const width of [1440, 390].filter(w => !process.env.LINEAR_WIDTH || w === Number(process.env.LINEAR_WIDTH))) {
     const touch = width === 390;
-    const page = await browser.newPage({ viewport: { width, height: touch ? 844 : 900 }, hasTouch: touch });
+    const context = await browser.newContext({ viewport: { width, height: touch ? 844 : 900 }, hasTouch: touch });
+    const page = await context.newPage();
     const errors = [];
     const checks = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -173,7 +174,7 @@ try {
     await capture('다음조우');
     // 같은 체크포인트를 연 두 탭이 같은 가격으로 동시에 교체를 요청한다.
     if (!touch) {
-      const other = await page.context().newPage();
+      const other = await context.newPage();
       try {
         await other.goto(url);
         await other.locator('[data-continue]').click();
@@ -193,7 +194,7 @@ try {
     }
     console.log(width + ' · 교환 대기·중복 입력·잔액 부족·사격 중 재접속');
     assert.deepEqual(errors, []);
-    if (process.argv.includes('--edges')) { await page.close(); continue; }
+    if (process.argv.includes('--edges')) { await context.close(); continue; }
     await page.goto('about:blank');
     await page.goto(url);
     await page.evaluate(k => localStorage.removeItem(k), key);
@@ -299,6 +300,6 @@ try {
     checks.push({ shop: '진열 교체·저장·다음 조우', depth: (await saved()).depth });
     assert.deepEqual(errors, []);
     await writeFile(join(dir, width + '-checks.json'), JSON.stringify(checks, null, 2));
-    await page.close();
+    await context.close();
   }
 } finally { await browser.close(); await server.close(); }
