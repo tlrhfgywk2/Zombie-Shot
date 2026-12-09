@@ -6,13 +6,13 @@ import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 
 const output = process.env.RUN_CAPTURE_DIR || 'docs/validation/demo-run';
-const seed = '경로계약46';
-const springSeed = '경로계약2';
+const seed = '동굴-12';
+const springSeed = '동굴-4';
 const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 let browser;
 
-async function inspect(viewport, base, route, spring) {
+async function inspect(viewport, base) {
   const touch = viewport.width === 390;
   const page = await browser.newPage({ viewport, hasTouch: touch });
   const errors = [];
@@ -36,15 +36,13 @@ async function inspect(viewport, base, route, spring) {
     await page.waitForFunction(() => document.querySelector('main').dataset.runPhase !== 'combat'
       || document.querySelector('.run-content').dataset.phase === 'planning');
   }
-  async function newRun(node, key = seed) {
+  async function newRun(key) {
     await page.goto(base + '?seed=' + encodeURIComponent(key));
     await click('[data-new]');
-    await click(`[data-enter="${node.id}"]`);
     await checkEmpty();
   }
   try {
-    const first = route[0];
-    await newRun(spring, springSeed);
+    await newRun(springSeed);
     await click('[data-round=split_round]');
     await click('[data-round=follow_up]');
     assert.equal(await loc('[data-round=follow_up] [data-stock]').textContent(), '1');
@@ -77,7 +75,7 @@ async function inspect(viewport, base, route, spring) {
     assert.match(await loc('.outcome').innerText(), /근접 접촉 · 즉사/);
     assert.equal(await loc('[data-hp]').textContent(), '0');
 
-    await newRun(first.find(n => n.stage?.id === 'service-door'));
+    await newRun(seed);
     await click('[data-round=reinforced]');
     await click('[data-round=follow_up]');
     await click('[data-round=split_round]');
@@ -87,10 +85,9 @@ async function inspect(viewport, base, route, spring) {
       await fire();
     }
     assert.equal(await phase(), 'reward');
-    await click('[data-leave]');
-    await click(`[data-enter="${route[1].find(n => !n.stage).id}"]`);
-    await click('[data-leave]');
-    await click(`[data-enter="${route[2].find(n => n.stage?.id === 'platform').id}"]`);
+    await click('[data-advance]');
+    await loc('main[data-run-phase="shop"]').waitFor();
+    await click('[data-advance]');
     await checkEmpty();
     await click('[data-round=standard]');
     const target = loc('[data-target]');
@@ -121,14 +118,11 @@ try {
   await mkdir(output, { recursive: true });
   await server.listen();
   const base = `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/`;
-  const { generateRoute } = await server.ssrLoadModule('/src/run/content.ts');
-  const route = generateRoute(seed);
-  const spring = generateRoute(springSeed)[0].find(n => n.stage?.id === 'springwell');
   browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH }
     : { channel: process.env.BROWSER_CHANNEL || 'msedge' }), args: ['--enable-unsafe-swiftshader'] });
   const checks = [];
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-    checks.push(await inspect(viewport, base, route, spring));
+    checks.push(await inspect(viewport, base));
     console.log(checks.at(-1).화면, '수동 장전·접촉 즉사·포격 피해·시험장 프리셋 확인');
   }
   await writeFile(join(output, 'threats.json'), JSON.stringify({ 시드: [springSeed, seed], 검증: checks }, null, 2) + '\n');

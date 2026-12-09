@@ -109,29 +109,27 @@ try {
     await loc('main[data-phase="victory"]').waitFor();
     assert.equal(await loc('[data-slot]').filter({ hasText: '미발사' }).count(), 3);
     await page.evaluate(async () => {
-      const { createRun, enterNode, finishFight, leaveNode, writeRun } =
-        await import('/Zombie-Shot/src/run/campaign.ts');
-      for (let n = 0; n < 500; n++) {
-        let run = createRun('browser-' + n);
-        const first = run.route[0].find((e) => e.kind === 'normal'),
-          second = run.route[1].find((e) => e.kind === 'normal');
-        if (!first || !second) continue;
-        for (const e of [first, second]) {
-          run = enterNode(run, e.id);
-          run = finishFight(run, e.id, { hp: run.hp, turns: 2, shots: 6, hits: 6 });
-          if (e === first) run = leaveNode(run, e.id);
+      const { createRun, currentEncounter, finishFight, advanceRun } = await import('/Zombie-Shot/src/run/campaign.ts');
+      const { writeRun } = await import('/Zombie-Shot/src/run/save.ts');
+      let run = createRun('지원탄 보급');
+      for (let depth = 1; depth <= 2; depth++) {
+        const encounter = currentEncounter(run);
+        const mission = encounter.mission && { id: encounter.mission.id, status: 'skipped' };
+        run = finishFight(run, encounter.id, { hp: run.hp, turns: 2, shots: 6, hits: 6, ...(mission && { mission }) }, run.revision);
+        if (depth === 1) {
+          run = advanceRun(run, run.revision);
+          run = advanceRun(run, run.revision);
         }
-        writeRun(run);
-        return;
       }
+      writeRun(run);
     });
     await page.goto(url);
     await click('[data-continue]');
     await loc('[data-run-phase="reward"]').waitFor();
     assert.equal(await loc('.ammo-stats-row [data-ammo-stat="support"]').count(), 1);
     await page.screenshot({ path: dir + '/' + width + '-reward.jpg' });
-    const option = loc('.ammo-stats-row').filter({ has: loc('[data-ammo-stat="support"]') });
-    await option.locator('..').locator('button[data-index]').click();
+    const option = loc('.offer-card').filter({ has: loc('[data-ammo-stat="support"]') });
+    await option.locator('[data-offer]').click();
     assert.deepEqual(errors, []);
     await page.close();
     console.log(width + ' 완료');
