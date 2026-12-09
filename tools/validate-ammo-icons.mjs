@@ -18,23 +18,10 @@ const { ammo } = await server.ssrLoadModule('/src/prototype/rules.ts');
 const { labTestSetup } = await server.ssrLoadModule('/src/prototype/labTestSetup.ts');
 
 function checkpoints() {
-  let run = campaign.createRun('창고-검증-78');
-
-  let reward;
-  let battle;
-  while (run.phase === 'route') {
-    const nodes = run.route[run.depth];
-    const shop = nodes.find(node => node.kind === 'shop' && node.ammo.length && run.credits >= 4);
-    if (shop && reward) return { reward, battle, shop: campaign.enterNode(run, shop.id) };
-    run = campaign.enterNode(run, (nodes.find(node => node.kind === 'normal') ?? nodes[0]).id);
-    if (run.phase === 'combat') {
-      battle ??= run;
-      run = campaign.finishFight(run, run.currentId, { hp: run.hp, turns: 2, shots: 8, hits: 8 });
-      reward ??= run;
-    }
-    run = campaign.leaveNode(run, run.currentId);
-  }
-  throw new Error('상점 검증용 작전을 찾을 수 없습니다.');
+  const battle = campaign.createRun('창고-검증-78');
+  const reward = campaign.finishFight(battle, campaign.currentEncounter(battle).id,
+    { hp: battle.hp, turns: 2, shots: 8, hits: 8 }, battle.revision);
+  return { battle, reward, shop: campaign.advanceRun(reward, reward.revision) };
 }
 
 async function openLab(page, magazine, hp = 500) {

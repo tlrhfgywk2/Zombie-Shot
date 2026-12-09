@@ -28,11 +28,11 @@ async function bundle(version) {
     if (temp) {
       const archive = execFileSync('git', ['archive', manifest.baseline, 'src'], { cwd: root, maxBuffer: 24e6 });
       execFileSync('tar', ['-x', '-C', temp], { input: archive });
-      writeFileSync(join(temp, prefix), read(join(root, prefix)));
+      writeFileSync(join(temp, prefix), read(join(root, prefix)).replace('../run/legacy/branching/campaign', '../run/campaign'));
     }
     const base = temp ?? root;
     const compiled = await build({ absWorkingDir: base, stdin: { resolveDir: base, contents: [
-      "export * from './src/simulation/DecisionPolicy';", "export * from './src/run/campaign';",
+      "export * from './src/simulation/DecisionPolicy';", `export * from './src/run/${temp ? '' : 'legacy/branching/'}campaign';`,
       "export { ATTACHMENT_DEFINITIONS } from './src/data/attachmentDefinitions';", "export * from './src/prototype/labEncounter';", "export { seededRandom } from './src/exploration/ExplorationRun';",
       "export { getMagazineCapacity } from './src/combat/AttachmentLoadout';",
       "export { canReserve } from './src/prototype/labStock';",

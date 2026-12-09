@@ -8,13 +8,13 @@
   background: radial-gradient(ellipse at 80% 0, #29382e 0%, transparent 42%), #121815;
   padding: 0 max(24px, calc((100vw - 1320px) / 2)) 40px;
 }
-.mission-mast, .mission-mast > div, .panel-heading, .fork-actions, .cover-actions button, .offer-control button,
+.mission-mast, .mission-mast > div, .panel-heading, .cover-actions button, .offer-control button,
 .operation-status, .operation-status > span, .kit-grid li, .run-kit summary, .run-kit h3 { display: flex; align-items: center; }
 .mission-mast { min-height: 74px; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); }
 .mission-mast > div { gap: 18px; }
 .mission-brand { font-weight: 850; font-size: 1.35rem; letter-spacing: -.05em; }
 .mission-brand .round-mark { height: 25px; }
-.mission-mast .build-id { color: #a7b5a8; font-size: .78rem; }
+.mission-mast .build-id { position: static; color: #a7b5a8; font-size: .68rem; white-space: nowrap; }
 .campaign button { touch-action: manipulation; }
 .mission-mast button, .campaign .leave-node { background: transparent; }
 .save-alert:not(:empty) { padding: 12px; color: #ffcc9c; }
@@ -27,7 +27,7 @@
 .sector-label { display: block; font-size: .85rem; font-weight: 700; color: var(--acid); }
 .cover-brief h1 { margin: .28em 0 .32em; font-size: clamp(4rem, 6.5vw, 6.4rem); letter-spacing: -.085em; line-height: 1.04; }
 .cover-brief em { color: var(--acid); font-style: normal; }
-.cover-brief p, .campaign .context-line, .offer-card p, .outcome p { color: #c9d2c7; line-height: 1.6; word-break: keep-all; }
+.cover-brief p, .offer-card p, .outcome p { color: #c9d2c7; line-height: 1.6; word-break: keep-all; }
 .cover-brief p { max-width: 24em; }
 .cover-actions { margin-top: 28px; display: grid; justify-items: start; gap: 10px; }
 .cover-actions button { width: min(100%, 260px); justify-content: space-between; min-height: 46px; }
@@ -39,22 +39,14 @@
 .operation-status b { color: #e8eedc; font-size: var(--combat-value-prominent); }
 .operation-status strong { color: var(--acid); }
 .run-panel { padding: clamp(18px, 3vw, 42px); border: 1px solid var(--border); background: #19221d; }
-.panel-heading, .fork-actions { justify-content: space-between; gap: 10px; }
+.panel-heading { justify-content: space-between; gap: 10px; }
 .run-panel h1 { margin: 6px 0 14px; font-size: clamp(2rem, 4.5vw, 3.8rem); line-height: 1.12; letter-spacing: -.065em; }
 .run-panel h2 { font-size: clamp(1.2rem, 2.2vw, 2rem); letter-spacing: -.045em; }
-.fork-grid, .offer-grid, .kit-grid, .summary-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.fork-grid, .offer-grid { margin-top: 20px; }
-.fork-card, .offer-card { min-width: 0; display: flex; flex-direction: column; border: 1px solid #53614f; padding: clamp(16px, 2vw, 30px); background: #232d24; }
-.fork-card { position: relative; isolation: isolate; overflow: hidden;
-  background: repeating-linear-gradient(0deg, transparent 0 22px, #aab89e09 22px 23px),
-    repeating-linear-gradient(90deg, transparent 0 22px, #aab89e09 22px 23px), #29352b; }
-.fork-glyph { color: #a2b784; font: 500 clamp(3rem, 6vw, 6rem)/1 system-ui; margin-bottom: 14px; }
-.fork-card[data-kind=danger], .fork-card[data-kind=boss] { border-color: #a57955; }
-.fork-card[data-kind=danger] .sector-label, .fork-card[data-kind=boss] .sector-label { color: #f2bd8b; }
-.fork-card h2, .offer-card h2 { margin: 8px 0 18px; overflow-wrap: anywhere; }
-.fork-actions { flex-wrap: wrap; margin-top: auto; }
-.fork-actions .primary, .offer-control button { flex: 1; justify-content: space-between; }
-.fork-grid:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.offer-grid, .kit-grid, .summary-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.offer-grid { margin-top: 20px; }
+.offer-card { min-width: 0; display: flex; flex-direction: column; border: 1px solid #53614f; padding: clamp(16px, 2vw, 30px); background: #232d24; }
+.offer-card h2 { overflow-wrap: anywhere; }
+.offer-control button { flex: 1; justify-content: space-between; }
 .offer-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); align-items: stretch; }
 .offer-card { gap: 7px; border-top: 3px solid #8fa977; }
 .offer-card[data-offer-kind=ammo] { padding: 12px; }
@@ -131,8 +123,6 @@
   .cover-brief h1 { font-size: clamp(3.4rem, 15vw, 5.5rem); }
   .operation-status { gap: 8px 18px; padding: 10px 0; }.operation-status > span { font-size: .88rem; gap: 5px; }
   .run-panel { padding: 15px 12px; }.run-panel h1 { margin-bottom: 10px; }
-  .fork-grid { gap: 8px; }.fork-card { padding: 12px 9px; }.fork-actions button { width: 100%; min-height: 42px; }
-  .fork-card h2 { font-size: 1.15rem; }
   .offer-grid { grid-template-columns: 1fr; margin-top: 12px; gap: 8px; }.offer-card { padding: 12px; }
   .offer-control { padding-top: 4px; }
   .kit-grid { grid-template-columns: 1fr; gap: 0; }.summary-stats { gap: 8px; }
@@ -149,29 +139,25 @@
 .kit-dock > button { margin: 10px 0; }
 @media (max-width: 480px) { .equipment-slots { grid-template-columns: repeat(2, minmax(0,1fr)); } }
 
-.event-brief { margin: 0 0 16px; max-width: 54ch; line-height: 1.5; color: var(--dim); }
 .gear-receipt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0; color: var(--acid); }
-.route-tools { display: flex; flex-wrap: wrap; gap: 8px; }
-.route-tools button { display: grid; align-items: center; grid-template-columns: auto 1fr; gap: 2px 8px; text-align: left; }
-.route-tools button[aria-pressed=true] { border-color: var(--acid); }
-.route-tools small { grid-column: 2; color: var(--dim); }
-.route-icon { width: 1.25em; height: 1.25em; vertical-align: middle; }
-.fork-grid { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
-.fork-glyph .route-icon { width: .85em; height: .85em; }
-.fork-card[data-kind=unknown] .fork-glyph { color: #b3bcb1; }
-.fork-title { min-width: 0; }
-.fork-actions button { min-height: 44px; }
-.fork-actions [data-rope] { border-color: var(--acid); flex: 1; }
-.material-picker { display: grid; gap: 8px; width: fit-content; max-width: 100%; }
-.material-picker select, .material-picker button, .offer-control select, .kit-items button { min-height: 44px; max-width: 100%; }
-.material-picker button { margin-bottom: 4px; }
-.kit-items li > span { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.offer-card .sector-label .route-icon { margin-right: 5px; }
+.offer-control select { min-height: 44px; max-width: 100%; }
+
+.mission-info { word-break: keep-all; padding: 9px 14px; background: #202e2a; border-block: 1px solid #456057; }
+.mission-heading, .trade-navigation { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mission-heading strong { color: #afe9d8; font-size: var(--combat-value-prominent); }
+.mission-heading span, .mission-info small { color: var(--dim); }
+.mission-heading button { min-height: 38px; }
+.mission-info p, .mission-forecast { margin-top: 4px; font-size: var(--combat-value-size); }
+.mission-info small, .mission-forecast, .reward-receipt span { display: block; }
+.mission-forecast, .reward-receipt span { color: #e2d69e; }
+.mission-info[data-mission-status=failed] .mission-heading span { color: #ffc2ac; }
+.specimen-mark { color: #a9ecdf; white-space: nowrap; }
+.trade-navigation { justify-content: flex-end; margin-top: 16px; }
+.trade-navigation button { min-height: 44px; }
+.trade-navigation .leave-node { margin: 0; }
 @media (max-width: 760px) {
-  .fork-grid { grid-template-columns: 1fr; margin-top: 12px; }
-  .fork-card { display: grid; align-items: center; grid-template-columns: 32px 1fr auto; gap: 10px; padding: 14px 10px; }
-  .fork-glyph { margin: 0; font-size: 2rem; }
-  .fork-card h2 { margin: 3px 0 0; }
-  .fork-actions { margin: 0; }
-  .fork-actions button { width: auto; }
+  .mission-info { padding: 6px 9px; }
+  .mission-heading { gap: 4px 7px; }
+  .mission-heading button { padding: 5px 8px; }
 }
+.mission-forecast { padding: 6px 0; word-break: keep-all; }

@@ -3,7 +3,7 @@ import { createServer } from 'vite';
 
 const server = await createServer({ logLevel: 'error', server: { hmr: false } });
 try {
-  const { createRun, routeChoices, RUN_TUNING } = await server.ssrLoadModule('/src/run/campaign.ts');
+  const { createRun, routeChoices, RUN_TUNING } = await server.ssrLoadModule('/src/run/legacy/branching/campaign.ts');
   const { measureRun } = await server.ssrLoadModule('/src/simulation/DemoMeasurement.ts');
   const seeds = 512;
   const mix = Object.fromEntries(Object.keys(RUN_TUNING.weights).map(k => [k, 0]));

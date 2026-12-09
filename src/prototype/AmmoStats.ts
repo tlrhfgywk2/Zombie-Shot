@@ -61,11 +61,11 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   if (round === 'copy') stats.push(shot?.source
     ? ammoStat('copy', '', `${ammo[shot.source].name} 복제`) : copy());
   const stackMultiplier = context?.amplified ? 2 : 1;
-  if ('stack' in d && d.stack) {
+  if (!shot?.neutralTarget && 'stack' in d && d.stack) {
     const stack = d.stack * stackMultiplier;
     stats.push(ammoStat('explosive', '+' + stack, `생존한 표적에 폭발치 +${stack}`));
   }
-  if ('adjacentStack' in d) {
+  if (!shot?.neutralTarget && 'adjacentStack' in d) {
     const stack = d.adjacentStack * stackMultiplier;
     stats.push(ammoStat('spread', '+' + stack, `인접한 적에게 폭발치 +${stack}`));
   }
@@ -75,7 +75,7 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     if ('consumption' in d || consumption !== base) stats.push(ammoStat('consumption', number(consumption) + '%',
       `기폭할 때 표적의 폭발치 ${number(consumption)}% 소모`));
   }
-  if ('wound' in d) {
+  if (!shot?.neutralTarget && 'wound' in d) {
     const wound = shot?.woundApplied ?? d.wound;
     stats.push(ammoStat('wound', '+' + wound, shot ? `표적에 적용된 상처 +${wound}` : `생존한 표적에 상처 +${wound}`));
   }
@@ -89,7 +89,7 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   const transfers = shot?.hits.filter(hit => hit.appliedTransferBps);
   if (transfers?.length) stats.push(ammoStat('transfer', '', transfers.map(hit =>
     `${hit.directIndex! + 1}타 전이율 ${number(hit.appliedTransferBps / 100)}% · 전이 피해 +${hit.impactBonus}`).join(' · ')));
-  if ('turns' in d) {
+  if (!shot?.neutralTarget && 'turns' in d) {
     const vulnerability = shot ? shot.appliedVulnerability : effects.adjust('vulnerabilityPercent', d.percent, []);
     stats.push(ammoStat('vulnerability', `+${vulnerability}%`, `취약 상태인 표적이 받는 피해 +${vulnerability}%`),
       ammoStat('turns', `${d.turns}턴`, `취약 상태가 ${d.turns}턴 동안 지속`));

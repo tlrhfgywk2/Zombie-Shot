@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACHMENT_DEFINITIONS as gear, ATTACHMENT_ORDER } from '../data/attachmentDefinitions';
 import { activateFork, createRun, currentNode, enterNode, finishFight, leaveNode, readRun,
-  routeChoices, selectMaterials, stockSize, takeOffer, useMap, useMysteriousInjector, useRope, type RunState } from './campaign';
-import { generateRoute, RUN_TUNING as T, type EventId, type NodeKind } from './content';
-import { offerPreview } from './economy';
-import { availableEvents, searchResult } from './events';
+  routeChoices, selectMaterials, stockSize, takeOffer, useMap, useMysteriousInjector, useRope, type RunState } from './legacy/branching/campaign';
+import { generateRoute, RUN_TUNING as T, type EventId, type NodeKind } from './legacy/branching/content';
+import { offerPreview } from './legacy/branching/economy';
+import { availableEvents, searchResult } from './legacy/branching/events';
 import v5 from './fixtures/v5-baggage-shop.json';
 
 const restore = (data: unknown, finished = false) => readRun({ getItem: () => JSON.stringify(data) }, finished);

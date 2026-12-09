@@ -1,11 +1,11 @@
-import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
-import { seededRandom } from '../exploration/ExplorationRun';
-import { ammo } from '../prototype/rules';
+import { ATTACHMENT_DEFINITIONS } from '../../../data/attachmentDefinitions';
+import { seededRandom } from '../../../exploration/ExplorationRun';
+import { ammo } from '../../../prototype/rules';
 import { combatCredits, LEGACY_EVENT_IDS, LEGACY_TUNING as L, RUN_TUNING as T, type EventId } from './content';
 import { afterRounds, ammoSample, attachmentOffer, capacity, healingItems, itemOffer, legacyHealing, offer, rarityItem, unavailable,
   type MaterialBag, type Materials, type RunOffer } from './economy';
 
-import { catalogFor, type Generation } from './ammoGeneration';
+import { catalogFor, type Generation } from '../../ammoGeneration';
 export type EventUnlock = 'helpedSurvivor';
 type EventAvailability = { status: 'active'; requires?: readonly EventUnlock[] } | { status: 'disabled' | 'retired' };
 

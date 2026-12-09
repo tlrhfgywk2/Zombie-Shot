@@ -18,6 +18,7 @@ assert.ok(!(baselineOnly && write), '--baseline prints only baseline data. Use -
 // Both revisions use the same visible-information target policy. Load the original generator,
 // scheduler and resource rules from the pinned Git objects rather than guessing old parameters.
 async function loadModule(contents, revision) {
+  if (revision) contents = contents.replaceAll('./src/run/legacy/branching/', './src/run/');
   const bundle = await build({
     absWorkingDir: root, stdin: { contents, resolveDir: root, sourcefile: 'trace-entry.ts' },
     platform: 'node', format: 'esm', bundle: true, write: false,
@@ -40,8 +41,8 @@ const gameExports = [
   "export { enemyIntent, enemyThreat } from './src/prototype/labMonsters'",
   "export { canReserve } from './src/prototype/labStock'",
   "export { ammo } from './src/prototype/rules'",
-  "export { RUN_ENCOUNTERS, RUN_TUNING } from './src/run/content'",
-  "export { createRun, enterNode, currentNode, finishFight, takeOffer, leaveNode } from './src/run/campaign'",
+  "export { RUN_ENCOUNTERS, RUN_TUNING } from './src/run/legacy/branching/content'",
+  "export { createRun, enterNode, currentNode, finishFight, takeOffer, leaveNode } from './src/run/legacy/branching/campaign'",
 ].join('\n');
 const standard = ['standard', 'standard', 'standard', 'standard'];
 const starters = ['reinforced', 'reinforced', 'split_round', 'follow_up'];
