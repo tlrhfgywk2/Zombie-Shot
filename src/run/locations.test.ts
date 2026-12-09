@@ -5,7 +5,7 @@ import { ammo, type Round } from '../prototype/rules';
 import { createRun, currentOffers, currentStage, declinePending, enterNode, finishFight, leaveNode, openPack, readRun,
   removeOwnedAmmo, routeChoices, selectMaterials, setEquipment, stockSize, takeOffer, transactionId, useInjector,
   useMap, useRope, writeRun, type RunState } from './campaign';
-import { EVENT_IDS, RUN_TUNING as T, type EventId, type NodeKind } from './content';
+import { LEGACY_EVENT_IDS as EVENT_IDS, LEGACY_TUNING as T, type EventId, type NodeKind } from './content';
 import { offerPreview } from './economy';
 
 function resume(run: RunState) {
@@ -28,7 +28,7 @@ function pass(run: RunState) {
 const events = new Map<EventId, RunState[]>();
 const locations = new Map<NodeKind, RunState>();
 for (let seed = 0; seed < 160 && (EVENT_IDS.some(id => (events.get(id)?.length ?? 0) < 6) || locations.size < 8); seed++) {
-  let run = createRun('거래검증-' + seed);
+  let run = createRun('거래검증-' + seed, 'LOCAL', 5);
   for (let depth = 0; depth < 17; depth++) {
     const row = run.route[depth]!;
     for (const n of row) {
@@ -104,7 +104,7 @@ describe('방문과 서비스', () => {
   it('유일한 장착 탄창을 반납하면 실제 장비와 다음 탄창 정원이 함께 바뀐다', () => {
     let entry: RunState | undefined;
     for (let i = 0; i < 500 && !entry; i++) {
-      const base = createRun('정비-' + i);
+      const base = createRun('정비-' + i, 'LOCAL', 5);
       const n = base.route[0]!.find(n => n.kind === 'workshop');
       if (n) entry = enterNode({ ...base, attachments: { magazine: 'extendedMagazine' }, ownedAttachments: ['extendedMagazine'] }, n.id);
     }
@@ -132,7 +132,7 @@ describe('반복 없는 열두 이벤트', () => {
     expect([...events.keys()].sort()).toEqual([...EVENT_IDS].sort());
     let observedReroute = false;
     for (let i = 0; i < 50; i++) {
-      const base = createRun('소진' + i);
+      const base = createRun('소진' + i, 'LOCAL', 5);
       const first = base.route[0]!.find(n => n.kind === 'event');
       if (!first || !base.route[1]!.some(n => n.kind === 'event')) continue;
       const run = { ...base, seenEvents: EVENT_IDS.slice(0, -1) };

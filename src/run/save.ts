@@ -1,6 +1,6 @@
 import { activateFork, createRun, declinePending, enterNode, finishFight, leaveNode, openPack, removeOwnedAmmo, selectMaterials,
-  setEquipment, takeOffer, useInjector, useMap, useRope, type RunRecord, type RunState } from './campaign';
-import { makeNode } from './content';
+  setEquipment, takeOffer, useInjector, useMysteriousInjector, useMap, useRope, type RunRecord, type RunState } from './campaign';
+import { makeNode, PACING_GENERATION } from './content';
 import { itemOffer, type RunOffer } from './economy';
 import { replayHistorical } from './legacy/save';
 import type { RunState as HistoricalState } from './legacy/campaign';
@@ -73,6 +73,7 @@ function replay(run: RunState, r: RunRecord) {
     case 'rope': return useRope(run, id);
     case 'pack': return openPack(run);
     case 'injector': return useInjector(run);
+    case 'mysteriousInjector': return useMysteriousInjector(run);
     case 'decline': return declinePending(run, id);
     case 'materials': return r.materials ? selectMaterials(run, id, r.materials) : run;
     case 'fight': return r.result ? finishFight(run, id, r.result) : run;
@@ -84,17 +85,18 @@ function replay(run: RunState, r: RunRecord) {
   }
 }
 
-/** v4 starts at the seed or the deterministically migrated, validated historical checkpoint.
+/** v4+ starts at the seed or the deterministically migrated, validated historical checkpoint.
  * The serialized current route is an assertion about replay, never its input. */
-export function readRun(storage: Pick<Storage, 'getItem'> = localStorage): RunState | null {
+export function readRun(storage: Pick<Storage, 'getItem'> = localStorage, includeFinished = false): RunState | null {
   try {
     const source = storage.getItem(RUN_SAVE_KEY);
     if (!source) return null;
     const data = JSON.parse(source);
-    if (!data || data.phase === 'death' || data.phase === 'victory') return null;
+    if (!data || ((data.phase === 'death' || data.phase === 'victory') && (!includeFinished || data.version !== 6))) return null;
     if ([1, 2, 3].includes(data.version)) return fromHistorical(source);
-    if ((data.version === 4 && data.generation !== undefined) || (data.version === 5 && data.generation !== 'p220-40-v1')) return null;
-    if (![4, 5].includes(data.version) || typeof data.seed !== 'string' || typeof data.buildId !== 'string' ||
+    if ((data.version === 4 && data.generation !== undefined) || (data.version === 5 && data.generation !== 'p220-40-v1') ||
+      (data.version === 6 && data.generation !== PACING_GENERATION)) return null;
+    if (![4, 5, 6].includes(data.version) || typeof data.seed !== 'string' || typeof data.buildId !== 'string' ||
         !Number.isFinite(data.activeMs) || data.activeMs < 0 || !Array.isArray(data.log) || !data.log.length) return null;
     let run = data.baseline?.kind === 'seed' ? createRun(data.seed, data.buildId, data.version) :
       data.baseline?.kind === 'historical' && typeof data.baseline.source === 'string' ? fromHistorical(data.baseline.source) : null;

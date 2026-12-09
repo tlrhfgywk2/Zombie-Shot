@@ -40,7 +40,11 @@ function pass(run: RunState) {
   if (next.phase === 'combat') next = finishFight(next, next.currentId!, result(next.hp));
   return leaveNode(next, next.currentId!);
 }
-function shopCheckpoint() { return { ...firstVisit('shop'), credits: 10 }; }
+function shopCheckpoint(seed = '초기0') {
+  let run = createRun(seed);
+  while (!run.route[run.depth]!.some(n => n.kind === 'shop')) run = pass(run);
+  return enterNode({ ...run, credits: 10 }, run.route[run.depth]!.find(n => n.kind === 'shop')!.id);
+}
 
 describe('갈래길 생성과 공개', () => {
   it('가중 비복원 추출과 깊이별 전장, 배치 순서, 고정 보스를 재현한다', () => {
@@ -68,7 +72,7 @@ describe('갈래길 생성과 공개', () => {
       }
       revealSlots.add(routeChoices(run).findIndex(c => c.known));
     }
-    expect([...kinds].sort()).toEqual(Object.keys(RUN_TUNING.weights).sort());
+    expect([...kinds].sort()).toEqual([...Object.keys(RUN_TUNING.weights), 'shop', 'medical'].sort());
     expect(revealSlots.size).toBe(3);
     expect(two / 1700).toBeGreaterThan(.34);
     expect(two / 1700).toBeLessThan(.46);
@@ -159,9 +163,7 @@ describe('영구 보유량과 한 번만 커밋되는 거래', () => {
     expect(takeOffer(purchased, shop.currentId!, offer.id, discard)).toBe(purchased);
     const poor = { ...shop, credits: 0 };
     expect(takeOffer(poor, poor.currentId!, offer.id, discard)).toBe(poor);
-    const larger = takeOffer(shop, shop.currentId!, 'capacity');
-    expect(larger.capacity).toBe(shop.capacity + RUN_TUNING.capacityUpgrade);
-    expect(offerPreview(larger, offer).discardOptions).toEqual([]);
+    expect(takeOffer(shop, shop.currentId!, 'capacity')).toBe(shop);
   });
 
   it('모든 슬롯은 같은 슬롯만 교체하고 탄창 5→3칸 동안 보유량을 유지한다', () => {
@@ -232,7 +234,7 @@ describe('특수탄 영구 폐기와 상점 판매', () => {
     expect(offerPreview(sold, grip)).toMatchObject({ disabled: false, detail: expect.stringContaining('현재 보유탄으로 발동 불가') });
   });
 
-  it('폐기·판매·구매·증설 회계 예시를 조우 시작 재고까지 보존한다', () => {
+  it('폐기·판매·구매 회계 예시를 조우 시작 재고까지 보존한다', () => {
     const shop = { ...shopCheckpoint(), credits: 5, ownedAmmo: { reinforced: 4, follow_up: 3, wounding_round: 3, explosive: 2 } };
     const totals = (run: RunState) => [stockSize(run.ownedAmmo), run.capacity, run.credits];
     const node = shop.currentId!;
@@ -250,11 +252,9 @@ describe('특수탄 영구 폐기와 상점 판매', () => {
     expect(totals(sold)).toEqual([7, 12, 8]);
     const bought = takeOffer(sold, node, order.id, undefined, sold.revision);
     expect(totals(bought)).toEqual([8, 12, 6]);
-    const expanded = takeOffer(bought, node, 'capacity', undefined, bought.revision);
-    expect(totals(expanded)).toEqual([8, 15, 3]);
-    const next = { ...firstVisit('normal'), ownedAmmo: expanded.ownedAmmo };
+    const next = { ...firstVisit('normal'), ownedAmmo: bought.ownedAmmo };
     const encounter = startLabEncounter(currentNode(next)!.stage!, next.ownedAmmo, undefined, next.hp);
-    expect(encounter.remainingAmmo).toEqual(expanded.ownedAmmo);
+    expect(encounter.remainingAmmo).toEqual(bought.ownedAmmo);
     expect(availableAmmo(encounter.remainingAmmo, 'standard')).toBe(Infinity);
     const purchasedRound = order.effect.kind === 'ammo' ? order.effect.round : undefined;
     expect(encounter.remainingAmmo.reinforced).toBe(2 + Number(purchasedRound === 'reinforced'));

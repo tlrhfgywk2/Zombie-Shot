@@ -3,13 +3,14 @@ import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
 import { isRound } from '../prototype/rules';
-import { createRun, currentNode, currentOffers, declinePending, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, openPack, selectMaterials, setEquipment, takeOffer, transactionId, useInjector, useMap, useRope, writeRun,
+import { canUseMysteriousInjector, createRun, currentNode, currentOffers, declinePending, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, openPack, selectMaterials, setEquipment, takeOffer, transactionId, useInjector, useMap, useMysteriousInjector, useRope, writeRun,
   type RunState } from './campaign';
 import { mountEquipment } from './RunEquipment';
 import { ATTACHMENT_DEFINITIONS, isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
-import { kit, offersScreen, routeScreen, statusStrip, summaryScreen, titleScreen } from './RunScreens';
+import { kit, offersScreen, outcomeMessage, routeScreen, statusStrip, summaryScreen, titleScreen } from './RunScreens';
+import { itemInfo } from './economy';
 import { RUN_SAVE_KEY } from './save';
 import '../prototype/combat.css';
 import '../prototype/laboratory.css';
@@ -21,12 +22,25 @@ export function mountRun(root: HTMLElement) {
   root.innerHTML = `<main class="combat-lab campaign"><header class="mission-mast"><div class="mission-brand"><i class="round-mark"></i>좀비 샷</div>
     <div><button data-home hidden>작전 중단</button><small class="build-id">${html(BUILD_LABEL)}</small></div></header>
     <div class="save-alert" role="status"></div><div class="run-hud"></div><div class="run-content"></div>
-    <div class="kit-dock"></div></main>`;
+    <div class="kit-dock"></div>
+    <dialog class="ammo-transaction" aria-labelledby="injector-title" data-injector-dialog>
+      <h2 id="injector-title">${itemInfo.mysteriousInjector.name}</h2>
+      <p>${html(itemInfo.mysteriousInjector.detail)} 체력이 다하면 사망합니다.</p>
+      <div class="trade-actions"><button data-cancel-injector autofocus>취소</button><button class="primary" data-confirm-injector>1개 사용</button></div>
+    </dialog></main>`;
   const destroyAmmoTooltips = mountAmmoTooltips(root);
   const el = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const main = el('main');
   const content = el('.run-content');
   const notice = el('.save-alert');
+  const injectorDialog = el<HTMLDialogElement>('[data-injector-dialog]');
+  let injectorRevision = -1;
+  el('[data-cancel-injector]').onclick = () => injectorDialog.close();
+  el('[data-confirm-injector]').onclick = () => {
+    if (!injectorDialog.open) return;
+    injectorDialog.close();
+    if (!menu && save) commit(useMysteriousInjector(save, injectorRevision));
+  };
   const canvas = document.createElement('div');
   canvas.className = 'lab-scene';
   let scene: GamePresentation | undefined;
@@ -53,7 +67,8 @@ export function mountRun(root: HTMLElement) {
     notice.textContent = '이 브라우저에 작전을 저장할 수 없습니다. 창을 닫으면 진행 상황이 사라집니다.';
   }
   try {
-    save = readRun(localStorage);
+    save = readRun(localStorage, true);
+    if (save?.phase === 'death' && save.log.at(-1)?.outcome) menu = false;
     const raw = localStorage.getItem(RUN_SAVE_KEY);
     if (!save && raw) {
       let completed = false;
@@ -89,6 +104,7 @@ export function mountRun(root: HTMLElement) {
   function render(keepPosition = false) {
     const scrollTop = keepPosition ? main.scrollTop : 0;
     transaction.close();
+    if (injectorDialog.open) injectorDialog.close();
     endBattle?.();
     endBattle = undefined;
     kitOpen = el<HTMLDetailsElement>('.run-kit')?.open ?? kitOpen;
@@ -141,16 +157,20 @@ export function mountRun(root: HTMLElement) {
     }
     const last = run.log.at(-1);
     const acquired = last?.item;
-    if ((last?.type === 'take' || last?.type === 'fight') && acquired && isAttachmentCompatible(acquired, 'p220')) {
-      const item = ATTACHMENT_DEFINITIONS[acquired];
+    const item = (last?.type === 'take' || last?.type === 'fight') && acquired && isAttachmentCompatible(acquired, 'p220')
+      ? ATTACHMENT_DEFINITIONS[acquired] : null;
+    const message = outcomeMessage(last);
+    if (playing(run) && (item || message)) {
       const receipt = document.createElement('div');
       receipt.className = 'gear-receipt';
       receipt.setAttribute('role', 'status');
-      receipt.textContent = item.name + (run.attachments[item.slot] === acquired ? ' 장착' : ' 보관');
-      const manage = document.createElement('button');
-      manage.dataset.manage = '';
-      manage.textContent = '부착물 관리';
-      receipt.append(manage);
+      receipt.textContent = message || (item && item.name + (run.attachments[item.slot] === acquired ? ' 장착' : ' 보관')) || '';
+      if (item) {
+        const manage = document.createElement('button');
+        manage.dataset.manage = '';
+        manage.textContent = '부착물 관리';
+        receipt.append(manage);
+      }
       content.querySelector('.panel-heading')?.after(receipt);
     }
     main.scrollTop = scrollTop;
@@ -175,7 +195,8 @@ export function mountRun(root: HTMLElement) {
           activeMs = checkpoint.activeMs;
         } catch { storageError(); }
       }
-      const keepPosition = previous.phase === next.phase && previous.depth === next.depth && previous.pending?.id === next.pending?.id;
+      const keepPosition = !next.log.at(-1)?.outcome && previous.phase === next.phase && previous.depth === next.depth
+        && previous.pending?.id === next.pending?.id;
       targeting = false;
       openingPack = false;
       syncClock();
@@ -255,6 +276,10 @@ export function mountRun(root: HTMLElement) {
       else if ('preparePack' in d || 'cancelPack' in d) { openingPack = 'preparePack' in d; render(true); }
       else if ('openPack' in d && openingPack) commit(openPack(save, Number(shown)));
       else if ('inject' in d) commit(useInjector(save, Number(shown)));
+      else if ('injectMysterious' in d && canUseMysteriousInjector(save)) {
+        injectorRevision = save.revision;
+        injectorDialog.showModal();
+      }
       else if (isRound(d.materialRound) && save.currentId) {
         commit(selectMaterials(save, save.currentId, { rounds: [...save.materials.rounds, d.materialRound], item: null }, Number(shown)));
       } else if ('clearMaterial' in d && save.currentId) {
