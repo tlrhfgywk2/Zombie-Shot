@@ -162,7 +162,7 @@ try {
     }
     assert.deepEqual(errors, []);
     if (process.argv.includes('--settlement')) { await context.close(); continue; }
-    // 실제 전투와 보상으로 채운 12발 가방에서 예약, 취소, 재접속, 중복 입력을 확인한다.
+    // 실제 전투 보급권으로 특수탄을 구매해 채운 12발 가방에서 예약, 취소, 재접속, 중복 입력을 확인한다.
     await restore(packed);
     const offer = packed.offers.find(o => o.effect.kind === 'ammo');
     const offerButton = '[data-offer="' + offer.id + '"]';
@@ -216,7 +216,7 @@ try {
     await page.reload(); await press('[data-continue]');
     assert.equal(await loc('[data-mission-status]').getAttribute('data-mission-status'), 'offered');
     assert.equal(await loc('[data-turns]').textContent(), '0');
-    assert.equal(await loc('[data-slot][data-round-id=""]').count(), 4);
+    assert.equal(await loc('[data-slot][data-round-id=""]').count(), g.getMagazineCapacity(entrance.attachments));
     assert.equal(await loc('[data-round="reinforced"] [data-stock]').innerText(), String(entrance.ownedAmmo.reinforced));
     assert.equal((await saved()).revision, entrance.revision);
     assert.equal((await saved()).hp, entrance.hp);
