@@ -14,7 +14,6 @@ const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.
 const g = await loadGame(server);
 const key = g.RUN_SAVE_KEY;
 const old = await readFile(new URL('../src/run/fixtures/v5-baggage-shop.json', import.meta.url), 'utf8');
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'] });
 const full = playRun(g, '동굴-4');
 const cases = [
   { seed: 5, depth: 3, kind: 'rescue' }, { seed: 7, depth: 2, kind: 'cache' },
@@ -41,13 +40,15 @@ const packed = fullInventoryShop();
 const examples = [
   { seed: '동굴-4', depth: 1, total: 3, labels: ['일반 교전 승리', '무피해 승리'] },
   { seed: '동굴-7', depth: 2, mission: 'succeeded', total: 4, labels: ['일반 교전 승리', '무피해 승리', '미션 성공'] },
-  { seed: '동굴-3', depth: 6, total: 4, labels: ['위험 교전 승리'] },
-  { seed: '동굴-7', depth: 6, mission: 'succeeded', total: 6, labels: ['위험 교전 승리', '무피해 승리', '미션 성공'] },
+  { seed: '동굴-52', depth: 6, total: 4, labels: ['위험 교전 승리'] },
+  { seed: '동굴-2', depth: 6, mission: 'succeeded', total: 6, labels: ['위험 교전 승리', '무피해 승리', '미션 성공'] },
 ].map(example => {
-  const { run, fight } = playRun(g, example.seed, { mission: example.mission }).entries[example.depth - 1];
+  const { run, fight, settlement } = playRun(g, example.seed, { mission: example.mission }).entries[example.depth - 1];
+  assert.equal(settlement?.totalCredits, example.total, example.seed);
   return { ...example, run, fight };
 });
 
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'] });
 try {
   await server.listen();
   const url = `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/?seed=${encodeURIComponent(full.run.seed)}`;
@@ -112,7 +113,17 @@ try {
 
     await page.goto(url);
     for (const example of examples) {
-      await restore(example.run);
+      if (example.depth === 1) {
+        const previous = { key: g.PREVIOUS_LINEAR_SAVE_KEY, raw: JSON.stringify({ version: 7, phase: 'reward', credits: 2 }) };
+        await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), previous);
+        await page.reload();
+        assert.match(await loc('.save-alert').innerText(), /보급 규칙이 달라 이어할 수 없습니다/);
+        assert.equal(await loc('[data-continue]').count(), 0);
+        await press('[data-new]');
+        await phase('combat');
+        assert.equal(await page.evaluate(k => localStorage.getItem(k), previous.key), previous.raw);
+        await page.evaluate(k => localStorage.removeItem(k), previous.key);
+      } else await restore(example.run);
       if (example.mission) await press('[data-participate]');
       for (const [i, turn] of example.fight.turns.entries()) {
         await plan(turn.target, turn.rounds);
