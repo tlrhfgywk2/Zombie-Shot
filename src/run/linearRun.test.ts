@@ -2,21 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { missionResult, type MissionResult } from '../prototype/combatMission';
 import { resolveLabVolley, selectStartingTarget, setMissionParticipation, startLabEncounter } from '../prototype/labEncounter';
-import { isSupport } from '../prototype/ammoCatalog';
+import { CombatController } from '../prototype/CombatController';
+import { RUN_TUNING } from './content';
 import { advanceRun, cancelExchange, createRun, currentEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
   type FightResult, type RunState } from './campaign';
 import { generateEncounters } from './content';
 import { offerPreview, shopOffers } from './economy';
 import { stockSize } from './inventory';
-import { kit, offersScreen, titleScreen } from './RunScreens';
-import { hasLegacyRun, readRun, RUN_SAVE_KEY, BRANCHING_SAVE_KEY, writeRun } from './save';
+import { kit, offersScreen, settlementScreen, titleScreen } from './RunScreens';
+import { hasLegacyRun, readRun, RUN_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, writeRun } from './save';
 import legacy from './fixtures/v5-baggage-shop.json';
 
 const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true);
 const advance = (s: RunState) => advanceRun(s, s.revision);
-function report(run: RunState, outcome: MissionResult['status'] = 'skipped', hp = run.hp): FightResult {
+function report(run: RunState, outcome: MissionResult['status'] = 'skipped', hp = run.hp, damageTaken = run.hp - hp): FightResult {
   const m = currentEncounter(run).mission;
-  return { hp, turns: 2, shots: 5, hits: 6, ...(m && { mission: { id: m.id, status: outcome } }) };
+  return { hp, damageTaken, turns: 2, shots: 5, hits: 6, ...(m && { mission: { id: m.id, status: outcome } }) };
 }
 const win = (s: RunState, status?: MissionResult['status']) => finishFight(s, currentEncounter(s).id, report(s, status), s.revision);
 function buy(s: RunState, offer = s.offers[0]!) { return takeOffer(s, offer.id, s.revision); }
@@ -65,8 +66,10 @@ describe('동굴 탈출 작전', () => {
       if (depth === run.schedule.length) break;
       expect(run.phase).toBe('reward');
       const reward = run;
-      if (depth === 2) expect(run.offers.filter(o => o.effect.kind === 'ammo' && isSupport(o.effect.round))).toHaveLength(1);
-      run = depth % 2 ? buy(run) : advance(run);
+      expect(reward.offers).toEqual([]);
+      expect(takeOffer(reward, currentEncounter(entry).id + '/reward/reinforced', reward.revision)).toBe(reward);
+      run = advance(restore(reward)!);
+      expect(run.credits).toBe(reward.credits);
       expect(run).toMatchObject({ phase: 'shop', depth, purchased: [], rerolls: 0 });
       expect(run.offers.map(o => o.effect.kind)).toEqual(['ammo', 'ammo', 'attachment']);
       expect(offersScreen(run)).not.toMatch(/탐색|약팩|지도|주사기|아이템|로프|준비 중/);
@@ -76,23 +79,75 @@ describe('동굴 탈출 작전', () => {
     }
     expect(run).toMatchObject({ phase: 'victory', encounters: 7, offers: [] });
     expect(advance(run)).toBe(run);
+    expect(run.log.at(-1)).toMatchObject({ kind: 'boss', settlement: { totalCredits: 0 } });
   });
 
-  it('일반 보상과 회복은 동일하고 성공한 조우의 보급권만 딱 한 번 더한다', () => {
-    const run = advance(advance(win(createRun('결산'))));
+  it.each([
+    ['normal', false, 'skipped', 2], ['normal', true, 'skipped', 3],
+    ['normal', false, 'succeeded', 3], ['normal', true, 'succeeded', 4],
+    ['danger', false, 'skipped', 4], ['danger', true, 'skipped', 5],
+    ['danger', false, 'succeeded', 5], ['danger', true, 'succeeded', 6],
+  ] as const)('%s 무피해=%s 임무=%s 승리를 보급권 %i장으로 정산한다', (kind, damageFree, status, total) => {
+    let run = createRun('결산');
+    const depth = kind === 'normal' ? 2 : 6;
+    while (run.depth < depth) run = advance(advance(win(run)));
     const id = currentEncounter(run).id;
-    const results = (['skipped', 'failed', 'succeeded'] as const).map(status => finishFight(run, id, report(run, status, 83), run.revision));
-    expect(results.map(s => s.hp)).toEqual([87, 87, 87]);
-    expect(results.map(s => s.credits - run.credits)).toEqual([1, 1, 2]);
-    expect(results[1]!.offers).toEqual(results[0]!.offers);
-    expect(results[2]!.offers).toEqual(results[0]!.offers);
-    expect(advance(advance(results[1]!)).ownedAmmo).toEqual(advance(advance(results[0]!)).ownedAmmo);
-    for (const state of results) {
-      expect(restore(state)).toEqual(state);
-      expect(win(state)).toBe(state);
-    }
-    const dead = finishFight(run, id, { ...report(run, 'succeeded', 0), deathCause: 'artillery' }, run.revision);
-    expect(dead).toMatchObject({ hp: 0, credits: run.credits, phase: 'death', offers: [] });
+    const result = report(run, status, damageFree ? run.hp : run.hp - 1);
+    const reward = finishFight(run, id, result, run.revision);
+    expect(reward).toMatchObject({ phase: 'reward', hp: result.hp, credits: run.credits + total, offers: [],
+      ownedAmmo: run.ownedAmmo, ownedAttachments: run.ownedAttachments, attachments: run.attachments,
+      capacity: run.capacity, maxHp: run.maxHp });
+    expect(reward.log.at(-1)).toMatchObject({ kind, encounterId: id, result, settlement: { totalCredits: total } });
+    expect(settlementScreen(reward).includes('무피해 승리')).toBe(damageFree);
+    expect(settlementScreen(reward).includes('미션 성공')).toBe(status === 'succeeded');
+    expect(settlementScreen(reward)).not.toMatch(/data-offer|data-exchange/);
+    expect(restore(reward)).toEqual(reward);
+  });
+
+  it('첫 교전도 일반 규칙을 적용하고, 다음 조우의 낮은 진입 체력에서 무피해를 다시 판정한다', () => {
+    const first = createRun('낮은 체력');
+    expect(first.ownedAmmo).toEqual(RUN_TUNING.startingAmmo);
+    expect(win(first).credits).toBe(3);
+    const hurt = finishFight(first, currentEncounter(first).id, report(first, 'skipped', 20), first.revision);
+    expect(hurt).toMatchObject({ hp: 20, credits: 2, offers: [], ownedAmmo: first.ownedAmmo });
+    const next = advance(advance(hurt));
+    const e = currentEncounter(next);
+    const state = startLabEncounter(e.stage, next.ownedAmmo, undefined, next.hp, e.mission);
+    expect(state).toMatchObject({ playerHp: 20, stats: { damageTaken: 0 }, remainingAmmo: first.ownedAmmo });
+    expect(win(next).credits - next.credits).toBe(3);
+    const healed = finishFight(next, e.id, report(next, 'skipped', next.hp, 1), next.revision);
+    expect(healed.credits - next.credits).toBe(2);
+  });
+
+  it('미리보기의 포격 피해는 조우 누적 피해와 정산에 반영되지 않는다', () => {
+    const run = createRun('미리보기');
+    const game = new CombatController({ version: 1, stage: currentEncounter(run).stage, build: {
+      version: 1, weapon: 'p220', id: 'run', name: '탈출 장비', purpose: '', ownedAmmo: run.ownedAmmo, magazine: [], attachments: {},
+    } }, () => {}, run.hp);
+    const enemy = game.state.enemies[0]!;
+    enemy.archetype = 'artillery';
+    enemy.aiStep = 3;
+    game.edit(0, 'standard');
+    expect(game.preview().at(-1)?.state.stats.damageTaken).toBe(12);
+    expect(game.state.stats.damageTaken).toBe(0);
+    expect(run).toMatchObject({ phase: 'combat', credits: 0, log: [] });
+    expect(win(run).credits).toBe(3);
+  });
+
+  it.each(['rescue', 'cache', 'specimen', 'device'] as const)('%s 성공은 승리할 때만 한 장을 더한다', kind => {
+    const candidates = Array.from({ length: 16 }, (_, i) => createRun('검증' + i));
+    let run = candidates.find(r => r.schedule.some(e => e.mission?.kind === kind))!;
+    while (currentEncounter(run).mission?.kind !== kind) run = advance(advance(win(run)));
+    const id = currentEncounter(run).id;
+    const skipped = win(run, 'skipped');
+    const failed = win(run, 'failed');
+    const success = win(run, 'succeeded');
+    expect(failed.credits).toBe(skipped.credits);
+    expect(success.credits).toBe(skipped.credits + 1);
+    expect(win(restore(success)!, 'succeeded')).toEqual(success);
+    const dead = finishFight(run, id, report(run, 'succeeded', 0), run.revision);
+    expect(dead).toMatchObject({ phase: 'death', credits: run.credits, offers: [] });
+    expect(dead.log.at(-1)).toMatchObject({ settlement: { totalCredits: 0 } });
     expect(finishFight(run, id, { ...report(run), mission: { id: '이전 조우', status: 'succeeded' } }, run.revision)).toBe(run);
   });
 
@@ -110,11 +165,11 @@ describe('동굴 탈출 작전', () => {
     state = selectStartingTarget(state, other.id);
     const end = [...resolveLabVolley(state, ['standard', 'standard', 'reinforced'])].at(-1)!.state;
     expect(end.phase).toBe('victory');
-    const result = { hp: end.playerHp!, turns: end.turns, shots: end.stats.cartridges, hits: end.stats.hits, mission: missionResult(end.mission) };
+    const result = { hp: end.playerHp!, damageTaken: end.stats.damageTaken, turns: end.turns, shots: end.stats.cartridges, hits: end.stats.hits, mission: missionResult(end.mission) };
     const paid = finishFight(run, encounter.id, result, run.revision);
     expect(result.mission?.status).toBe('succeeded');
     expect(paid.phase).toBe('reward');
-    expect(paid.credits).toBe(win(run).credits + def.bonusCredits);
+    expect(paid.credits).toBe(win(run).credits + 1);
     expect(restore(paid)).toEqual(paid);
   });
 });
@@ -150,7 +205,7 @@ describe('진열과 안전 지점 거래', () => {
     expect(takeOffer(again, sold.id, again.revision)).toBe(again);
     expect(rerollShop(again, purchase.revision)).toBe(again);
     expect(restore(again)).toEqual(again);
-    expect(rerollShop(again, again.revision)).toBe(again); // 1장 보유, 다음 교체는 2장
+    expect(rerollShop({ ...again, credits: 1 }, again.revision).rerolls).toBe(1); // 다음 교체는 2장
     const next = advance(win(advance(again)));
     expect(next.rerolls).toBe(0);
     const replaced = rerollShop(next, next.revision);
@@ -160,14 +215,20 @@ describe('진열과 안전 지점 거래', () => {
 
   it('초과 구매를 보류하고 교환·취소 시점까지 진열과 현금을 보존한다. 저장 재생 뒤에도 한 번만 교환한다', () => {
     let run = createRun('가득 찬 주머니');
-    while (run.depth < 6) {
-      run = win(run, 'succeeded');
-      run = buy(run);
-      if (run.credits >= 2 && stockSize(run.ownedAmmo) < run.capacity) run = buy(run);
-      if (stockSize(run.ownedAmmo) === run.capacity && run.credits >= 2) break;
+    while (currentEncounter(run).kind !== 'boss') {
+      run = advance(win(run, 'succeeded'));
+      for (const offer of run.offers.filter(o => o.effect.kind === 'ammo')) {
+        if (stockSize(run.ownedAmmo) < run.capacity && run.credits >= offer.price) run = buy(run, offer);
+      }
+      if (stockSize(run.ownedAmmo) === run.capacity && run.credits >= 2) {
+        if (run.offers.some(o => o.effect.kind === 'ammo' && !run.purchased.includes(o.id))) break;
+        if (run.credits >= 3) {
+          run = rerollShop(run, run.revision);
+          break;
+        }
+      }
       run = advance(run);
     }
-    if (run.phase === 'combat') run = advance(win(run, 'succeeded'));
     expect(stockSize(run.ownedAmmo)).toBe(run.capacity);
     const offer = run.offers.find(o => o.effect.kind === 'ammo' && !run.purchased.includes(o.id))!;
     const staged = buy(run, offer);
@@ -211,16 +272,26 @@ describe('진열과 안전 지점 거래', () => {
 
   it('이전 갈래길 원문·환경 설정과 영구 데이터를 유지하고, 새 저장 원장에 없는 재화·진열·임무를 거절한다', () => {
     const raw = JSON.stringify(legacy, null, 1);
-    const values = new Map([[BRANCHING_SAVE_KEY, raw], ['settings', '음량'], ['unlocks', '보존']]);
+    const v7 = JSON.stringify({ version: 7, generation: 'linear-missions-v1', phase: 'reward', credits: 2 });
+    const values = new Map([[BRANCHING_SAVE_KEY, raw], [PREVIOUS_LINEAR_SAVE_KEY, v7], ['settings', '음량'], ['unlocks', '보존']]);
     const storage = { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => { values.set(k, v); } };
     expect(hasLegacyRun(storage)).toBe(true);
+    expect(hasLegacyRun(storage, PREVIOUS_LINEAR_SAVE_KEY)).toBe(true);
     expect(readRun(storage)).toBeNull();
     const r = advance(win(createRun('복구')));
     writeRun(r, storage);
     expect(readRun(storage)).toEqual(r);
     expect(values.get(BRANCHING_SAVE_KEY)).toBe(raw);
+    expect(values.get(PREVIOUS_LINEAR_SAVE_KEY)).toBe(v7);
     expect(values.get('settings')).toBe('음량');
     expect(values.get('unlocks')).toBe('보존');
+    const fight = r.log[0]!;
+    expect(fight.type).toBe('fight');
+    if (fight.type !== 'fight') throw new Error('정산 없음');
+    storage.setItem(RUN_SAVE_KEY, JSON.stringify({ ...r, log: [
+      { ...fight, settlement: { ...fight.settlement, totalCredits: 99 } }, ...r.log.slice(1),
+    ] }));
+    expect(readRun(storage)).toBeNull();
     for (const changed of [{ credits: r.credits + 1 }, { offers: [] }, { rerolls: 1 }, { purchased: [r.offers[0]!.id] }, { schedule: [] }]) {
       storage.setItem(RUN_SAVE_KEY, JSON.stringify({ ...r, ...changed }));
       expect(readRun(storage)).toBeNull();

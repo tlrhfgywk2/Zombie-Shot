@@ -17,6 +17,7 @@ const icons = {
   turns: ['지속 시간', '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'],
   copy: ['복제', '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/>'],
   echo: ['반향 타격', '<path d="M20 8a9 9 0 1 0 .5 7M20 3v5h-5M12 8v4l3 2"/>'],
+  credits: ['보급권', '<path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4Zm11 0v3m0 2v2m0 2v3"/>'],
   stock: ['현재 탄약', '<path d="m4 8 3-4 3 4v12H4Zm10 0 3-4 3 4v12h-6ZM4 16h6m4 0h6"/>', 'stock'],
   followUp: ['직전 직접 피해 계승', '<circle cx="6" cy="12" r="3"/><path d="M3 5h5M2 19h6m4-7h10m-5-5 5 5-5 5"/>'],
   finisher: ['마지막 탄 피해 배율', '<path d="M2 9h4v7H2zm7 0h4v7H9z"/><path d="M17 7h5v11h-5z" fill="currentColor"/>'],

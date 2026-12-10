@@ -1,3 +1,4 @@
+import { RUN_TUNING } from './content';
 import { activeNeutral, MISSIONS, MISSION_TUNING, rescueVitals, type MissionState, type MissionStatus } from '../prototype/combatMission';
 import { ammoStat } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
@@ -58,7 +59,7 @@ export function missionPanel(state: LabEncounter) {
       ${canChoose ? `<button data-participate aria-pressed="${m.status === 'active'}">${m.status === 'active' ? '도전 해제' : '도전'}</button>` : ''}
       ${neutral ? `<button data-target="${html(neutral)}" aria-pressed="${state.targetId === neutral}" ${state.phase === 'planning' ? '' : 'disabled'}>${targetNames[def.kind]} 조준</button>` : ''}
     </div>${ongoing ? `<p>${conditions(m, state)}</p>
-    <small>성공 후 승리 +${def.bonusCredits}장 · 실패 시 ${consequence}</small>` : ''}
+    <small>성공 후 승리 +${RUN_TUNING.missionSuccessBonus}장 · 실패 시 ${consequence}</small>` : ''}
     ${m.contactHeat !== undefined ? `<b>접촉 열 ${m.contactHeat}</b>` : ''}
     ${m.failureHeal ? `<small>${healText(state, m)}</small>` : ''}
     </div>`;

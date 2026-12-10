@@ -1,12 +1,13 @@
 import { advanceRun, cancelExchange, createRun, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { RUN_GENERATION } from './content';
 
-export const RUN_SAVE_KEY = 'zombie-shot.extraction.linear.v7';
+export const RUN_SAVE_KEY = 'zombie-shot.extraction.linear.v8';
+export const PREVIOUS_LINEAR_SAVE_KEY = 'zombie-shot.extraction.linear.v7';
 export const BRANCHING_SAVE_KEY = 'zombie-shot.extraction.v1';
 type Reader = Pick<Storage, 'getItem'>;
 
-export function hasLegacyRun(storage: Reader) {
-  const raw = storage.getItem(BRANCHING_SAVE_KEY);
+export function hasLegacyRun(storage: Reader, key = BRANCHING_SAVE_KEY) {
+  const raw = storage.getItem(key);
   if (!raw) return false;
   try { return !['victory', 'death'].includes(JSON.parse(raw)?.phase); } catch { return true; }
 }
@@ -32,7 +33,7 @@ export function readRun(storage: Reader = localStorage, includeFinished = false)
     const raw = storage.getItem(RUN_SAVE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (data?.version !== 7 || data.generation !== RUN_GENERATION || typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
+    if (data?.version !== 8 || data.generation !== RUN_GENERATION || typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
         !Number.isFinite(data.activeMs) || data.activeMs < 0 || !Array.isArray(data.log) || data.log.length !== data.revision ||
         (!includeFinished && ['death', 'victory'].includes(data.phase))) return null;
     let run = createRun(data.seed, data.buildId, data.instanceId);

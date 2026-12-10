@@ -16,7 +16,7 @@
 .mission-brand .round-mark { height: 25px; }
 .mission-mast .build-id { position: static; color: #a7b5a8; font-size: .68rem; white-space: nowrap; }
 .campaign button { touch-action: manipulation; }
-.mission-mast button, .campaign .leave-node { background: transparent; }
+.mission-mast button { background: transparent; }
 .save-alert:not(:empty) { padding: 12px; color: #ffcc9c; }
 .operation-cover { isolation: isolate; position: relative; display: grid; align-content: end;
   min-height: min(78dvh, 720px); overflow: hidden; border: 1px solid var(--border); margin-top: 24px; background: #18251f; }
@@ -58,7 +58,6 @@
 .offer-control { margin-top: auto; padding-top: 14px; display: grid; gap: 7px; }
 .offer-control small { color: #e2d5a5; font-size: 1rem; }
 .offer-control label { display: grid; gap: 6px; }
-.campaign .leave-node { margin-top: 18px; }
 .run-kit { margin-top: 16px; border-block: 1px solid var(--border); }
 .run-kit summary { padding: 13px 0; cursor: pointer; gap: 12px; font-weight: 700; }
 .run-kit summary::before { content: '▸'; color: var(--acid); }
@@ -148,13 +147,21 @@
 .mission-heading span, .mission-info small { color: var(--dim); }
 .mission-heading button { min-height: 38px; }
 .mission-info p, .mission-forecast { margin-top: 4px; font-size: var(--combat-value-size); }
-.mission-info small, .mission-forecast, .reward-receipt span { display: block; }
-.mission-forecast, .reward-receipt span { color: #e2d69e; }
+.mission-info small, .mission-forecast { display: block; }
+.mission-forecast { color: #e2d69e; }
 .mission-info[data-mission-status=failed] .mission-heading span { color: #ffc2ac; }
 .specimen-mark { color: #a9ecdf; white-space: nowrap; }
 .trade-navigation { justify-content: flex-end; margin-top: 16px; }
 .trade-navigation button { min-height: 44px; }
-.trade-navigation .leave-node { margin: 0; }
+.settlement-panel { max-width: 500px; margin-inline: auto; }
+.settlement-credits { margin: 18px 0; }
+.settlement-credits > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; }
+.settlement-credits dd { display: flex; align-items: center; gap: 7px; margin: 0; font-weight: 750;
+  font-size: var(--combat-value-prominent); font-variant-numeric: tabular-nums; }
+.settlement-credits .settlement-total { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 12px;
+  color: var(--acid); font-weight: 800; }
+.settlement-total dd { font-size: 1.6rem; }
+.settlement-panel > button { width: 100%; min-height: 44px; }
 @media (max-width: 760px) {
   .mission-info { padding: 6px 9px; }
   .mission-heading { gap: 4px 7px; }
