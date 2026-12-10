@@ -14,7 +14,6 @@ const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.
 const g = await loadGame(server);
 const key = g.RUN_SAVE_KEY;
 const old = await readFile(new URL('../src/run/fixtures/v5-baggage-shop.json', import.meta.url), 'utf8');
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'] });
 const full = playRun(g, '동굴-4');
 const cases = [
   { seed: 5, depth: 3, kind: 'rescue' }, { seed: 7, depth: 2, kind: 'cache' },
@@ -26,19 +25,30 @@ function fullInventoryShop() {
   while (run.phase === 'combat') {
     run = g.finishFight(run, g.currentEncounter(run).id, playFight(g, run).result, run.revision);
     assert.equal(run.phase, 'reward');
-    const reward = run.offers.find(o => o.effect.kind === 'ammo' && !g.offerPreview(run, o).overflow);
-    run = reward ? g.takeOffer(run, reward.id, run.revision) : g.advanceRun(run, run.revision);
+    run = g.advanceRun(run, run.revision);
     if (g.stockSize(run.ownedAmmo) === run.capacity && run.credits >= 2) return run;
     for (const o of run.offers.filter(o => o.effect.kind === 'ammo')) {
       const p = g.offerPreview(run, o);
       if (!p.disabled && !p.overflow) run = g.takeOffer(run, o.id, run.revision);
     }
+    if (g.stockSize(run.ownedAmmo) === run.capacity && run.credits >= 3) return g.rerollShop(run, run.revision);
     run = g.advanceRun(run, run.revision);
   }
   throw Error('가득 찬 주머니를 재현할 수 없습니다.');
 }
 const packed = fullInventoryShop();
+const examples = [
+  { seed: '동굴-4', depth: 1, total: 3, labels: ['일반 교전 승리', '무피해 승리'] },
+  { seed: '동굴-7', depth: 2, mission: 'succeeded', total: 4, labels: ['일반 교전 승리', '무피해 승리', '미션 성공'] },
+  { seed: '동굴-52', depth: 6, total: 4, labels: ['위험 교전 승리'] },
+  { seed: '동굴-2', depth: 6, mission: 'succeeded', total: 6, labels: ['위험 교전 승리', '무피해 승리', '미션 성공'] },
+].map(example => {
+  const { run, fight, settlement } = playRun(g, example.seed, { mission: example.mission }).entries[example.depth - 1];
+  assert.equal(settlement?.totalCredits, example.total, example.seed);
+  return { ...example, run, fight };
+});
 
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'] });
 try {
   await server.listen();
   const url = `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/?seed=${encodeURIComponent(full.run.seed)}`;
@@ -56,7 +66,7 @@ try {
     const phase = p => loc(`main[data-run-phase="${p}"]`).waitFor();
     const capture = async name => {
       await page.evaluate(() => document.fonts.ready);
-      const bad = await page.evaluate(() => [...document.querySelectorAll('.mission-info,.mission-forecast,.target-card,.lab-slots button,.lab-planner,.offer-card,.trade-navigation')]
+      const bad = await page.evaluate(() => [...document.querySelectorAll('.mission-info,.mission-forecast,.target-card,.lab-slots button,.lab-planner,.offer-card,.trade-navigation,.settlement-panel,.settlement-credits')]
         .filter(e => e.clientWidth && (e.scrollWidth > e.clientWidth + 2 || e.getBoundingClientRect().right > innerWidth + 1)).map(e => e.className));
       assert.deepEqual(bad, [], name);
       await page.screenshot({ path: join(dir, width + '-' + name + '.jpg'), quality: 84 });
@@ -102,7 +112,57 @@ try {
     }
 
     await page.goto(url);
-    // 실제 전투와 보상으로 채운 12발 가방에서 예약, 취소, 재접속, 중복 입력을 확인한다.
+    for (const example of examples) {
+      if (example.depth === 1) {
+        const previous = { key: g.PREVIOUS_LINEAR_SAVE_KEY, raw: JSON.stringify({ version: 7, phase: 'reward', credits: 2 }) };
+        await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), previous);
+        await page.reload();
+        assert.match(await loc('.save-alert').innerText(), /보급 규칙이 달라 이어할 수 없습니다/);
+        assert.equal(await loc('[data-continue]').count(), 0);
+        await press('[data-new]');
+        await phase('combat');
+        assert.equal(await page.evaluate(k => localStorage.getItem(k), previous.key), previous.raw);
+        await page.evaluate(k => localStorage.removeItem(k), previous.key);
+      } else await restore(example.run);
+      if (example.mission) await press('[data-participate]');
+      for (const [i, turn] of example.fight.turns.entries()) {
+        await plan(turn.target, turn.rounds);
+        await fire(i + 1);
+      }
+      await phase('reward');
+      const before = await saved();
+      assert.deepEqual(before.log.at(-1).result, example.fight.result);
+      assert.equal(before.credits - example.run.credits, example.total);
+      assert.deepEqual(await loc('.settlement-credits dt').allTextContents(), [...example.labels, '합계']);
+      assert.equal(await loc('.settlement-total dd').textContent(), '+' + example.total);
+      assert.equal(await loc('.settlement-total [data-combat-icon="credits"]').count(), 1);
+      assert.equal(await loc('.settlement-panel button').count(), 1);
+      assert.equal(await loc('[data-offer], [data-exchange], .offer-card').count(), 0);
+      await top();
+      await capture('정산-' + example.depth + '-' + example.total);
+      await page.reload();
+      await press('[data-continue]');
+      await phase('reward');
+      assert.equal((await saved()).credits, before.credits);
+      assert.equal((await saved()).revision, before.revision);
+      await loc('[data-advance]').evaluate(b => { b.click(); b.click(); });
+      await phase('shop');
+      assert.equal((await saved()).revision, before.revision + 1);
+      assert.equal((await saved()).credits, before.credits);
+      assert.equal(await loc('.offer-card').count(), 3);
+      if (example.depth === 1) await capture('정산-상점');
+      await page.reload();
+      await press('[data-continue]');
+      await phase('shop');
+      assert.equal((await saved()).credits, before.credits);
+      await press('[data-advance]');
+      await phase('combat');
+      assert.equal((await saved()).depth, example.depth + 1);
+      console.log(width + ' · ' + example.depth + '전 보급권 +' + example.total + '·상점·재접속');
+    }
+    assert.deepEqual(errors, []);
+    if (process.argv.includes('--settlement')) { await context.close(); continue; }
+    // 실제 전투 보급권으로 특수탄을 구매해 채운 12발 가방에서 예약, 취소, 재접속, 중복 입력을 확인한다.
     await restore(packed);
     const offer = packed.offers.find(o => o.effect.kind === 'ammo');
     const offerButton = '[data-offer="' + offer.id + '"]';
@@ -132,7 +192,7 @@ try {
     assert.equal(purchased.ownedAmmo[offer.effect.round], (packed.ownedAmmo[offer.effect.round] ?? 0) + 1);
     assert.equal(purchased.ownedAmmo[discarded] ?? 0, packed.ownedAmmo[discarded] - 1);
     assert.equal(g.stockSize(purchased.ownedAmmo), packed.capacity);
-    assert.equal(await loc('[data-reroll]').isDisabled(), true);
+    assert.equal(await loc('[data-reroll]').isDisabled(), purchased.credits < g.rerollCost(purchased.rerolls));
     assert.match(await loc(offerButton).innerText(), /구매 완료/);
     await page.reload(); await press('[data-continue]');
     assert.equal((await saved()).revision, purchased.revision);
@@ -142,10 +202,11 @@ try {
     const objective = g.currentEncounter(entrance).mission;
     await press('[data-participate]');
     await pickProp(objective.id);
-    await plan(objective.id, ['echo_round', 'split_round', 'standard']);
+    const rescue = playFight(g, entrance, 'succeeded').turns[0];
+    await plan(rescue.target, rescue.rounds);
     await page.keyboard.press('Escape');
     if (touch) await loc('.mission-forecast').scrollIntoViewIfNeeded(); else await top();
-    assert.match(await loc('.mission-forecast').innerText(), /거미줄 제거.*생존자 체력 9.*성공/);
+    assert.match(await loc('.mission-forecast').innerText(), /거미줄 제거.*생존자 체력.*성공/);
     await capture('구조예상');
     await top();
     await capture('구조조준');
@@ -155,18 +216,21 @@ try {
     await page.reload(); await press('[data-continue]');
     assert.equal(await loc('[data-mission-status]').getAttribute('data-mission-status'), 'offered');
     assert.equal(await loc('[data-turns]').textContent(), '0');
-    assert.equal(await loc('[data-slot][data-round-id=""]').count(), 4);
-    assert.equal(await loc('[data-round="echo_round"] [data-stock]').innerText(), String(entrance.ownedAmmo.echo_round));
+    assert.equal(await loc('[data-slot][data-round-id=""]').count(), g.getMagazineCapacity(entrance.attachments));
+    assert.equal(await loc('[data-round="reinforced"] [data-stock]').innerText(), String(entrance.ownedAmmo.reinforced));
     assert.equal((await saved()).revision, entrance.revision);
     assert.equal((await saved()).hp, entrance.hp);
     const deviceRun = cases.find(c => c.kind === 'device').run;
     await restore(deviceRun);
     await press('[data-participate]');
-    await plan('e2', Array(4).fill('standard'));
-    await fire(1);
-    await plan(g.currentEncounter(deviceRun).mission.id, ['heat_charge_round', 'standard', 'reinforced']);
+    const deviceTurns = playFight(g, deviceRun, 'succeeded').turns;
+    for (const [i, turn] of deviceTurns.entries()) {
+      await plan(turn.target, turn.rounds);
+      if (turn.status === 'succeeded') break;
+      await fire(i + 1);
+    }
     await page.keyboard.press('Escape');
-    assert.match(await loc('.mission-forecast').innerText(), /접촉 열 14.*성공/);
+    assert.match(await loc('.mission-forecast').innerText(), /접촉 열 .*성공/);
     if (touch) await loc('.mission-forecast').scrollIntoViewIfNeeded(); else await top();
     await capture('장치예상');
     await restore(packed);
@@ -188,7 +252,7 @@ try {
         await page.evaluate(() => globalThis.releaseRerollLock());
         await page.evaluate(key => navigator.locks.request(key, () => {}), key);
         const single = await saved();
-        assert.deepEqual([single.credits, single.rerolls, single.revision], [packed.credits - 1, 1, packed.revision + 1]);
+        assert.deepEqual([single.credits, single.rerolls, single.revision], [packed.credits - g.rerollCost(packed.rerolls), packed.rerolls + 1, packed.revision + 1]);
         assert.deepEqual(single.offers, g.rerollShop(packed, packed.revision).offers);
       } finally { await other.close(); }
     }
@@ -219,7 +283,7 @@ try {
       if (node.kind === 'boss') break;
       await phase('reward');
       assert.deepEqual((await saved()).log.at(-1).result, entry.fight.result);
-      await press(entry.rewardId ? `[data-offer="${entry.rewardId}"]` : '[data-advance]');
+      await press('[data-advance]');
       await phase('shop');
       assert.deepEqual((await saved()).offers, entry.shop.offers);
       if (entry.purchaseId) {
@@ -248,13 +312,7 @@ try {
           if (kind !== 'specimen') await pickProp(def.id);
         }
         const trace = playFight(g, run, status, 'minor', status === 'failed');
-        let steps = trace.turns;
-        // 실제로 획득한 반향탄·열전환탄이 판정을 바꾸는 두 배열도 화면에서 재생한다.
-        if (status === 'succeeded' && kind === 'rescue') steps = [{ target: def.id, rounds: ['echo_round', 'split_round', 'standard'] }];
-        if (status === 'succeeded' && kind === 'device') steps = [
-          { target: 'e2', rounds: ['standard', 'standard', 'standard', 'standard'] },
-          { target: def.id, rounds: ['heat_charge_round', 'standard', 'reinforced'] },
-        ];
+        const steps = trace.turns;
         let confirmed;
         for (const [i, turn] of steps.entries()) {
           await plan(turn.target, turn.rounds);

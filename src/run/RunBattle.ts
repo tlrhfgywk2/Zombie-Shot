@@ -41,7 +41,8 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
     onHealth(state.playerHp ?? run.hp);
     if (state.phase === 'defeat' || state.phase === 'victory') {
       const mission = missionResult(state.mission);
-      onEnd({ ...(mission && { mission }), hp: state.playerHp ?? 0, turns: state.turns, shots: state.stats.cartridges, hits: state.stats.hits,
+      onEnd({ ...(mission && { mission }), hp: state.playerHp ?? 0, damageTaken: state.stats.damageTaken,
+        turns: state.turns, shots: state.stats.cartridges, hits: state.stats.hits,
         ...(state.deathCause ? { deathCause: state.deathCause } : {}) });
       return;
     }

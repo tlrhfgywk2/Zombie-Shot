@@ -14,7 +14,6 @@ export const MISSION_TUNING = {
   survivorHp: 18,
   cache: [30, 38, 46] as const,
   heat: { min: 10, max: 32 },
-  bonusCredits: 1,
 };
 export const MISSIONS = {
   rescue: { name: '생존자 구조', tag: 'combat', weight: 1 },
@@ -23,7 +22,7 @@ export const MISSIONS = {
   device: { name: '열 반응 장치', tag: 'combat', weight: 1 },
 } as const satisfies Record<MissionKind, { name: string; tag: EncounterTag; weight: number }>;
 
-export type MissionDefinition = { id: string; bonusCredits: number } & (
+export type MissionDefinition = { id: string } & (
   | { kind: 'rescue'; web: number; survivorHp: number }
   | { kind: 'cache'; threshold: number }
   | { kind: 'device'; minHeat: number; maxHeat: number }

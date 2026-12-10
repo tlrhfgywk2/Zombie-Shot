@@ -4,11 +4,12 @@ import type { StagePreset } from '../prototype/labPresets';
 import { boss, cluster, crossfire, danger, introductions, late, middle, singles } from './encounters';
 import { shuffle } from './random';
 
-export const RUN_GENERATION = 'linear-missions-v1';
+export const RUN_GENERATION = 'linear-credits-v2';
 export const RUN_TUNING = {
   hp: 100, capacity: 12,
   startingAmmo: { reinforced: 2, split_round: 1, follow_up: 1 },
-  normalCredits: 1, dangerCredits: 2, firstCredits: 2, clearHeal: 4,
+  victoryCredits: { normal: 2, danger: 4 },
+  damageFreeBonus: 1, missionSuccessBonus: 1,
   prices: { ammo: 2, attachment: 4 }, salePrice: 1, rerollBase: 1, rerollStep: 1,
 } as const;
 
@@ -39,7 +40,7 @@ function chooseMission(stage: StagePreset, id: string, tier: Tier, random: () =>
   let roll = random() * pool.reduce((total, k) => total + MISSIONS[k].weight, 0);
   const kind = pool.find(k => (roll -= MISSIONS[k].weight) < 0);
   if (!kind) return;
-  const base = { id: id + '/' + kind, bonusCredits: M.bonusCredits };
+  const base = { id: id + '/' + kind };
   switch (kind) {
     case 'rescue': return { ...base, kind, web: M.web[tier], survivorHp: M.survivorHp };
     case 'cache': return { ...base, kind, threshold: M.cache[tier] };
@@ -61,6 +62,3 @@ export function generateEncounters(seed: string): RunEncounter[] {
     return { id, kind, stage, ...(mission && { mission }) };
   });
 }
-
-export const clearCredits = (encounter: RunEncounter, depth: number) =>
-  depth === 1 ? RUN_TUNING.firstCredits : encounter.kind === 'danger' ? RUN_TUNING.dangerCredits : RUN_TUNING.normalCredits;

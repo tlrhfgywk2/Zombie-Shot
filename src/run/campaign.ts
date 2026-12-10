@@ -3,8 +3,8 @@ import { ATTACHMENT_DEFINITIONS, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, 
 import type { MissionResult } from '../prototype/combatMission';
 import type { DeathCause } from '../prototype/labMonsters';
 import type { Round } from '../prototype/rules';
-import { clearCredits, generateEncounters, RUN_GENERATION, RUN_TUNING as T, type RunEncounter } from './content';
-import { ammoRemovalPreview, healedHp, offerPreview, rerollCost, rewardOffers, safePhase, shopOffers,
+import { generateEncounters, RUN_GENERATION, RUN_TUNING as T, type RunEncounter } from './content';
+import { ammoRemovalPreview, combatCredits, offerPreview, rerollCost, safePhase, shopOffers,
   type AmmoRemovalMode, type Inventory, type RunOffer } from './economy';
 import { afterRounds } from './inventory';
 
@@ -13,13 +13,15 @@ export const canManageAttachments = safePhase;
 
 export interface FightResult {
   hp: number;
+  damageTaken: number;
   turns: number;
   shots: number;
   hits: number;
   deathCause?: DeathCause;
   mission?: MissionResult;
 }
-type Action = { type: 'fight'; encounterId: string; result: FightResult }
+type Action = { type: 'fight'; encounterId: string; kind: RunEncounter['kind']; result: FightResult;
+  settlement: ReturnType<typeof combatCredits> }
   | { type: 'advance' | 'reroll' }
   | { type: 'exchange' | 'cancelExchange'; offerId: string }
   | { type: 'take'; offerId: string; discarded: Round[] }
@@ -27,7 +29,7 @@ type Action = { type: 'fight'; encounterId: string; result: FightResult }
   | { type: AmmoRemovalMode; round: Round; quantity: number };
 
 export interface RunState extends Inventory {
-  version: 7;
+  version: 8;
   generation: typeof RUN_GENERATION;
   seed: string;
   instanceId: string;
@@ -48,7 +50,7 @@ export interface RunState extends Inventory {
 export const currentEncounter = (run: RunState) => run.schedule[run.depth - 1]!;
 
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
-  return { version: 7, generation: RUN_GENERATION, seed, instanceId, buildId, revision: 0, phase: 'combat', depth: 1,
+  return { version: 8, generation: RUN_GENERATION, seed, instanceId, buildId, revision: 0, phase: 'combat', depth: 1,
     schedule: generateEncounters(seed), hp: T.hp, maxHp: T.hp, credits: 0, capacity: T.capacity,
     ownedAmmo: { ...T.startingAmmo }, ownedAttachments: [], attachments: {}, offers: [], purchased: [],
     rerolls: 0, pending: null, encounters: 0, activeMs: 0, log: [] };
@@ -61,18 +63,17 @@ function record(run: RunState, action: Action, changes: Partial<RunState>): RunS
 export function finishFight(run: RunState, encounterId: string, result: FightResult, revision: number): RunState {
   const encounter = currentEncounter(run);
   if (revision !== run.revision || run.phase !== 'combat' || encounterId !== encounter.id ||
-      ![result.hp, result.turns, result.shots, result.hits].every(n => Number.isSafeInteger(n) && n >= 0) || result.hp > run.hp ||
+      ![result.hp, result.damageTaken, result.turns, result.shots, result.hits].every(n => Number.isSafeInteger(n) && n >= 0) || result.hp > run.hp ||
+      result.damageTaken < run.hp - result.hp ||
       (result.deathCause !== undefined && (result.hp !== 0 || !['contact', 'artillery', 'shockwave'].includes(result.deathCause)))) return run;
   const mission = result.mission;
   if (encounter.mission ? !mission || mission.id !== encounter.mission.id || !['succeeded', 'failed', 'skipped'].includes(mission.status)
     : mission !== undefined) return run;
-  const phase = result.hp === 0 ? 'death' : encounter.kind === 'boss' ? 'victory' : 'reward';
-  const cleared = phase === 'reward';
-  const bonus = mission?.status === 'succeeded' ? encounter.mission!.bonusCredits : 0;
-  return record(run, { type: 'fight', encounterId, result: structuredClone(result) }, {
-    phase, hp: cleared ? healedHp(result.hp, T.clearHeal, run.maxHp) : result.hp,
-    credits: run.credits + (cleared ? clearCredits(encounter, run.depth) + bonus : 0),
-    offers: cleared ? rewardOffers(run.seed, encounter, run.depth, run) : [], encounters: run.encounters + Number(result.hp > 0),
+  const won = result.hp > 0;
+  const phase = !won ? 'death' : encounter.kind === 'boss' ? 'victory' : 'reward';
+  const settlement = combatCredits(encounter.kind, won, result.damageTaken, mission?.status === 'succeeded');
+  return record(run, { type: 'fight', encounterId, kind: encounter.kind, result: structuredClone(result), settlement }, {
+    phase, hp: result.hp, credits: run.credits + settlement.totalCredits, encounters: run.encounters + Number(won),
   });
 }
 
@@ -102,7 +103,7 @@ export function cancelExchange(run: RunState, offerId: string, revision: number)
 
 /** 초과 시 교환을 예약하고, 교환할 탄까지 확정됐을 때 한 번에 결제한다. */
 export function takeOffer(run: RunState, offerId: string, revision: number, discarded: Round[] = []): RunState {
-  if (revision !== run.revision || !safePhase(run.phase) || (run.pending && run.pending.offerId !== offerId)) return run;
+  if (revision !== run.revision || run.phase !== 'shop' || (run.pending && run.pending.offerId !== offerId)) return run;
   const offer = run.offers.find(o => o.id === offerId);
   if (!offer || offer.effect.kind === 'unavailable') return run;
   const preview = offerPreview(run, offer);
@@ -123,7 +124,7 @@ export function takeOffer(run: RunState, offerId: string, revision: number, disc
     const slot = ATTACHMENT_DEFINITIONS[effect.item].slot;
     if (!next.attachments[slot]) next.attachments = { ...next.attachments, [slot]: effect.item };
   }
-  return run.phase === 'reward' ? openShop(next) : next;
+  return next;
 }
 
 export function removeOwnedAmmo(run: RunState, revision: number, mode: AmmoRemovalMode, round: Round, quantity: number): RunState {

@@ -7,7 +7,7 @@ import { resolveLabVolley, selectStartingTarget, setMissionParticipation, startL
 import type { LabSetup, StagePreset } from './labPresets';
 import { type Round } from './rules';
 
-const base = { id: 'encounter-2/objective', bonusCredits: 1 };
+const base = { id: 'encounter-2/objective' };
 const rescue = (web = 16, survivorHp = 18): MissionDefinition => ({ ...base, kind: 'rescue', web, survivorHp });
 const cache = (threshold: number): MissionDefinition => ({ ...base, kind: 'cache', threshold });
 const device: MissionDefinition = { ...base, kind: 'device', minHeat: 10, maxHeat: 32 };

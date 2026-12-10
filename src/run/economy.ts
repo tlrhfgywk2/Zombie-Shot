@@ -21,27 +21,20 @@ export interface RunOffer {
   effect: RunEffect;
   price: number;
 }
-const ammoOffer = (id: string, round: Round, price = 0): RunOffer => ({
+const ammoOffer = (id: string, round: Round, price: number): RunOffer => ({
   id, name: ammo[round].name, detail: '조우당 보유량 +1발', effect: { kind: 'ammo', round, amount: 1 }, price,
 });
-const gearOffer = (id: string, item: AttachmentId, price = 0): RunOffer => ({
+const gearOffer = (id: string, item: AttachmentId, price: number): RunOffer => ({
   id, name: ATTACHMENT_DEFINITIONS[item].name, detail: ATTACHMENT_DEFINITIONS[item].summary, effect: { kind: 'attachment', item }, price,
 });
 
-export function rewardOffers(seed: string, encounter: RunEncounter, depth: number, bag: Inventory) {
-  const id = encounter.id + '/reward';
-  const key = seed + ':' + id;
-  const pool: readonly Round[] = depth === 1 ? ['wounding_round', 'conduit_round', 'explosive'] : expandedRounds;
-  const rounds = sampleRounds(key, pool, depth === 2 ? bag.ownedAmmo : undefined).map(r => ammoOffer(id + '/' + r, r));
-  if (encounter.kind !== 'danger') return rounds;
-  const random = seededRandom(key + ':gear');
-  const gear: AttachmentId[] = [];
-  while (gear.length < 3) {
-    const item = rollRunAttachment(bag, random, gear);
-    if (!item) break;
-    gear.push(item);
-  }
-  return [...gear.map(item => gearOffer(id + '/' + item, item)), ...rounds].slice(0, 3);
+export function combatCredits(kind: RunEncounter['kind'], won: boolean, damageTaken: number, missionSucceeded: boolean) {
+  const eligible = won && kind !== 'boss';
+  const baseVictoryCredits = eligible ? T.victoryCredits[kind] : 0;
+  const damageFreeBonus = eligible && damageTaken === 0 ? T.damageFreeBonus : 0;
+  const missionSuccessBonus = eligible && missionSucceeded ? T.missionSuccessBonus : 0;
+  return { baseVictoryCredits, damageFreeBonus, missionSuccessBonus,
+    totalCredits: baseVictoryCredits + damageFreeBonus + missionSuccessBonus };
 }
 
 export function shopOffers(seed: string, encounterId: string, rerolls: number, bag: Inventory): RunOffer[] {
@@ -55,7 +48,6 @@ export function shopOffers(seed: string, encounterId: string, rerolls: number, b
 }
 
 export const rerollCost = (rerolls: number) => T.rerollBase + T.rerollStep * rerolls;
-export const healedHp = (hp: number, amount: number, maxHp: number) => Math.min(maxHp, hp + amount);
 export type AmmoRemovalMode = 'discard' | 'sell';
 export const safePhase = (phase: string) => phase === 'reward' || phase === 'shop';
 
