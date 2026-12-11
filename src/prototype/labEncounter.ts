@@ -1,13 +1,13 @@
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
-import { arenaNeighbors, planarDistance, MAX_LIVING, type Arena } from './labArena';
+import { arenaNeighbors, MAX_LIVING, type Arena } from './labArena';
 import type { StagePreset } from './labPresets';
-import { act, initialEnemies, settleDeaths, type DeathCause, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
+import { act, beginPlanning, hasOpposition, initialEnemies, settleDeaths, type DeathCause, type DivisionSpawn, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
 import { canReserve, restoreStock, spendRound, type AmmoStock } from './labStock';
 import type { SupportActivation } from './supportEffects';
 import { isSupport, endTargetTurn, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type Round, type Shot } from './rules';
 import type { Activation } from './attachmentEffects';
-import { activeNeutral, rescueVitals, resolveMission, startMission, type MissionDefinition, type MissionState } from './combatMission';
+import { mutationCooling, nearestLiving, type MutationId } from './mutations';
 import type { CombatPhase, DamageInstance } from './shotImpact';
 
 export { enemyIntent, enemyPrepared, enemyThreat } from './labMonsters';
@@ -19,6 +19,7 @@ export interface LabStats {
   damageTaken: number;
   usedAmmo: AmmoStock;
   hpRemoved: number;
+  absorbed: number;
   overkill: number;
   kills: number;
   summons: number;
@@ -30,7 +31,8 @@ export interface LabStats {
 
 export interface LabEncounter {
   enemies: LabEnemy[];
-  mission?: MissionState;
+  mutations: readonly MutationId[];
+  divisionQueue: DivisionSpawn[];
   playerHp?: number;
   deathCause?: DeathCause;
   targetId: string;
@@ -54,91 +56,47 @@ type LabStep = { kind: 'support'; support: SupportActivation } | { kind: 'shot';
   | { kind: 'victory' | 'defeat' | 'cleanup' };
 export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 
-export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number, mission?: MissionDefinition): LabEncounter {
+export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number, mutations: readonly MutationId[] = []): LabEncounter {
   if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
   if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0)) throw new RangeError('진입 체력이 올바르지 않습니다.');
-  const enemies = initialEnemies(stage.enemies, playerHp !== undefined);
+  const enemies = initialEnemies(stage.enemies, playerHp !== undefined, mutations);
   return {
-    arena: { ...stage.arena }, enemies, playerHp, ...(mission && { mission: startMission(mission) }),
+    arena: { ...stage.arena }, enemies, playerHp, mutations, divisionQueue: [],
     targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',
     weaponHeat: stage.initialHeat ?? 0, hasFired: false, turns: 0, phase: 'planning',
     ownedAmmo: { ...ownedAmmo }, remainingAmmo: restoreStock(ownedAmmo),
-    stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, overkill: 0, kills: 0, summons: 0, collapses: 0,
+    stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0, collapses: 0,
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0 }, activations: {} },
   };
 }
 
 export function selectStartingTarget(state: LabEncounter, id: string): LabEncounter {
-  if (state.phase !== 'planning' || (id !== activeNeutral(state.mission) && !state.enemies.some(e => e.id === id && e.hp > 0))) return state;
+  if (state.phase !== 'planning' || !state.enemies.some(e => e.id === id && e.hp > 0)) return state;
   return { ...state, targetId: id };
-}
-
-export function setMissionParticipation(state: LabEncounter, participate: boolean): LabEncounter {
-  const mission = state.mission;
-  if (state.phase !== 'planning' || state.hasFired || !mission ||
-      mission.status !== (participate ? 'offered' : 'active')) return state;
-  const next: LabEncounter = { ...state, mission: { ...mission, status: participate ? 'active' : 'offered' } };
-  retarget(next);
-  return next;
 }
 
 /** 수동으로 고른 유효한 표적을 유지한다. 자동 전환 후보는 항상 생존 감염체뿐이다. */
 function retarget(state: LabEncounter) {
-  if (state.targetId === activeNeutral(state.mission)) return;
   const previous = state.enemies.find(e => e.id === state.targetId);
   if (previous && previous.hp > 0) return;
   const living = state.enemies.filter(e => e.hp > 0);
   state.targetId = (living.find(e => e.order > (previous?.order ?? -Infinity)) ?? living[0])?.id ?? '';
 }
 
-function markedAlone(state: LabEncounter) {
-  const mission = state.mission;
-  if (mission?.status !== 'active' || mission.definition.kind !== 'specimen') return false;
-  const markedId = mission.definition.markedId;
-  return state.enemies.every(e => e.hp <= 0 || e.id === markedId);
-}
-
-/** 직접탄 하나와 그 사망 연쇄, 또는 개별 반향 하나가 모두 처리된 시점. */
-function finishDamageBatch(state: LabEncounter, wasAlone: boolean, targetId: string, contactHeat?: number) {
-  const mission = state.mission;
-  if (mission?.status === 'active') {
-    const def = mission.definition;
-    if (def.kind === 'specimen') {
-      if (state.enemies.some(e => e.id === def.markedId && e.hp === 0)) resolveMission(mission, wasAlone, state.enemies);
-    } else if (targetId === def.id) {
-      if (def.kind === 'device' && contactHeat !== undefined) {
-        mission.contactHeat = contactHeat;
-        resolveMission(mission, contactHeat >= def.minHeat && contactHeat <= def.maxHeat, state.enemies);
-      } else if (mission.neutral!.hp === 0) {
-        resolveMission(mission, def.kind === 'cache', state.enemies);
-      }
-    }
-  }
-  retarget(state);
-}
-
 type Magazine = ReturnType<typeof magazineResolution>;
 
 function fireCartridge(state: LabEncounter, magazine: Magazine, index: number) {
-  const mission = state.mission;
-  if (mission?.neutral && state.targetId === activeNeutral(mission)) {
-    // 중립 대상은 직접 타격과 자기 반향만 받는다. 감염체의 인접·폭발·상태 명단에 섞지 않는다.
-    const result = magazine.fire([mission.neutral], 0, index, state, [], undefined, state.targetId);
-    mission.neutral = result.formation[0]!;
-    return { ...result, events: [] as LabEvent[] };
-  }
   const target = state.enemies.find(e => e.id === state.targetId)!;
   const origin = state.enemies.indexOf(target);
   const neighbors = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, state.arena.neighborRadius);
   const affected = state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : []);
-  const nearest = (pool: LabEnemy[]) => [...pool].sort((a, b) => planarDistance(a.position, target.position) - planarDistance(b.position, target.position)
-    || a.order - b.order || a.id.localeCompare(b.id))[0];
-  const secondary = nearest(neighbors);
-  const result = magazine.fire(state.enemies, origin, index, state, affected, secondary && state.enemies.indexOf(secondary));
+  const secondary = nearestLiving(neighbors, target);
+  const result = magazine.fire(state.enemies, origin, index, state, affected, secondary && state.enemies.indexOf(secondary),
+    state.mutations.includes('symbiosis') ? nearestLiving : undefined);
   state.enemies = result.formation;
-  const events = settleDeaths(state.enemies);
+  const events = settleDeaths(state);
   if (result.inheritance) {
-    const recipient = nearest(arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, state.arena.neighborRadius));
+    const recipient = nearestLiving(arenaNeighbors(state.enemies, target, state.arena.neighborRadius), target);
     if (recipient) {
       result.shot.inheritance = { ...result.inheritance, lane: state.enemies.indexOf(recipient) };
       recipient.wound += result.inheritance.wound;
@@ -150,8 +108,11 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number) {
 
 function recordHit(stats: LabStats, hit: DamageInstance) {
   stats.hits++;
-  stats.hpRemoved += hit.removed;
-  stats.overkill += hit.damage - hit.removed;
+  const removed = hit.removed + (hit.shared?.removed ?? 0);
+  const absorbed = hit.absorbed + (hit.shared?.absorbed ?? 0);
+  stats.hpRemoved += removed;
+  stats.absorbed += absorbed;
+  stats.overkill += hit.damage - removed - absorbed;
   stats.damage.wound += hit.woundDamage;
   stats.damage.impact += hit.impactBonus;
   const channel = hit.source === 'echo' || hit.source === 'explosion' || hit.source === 'burst' ? hit.source : 'direct';
@@ -179,15 +140,12 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   if (!locked || !canReserve(start.remainingAmmo, locked) || !start.enemies.some(e => e.hp > 0)) return;
   const state = structuredClone(start);
   state.phase = 'firing';
-  if (state.mission?.status === 'offered') state.mission.status = 'skipped';
   retarget(state);
-  const cacheAttempt = state.mission?.definition.kind === 'cache' && state.targetId === activeNeutral(state.mission);
   const magazine = magazineResolution(locked, loadout, start.bank);
   const echoes: { shotIndex: number; targetId: string; power: number; heat: number }[] = [];
 
   const frame = (step: LabStep, events: LabEvent[] = []): LabFrame => ({ ...step, state: structuredClone(state), events });
   function finish(outcome: 'victory' | 'defeat') {
-    if (state.mission?.status === 'active') resolveMission(state.mission, false, state.enemies);
     retarget(state);
     state.phase = outcome;
     delete state.bank;
@@ -212,7 +170,6 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
       continue;
     }
     const targetId = state.targetId;
-    const wasAlone = markedAlone(state);
     const { shot, echoPower, events } = fireCartridge(state, magazine, index);
     if (!shot.preserved) state.remainingAmmo = spendRound(state.remainingAmmo, round);
     state.effects = [...magazine.support.pending.values()];
@@ -224,15 +181,12 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     state.hasFired = true;
     if (echoPower) echoes.push({ shotIndex: index, targetId, power: echoPower, heat: shot.heatBefore });
     recordEvents(state.stats, events);
-    finishDamageBatch(state, wasAlone, targetId, shot.hits.length ? shot.heatBefore : undefined);
+    retarget(state);
     yield frame({ kind: 'shot', shot, targetId }, events);
   }
 
   for (const pending of echoes) {
-    const wasAlone = markedAlone(state);
-    const neutral = state.mission?.neutral && activeNeutral(state.mission) === pending.targetId ? state.mission.neutral : undefined;
-    const enemy = state.enemies.find(e => e.id === pending.targetId && e.hp > 0);
-    const target = neutral ?? enemy;
+    const target = state.enemies.find(e => e.id === pending.targetId && e.hp > 0);
     if (!target) continue;
     const result = magazine.echo(target, pending.power, pending.heat);
     if (!result) continue;
@@ -240,21 +194,14 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     const echo = { shotIndex: pending.shotIndex, hit: result.hit, activations: result.activations };
     recordHit(state.stats, result.hit);
     recordActivations(state.stats, result.activations);
-    const events = settleDeaths(state.enemies);
+    const events = settleDeaths(state);
     recordEvents(state.stats, events);
-    finishDamageBatch(state, wasAlone, pending.targetId);
+    retarget(state);
     yield frame({ kind: 'echo', echo, targetId: pending.targetId }, events);
   }
 
-  const mission = state.mission;
-  if (mission?.status === 'active') {
-    if (mission.definition.kind === 'rescue' && rescueVitals(mission).web === 0) resolveMission(mission, true, state.enemies);
-    else if (cacheAttempt) resolveMission(mission, false, state.enemies);
-    if (mission.neutral) mission.neutral = endTargetTurn(mission.neutral);
-    retarget(state);
-  }
-
-  const { cooling, activations } = magazine.cool(state.weaponHeat);
+  const { cooling: ordinaryCooling, activations } = magazine.cool(state.weaponHeat);
+  const cooling = mutationCooling(ordinaryCooling, state.mutations);
   state.bank = magazine.support.prepared;
   delete state.effects;
   state.turns++;
@@ -263,11 +210,11 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   recordActivations(state.stats, activations);
   yield frame({ kind: 'turn', cooling, activations });
 
-  const eligible = state.enemies.filter(e => e.hp > 0);
-  if (!eligible.length) {
+  if (!hasOpposition(state)) {
     yield finish('victory');
     return;
   }
+  const eligible = state.enemies.filter(e => e.hp > 0 && !e.awaitingPlanning);
   state.phase = 'approach';
   for (const enemy of eligible) {
     if (enemy.hp <= 0) continue;
@@ -293,13 +240,18 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     }
   }
   state.enemies = state.enemies.map(tickVulnerability);
+  const events = beginPlanning(state);
+  recordEvents(state.stats, events);
+  retarget(state);
   state.phase = 'planning';
-  yield frame({ kind: 'cleanup' });
+  yield frame({ kind: 'cleanup' }, events);
 }
 
 /** 화면 재생과 자동 측정이 같은 연출 대기 조건을 사용한다. */
 export function frameDelayMs(frame: LabFrame): number {
-  if (!frame.state.enemies.some(e => e.hp > 0)) return 0;
+  if (!frame.state.enemies.some(e => e.hp > 0)) {
+    return hasOpposition(frame.state) && (frame.kind === 'shot' || frame.kind === 'echo') ? 650 : 0;
+  }
   if (frame.kind === 'approach') return frame.lethal ? 0 : 500;
   return frame.kind === 'support' || frame.kind === 'shot' || frame.kind === 'echo' ? 300 : 0;
 }

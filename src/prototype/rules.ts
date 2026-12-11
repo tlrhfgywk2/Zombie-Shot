@@ -81,7 +81,6 @@ export interface Shot extends ShotEffect {
   preserved: boolean;
   bankUsed: number;
   spentHeat: number;
-  neutralTarget?: true;
   convertedWound: number;
   inheritance?: { lane: number; wound: number; explosionStack: number };
   directBases: { original: number; adjusted: number }[];
@@ -104,7 +103,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   const largestGroup = Math.max(0, ...counts.values());
   let effect: ShotEffect & { pursuitDamage?: number; linkedHits?: number } = { source: null, bonus: 0 };
   const support = new SupportEffects(bank);
-  let previousOrigin: string | number | undefined;
+  let previousOrigin: number | undefined;
   let previousDamage = 0;
   let previousFamily: AmmoFamily | undefined;
   let statusOnlyBefore = false;
@@ -121,7 +120,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   }
 
   function fire<T extends DamageTarget>(formation: readonly T[], origin: number, index: number,
-    weapon: { weaponHeat: number; hasFired: boolean }, affectedIndices?: readonly number[], secondary?: number, targetKey: string | number = origin) {
+    weapon: { weaponHeat: number; hasFired: boolean }, affectedIndices?: readonly number[], secondary?: number,
+    shareWith?: (formation: readonly T[], target: T) => T | undefined) {
     const round = locked[index]!;
     if (isSupport(round)) throw new Error('지원탄에는 공격 표적을 지정할 수 없습니다.');
     let state = formation[origin]!;
@@ -142,7 +142,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       if (round === 'resonance') bonus = largestGroup * ammo.resonance.perRound;
       if (round === 'mixed') bonus = counts.size * ammo.mixed.perType;
       if (round === 'convergence_round') bonus = state.qualifyingHitCount * ammo[round].perPriorHit;
-      if (round === 'relay_round' && previousOrigin !== undefined && targetKey !== previousOrigin) {
+      if (round === 'relay_round' && previousOrigin !== undefined && origin !== previousOrigin) {
         bonus = Math.min(24, Math.floor(previousDamage * 0.75));
       }
       effect = { source: round, bonus };
@@ -192,24 +192,23 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       preHeatDamage += adjusted * (100 + vulnerabilityPercent) / 100;
       return { base: adjusted, vulnerabilityPercent, heatPercent: heatDamagePercent(heatBefore) };
     });
-    const acceptsStatus = state.recipient !== 'neutral';
-    const payload = acceptsStatus && definition && 'stack' in definition ? { ...definition, stack: definition.stack * amplified,
+    const payload = definition && 'stack' in definition ? { ...definition, stack: definition.stack * amplified,
       adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified } : undefined;
     const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices, lanes,
-      pending.has('conduct_round') ? Math.max(3000, transferBps) : transferBps);
+      pending.has('conduct_round') ? Math.max(3000, transferBps) : transferBps, shareWith);
     state = impact.formation[origin]!;
     const { hits, explosion, attemptedHits } = impact;
     const baseDamage = baseHits.slice(0, attemptedHits).reduce((sum, value) => sum + value, 0);
     const damage = hits.reduce((sum, hit) => sum + hit.damage, 0) + (explosion?.hits.find(entry => entry.lane === origin)?.hit.damage ?? 0);
     previousDamage = hits.reduce((sum, hit) => sum + hit.modifiedDamage, 0);
     const after = state.hp;
-    const applied = acceptsStatus && source === 'vulnerability' && after > 0;
-    const woundApplied = acceptsStatus && after > 0 && definition && 'wound' in definition ? definition.wound * amplified : 0;
+    const applied = source === 'vulnerability' && after > 0;
+    const woundApplied = after > 0 && definition && 'wound' in definition ? definition.wound * amplified : 0;
     const appliedVulnerability = applied ? equipment.adjust('vulnerabilityPercent', ammo.vulnerability.percent, activations) : 0;
     statusOnlyBefore = applied && !hits.length && !explosion?.hits.length;
     const vulnerable = applied ? { percent: appliedVulnerability, remaining: ammo.vulnerability.turns } : state.vulnerable;
     const heatAfter = heatBefore + equipment.adjust('heatOnShot', ammo[round].heat * (pending.has('overheat_round') ? 2 : 1), activations, { shot: index + 1 });
-    previousOrigin = targetKey;
+    previousOrigin = origin;
     previousFamily = ammo[round].family;
     const echoPower = after > 0 && definition && 'echoDamage' in definition ? definition.echoDamage : undefined;
     impact.formation[origin] = { ...state, shotsThisTurn: state.shotsThisTurn + 1, wound: state.wound + woundApplied, explosionStack: state.explosionStack + (after > 0 ? converted * 2 : 0), vulnerable };
@@ -226,10 +225,10 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const bankUsed = support.bank;
     support.consumeAttack();
     const shot: Shot = {
-      ...(!acceptsStatus && { neutralTarget: true as const }), index, round, supportUses, preserved, bankUsed, spentHeat: vent, convertedWound: converted, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
+      index, round, supportUses, preserved, bankUsed, spentHeat: vent, convertedWound: converted, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
       hits, woundApplied, source, bonus, explosion, appliedVulnerability, activations, directBases,
     };
-    const inheritance = acceptsStatus && source === 'bequest_round' && hits.some(h => h.lane === origin && h.after === 0)
+    const inheritance = source === 'bequest_round' && hits.some(h => h.lane === origin && h.after === 0)
       ? { wound: Math.floor(formation[origin]!.wound / 2), explosionStack: Math.floor(impact.remainingAtOrigin / 2) } : undefined;
     return { formation: impact.formation, shot, echoPower, inheritance };
   }

@@ -1,5 +1,7 @@
 import { AttachmentEffects } from '../prototype/attachmentEffects';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
+import { MONSTERS } from '../prototype/labArena';
+import { RUN_TUNING } from './content';
 import { rerollCost, type RunOffer } from './economy';
 import { combatIcon } from '../prototype/CombatIcons';
 import { stockSize } from './inventory';
@@ -7,7 +9,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoStock, ammoStats } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
 import { ammo, isRound } from '../prototype/rules';
-import { ammoRemovalPreview, canManageAttachments, currentEncounter, offerPreview, type RunState } from './campaign';
+import { ammoRemovalPreview, canManageAttachments, currentEncounter, mutationLimit, offerPreview, type RunState } from './campaign';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
 
@@ -30,6 +32,26 @@ export function statusStrip(run: RunState) {
     <span>보급권 <b data-credits>${run.credits}장</b></span><span>조우 <b>${run.depth} / ${run.schedule.length}</b></span></div>`;
 }
 
+const encounterLabel = { normal: '일반 교전', danger: '위험 교전', boss: '보스 교전' };
+
+export function entryScreen(run: RunState) {
+  const { stage, kind, id } = currentEncounter(run);
+  const limit = mutationLimit(run);
+  const options = Array.from({ length: limit + 1 }, (_, i) => `<option value="${i}">${i}개</option>`).join('');
+  return `<div class="lab-columns entry-screen" data-inventory-revision="${run.revision}">
+    <section class="lab-field"><div class="field-head"><h2>${html(stage.name)}</h2><strong>${encounterLabel[kind]}</strong></div>
+      <div class="run-scene-dock"></div>
+      <div class="entry-roster">${stage.enemies.map(e => MONSTERS[e.archetype].name).join(' · ')}</div>
+    </section>
+    <section class="run-panel entry-controls">
+      <span class="sector-label">${combatIcon('mutation')} 변이 촉진제 ${run.catalysts}개</span>
+      <label>변이 수 <select data-count ${!limit ? 'disabled' : ''}>${options}</select> / 최대 ${limit}개</label>
+      <p>${limit ? '진입하면 변이가 공개되고 고정됩니다.' : '상점에서 촉진제를 사면 변이를 선택할 수 있습니다.'}</p>
+      <div class="entry-credits">${combatIcon('credits')} 승리 보급권 <b>기본 ${RUN_TUNING.victoryCredits[kind]} + 변이 <output data-bonus>0</output>장</b></div>
+      <button class="primary" data-enter="${id}">전투 진입 →</button>
+    </section></div>`;
+}
+
 const carriedRounds = (run: RunState) => Object.keys(run.ownedAmmo).filter(isRound).filter(r => r !== 'standard' && (run.ownedAmmo[r] ?? 0) > 0);
 
 export function kit(run: RunState) {
@@ -41,7 +63,7 @@ export function kit(run: RunState) {
     <ul><li data-ammo-info><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard', false, effects)}</span>${ammoStock(Infinity)}</li>
     ${stock.map(r => `<li data-ammo-info><span class="kit-ammo">${ammo[r].name}${ammoStats(r, false, effects)}</span><span class="kit-quantity">${ammoStock(run.ownedAmmo[r] ?? 0, { unit: '발' })}
       ${ammoRemovalPreview(run, 'discard', r, 1).valid ? `<button data-open-discard="${r}" aria-label="${ammo[r].name} 폐기">폐기</button>` : ''}</span></li>`).join('')}</ul></section>
-    <section><h3>부착물</h3><ul>${ATTACHMENT_SLOT_ORDER.map(slot => {
+    <section><h3>변이 촉진제 ${run.catalysts}개</h3><h3>부착물</h3><ul>${ATTACHMENT_SLOT_ORDER.map(slot => {
       const item = run.attachments[slot];
       return `<li>${ATTACHMENT_SLOT_NAMES[slot]}<b title="${item ? html(ATTACHMENT_DEFINITIONS[item].summary) : ''}">${item ? ATTACHMENT_DEFINITIONS[item].name : '빈 슬롯'}</b></li>`;
     }).join('')}</ul></section></div></details>
@@ -67,10 +89,12 @@ function offerCard(run: RunState, o: RunOffer) {
   const blocked = p.disabled || !!run.pending && !exchanging;
   const r = effect.kind === 'ammo' && effect.round;
   const action = exchanging ? '교환 확정' : '구매';
-  return `<article class="offer-card" data-offer-kind="${effect.kind}"${r ? ` data-ammo-info` : ''}>
-    ${r && effect.kind === 'ammo' ? `<div class="ammo-offer-head"><h2>${html(o.name)}</h2>${ammoStock(run.ownedAmmo[r] ?? 0)}</div>
+  return `<article class="offer-card" data-offer-kind="${effect.kind}"${item ? ` data-rarity="${item.rarity}"` : ''}${r ? ` data-ammo-info` : ''}>
+    ${r && effect.kind === 'ammo' ? `<span class="sector-label ammo-category">${ammo[r].role === 'support' ? '지원' : '공격'} · 특수탄</span>
+      <div class="ammo-offer-head"><h2>${html(o.name)}</h2>${ammoStock(run.ownedAmmo[r] ?? 0)}</div>
       ${ammoStats(r, false, new AttachmentEffects(run.attachments))}<small>조우당 보유량 +${effect.amount}발</small>`
-      : `${item ? `<span class="sector-label">${ATTACHMENT_SLOT_NAMES[item.slot]} · ${ATTACHMENT_RARITY_NAMES[item.rarity]}</span>` : ''}
+      : `${item ? `<span class="sector-label">${ATTACHMENT_SLOT_NAMES[item.slot]} · ${ATTACHMENT_RARITY_NAMES[item.rarity]}</span>` : effect.kind === 'catalyst'
+        ? `<span class="sector-label">${combatIcon('mutation')} 방문당 1개 · 보유 ${run.catalysts}개</span>` : ''}
         <h2>${html(o.name)}</h2><p>${html(p.detail)}</p>`}
     ${effect.kind === 'unavailable' ? '' : `<div class="offer-control">
       ${exchanging ? `<label>교환할 보유 탄약 1발<select data-exchange><option value="">탄종 선택</option>
@@ -80,21 +104,23 @@ function offerCard(run: RunState, o: RunOffer) {
       <button class="primary" data-offer="${html(o.id)}" ${blocked || exchanging ? 'disabled' : ''}>${html(p.reason || action)}</button></div>`}</article>`;
 }
 
-export function settlementScreen(run: RunState) {
+function settlementCredits(run: RunState) {
   const encounter = currentEncounter(run);
   const fight = run.log.find(a => a.type === 'fight' && a.encounterId === encounter.id);
   if (fight?.type !== 'fight') return '';
-  const { baseVictoryCredits, damageFreeBonus, missionSuccessBonus, totalCredits } = fight.settlement;
+  const { baseVictoryCredits, mutationBonus, totalCredits } = fight.settlement;
   const row = (label: string, credits: number) => `<div><dt>${label}</dt><dd>+${credits}</dd></div>`;
+  return `<dl class="settlement-credits">
+    ${row(encounterLabel[fight.kind] + ' 승리', baseVictoryCredits)}
+    ${row('변이 ' + mutationBonus + '개', mutationBonus)}
+    <div class="settlement-total"><dt>합계</dt><dd>${combatIcon('credits')}+${totalCredits}</dd></div>
+  </dl>`;
+}
+
+export function settlementScreen(run: RunState) {
   return `<section class="run-panel settlement-panel" data-inventory-revision="${run.revision}">
-    <span class="sector-label">${run.depth}번째 조우 · ${html(encounter.stage.name)}</span>
-    <h1>보급권 정산</h1>
-    <dl class="settlement-credits">
-      ${row(fight.kind === 'danger' ? '위험 교전 승리' : '일반 교전 승리', baseVictoryCredits)}
-      ${damageFreeBonus ? row('무피해 승리', damageFreeBonus) : ''}
-      ${missionSuccessBonus ? row('미션 성공', missionSuccessBonus) : ''}
-      <div class="settlement-total"><dt>합계</dt><dd>${combatIcon('credits')}+${totalCredits}</dd></div>
-    </dl>
+    <span class="sector-label">${run.depth}번째 조우 · ${html(currentEncounter(run).stage.name)}</span>
+    <h1>보급권 정산</h1>${settlementCredits(run)}
     <button data-advance class="primary">상점으로 →</button>
   </section>`;
 }
@@ -123,6 +149,7 @@ export function summaryScreen(run: RunState) {
   const rounds = Object.keys(run.ownedAmmo).filter(isRound).sort((a,b) => (run.ownedAmmo[b] ?? 0) - (run.ownedAmmo[a] ?? 0)).slice(0, 3);
   return `<section class="run-panel outcome ${victory ? 'extracted' : 'fallen'}"><span class="sector-label">작전 종료</span>
     <h1>${victory ? '탈출 성공' : '작전 중 사망'}</h1>
+    ${victory ? settlementCredits(run) : ''}
     ${!victory && causeText ? `<p class="death-cause">${causeText}</p>` : ''}
     <div class="summary-stats"><div>활동 시간<b>${formatTime(run.activeMs)}</b></div>
       <div>조우 승리<b>${run.encounters}회</b></div><div>도달 지점<b>${run.depth} / ${run.schedule.length}</b></div></div>

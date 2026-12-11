@@ -1,192 +1,203 @@
 import { describe, expect, it } from 'vitest';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
-import { missionResult, type MissionResult } from '../prototype/combatMission';
-import { resolveLabVolley, selectStartingTarget, setMissionParticipation, startLabEncounter } from '../prototype/labEncounter';
-import { CombatController } from '../prototype/CombatController';
-import { RUN_TUNING } from './content';
-import { advanceRun, cancelExchange, createRun, currentEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
-  type FightResult, type RunState } from './campaign';
-import { generateEncounters } from './content';
-import { offerPreview, shopOffers } from './economy';
+import { getMagazineCapacity } from '../combat/AttachmentLoadout';
+import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
+import { compatibleMutations, mutationIds } from '../prototype/mutations';
+import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
+import { RUN_TUNING, generateEncounters, mutationOrder } from './content';
+import { advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, mutationLimit,
+  removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type VolleyInput, type RunState } from './campaign';
+import { offerPreview, rerollCost, shopOffers } from './economy';
 import { stockSize } from './inventory';
-import { kit, offersScreen, settlementScreen, titleScreen } from './RunScreens';
-import { hasLegacyRun, readRun, RUN_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, writeRun } from './save';
+import { entryScreen, offersScreen, settlementScreen, summaryScreen } from './RunScreens';
+import { hasLegacyRun, readRun, RUN_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, V7_SAVE_KEY, writeRun } from './save';
 import legacy from './fixtures/v5-baggage-shop.json';
 
 const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true);
 const advance = (s: RunState) => advanceRun(s, s.revision);
-function report(run: RunState, outcome: MissionResult['status'] = 'skipped', hp = run.hp, damageTaken = run.hp - hp): FightResult {
-  const m = currentEncounter(run).mission;
-  return { hp, damageTaken, turns: 2, shots: 5, hits: 6, ...(m && { mission: { id: m.id, status: outcome } }) };
-}
-const win = (s: RunState, status?: MissionResult['status']) => finishFight(s, currentEncounter(s).id, report(s, status), s.revision);
-function buy(s: RunState, offer = s.offers[0]!) { return takeOffer(s, offer.id, s.revision); }
+const enter = (s: RunState, count = 0) => enterEncounter(s, currentEncounter(s).id, count, s.revision);
+const buy = (s: RunState, offer = s.offers[0]!) => takeOffer(s, offer.id, s.revision);
+const catalyst = (s: RunState) => buy(s, s.offers[3]!);
 
-describe('동굴 탈출 작전', () => {
-  it('시드별 단일 일정에 교습·일반·위험·성채수를 배치하고, 표본은 고정 다수 조우에만 제시한다', () => {
-    const kinds = new Set<string>();
-    const formations = new Set<string>();
-    for (let seed = 0; seed < 32; seed++) {
-      const schedule = generateEncounters('검증' + seed);
-      expect(schedule).toEqual(generateEncounters('검증' + seed));
-      expect(schedule).toHaveLength(7);
-      formations.add(schedule.map(e => e.stage.id).join(','));
-      expect(schedule[0]!.mission).toBeUndefined();
-      expect(schedule.at(-1)).toMatchObject({ kind: 'boss', stage: { id: 'extraction-gate' } });
-      expect(schedule.at(-1)!.mission).toBeUndefined();
-      expect(schedule.slice(1, -1).some(e => !e.mission)).toBe(true);
-      let previous;
-      for (const e of schedule) {
-        if (!e.mission) continue;
-        kinds.add(e.mission.kind);
-        expect(e.mission.kind).not.toBe(previous);
-        previous = e.mission.kind;
-        if (e.mission.kind !== 'specimen') continue;
-        expect(e.stage.enemies.length).toBeGreaterThanOrEqual(2);
-        expect(e.stage.enemies.some(enemy => enemy.archetype === 'broodmother')).toBe(false);
-        expect(e.stage.enemies.map(enemy => enemy.id)).toContain(e.mission.markedId);
-      }
-    }
-    expect(kinds).toEqual(new Set(['rescue', 'specimen', 'cache', 'device']));
-    expect(formations.size).toBeGreaterThan(1);
+function fight(run: RunState) {
+  const { id, stage, appliedMutationIds } = currentEncounter(run);
+  let state = startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, appliedMutationIds);
+  const inputs: VolleyInput[] = [];
+  while (state.phase === 'planning' && inputs.length < 40) {
+    const targetId = decisionTarget(state);
+    state = selectStartingTarget(state, targetId);
+    const magazine = decisionMagazine(state, run.attachments, 'P5');
+    inputs.push({ targetId, magazine });
+    state = [...resolveLabVolley(state, magazine, run.attachments)].at(-1)!.state;
+  }
+  return finishFight(run, id, inputs, run.revision);
+}
+const win = (s: RunState) => fight(enter(s));
+
+describe('선형 작전 진입과 정산', () => {
+  it('새 작전은 보급권·촉진제·변이 한도가 모두 0이고 진입 전에는 규칙이 없다', () => {
+    const run = createRun('초기');
+    expect(run).toMatchObject({ catalysts: 0, credits: 0, ownedAmmo: RUN_TUNING.startingAmmo, phase: 'entry' });
+    expect(mutationLimit(run)).toBe(0);
+    expect(entryScreen(run)).toContain('data-count disabled');
+    expect(JSON.stringify(run)).not.toMatch(/mission|appliedMutationIds/);
+    expect(enter(run, 1)).toBe(run);
+    expect(enterEncounter(run, '다른 조우', 0, 0)).toBe(run);
+    expect(enterEncounter(run, currentEncounter(run).id, 0, 1)).toBe(run);
+    const ready = enter(run);
+    expect(currentEncounter(ready).appliedMutationIds).toEqual([]);
+    expect(enter(ready)).toBe(ready);
+    expect(finishFight(ready, currentEncounter(ready).id, [], ready.revision)).toBe(ready);
+    const first = fight(ready);
+    expect(first.credits).toBe(2);
+    expect(first.hp).toBe(100);
+    expect(settlementScreen(first)).not.toMatch(/무피해|미션|임무/);
   });
 
-  it('모든 조우·보상·상점과 최종 탈출을 체크포인트에서 그대로 재개한다', () => {
-    let run = createRun('선형일정');
-    expect(run).not.toHaveProperty('route');
-    for (const key of ['ropes', 'mapCharges', 'packs', 'injectors', 'activeEvent']) expect(run).not.toHaveProperty(key);
-    expect(titleScreen(run) + kit(run)).not.toMatch(/갈림길|갈래길|우회|지도|로프|주사기|탄약팩/);
-    for (let depth = 1; depth <= run.schedule.length; depth++) {
-      expect(run).toMatchObject({ phase: 'combat', depth });
+  it('순서의 각 접두사가 전장 전체와 호환된다. 혼자 있는 포격체는 이동·공생 규칙을 단독으로 뽑지 않는다', () => {
+    expect(mutationIds).toHaveLength(11);
+    const seen = new Set<string>();
+    for (let i = 0; i < 32; i++) {
+      const seed = '순서-' + i;
+      const stages = generateEncounters(seed);
+      expect(stages).toEqual(generateEncounters(seed));
+      expect(stages.map(s => s.kind)).toEqual([...Array(5).fill('normal'), 'danger', 'boss']);
+      for (const encounter of stages) {
+        seen.add(encounter.stage.id);
+        const order = mutationOrder(seed, encounter);
+        expect(new Set(order)).toEqual(new Set(mutationIds));
+        for (let n = 1; n <= order.length; n++) {
+          expect(compatibleMutations(encounter.stage.enemies, order.slice(0, n))).toBe(true);
+        }
+        if (encounter.stage.id === 'platform') expect(['hiveMind', 'symbiosis', 'absorption', 'frenzy', 'acceleration']).not.toContain(order[0]);
+      }
+    }
+    expect(seen.has('platform')).toBe(true);
+    expect(mutationLimit({ ...createRun('한도'), catalysts: 15 })).toBe(11);
+  });
+
+  it.each([['동굴-2', false], ['동굴-15', true]] as const)('%s 일곱 조우를 실전 입력으로 재생하고 보스까지 한 번씩 정산한다', (seed, boosted) => {
+    let run = createRun(seed);
+    for (let depth = 1; depth <= 7; depth++) {
+      expect(run).toMatchObject({ phase: 'entry', depth, catalysts: boosted ? depth - 1 : 0 });
       expect(restore(run)).toEqual(run);
-      const entry = run;
-      run = win(run);
-      expect(finishFight(run, currentEncounter(entry).id, report(entry), entry.revision)).toBe(run);
-      expect(restore(run)).toEqual(run);
-      if (depth === run.schedule.length) break;
-      expect(run.phase).toBe('reward');
-      const reward = run;
-      expect(reward.offers).toEqual([]);
-      expect(takeOffer(reward, currentEncounter(entry).id + '/reward/reinforced', reward.revision)).toBe(reward);
-      run = advance(restore(reward)!);
-      expect(run.credits).toBe(reward.credits);
+      const n = mutationLimit(run);
+      const max = enter(run, n);
+      const ids = currentEncounter(max).appliedMutationIds!;
+      for (let i = 0; i <= n; i++) {
+        const ready = enter(run, i);
+        expect(ready.catalysts).toBe(n);
+        expect(currentEncounter(ready).appliedMutationIds).toEqual(ids.slice(0, i));
+      }
+      for (const bad of [-1, 0.5, n + 1, NaN]) expect(enter(run, bad)).toBe(run);
+      expect(restore(max)).toEqual(max);
+      const reward = fight(max);
+      const base = depth === 7 ? 4 : depth === 6 ? 3 : 2;
+      expect(reward.credits).toBe(max.credits + base + n);
+      const last = reward.log.at(-1)!;
+      if (last.type !== 'fight') throw Error('정산 누락');
+      expect(last.settlement).toEqual({ baseVictoryCredits: base, mutationBonus: n, totalCredits: base + n });
+      expect(last.result.damageTaken).toBe(max.hp - reward.hp);
+      expect(finishFight(reward, last.encounterId, last.volleys, max.revision)).toBe(reward);
+      expect(finishFight(max, last.encounterId, last.volleys.slice(0, -1), max.revision)).toBe(max);
+      expect(finishFight(max, '다른 조우', last.volleys, max.revision)).toBe(max);
+      expect(restore(reward)).toEqual(reward);
+      run = reward;
+      if (depth === 7) break;
+      run = advance(run);
       expect(run).toMatchObject({ phase: 'shop', depth, purchased: [], rerolls: 0 });
-      expect(run.offers.map(o => o.effect.kind)).toEqual(['ammo', 'ammo', 'attachment']);
-      expect(offersScreen(run)).not.toMatch(/탐색|약팩|지도|주사기|아이템|로프|준비 중/);
-      expect(restore(run)).toEqual(run);
-      expect(advanceRun(run, reward.revision)).toBe(run);
+      expect(run.offers.map(o => o.effect.kind)).toEqual(['ammo', 'ammo', 'attachment', 'catalyst']);
+      if (boosted) {
+        if (depth === 1) run = removeOwnedAmmo(run, run.revision, 'sell', 'split_round', 1);
+        run = catalyst(run);
+      }
       run = advance(run);
     }
     expect(run).toMatchObject({ phase: 'victory', encounters: 7, offers: [] });
     expect(advance(run)).toBe(run);
-    expect(run.log.at(-1)).toMatchObject({ kind: 'boss', settlement: { totalCredits: 0 } });
+    expect(summaryScreen(run)).toContain('보스 교전 승리');
+    expect(summaryScreen(run)).not.toContain('상점으로');
+    expect(createRun(seed).catalysts).toBe(0);
   });
 
-  it.each([
-    ['normal', false, 'skipped', 2], ['normal', true, 'skipped', 3],
-    ['normal', false, 'succeeded', 3], ['normal', true, 'succeeded', 4],
-    ['danger', false, 'skipped', 4], ['danger', true, 'skipped', 5],
-    ['danger', false, 'succeeded', 5], ['danger', true, 'succeeded', 6],
-  ] as const)('%s 무피해=%s 임무=%s 승리를 보급권 %i장으로 정산한다', (kind, damageFree, status, total) => {
-    let run = createRun('결산');
-    const depth = kind === 'normal' ? 2 : 6;
-    while (run.depth < depth) run = advance(advance(win(run)));
-    const id = currentEncounter(run).id;
-    const result = report(run, status, damageFree ? run.hp : run.hp - 1);
-    const reward = finishFight(run, id, result, run.revision);
-    expect(reward).toMatchObject({ phase: 'reward', hp: result.hp, credits: run.credits + total, offers: [],
-      ownedAmmo: run.ownedAmmo, ownedAttachments: run.ownedAttachments, attachments: run.attachments,
-      capacity: run.capacity, maxHp: run.maxHp });
-    expect(reward.log.at(-1)).toMatchObject({ kind, encounterId: id, result, settlement: { totalCredits: total } });
-    expect(settlementScreen(reward).includes('무피해 승리')).toBe(damageFree);
-    expect(settlementScreen(reward).includes('미션 성공')).toBe(status === 'succeeded');
-    expect(settlementScreen(reward)).not.toMatch(/data-offer|data-exchange/);
-    expect(restore(reward)).toEqual(reward);
-  });
-
-  it('첫 교전도 일반 규칙을 적용하고, 다음 조우의 낮은 진입 체력에서 무피해를 다시 판정한다', () => {
-    const first = createRun('낮은 체력');
-    expect(first.ownedAmmo).toEqual(RUN_TUNING.startingAmmo);
-    expect(win(first).credits).toBe(3);
-    const hurt = finishFight(first, currentEncounter(first).id, report(first, 'skipped', 20), first.revision);
-    expect(hurt).toMatchObject({ hp: 20, credits: 2, offers: [], ownedAmmo: first.ownedAmmo });
-    const next = advance(advance(hurt));
-    const e = currentEncounter(next);
-    const state = startLabEncounter(e.stage, next.ownedAmmo, undefined, next.hp, e.mission);
-    expect(state).toMatchObject({ playerHp: 20, stats: { damageTaken: 0 }, remainingAmmo: first.ownedAmmo });
-    expect(win(next).credits - next.credits).toBe(3);
-    const healed = finishFight(next, e.id, report(next, 'skipped', next.hp, 1), next.revision);
-    expect(healed.credits - next.credits).toBe(2);
-  });
-
-  it('미리보기의 포격 피해는 조우 누적 피해와 정산에 반영되지 않는다', () => {
-    const run = createRun('미리보기');
-    const game = new CombatController({ version: 1, stage: currentEncounter(run).stage, build: {
-      version: 1, weapon: 'p220', id: 'run', name: '탈출 장비', purpose: '', ownedAmmo: run.ownedAmmo, magazine: [], attachments: {},
-    } }, () => {}, run.hp);
-    const enemy = game.state.enemies[0]!;
-    enemy.archetype = 'artillery';
-    enemy.aiStep = 3;
-    game.edit(0, 'standard');
-    expect(game.preview().at(-1)?.state.stats.damageTaken).toBe(12);
-    expect(game.state.stats.damageTaken).toBe(0);
-    expect(run).toMatchObject({ phase: 'combat', credits: 0, log: [] });
-    expect(win(run).credits).toBe(3);
-  });
-
-  it.each(['rescue', 'cache', 'specimen', 'device'] as const)('%s 성공은 승리할 때만 한 장을 더한다', kind => {
-    const candidates = Array.from({ length: 16 }, (_, i) => createRun('검증' + i));
-    let run = candidates.find(r => r.schedule.some(e => e.mission?.kind === kind))!;
-    while (currentEncounter(run).mission?.kind !== kind) run = advance(advance(win(run)));
-    const id = currentEncounter(run).id;
-    const skipped = win(run, 'skipped');
-    const failed = win(run, 'failed');
-    const success = win(run, 'succeeded');
-    expect(failed.credits).toBe(skipped.credits);
-    expect(success.credits).toBe(skipped.credits + 1);
-    expect(win(restore(success)!, 'succeeded')).toEqual(success);
-    const dead = finishFight(run, id, report(run, 'succeeded', 0), run.revision);
-    expect(dead).toMatchObject({ phase: 'death', credits: run.credits, offers: [] });
-    expect(dead.log.at(-1)).toMatchObject({ settlement: { totalCredits: 0 } });
-    expect(finishFight(run, id, { ...report(run), mission: { id: '이전 조우', status: 'succeeded' } }, run.revision)).toBe(run);
-  });
-
-  it('표본의 마지막 사망 프레임이 낸 성공을 같은 전투 보상 원장에 정산한다', () => {
-    let run = createRun('표본-0');
-    for (let i = 1; !run.schedule.some(e => e.mission?.kind === 'specimen') && i < 100; i++) run = createRun('표본-' + i);
-    while (currentEncounter(run).mission?.kind !== 'specimen') run = advance(advance(win(run)));
-    const encounter = currentEncounter(run);
-    const def = encounter.mission!;
-    if (def.kind !== 'specimen') throw new Error('표본 조우 없음');
-    let state = setMissionParticipation(startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, def), true);
-    // 별개 탄 두 발로 마지막 두 표적을 처치하기 직전의 전투 상태.
-    const other = state.enemies.find(e => e.id !== def.markedId)!;
-    for (const enemy of state.enemies) enemy.hp = enemy.id === other.id || enemy.id === def.markedId ? 1 : 0;
-    state = selectStartingTarget(state, other.id);
-    const end = [...resolveLabVolley(state, ['standard', 'standard', 'reinforced'])].at(-1)!.state;
-    expect(end.phase).toBe('victory');
-    const result = { hp: end.playerHp!, damageTaken: end.stats.damageTaken, turns: end.turns, shots: end.stats.cartridges, hits: end.stats.hits, mission: missionResult(end.mission) };
-    const paid = finishFight(run, encounter.id, result, run.revision);
-    expect(result.mission?.status).toBe('succeeded');
-    expect(paid.phase).toBe('reward');
-    expect(paid.credits).toBe(win(run).credits + 1);
-    expect(restore(paid)).toEqual(paid);
+  it('부활을 앞둔 미완료 전투와 조작한 저장을 거부하고 사망하면 지급하지 않는다', () => {
+    let shop = advance(win(createRun('동굴-6')));
+    shop = catalyst(removeOwnedAmmo(shop, shop.revision, 'sell', 'split_round', 1));
+    const run = enter(advance(shop), 1);
+    const e = currentEncounter(run);
+    expect(e.appliedMutationIds).toEqual(['undying']);
+    const victory = fight(run);
+    const last = victory.log.at(-1)!;
+    if (last.type !== 'fight') throw Error('전투 누락');
+    expect(finishFight(run, e.id, last.volleys.slice(0, -1), run.revision)).toBe(run);
+    expect(finishFight(run, e.id, [...last.volleys, last.volleys[0]!], run.revision)).toBe(run);
+    const tampered = structuredClone(run);
+    currentEncounter(tampered).appliedMutationIds = ['frenzy'];
+    expect(restore(tampered)).toBeNull();
+    const shot = { targetId: 'e1', magazine: ['standard'] } satisfies VolleyInput;
+    let loss = run;
+    for (let i = 1; i <= 12 && loss === run; i++) loss = finishFight(run, e.id, Array(i).fill(shot), run.revision);
+    expect(loss).toMatchObject({ phase: 'death', credits: run.credits });
+    expect(loss.log.at(-1)).toMatchObject({ settlement: { totalCredits: 0, mutationBonus: 0 } });
+    expect(restore(loss)).toEqual(loss);
   });
 });
 
 describe('진열과 안전 지점 거래', () => {
+  it('촉진제는 방문당 한 번만 결제하며 진열 교체와 복구 후에도 유지한다', () => {
+    const first = advance(win(createRun('동굴-1')));
+    expect(catalyst(first)).toBe(first);
+    expect(offersScreen(first)).toContain('보급권 부족');
+    const sold = removeOwnedAmmo(first, first.revision, 'sell', 'reinforced', 2);
+    const bought = catalyst(sold);
+    expect(bought).toMatchObject({ credits: 1, catalysts: 1, ownedAmmo: sold.ownedAmmo, capacity: sold.capacity, attachments: {} });
+    const fixed = sold.offers[3]!;
+    expect(takeOffer(bought, fixed.id, sold.revision)).toBe(bought);
+    expect(catalyst(bought)).toBe(bought);
+    const refreshed = restore(rerollShop(bought, bought.revision))!;
+    expect(refreshed.offers[3]).toEqual(fixed);
+    expect(offersScreen(refreshed)).toContain('구매 완료');
+    expect(catalyst(refreshed)).toBe(refreshed);
+    const a = enter(advance(refreshed), 1);
+    const b = enter(advance(bought), 1);
+    expect(currentEncounter(a)).toEqual(currentEncounter(b));
+    expect(currentEncounter(restore(a)!)).toEqual(currentEncounter(a));
+    const next = advance(fight(a));
+    expect(takeOffer(next, fixed.id, next.revision)).toBe(next);
+    expect(catalyst(next)).toMatchObject({ catalysts: 2, credits: 0 });
+    expect([0, 1, 2].map(rerollCost)).toEqual([1, 2, 3]);
+  });
+
+  it('카탈로그 등급으로 가격·라벨·색을 정하고 확장 탄창 장착 시 한 칸을 더한다', () => {
+    const pool = ATTACHMENT_ORDER.map(id => ATTACHMENT_DEFINITIONS[id].rarity);
+    expect(pool.filter(r => r === 'common')).toHaveLength(9);
+    expect(pool.filter(r => r === 'advanced')).toHaveLength(12);
+    for (const [seed, rarity, price] of [['동굴-1', 'common', 3], ['동굴-4', 'advanced', 4]] as const) {
+      const shop = advance(win(createRun(seed)));
+      const offer = shop.offers[2]!;
+      expect(offer.price).toBe(price);
+      expect(offersScreen(shop)).toContain('data-rarity="' + rarity + '"');
+      if (rarity === 'advanced') {
+        expect(offer.effect).toEqual({ kind: 'attachment', item: 'extendedMagazine' });
+        const paid = buy(removeOwnedAmmo(shop, shop.revision, 'sell', 'reinforced', 2), offer);
+        expect(getMagazineCapacity(paid.attachments)).toBe(getMagazineCapacity({}) + 1);
+        expect(restore(paid)).toEqual(paid);
+      }
+    }
+  });
+
   it('서로 다른 유료 특수탄 두 종과 한 부착물을 시드·방문·진열 회차에 고정한다', () => {
     const s = advance(win(createRun('진열')));
     const types = s.offers.flatMap(o => o.effect.kind === 'ammo' ? [o.effect.round] : []);
     expect(new Set(types).size).toBe(2);
     expect(types).not.toContain('standard');
-    expect(s.offers.map(o => o.price)).toEqual([2, 2, 4]);
+    expect(s.offers.map(o => o.price)).toEqual([2, 2, expect.any(Number), 3]);
     const attachment = s.offers[2]!.effect;
     expect(attachment.kind === 'attachment' && isAttachmentCompatible(attachment.item, 'p220')).toBe(true);
     const same = shopOffers(s.seed, currentEncounter(s).id, 0, s);
     expect(same).toEqual(s.offers);
     const exhausted = shopOffers(s.seed, currentEncounter(s).id, 3, { ...s, ownedAttachments: [...ATTACHMENT_ORDER] });
-    expect(exhausted.map(o => o.effect.kind)).toEqual(['ammo', 'ammo', 'unavailable']);
+    expect(exhausted.map(o => o.effect.kind)).toEqual(['ammo', 'ammo', 'unavailable', 'catalyst']);
     expect(offerPreview(s, exhausted[2]!).disabled).toBe(true);
   });
 
@@ -201,7 +212,7 @@ describe('진열과 안전 지점 거래', () => {
     const again = rerollShop(purchase, purchase.revision);
     expect(again).toMatchObject({ rerolls: 1, credits: purchase.credits - 1, purchased: [] });
     expect(again.ownedAmmo).toEqual(purchase.ownedAmmo);
-    expect(again.offers).toHaveLength(3);
+    expect(again.offers).toHaveLength(4);
     expect(takeOffer(again, sold.id, again.revision)).toBe(again);
     expect(rerollShop(again, purchase.revision)).toBe(again);
     expect(restore(again)).toEqual(again);
@@ -213,35 +224,22 @@ describe('진열과 안전 지점 거래', () => {
     expect(replaced.offers.map(o => o.id)).not.toEqual(again.offers.map(o => o.id));
   });
 
-  it('초과 구매를 보류하고 교환·취소 시점까지 진열과 현금을 보존한다. 저장 재생 뒤에도 한 번만 교환한다', () => {
-    let run = createRun('가득 찬 주머니');
-    while (currentEncounter(run).kind !== 'boss') {
-      run = advance(win(run, 'succeeded'));
-      for (const offer of run.offers.filter(o => o.effect.kind === 'ammo')) {
-        if (stockSize(run.ownedAmmo) < run.capacity && run.credits >= offer.price) run = buy(run, offer);
-      }
-      if (stockSize(run.ownedAmmo) === run.capacity && run.credits >= 2) {
-        if (run.offers.some(o => o.effect.kind === 'ammo' && !run.purchased.includes(o.id))) break;
-        if (run.credits >= 3) {
-          run = rerollShop(run, run.revision);
-          break;
-        }
-      }
-      run = advance(run);
-    }
-    expect(stockSize(run.ownedAmmo)).toBe(run.capacity);
-    const offer = run.offers.find(o => o.effect.kind === 'ammo' && !run.purchased.includes(o.id))!;
-    const staged = buy(run, offer);
-    expect(staged.pending?.offerId).toBe(offer.id);
-    expect(staged.credits).toBe(run.credits);
-    const saved = restore(staged)!;
-    expect(saved).toEqual(staged);
+  it('가득 찬 가방에서 교환 예약·취소·확정 중 촉진제 잠금과 재고를 보존한다', () => {
+    const first = advance(win(createRun('가득 찬 주머니')));
+    // 현재 일곱 전투의 수입으로는 12발을 넘길 수 없어 가방 경계를 직접 구성한다.
+    const run = catalyst({ ...first, credits: 9, capacity: stockSize(first.ownedAmmo) });
+    const offer = run.offers[0]!;
+    const saved = buy(run, offer);
+    expect(saved.pending?.offerId).toBe(offer.id);
+    expect(saved.credits).toBe(run.credits);
+    expect(catalyst(saved)).toBe(saved);
     expect(advance(saved)).toBe(saved);
     expect(rerollShop(saved, saved.revision)).toBe(saved);
     expect(removeOwnedAmmo(saved, saved.revision, 'sell', 'reinforced', 1)).toBe(saved);
     expect(buy(saved, saved.offers[2]!)).toBe(saved);
     const cancelled = cancelExchange(saved, offer.id, saved.revision);
     expect(cancelled.pending).toBeNull();
+    expect(catalyst(cancelled)).toBe(cancelled);
     expect(cancelled.ownedAmmo).toEqual(run.ownedAmmo);
     expect(cancelled.credits).toBe(run.credits);
     const resumed = buy(cancelled, offer);
@@ -252,7 +250,7 @@ describe('진열과 안전 지점 거래', () => {
     expect(paid.credits).toBe(run.credits - 2);
     expect(paid.ownedAmmo[round] ?? 0).toBe(run.ownedAmmo[round]! - 1);
     expect(takeOffer(paid, offer.id, resumed.revision, [round])).toBe(paid);
-    expect(restore(paid)).toEqual(paid);
+    expect(restore(paid)).toBeNull(); // 직접 바꾼 용량과 잔액은 실전 저장으로 인정하지 않는다.
   });
 
   it('부착물 장착은 안전 지점과 소유권을 따르고 상점 재방문으로 상품이 바뀌지 않는다', () => {
@@ -270,10 +268,11 @@ describe('진열과 안전 지점 거래', () => {
     expect(setEquipment(battle, battle.revision, slot, offer.effect.item)).toBe(battle);
   });
 
-  it('이전 갈래길 원문·환경 설정과 영구 데이터를 유지하고, 새 저장 원장에 없는 재화·진열·임무를 거절한다', () => {
+  it('이전 갈래길 원문·환경 설정과 영구 데이터를 유지하고, 새 저장 원장에 없는 재화·진열·전투를 거절한다', () => {
     const raw = JSON.stringify(legacy, null, 1);
     const v7 = JSON.stringify({ version: 7, generation: 'linear-missions-v1', phase: 'reward', credits: 2 });
-    const values = new Map([[BRANCHING_SAVE_KEY, raw], [PREVIOUS_LINEAR_SAVE_KEY, v7], ['settings', '음량'], ['unlocks', '보존']]);
+    const v8 = JSON.stringify({ version: 8, generation: 'linear-credits-v2', phase: 'combat', credits: 4 });
+    const values = new Map([[BRANCHING_SAVE_KEY, raw], [V7_SAVE_KEY, v7], [PREVIOUS_LINEAR_SAVE_KEY, v8], ['settings', '음량'], ['unlocks', '보존']]);
     const storage = { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => { values.set(k, v); } };
     expect(hasLegacyRun(storage)).toBe(true);
     expect(hasLegacyRun(storage, PREVIOUS_LINEAR_SAVE_KEY)).toBe(true);
@@ -282,17 +281,18 @@ describe('진열과 안전 지점 거래', () => {
     writeRun(r, storage);
     expect(readRun(storage)).toEqual(r);
     expect(values.get(BRANCHING_SAVE_KEY)).toBe(raw);
-    expect(values.get(PREVIOUS_LINEAR_SAVE_KEY)).toBe(v7);
+    expect(values.get(V7_SAVE_KEY)).toBe(v7);
+    expect(values.get(PREVIOUS_LINEAR_SAVE_KEY)).toBe(v8);
     expect(values.get('settings')).toBe('음량');
     expect(values.get('unlocks')).toBe('보존');
-    const fight = r.log[0]!;
+    const fight = r.log[1]!;
     expect(fight.type).toBe('fight');
     if (fight.type !== 'fight') throw new Error('정산 없음');
     storage.setItem(RUN_SAVE_KEY, JSON.stringify({ ...r, log: [
-      { ...fight, settlement: { ...fight.settlement, totalCredits: 99 } }, ...r.log.slice(1),
+      r.log[0], { ...fight, settlement: { ...fight.settlement, totalCredits: 99 } }, ...r.log.slice(2),
     ] }));
     expect(readRun(storage)).toBeNull();
-    for (const changed of [{ credits: r.credits + 1 }, { offers: [] }, { rerolls: 1 }, { purchased: [r.offers[0]!.id] }, { schedule: [] }]) {
+    for (const changed of [{ catalysts: 1 }, { catalystVisit: 'encounter-1' }, { credits: r.credits + 1 }, { offers: [] }, { rerolls: 1 }, { purchased: [r.offers[0]!.id] }, { schedule: [] }]) {
       storage.setItem(RUN_SAVE_KEY, JSON.stringify({ ...r, ...changed }));
       expect(readRun(storage)).toBeNull();
     }

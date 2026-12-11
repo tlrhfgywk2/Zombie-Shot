@@ -37,8 +37,8 @@ const hitConditions: Partial<Record<HitCondition, (c: HitShape) => boolean>> = {
 const conditions: Partial<Record<HitCondition, (c: HitContext, threshold: number) => boolean>> = {
   matchingEnds: c => first(c) && lastSlot(c) && c.magazine[0] === c.magazine[c.slot],
   edge: c => first(c) && (c.slot === 0 || lastSlot(c)),
-  firstAgainst: c => c.target.recipient !== 'neutral' && c.target.directHitsThisTurn === 0,
-  repeatedTarget: (c, threshold) => c.target.recipient !== 'neutral' && first(c) && c.target.shotsThisTurn + 1 >= threshold,
+  firstAgainst: c => c.target.directHitsThisTurn === 0,
+  repeatedTarget: (c, threshold) => first(c) && c.target.shotsThisTurn + 1 >= threshold,
   lowHealth: (c, threshold) => first(c) && Number.isFinite(c.target.maxHp) && c.target.hp * 100 <= c.target.maxHp * threshold,
   highHealth: (c, threshold) => first(c) && Number.isFinite(c.target.maxHp) && c.target.hp * 100 >= c.target.maxHp * threshold,
   consecutive: c => first(c) && previousSame(c),

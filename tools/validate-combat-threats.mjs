@@ -39,6 +39,7 @@ async function inspect(viewport, base) {
   async function newRun(key) {
     await page.goto(base + '?seed=' + encodeURIComponent(key));
     await click('[data-new]');
+    await click('[data-enter]');
     await checkEmpty();
   }
   try {
@@ -65,7 +66,7 @@ async function inspect(viewport, base) {
     assert.equal(await warning.count(), 0);
     await fire();
     assert.equal(await warning.innerText(), '접촉 즉사');
-    assert.match(await loc('[data-target]').innerText(), /도약\s+이번 턴 예상\s+접촉 즉사/);
+    assert.match(await loc('[data-target]').innerText(), /도약 3 m\s+이번 턴 예상\s+접촉 즉사/);
     assert.doesNotMatch(await loc('[data-target]').innerText(), /피해 \d+/);
     assert.equal(await loc('[data-hp]').textContent(), '100');
     await warning.scrollIntoViewIfNeeded();
@@ -88,6 +89,7 @@ async function inspect(viewport, base) {
     await click('[data-advance]');
     await loc('main[data-run-phase="shop"]').waitFor();
     await click('[data-advance]');
+    await click('[data-enter]');
     await checkEmpty();
     await click('[data-round=standard]');
     const target = loc('[data-target]');

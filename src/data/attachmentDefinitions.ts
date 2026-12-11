@@ -23,7 +23,7 @@ export type AttachmentModifier =
   | { kind: 'capacity' | 'setCapacity' | 'cooling' | 'openingHeat' | 'vulnerabilityPercent'
       | 'transferBps' | 'vulnerableTransferBps' | 'explosionConsumptionPercent' | 'inheritancePercent'; value: number };
 
-function item<I extends string>(id: I, englishName: string, name: string, slot: AttachmentSlot, rarity: AttachmentRarity,
+function item<I extends string, R extends AttachmentRarity>(id: I, englishName: string, name: string, slot: AttachmentSlot, rarity: R,
   summary: string, ...modifiers: AttachmentModifier[]) {
   return { id, englishName, name, slot, rarity, summary, modifiers,
     compatibleWeapons: slot === 'magazine' ? WEAPON_ORDER.filter(w => w !== 'm500') : WEAPON_ORDER };
@@ -42,7 +42,7 @@ export const ATTACHMENT_DEFINITIONS = {
     { kind: 'heatOnShot', positions: [2, 4], value: 1 }),
   linearCompensator: item('linearCompensator', 'Linear Compensator', '선형 보정기', 'muzzle', 'advanced', '전투 첫 발사 직전 열 +3',
     { kind: 'openingHeat', value: 3 }),
-  extendedMagazine: item('extendedMagazine', 'Extended Magazine', '확장 탄창', 'magazine', 'common', '탄창 용량 +1',
+  extendedMagazine: item('extendedMagazine', 'Extended Magazine', '확장 탄창', 'magazine', 'advanced', '탄창 용량 +1',
     { kind: 'capacity', value: 1 }),
   extraPowerSpringMagazine: item('extraPowerSpringMagazine', 'Extra-Power Spring Magazine', '강화 스프링 탄창', 'magazine', 'advanced', '양 끝 탄종이 같으면 마지막 탄의 첫 타격 +6',
     { kind: 'baseDamage', condition: 'matchingEnds', value: 6 }),

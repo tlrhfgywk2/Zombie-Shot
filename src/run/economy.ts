@@ -8,11 +8,14 @@ import { ammoOverflow, rollRunAttachment, stockSize, supportsAttachment, type Ca
 
 export interface Inventory extends CarriedGear {
   credits: number;
+  catalysts: number;
+  catalystVisit: string | null;
   capacity: number;
   hp: number;
   maxHp: number;
 }
 export type RunEffect = { kind: 'ammo'; round: Round; amount: number }
+  | { kind: 'catalyst'; visit: string }
   | { kind: 'attachment'; item: AttachmentId } | { kind: 'unavailable' };
 export interface RunOffer {
   id: string;
@@ -24,17 +27,15 @@ export interface RunOffer {
 const ammoOffer = (id: string, round: Round, price: number): RunOffer => ({
   id, name: ammo[round].name, detail: '조우당 보유량 +1발', effect: { kind: 'ammo', round, amount: 1 }, price,
 });
-const gearOffer = (id: string, item: AttachmentId, price: number): RunOffer => ({
-  id, name: ATTACHMENT_DEFINITIONS[item].name, detail: ATTACHMENT_DEFINITIONS[item].summary, effect: { kind: 'attachment', item }, price,
+const gearOffer = (id: string, item: AttachmentId): RunOffer => ({
+  id, name: ATTACHMENT_DEFINITIONS[item].name, detail: ATTACHMENT_DEFINITIONS[item].summary, effect: { kind: 'attachment', item },
+  price: T.prices.attachment[ATTACHMENT_DEFINITIONS[item].rarity],
 });
 
-export function combatCredits(kind: RunEncounter['kind'], won: boolean, damageTaken: number, missionSucceeded: boolean) {
-  const eligible = won && kind !== 'boss';
-  const baseVictoryCredits = eligible ? T.victoryCredits[kind] : 0;
-  const damageFreeBonus = eligible && damageTaken === 0 ? T.damageFreeBonus : 0;
-  const missionSuccessBonus = eligible && missionSucceeded ? T.missionSuccessBonus : 0;
-  return { baseVictoryCredits, damageFreeBonus, missionSuccessBonus,
-    totalCredits: baseVictoryCredits + damageFreeBonus + missionSuccessBonus };
+export function combatCredits(encounter: RunEncounter, won: boolean) {
+  const baseVictoryCredits = won ? T.victoryCredits[encounter.kind] : 0;
+  const mutationBonus = won ? encounter.appliedMutationIds!.length : 0;
+  return { baseVictoryCredits, mutationBonus, totalCredits: baseVictoryCredits + mutationBonus };
 }
 
 export function shopOffers(seed: string, encounterId: string, rerolls: number, bag: Inventory): RunOffer[] {
@@ -43,8 +44,10 @@ export function shopOffers(seed: string, encounterId: string, rerolls: number, b
   const rounds = sampleRounds(key + ':ammo', expandedRounds).slice(0, 2);
   const gear = rollRunAttachment(bag, seededRandom(key + ':gear'));
   return [...rounds.map(r => ammoOffer(setId + '/' + r, r, T.prices.ammo)), gear
-    ? gearOffer(setId + '/' + gear, gear, T.prices.attachment)
-    : { id: setId + '/empty', name: '부착물', detail: '제공 가능한 부착물 없음', effect: { kind: 'unavailable' }, price: 0 }];
+    ? gearOffer(setId + '/' + gear, gear)
+    : { id: setId + '/empty', name: '부착물', detail: '제공 가능한 부착물 없음', effect: { kind: 'unavailable' }, price: 0 },
+    { id: encounterId + '/shop/catalyst', name: '변이 촉진제', detail: '이번 작전 동안 변이 한도 +1 · 소모되지 않음',
+      effect: { kind: 'catalyst', visit: encounterId }, price: T.prices.catalyst }];
 }
 
 export const rerollCost = (rerolls: number) => T.rerollBase + T.rerollStep * rerolls;
@@ -65,7 +68,7 @@ export function offerPreview(run: Inventory & { purchased: string[] }, o: RunOff
   let detail = o.detail;
   let overflow = 0;
   let discardOptions: Round[] = [];
-  if (run.purchased.includes(o.id)) reason = '구매 완료';
+  if (o.effect.kind === 'catalyst' ? run.catalystVisit === o.effect.visit : run.purchased.includes(o.id)) reason = '구매 완료';
   else if (run.credits < o.price) reason = '보급권 부족';
   const effect = o.effect;
   if (effect.kind === 'unavailable') reason = o.detail;

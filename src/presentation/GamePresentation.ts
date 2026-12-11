@@ -11,7 +11,6 @@ import { anchorPresentationLayoutToStage, constrainWeaponPosition, getAimQuatern
 import { getResponsiveLayoutMode, getViewportSize } from './ResponsiveLayout';
 import { createAttachmentModel, createCartridge, createMagazineModel, createPistolModel, createZombieModel } from './SceneModels';
 import { WeaponHeatVisual } from './WeaponHeatVisual';
-import type { MissionVisual } from './MissionProp';
 import { LabArenaPresentation, type LabEnemyVisual } from './LabArenaPresentation';
 import type { Arena } from '../prototype/labArena';
 
@@ -258,9 +257,9 @@ export class GamePresentation {
     this.setWeaponHeat(0, true);
   }
 
-  setLabEnemies(enemies: readonly LabEnemyVisual[], selectedId: string | null, bounds?: Pick<Arena, 'halfWidth' | 'depth'>, mission?: MissionVisual): void {
+  setLabEnemies(enemies: readonly LabEnemyVisual[], selectedId: string | null, bounds?: Pick<Arena, 'halfWidth' | 'depth'>): void {
     const arena = this.getLabArena();
-    arena.sync(enemies, selectedId, bounds, mission);
+    arena.sync(enemies, selectedId, bounds);
     if (selectedId && this.prototypeFlash <= 0) this.aimPistolAtTarget(arena.target(selectedId));
   }
 
