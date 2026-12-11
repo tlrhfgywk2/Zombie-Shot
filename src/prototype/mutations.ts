@@ -81,7 +81,8 @@ export function regenerate(enemy: LabEnemy) {
 export function movementDistance(enemy: LabEnemy, base: number) {
   const acceleration = enemy.mutations.includes('acceleration') ? T.acceleration : 0;
   const frenzy = enemy.mutations.includes('frenzy') ? T.frenzy * (1 - enemy.hp / enemy.maxHp) ** 2 : 0;
-  return base * (100 + acceleration + T.hive * enemy.hiveStacks + frenzy) / 100;
+  const bonus = acceleration + T.hive * enemy.hiveStacks + frenzy;
+  return bonus === 0 ? base : base * (100 + bonus) / 100;
 }
 
 export const rangedDamage = (enemy: LabEnemy, base: number) => Math.round(base * (100 + T.hive * enemy.hiveStacks) / 100);

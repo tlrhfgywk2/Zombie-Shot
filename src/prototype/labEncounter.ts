@@ -2,7 +2,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { arenaNeighbors, MAX_LIVING, type Arena } from './labArena';
 import type { StagePreset } from './labPresets';
-import { act, beginPlanning, hasOpposition, initialEnemies, settleDeaths, type DeathCause, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
+import { act, beginPlanning, hasOpposition, initialEnemies, settleDeaths, type DeathCause, type DivisionSpawn, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
 import { canReserve, restoreStock, spendRound, type AmmoStock } from './labStock';
 import type { SupportActivation } from './supportEffects';
 import { isSupport, endTargetTurn, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type Round, type Shot } from './rules';
@@ -32,7 +32,7 @@ export interface LabStats {
 export interface LabEncounter {
   enemies: LabEnemy[];
   mutations: readonly MutationId[];
-  divisionQueue: string[];
+  divisionQueue: DivisionSpawn[];
   playerHp?: number;
   deathCause?: DeathCause;
   targetId: string;

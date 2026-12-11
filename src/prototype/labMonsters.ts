@@ -45,14 +45,16 @@ export function initialEnemies(specs: readonly EnemySetup[], run: boolean, mutat
   return specs.map(e => createLabEnemy(e, run, mutations)).sort((a, b) => a.order - b.order);
 }
 
+// 대기 중 원본이 부활해 움직여도 분열 기준점은 첫 사망 위치로 유지한다.
+export type DivisionSpawn = Pick<LabEnemy, 'id' | 'position' | 'mutations'>;
 interface Battlefield {
   arena: Arena;
   enemies: LabEnemy[];
-  divisionQueue: string[];
+  divisionQueue: DivisionSpawn[];
 }
 
 const reserved = (e: LabEnemy) => e.hp > 0 || e.revivalPending;
-const radius = (e: LabEnemy) => Math.hypot(e.position.x, e.position.z);
+const radius = (e: Pick<LabEnemy, 'position'>) => Math.hypot(e.position.x, e.position.z);
 
 export function hasOpposition(field: Battlefield) {
   return field.enemies.some(reserved) || field.divisionQueue.length > 0;
@@ -60,10 +62,9 @@ export function hasOpposition(field: Battlefield) {
 
 function drainDivision({ arena, enemies, divisionQueue }: Battlefield, events: LabEvent[]) {
   const occupied = enemies.filter(reserved);
-  for (const id of [...divisionQueue]) {
+  for (const parent of [...divisionQueue]) {
     if (occupied.length >= MAX_LIVING) break;
-    const parent = enemies.find(e => e.id === id)!;
-    const spec: EnemySetup = { id: 'split-' + id, order: 0, archetype: 'remnant', hp: T.childHp,
+    const spec: EnemySetup = { id: 'split-' + parent.id, order: 0, archetype: 'remnant', hp: T.childHp,
       position: parent.position, overrides: { approach: T.childStep } };
     while (enemies.some(e => e.id === spec.id)) spec.id += '-';
     const position = nearbyPosition(arena, occupied, spec, radius(parent));
@@ -71,7 +72,7 @@ function drainDivision({ arena, enemies, divisionQueue }: Battlefield, events: L
     const child = createLabEnemy({ ...spec, position, order: nextTargetOrder(enemies) }, true, parent.mutations, 'division');
     enemies.push(child);
     occupied.push(child);
-    divisionQueue.splice(divisionQueue.indexOf(id), 1);
+    divisionQueue.splice(divisionQueue.indexOf(parent), 1);
     events.push({ type: 'spawn', enemyId: child.id });
   }
 }
@@ -116,7 +117,7 @@ export function settleDeaths(field: Battlefield): LabEvent[] {
   const living = enemies.filter(e => e.hp > 0);
   living.forEach(updateBossPhase);
   for (const dead of deaths) {
-    if (onRealDeath(dead, living)) divisionQueue.push(dead.id);
+    if (onRealDeath(dead, living)) divisionQueue.push({ id: dead.id, position: { ...dead.position }, mutations: dead.mutations });
     if (dead.ownerId && !living.some(e => e.id === dead.ownerId)) dead.revivalPending = false;
   }
   drainDivision(field, events);

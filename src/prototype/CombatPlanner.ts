@@ -51,7 +51,8 @@ function resourceNote(shot: Shot, labels: string[]) {
 }
 
 function loss(allocation: DamageAllocation) {
-  return `보호막 −${allocation.absorbed} · 체력 −${allocation.removed}`;
+  const { absorbed, removed } = allocation;
+  return [absorbed && `보호막 −${absorbed}`, removed && `체력 −${removed}`].filter(Boolean).join(' · ');
 }
 
 function allocationText(hit: DamageInstance, labels: string[]) {
@@ -121,7 +122,7 @@ function shotPreview(frame: Extract<LabFrame, { kind: 'shot' }>, targetName: (id
   const { shot, state } = frame;
   const labels = state.enemies.map(e => targetName(e.id));
   const parts = [ammo[shot.round].name + ' → ' + targetName(frame.targetId), combatIcon('damage') + ' 피해 ' + shot.damage];
-  parts.push(...shot.hits.map(hit => allocationText(hit, labels)));
+  const shares = shot.hits.map(hit => allocationText(hit, labels)).filter(Boolean);
   if (shot.source === 'fork_round' && !shot.hits.some(h => h.shared)) {
     parts.push(...shot.hits.map(h => labels[h.lane!] + ' 직접 ' + h.damage));
   }
@@ -131,7 +132,7 @@ function shotPreview(frame: Extract<LabFrame, { kind: 'shot' }>, targetName: (id
   }
   if (shot.woundApplied) parts.push('상처 +' + shot.woundApplied);
   parts.push(resourceNote(shot, labels));
-  return `<li>${parts.filter(Boolean).join(' · ')}</li>`;
+  return `<li>${parts.filter(Boolean).join(' · ')}${shares.map(line => `<span class="allocation">${line}</span>`).join('')}</li>`;
 }
 
 function echoRecord({ shotIndex, hit, activations }: EchoHit, target: string): string {

@@ -10,6 +10,7 @@ import { ammo } from './rules';
 import { hasHeavyKick } from './visualRecoil';
 
 const format = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
+const stepFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
 const phaseNames = {
   planning: '사격 준비',
   firing: '자동 사격 중',
@@ -24,7 +25,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   const el = (selector: string) => root.querySelector<HTMLElement>(selector)!;
   const { state } = game;
   const last = game.frames.at(-1);
-  el('[data-phase-label]').textContent = phaseNames[state.phase];
+  el('[data-phase-label]').textContent = preview.length ? '사격 후 행동 예상' : phaseNames[state.phase];
   scene.setAttachments(game.loadout);
   if (kind === 'shot' && last?.kind === 'shot')
     scene.showLabShot(
@@ -37,7 +38,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   if (kind && last?.kind === kind)
     for (const event of last.events) if (event.type === 'burst') scene.showLabBurst(event.enemyId);
   scene.setLabEnemies(
-    state.enemies.map((e) => ({ ...e, ...e.position, prepared: enemyPrepared(e) })),
+    state.enemies.map((e) => ({ ...e, ...e.position, small: e.origin === 'division', prepared: enemyPrepared(e) })),
     state.targetId,
     state.arena,
   );
@@ -57,7 +58,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       const step = movement(after);
       const intent = after.hp <= 0 ? (after.revivalPending ? '↻ 부활 예정' : '처치 예상') :
         e.awaitingPlanning ? '분열 직후 · 대기' : enemyIntent(after) +
-          (step && state.playerHp !== undefined ? ' ' + Number(step.toFixed(2)) + ' m' : '');
+          (step && state.playerHp !== undefined ? ' ' + stepFormat.format(step) + ' m' : '');
       const neighbors = state.playerHp === undefined ? [] : arenaNeighbors(state.enemies.filter(other => other.hp > 0), e, state.arena.neighborRadius);
       const forecast = forecasts?.get(e.id);
       let warning = '';

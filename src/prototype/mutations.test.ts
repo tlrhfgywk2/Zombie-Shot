@@ -3,7 +3,7 @@ import { CombatController } from './CombatController';
 import { DEFAULT_ARENA, validPlacement, type Archetype, type EnemySetup } from './labArena';
 import { frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from './labEncounter';
 import { enemyIntent, enemyThreat, hasOpposition, movement, runThreatForecast, settleDeaths } from './labMonsters';
-import type { StagePreset } from './labPresets';
+import type { LabSetup, StagePreset } from './labPresets';
 import type { MutationId } from './mutations';
 import { resolveDamage, type Round } from './rules';
 
@@ -212,9 +212,9 @@ describe('자리 예약과 행동 예고', () => {
   it('미리보기 반복과 실제 발사가 분담·파열·부활 예약·분열 대기열까지 일치한다', () => {
     vi.useFakeTimers();
     try {
-      const setup = { version: 1, stage: stage([unit(1, 2, 'burstSac'), unit(2, 28), unit(3, 20), unit(4, 10)]),
-        build: { id: 'test', name: '시험', purpose: '', version: 1, weapon: 'p220', magazine: [], ownedAmmo: stock, attachments: {} } } as const;
-      const game = new CombatController({ ...setup, build: { ...setup.build, magazine: [] } }, () => {}, 100,
+      const setup: LabSetup = { version: 1, stage: stage([unit(1, 2, 'burstSac'), unit(2, 28), unit(3, 20), unit(4, 10)]),
+        build: { id: 'test', name: '시험', purpose: '', version: 1, weapon: 'p220', magazine: [], ownedAmmo: stock, attachments: {} } };
+      const game = new CombatController(setup, () => {}, 100,
         ['undying', 'division', 'symbiosis', 'hiveMind', 'absorption', 'regeneration']);
       game.loadRecipe(['reinforced', 'reinforced', 'standard']);
       const before = structuredClone(game.state);

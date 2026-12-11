@@ -11,6 +11,7 @@ export interface LabEnemyVisual {
   maxHp: number;
   prepared?: boolean;
   ownerId?: string;
+  small?: boolean;
 }
 
 interface Actor {
@@ -149,7 +150,7 @@ export class LabArenaPresentation {
       }
       const destination = this.place(enemy);
       if (!actor) {
-        const model = createLabMonster(enemy.archetype, Boolean(enemy.ownerId));
+        const model = createLabMonster(enemy.archetype, !!enemy.ownerId || !!enemy.small);
         const ring = new THREE.Mesh(new THREE.RingGeometry(model.radius + .04, model.radius + .16, 40),
           new THREE.MeshBasicMaterial({ color: 0xc6ff65, toneMapped: false, side: THREE.DoubleSide }));
         ring.rotation.x = -Math.PI / 2;

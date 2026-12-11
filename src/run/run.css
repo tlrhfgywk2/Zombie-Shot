@@ -190,3 +190,8 @@
   .offer-control:has(select) small { grid-row: 2; }
   .offer-control:has(select) [data-cancel-exchange] { grid-column: 2; }
 }
+.offer-card .ammo-category { color: #bfdaa6; }
+@media (max-width: 760px) { .offer-card .ammo-category { display: none; } }
+.campaign .lab-preview { word-break: keep-all; }
+.campaign .lab-preview li { margin-block: 6px; }
+.campaign .lab-preview .allocation { display: block; color: #badbeb; }
