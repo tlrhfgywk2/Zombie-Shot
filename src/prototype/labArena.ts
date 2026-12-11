@@ -71,17 +71,19 @@ export function validPlacement(arena: Arena, enemies: readonly EnemySetup[], ene
     && enemies.every(other => other.id === enemy.id || planarDistance(enemy.position, other.position) + 1e-12 >= r + MONSTERS[other.archetype].footprint + PLACEMENT_GAP);
 }
 // Let a duplicate retain its source's neighborhood. All candidates use world units and stable angular order.
-export function nearbyPosition(arena: Arena, enemies: readonly EnemySetup[], enemy: EnemySetup): Position | undefined {
+export function nearbyPosition(arena: Arena, enemies: readonly EnemySetup[], enemy: EnemySetup, minimumDistance = 0): Position | undefined {
   const radius = MONSTERS[enemy.archetype].footprint;
   const center = { x: Math.max(radius - arena.halfWidth, Math.min(arena.halfWidth - radius, enemy.position.x)),
     z: Math.max(radius, Math.min(arena.depth - radius, enemy.position.z)) };
-  if (validPlacement(arena, enemies, { ...enemy, position: center })) return center;
+  const allowed = (position: Position) => Math.hypot(position.x, position.z) >= minimumDistance &&
+    validPlacement(arena, enemies, { ...enemy, position });
+  if (allowed(center)) return center;
   for (let ring = 1; ring <= 12; ring++) {
     const steps = ring * 8;
     for (let step = 0; step < steps; step++) {
       const angle = step * Math.PI * 2 / steps;
       const position = { x: center.x + Math.cos(angle) * ring * 0.5, z: center.z + Math.sin(angle) * ring * 0.5 };
-      if (validPlacement(arena, enemies, { ...enemy, position })) return position;
+      if (allowed(position)) return position;
     }
   }
   return undefined;
@@ -104,4 +106,7 @@ export function spawnPosition(arena: Arena, living: readonly EnemySetup[], spawn
 }
 
 const distanceFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
-export const distanceLabel = (position: Position) => distanceFormat.format(Math.hypot(position.x, position.z)) + ' m';
+export function distanceLabel(position: Position) {
+  const distance = Math.hypot(position.x, position.z);
+  return distance > 0 && distance < 0.05 ? '0.05 m 미만' : distanceFormat.format(distance) + ' m';
+}

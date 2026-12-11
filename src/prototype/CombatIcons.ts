@@ -5,6 +5,8 @@ const cartridges = '<path d="M3 20V9l2-5 2 5v11Zm7 0V9l2-5 2 5v11Zm7 0V9l2-5 2 5
 const explosionColor = 'explosion';
 
 const icons = {
+  shield: ['보호막', '<path d="m12 2 8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5Z"/>'],
+  mutation: ['변이', '<path d="M5 2c0 11 14 9 14 20M19 2C19 13 5 11 5 22M6 5h12M9 9h6M9 15h6M6 19h12"/>'],
   support: ['지원', '<path d="M3 12h14m-5-5 5 5-5 5M20 4v16"/>'],
   damage: ['기본 피해', '<circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'],
   heat: ['발열', '<path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0Z"/><path d="M12 9v8m6-11h2m-2 4h2"/><circle cx="12" cy="18" r="1.1"/>', 'heat'],

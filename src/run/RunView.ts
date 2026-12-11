@@ -3,14 +3,14 @@ import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
 import { isRound } from '../prototype/rules';
-import { advanceRun, cancelExchange, createRun, currentEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
+import { advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
   type RunState } from './campaign';
 import { mountEquipment } from './RunEquipment';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
-import { kit, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen } from './RunScreens';
+import { entryScreen, kit, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen } from './RunScreens';
 import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
-import { hasLegacyRun, PREVIOUS_LINEAR_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
+import { hasLegacyRun, PREVIOUS_LINEAR_SAVE_KEY, V7_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
 import '../prototype/combat.css';
 import '../prototype/laboratory.css';
 import './run.css';
@@ -48,23 +48,34 @@ export function mountRun(root: HTMLElement) {
 
   function storageError() {
     persist = false;
-    notice.textContent = '이 브라우저에 작전을 저장할 수 없습니다. 창을 닫으면 진행 상황이 사라집니다.';
+    endBattle?.();
+    transaction.close();
+    equipment.refresh(null);
+    main.scrollTop = 0;
+    for (const child of main.children) if (child instanceof HTMLElement && child !== notice) child.inert = true;
+    notice.innerHTML = '저장 실패로 작전을 중단했습니다. 저장 공간과 권한을 확인한 뒤 마지막 저장에서 재개하세요. <button data-reload>다시 불러오기</button>';
   }
   try {
     save = readRun(localStorage, true);
     if (save?.phase === 'death' || save?.phase === 'victory') menu = false;
     const raw = localStorage.getItem(RUN_SAVE_KEY);
     if (!save && raw) notice.textContent = '저장된 작전을 읽을 수 없습니다. 새 작전을 시작하면 기존 기록을 복구용으로 보관합니다.';
-    else if (!save && hasLegacyRun(localStorage, PREVIOUS_LINEAR_SAVE_KEY)) notice.textContent = '이전 작전은 보급 규칙이 달라 이어할 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
+    else if (!save && (hasLegacyRun(localStorage, PREVIOUS_LINEAR_SAVE_KEY) || hasLegacyRun(localStorage, V7_SAVE_KEY))) notice.textContent = '이전 작전은 보급 규칙이 달라 이어할 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
     else if (!save && hasLegacyRun(localStorage)) notice.textContent = '이전 갈래길 작전 기록은 보관되어 있습니다. 새 작전으로 동굴 탈출을 시작하세요.';
   } catch { storageError(); }
-  function store() {
-    if (save && persist) {
-      try { if (!writeRun(save, localStorage)) storageError(); } catch { storageError(); }
-    }
+  function store(next: RunState) {
+    try {
+      if (writeRun(next, localStorage)) {
+        save = next;
+        return true;
+      }
+    } catch { /* 저장소 자체 접근이 거절될 수 있다. */ }
+    storageError();
+    return false;
   }
   function withSaveLock(action: () => void) {
-    if (persist && navigator.locks) void navigator.locks.request(RUN_SAVE_KEY, action);
+    if (!persist) return;
+    if (navigator.locks) void navigator.locks.request(RUN_SAVE_KEY, () => { if (persist) action(); }).catch(storageError);
     else action();
   }
   function storeClock() {
@@ -118,13 +129,23 @@ export function mountRun(root: HTMLElement) {
     }
     const run = save!;
     switch (run.phase) {
+      case 'entry': {
+        const { stage } = currentEncounter(run);
+        content.innerHTML = entryScreen(run);
+        el('.run-scene-dock').append(canvas);
+        const presentation = getScene();
+        presentation.resetLabScene();
+        presentation.setAttachments(run.attachments);
+        presentation.setLabEnemies(stage.enemies.map(e => ({ ...e, ...e.position, maxHp: e.hp })), null, stage.arena);
+        break;
+      }
       case 'combat': {
         const id = currentEncounter(run).id;
         endBattle = mountRunBattle(content, canvas, getScene(), run, hp => {
           el('[data-hp]').textContent = String(hp);
           home.disabled = content.dataset.phase !== 'planning';
-        }, result => {
-          if (!menu && save) commit(finishFight(save, id, result, run.revision));
+        }, volleys => {
+          if (!menu && save) commit(finishFight(save, id, volleys, run.revision));
         });
         break;
       }
@@ -166,13 +187,12 @@ export function mountRun(root: HTMLElement) {
             return;
           }
           activeMs = checkpoint.activeMs;
-        } catch { storageError(); }
+        } catch { return storageError(); }
       }
       const keepPosition = previous.phase === next.phase && previous.depth === next.depth;
       syncClock();
-      save = { ...next, activeMs: Math.max(activeMs, save?.activeMs ?? previous.activeMs) };
+      if (!store({ ...next, activeMs: Math.max(activeMs, save?.activeMs ?? previous.activeMs) })) return;
       syncClock();
-      store();
       render(keepPosition);
     });
   }
@@ -198,19 +218,22 @@ export function mountRun(root: HTMLElement) {
   function startLocked() {
     const instanceId = crypto.getRandomValues(new Uint32Array(3)).join('-');
     const seed = new URLSearchParams(location.search).get('seed')?.slice(0, 96) || instanceId;
-    save = createRun(seed, BUILD_ID, instanceId);
+    if (!store(createRun(seed, BUILD_ID, instanceId))) return;
     menu = false;
     kitOpen = false;
     lastActive = null;
     notice.textContent = persist ? '' : notice.textContent;
     syncClock();
-    store();
     render();
   }
 
   function click(event: MouseEvent) {
     const b = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!b || b.disabled) return;
+    if (!persist) {
+      if (b.matches('[data-reload]')) location.reload();
+      return;
+    }
     if (b.closest('dialog')) return;
     const screen = menu ? 'title' : save?.phase + '/' + save?.depth + '/' + save?.revision;
     // 터치 기기는 연타도 detail=1로 보내는 경우가 있다.
@@ -237,7 +260,10 @@ export function mountRun(root: HTMLElement) {
     } else if (save && !menu) {
       const shown = b.closest<HTMLElement>('[data-inventory-revision]')?.dataset.inventoryRevision;
       if (shown !== undefined && Number(shown) !== save.revision) return;
-      if (d.shopTab === 'buy' || d.shopTab === 'sell') {
+      if (d.enter) {
+        const count = Number(el<HTMLSelectElement>('[data-count]').value);
+        commit(enterEncounter(save, d.enter, count, Number(shown)));
+      } else if (d.shopTab === 'buy' || d.shopTab === 'sell') {
         if (save.phase === 'shop' && !save.pending && shopTab !== d.shopTab) {
           shopTab = d.shopTab;
           render(true);
@@ -256,7 +282,12 @@ export function mountRun(root: HTMLElement) {
   }
   function change(event: Event) {
     const select = event.target;
-    if (!(select instanceof HTMLSelectElement) || !select.matches('[data-exchange]') || !save?.pending) return;
+    if (!(select instanceof HTMLSelectElement)) return;
+    if (select.matches('[data-count]') && save?.phase === 'entry') {
+      el('[data-bonus]').textContent = select.value;
+      return;
+    }
+    if (!select.matches('[data-exchange]') || !save?.pending) return;
     const card = select.closest('.offer-card');
     const button = card?.querySelector<HTMLButtonElement>('[data-offer]');
     if (button && button.dataset.offer === save.pending.offerId) button.disabled = !isRound(select.value);

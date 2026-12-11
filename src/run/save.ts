@@ -1,8 +1,9 @@
-import { advanceRun, cancelExchange, createRun, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
+import { advanceRun, cancelExchange, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { RUN_GENERATION } from './content';
 
-export const RUN_SAVE_KEY = 'zombie-shot.extraction.linear.v8';
-export const PREVIOUS_LINEAR_SAVE_KEY = 'zombie-shot.extraction.linear.v7';
+export const RUN_SAVE_KEY = 'zombie-shot.extraction.linear.v9';
+export const PREVIOUS_LINEAR_SAVE_KEY = 'zombie-shot.extraction.linear.v8';
+export const V7_SAVE_KEY = 'zombie-shot.extraction.linear.v7';
 export const BRANCHING_SAVE_KEY = 'zombie-shot.extraction.v1';
 type Reader = Pick<Storage, 'getItem'>;
 
@@ -15,7 +16,8 @@ export function hasLegacyRun(storage: Reader, key = BRANCHING_SAVE_KEY) {
 function replay(run: RunState, action: RunState['log'][number]): RunState {
   const rev = action.atRevision;
   switch (action.type) {
-    case 'fight': return finishFight(run, action.encounterId, action.result, rev);
+    case 'enter': return enterEncounter(run, action.encounterId, action.count, rev);
+    case 'fight': return finishFight(run, action.encounterId, action.volleys, rev);
     case 'advance': return advanceRun(run, rev);
     case 'reroll': return rerollShop(run, rev);
     case 'exchange': return takeOffer(run, action.offerId, rev);
@@ -27,13 +29,13 @@ function replay(run: RunState, action: RunState['log'][number]): RunState {
   }
 }
 
-/** 조우 입구와 확정 거래만 재생한다. 전투 중간의 표적·재고·임무 결과를 따로 복구하지 않는다. */
+/** 확정 진입·종료된 전투·거래만 재생한다. 진행 중인 전투는 확정된 조우 입구부터 재개한다. */
 export function readRun(storage: Reader = localStorage, includeFinished = false): RunState | null {
   try {
     const raw = storage.getItem(RUN_SAVE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (data?.version !== 8 || data.generation !== RUN_GENERATION || typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
+    if (data?.version !== 9 || data.generation !== RUN_GENERATION || typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
         !Number.isFinite(data.activeMs) || data.activeMs < 0 || !Array.isArray(data.log) || data.log.length !== data.revision ||
         (!includeFinished && ['death', 'victory'].includes(data.phase))) return null;
     let run = createRun(data.seed, data.buildId, data.instanceId);

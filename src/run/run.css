@@ -53,7 +53,11 @@
 .ammo-offer-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .offer-card[data-offer-kind=ammo] .offer-control { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding-top: 4px; }
 .offer-card[data-offer-kind=ammo] .offer-control label { grid-column: 1 / -1; }
-.offer-card[data-offer-kind=attachment] { border-top-color: #dfb77e; }
+.offer-card[data-rarity=common] { border-top-color: #b8c3b6; }
+.offer-card[data-rarity=common] .sector-label { color: #d7e1d3; }
+.offer-card[data-rarity=advanced] { border-top-color: #77c8fb; }
+.offer-card[data-rarity=advanced] .sector-label { color: #96d6ff; }
+.offer-card[data-offer-kind=catalyst] { border-top-color: var(--acid); background: #2b3826; }
 .offer-card h2 { margin: 0; font-size: clamp(1.18rem, 2vw, 1.6rem); }
 .offer-control { margin-top: auto; padding-top: 14px; display: grid; gap: 7px; }
 .offer-control small { color: #e2d5a5; font-size: 1rem; }
@@ -83,7 +87,7 @@
 .shop-offers .offer-card { padding: clamp(12px, 1.5vw, 20px); }
 .shop-offers .offer-card[data-offer-kind=ammo] .offer-control { grid-template-columns: minmax(0, 1fr); padding-top: 14px; }
 @media (min-width: 900px) {
-  .shop-offers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .shop-offers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .shop-toolbar { justify-content: space-between; flex-wrap: wrap; margin: 8px 0 14px; }
 .shop-toolbar > span { color: var(--dim); }.shop-toolbar b { color: #eef2df; }
@@ -141,16 +145,7 @@
 .gear-receipt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0; color: var(--acid); }
 .offer-control select { min-height: 44px; max-width: 100%; }
 
-.mission-info { word-break: keep-all; padding: 9px 14px; background: #202e2a; border-block: 1px solid #456057; }
-.mission-heading, .trade-navigation { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.mission-heading strong { color: #afe9d8; font-size: var(--combat-value-prominent); }
-.mission-heading span, .mission-info small { color: var(--dim); }
-.mission-heading button { min-height: 38px; }
-.mission-info p, .mission-forecast { margin-top: 4px; font-size: var(--combat-value-size); }
-.mission-info small, .mission-forecast { display: block; }
-.mission-forecast { color: #e2d69e; }
-.mission-info[data-mission-status=failed] .mission-heading span { color: #ffc2ac; }
-.specimen-mark { color: #a9ecdf; white-space: nowrap; }
+.trade-navigation { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .trade-navigation { justify-content: flex-end; margin-top: 16px; }
 .trade-navigation button { min-height: 44px; }
 .settlement-panel { max-width: 500px; margin-inline: auto; }
@@ -162,9 +157,36 @@
   color: var(--acid); font-weight: 800; }
 .settlement-total dd { font-size: 1.6rem; }
 .settlement-panel > button { width: 100%; min-height: 44px; }
-@media (max-width: 760px) {
-  .mission-info { padding: 6px 9px; }
-  .mission-heading { gap: 4px 7px; }
-  .mission-heading button { padding: 5px 8px; }
+
+.entry-controls { display: grid; gap: 16px; word-break: keep-all; align-content: center; }
+.entry-controls .sector-label, .entry-controls label, .entry-credits { font-size: var(--combat-value-prominent); }
+.entry-controls label, .entry-credits { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.entry-controls select { color: inherit; background: #222a24; border: 1px solid #657761; border-radius: 5px;
+  padding: 6px 12px; font: inherit; min-height: 44px; }
+.entry-controls p, .entry-roster { color: var(--dim); }
+.entry-controls button { min-height: 48px; }
+.entry-credits { padding-top: 14px; border-top: 1px solid var(--border); }
+.entry-credits b { margin-left: auto; color: var(--acid); }
+.entry-roster { padding: 14px; text-align: center; word-break: keep-all; }
+.mutation-strip { padding-inline: 14px; background: #233125; font-size: var(--combat-value-size); word-break: keep-all; }
+.mutation-strip summary { cursor: pointer; color: var(--acid); line-height: 1.45; padding-block: 10px; }
+.mutation-strip p { padding-bottom: 8px; color: #d1decf; }
+.mutation-strip b { color: #f6f8ee; }
+.target-card .enemy-shield { color: #97deff; }
+.spawn-queue { padding: 7px; color: var(--acid); grid-column: 1/-1; }
+.outcome .settlement-credits { max-width: 440px; }
+.campaign .field-head { word-break: keep-all; }
+.campaign .field-head strong { flex-shrink: 0; }
+@media (min-width: 900px) {
+  .entry-screen { align-items: stretch; }
+  .entry-screen .lab-field { position: static; }
 }
-.mission-forecast { padding: 6px 0; word-break: keep-all; }
+@media (max-width: 760px) {
+  .entry-controls { gap: 10px; }
+  .entry-roster { padding: 9px; }
+  .shop-offers .offer-card .offer-control { grid-template-columns: auto minmax(0, 1fr); align-items: center; padding-top: 1px; }
+  .shop-offers .offer-card[data-offer-kind=ammo] .offer-control { grid-template-columns: auto minmax(0, 1fr); padding-top: 1px; }
+  .offer-control:has(select) button { grid-column: 1/-1; }
+  .offer-control:has(select) small { grid-row: 2; }
+  .offer-control:has(select) [data-cancel-exchange] { grid-column: 2; }
+}

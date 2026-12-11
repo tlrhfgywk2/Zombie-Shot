@@ -1,23 +1,36 @@
+import { movementDistance, MUTATION_TUNING as T, onRealDeath, rangedDamage, regenerate, spawnVitals, type MutationId } from './mutations';
 import { ammo } from './rules';
-import { arenaNeighbors, contactDistance, enemyStats, nextTargetOrder, spawnPosition, type Arena, type EnemySetup } from './labArena';
+import { arenaNeighbors, contactDistance, enemyStats, MAX_LIVING, nearbyPosition, nextTargetOrder, spawnPosition, type Arena, type EnemySetup } from './labArena';
 import { resolveDamage, type DamageInstance, type DamageTarget } from './shotImpact';
 import { BOSS_PHASE_TWO_HP_RATIO, RUN_RANGED_DAMAGE, RUN_SUMMON_LIMIT } from './runEnemyTuning';
 
 export interface LabEnemy extends EnemySetup, DamageTarget {
   maxHp: number;
   aiStep: number;
-  deathProcessed: boolean;
+  shield: number;
+  mutations: readonly MutationId[];
+  origin: 'initial' | 'summon' | 'division';
+  life: number;
+  settledLife: number;
+  revivalSpent: boolean;
+  revivalPending: boolean;
+  splitSpent: boolean;
+  awaitingPlanning: boolean;
+  hiveStacks: number;
   summonsRemaining?: number;
   bossPhase?: 1 | 2;
 }
 
 export type LabEvent =
-  | { type: 'death' | 'collapse' | 'spawn'; enemyId: string; ownerId?: string }
+  | { type: 'death' | 'collapse' | 'spawn' | 'revive'; enemyId: string; ownerId?: string }
   | { type: 'burst'; enemyId: string; hits: { targetId: string; hit: DamageInstance }[] };
 
-export function createLabEnemy(spec: EnemySetup, run = false): LabEnemy {
+export function createLabEnemy(spec: EnemySetup, run = false, mutations: readonly MutationId[] = [],
+  origin: LabEnemy['origin'] = 'initial'): LabEnemy {
   return {
-    ...structuredClone(spec), maxHp: spec.hp, hp: spec.initialHp ?? spec.hp, aiStep: 0, deathProcessed: false,
+    ...structuredClone(spec), ...spawnVitals(spec, mutations), mutations, origin, aiStep: 0,
+    life: 1, settledLife: 0, revivalSpent: false, revivalPending: false, splitSpent: false,
+    hiveStacks: 0, awaitingPlanning: origin === 'division',
     shotsThisTurn: 0, directHitsThisTurn: 0, previousQualifyingHit: null, qualifyingHitCount: 0,
     wound: 0, explosionStack: spec.initialExplosion ?? 0,
     ...(run && spec.archetype === 'broodmother' ? { summonsRemaining: RUN_SUMMON_LIMIT } : {}),
@@ -28,22 +41,64 @@ export function createLabEnemy(spec: EnemySetup, run = false): LabEnemy {
   };
 }
 
-export function initialEnemies(specs: readonly EnemySetup[], run: boolean): LabEnemy[] {
-  return specs.map(e => createLabEnemy(e, run)).sort((a, b) => a.order - b.order);
+export function initialEnemies(specs: readonly EnemySetup[], run: boolean, mutations: readonly MutationId[]): LabEnemy[] {
+  return specs.map(e => createLabEnemy(e, run, mutations)).sort((a, b) => a.order - b.order);
 }
 
-/** Called after a complete impact, before the next cartridge or actor. A corpse is processed at most once. */
-export function settleDeaths(enemies: LabEnemy[]): LabEvent[] {
+interface Battlefield {
+  arena: Arena;
+  enemies: LabEnemy[];
+  divisionQueue: string[];
+}
+
+const reserved = (e: LabEnemy) => e.hp > 0 || e.revivalPending;
+const radius = (e: LabEnemy) => Math.hypot(e.position.x, e.position.z);
+
+export function hasOpposition(field: Battlefield) {
+  return field.enemies.some(reserved) || field.divisionQueue.length > 0;
+}
+
+function drainDivision({ arena, enemies, divisionQueue }: Battlefield, events: LabEvent[]) {
+  const occupied = enemies.filter(reserved);
+  for (const id of [...divisionQueue]) {
+    if (occupied.length >= MAX_LIVING) break;
+    const parent = enemies.find(e => e.id === id)!;
+    const spec: EnemySetup = { id: 'split-' + id, order: 0, archetype: 'remnant', hp: T.childHp,
+      position: parent.position, overrides: { approach: T.childStep } };
+    while (enemies.some(e => e.id === spec.id)) spec.id += '-';
+    const position = nearbyPosition(arena, occupied, spec, radius(parent));
+    if (!position) continue;
+    const child = createLabEnemy({ ...spec, position, order: nextTargetOrder(enemies) }, true, parent.mutations, 'division');
+    enemies.push(child);
+    occupied.push(child);
+    divisionQueue.splice(divisionQueue.indexOf(id), 1);
+    events.push({ type: 'spawn', enemyId: child.id });
+  }
+}
+
+function updateBossPhase(enemy: LabEnemy) {
+  if (enemy.bossPhase === 1 && enemy.hp > 0 && enemy.hp <= enemy.maxHp * BOSS_PHASE_TWO_HP_RATIO) {
+    enemy.bossPhase = 2;
+    enemy.aiStep = 0;
+  }
+}
+
+/** 고정 표적 순서로 파열과 붕괴를 먼저 끝낸다. 한 묶음의 모든 사망은 같은 생존자 명단을 사용한다. */
+export function settleDeaths(field: Battlefield): LabEvent[] {
+  const { enemies, divisionQueue } = field;
   const events: LabEvent[] = [];
+  const deaths: LabEnemy[] = [];
   for (;;) {
-    const dead = enemies.find(e => e.hp === 0 && !e.deathProcessed);
+    const dead = enemies.find(e => !e.hp && e.settledLife < e.life);
     if (!dead) break;
-    dead.deathProcessed = true;
+    dead.settledLife = dead.life;
+    deaths.push(dead);
     events.push({ type: 'death', enemyId: dead.id });
     if (dead.archetype === 'broodmother') {
-      for (const child of enemies.filter(e => e.hp > 0 && e.ownerId === dead.id)) {
+      for (const child of enemies.filter(e => reserved(e) && e.ownerId === dead.id)) {
         child.hp = 0;
-        child.deathProcessed = true;
+        child.revivalPending = false;
+        child.settledLife = child.life;
         events.push({ type: 'collapse', enemyId: child.id, ownerId: dead.id });
       }
     }
@@ -58,12 +113,35 @@ export function settleDeaths(enemies: LabEnemy[]): LabEvent[] {
     }
     events.push({ type: 'burst', enemyId: dead.id, hits });
   }
-  for (const enemy of enemies) {
-    if (enemy.bossPhase === 1 && enemy.hp > 0 && enemy.hp <= enemy.maxHp * BOSS_PHASE_TWO_HP_RATIO) {
-      enemy.bossPhase = 2;
-      enemy.aiStep = 0;
-    }
+  const living = enemies.filter(e => e.hp > 0);
+  living.forEach(updateBossPhase);
+  for (const dead of deaths) {
+    if (onRealDeath(dead, living)) divisionQueue.push(dead.id);
+    if (dead.ownerId && !living.some(e => e.id === dead.ownerId)) dead.revivalPending = false;
   }
+  drainDivision(field, events);
+  return events;
+}
+
+/** 전원 행동 뒤 한 번. 이동으로 예약 위치가 겹쳤을 때만 더 먼 유효 위치로 옮긴다. */
+export function beginPlanning(field: Battlefield) {
+  const { enemies, arena } = field;
+  const events: LabEvent[] = [];
+  enemies.forEach(regenerate);
+  for (const enemy of enemies) {
+    if (!enemy.revivalPending) continue;
+    const position = nearbyPosition(arena, enemies.filter(reserved), enemy, radius(enemy));
+    if (!position) throw new RangeError('부활 위치를 확보할 수 없습니다.');
+    enemy.position = position;
+    enemy.life++;
+    enemy.revivalPending = false;
+    enemy.hp = 1;
+    enemy.shield = 0;
+    updateBossPhase(enemy);
+    events.push({ type: 'revive', enemyId: enemy.id });
+  }
+  drainDivision(field, events);
+  for (const enemy of enemies) enemy.awaitingPlanning = false;
   return events;
 }
 
@@ -108,9 +186,9 @@ export function enemyIntent(enemy: LabEnemy): string {
   return enemy.bossPhase === 1 ? `1단계 · ${label}` : label;
 }
 
-function movement(action: EnemyAction, enemy: LabEnemy) {
-  if (action === 'move') return enemyStats(enemy).approach;
-  if (action === 'leap' || action === 'charge' || action === 'heavyAdvance') return enemyStats(enemy).advance;
+export function movement(enemy: LabEnemy, action = nextAction(enemy)) {
+  if (action === 'move') return movementDistance(enemy, enemyStats(enemy).approach);
+  if (action === 'leap' || action === 'charge' || action === 'heavyAdvance') return movementDistance(enemy, enemyStats(enemy).advance);
   return 0;
 }
 
@@ -122,10 +200,10 @@ export function enemyThreat(enemy: LabEnemy, action = nextAction(enemy)): Attack
   if (enemy.hp <= 0) return;
   if (action === 'ranged') {
     const cause = enemy.bossPhase === 2 ? 'shockwave' : 'artillery';
-    return { kind: 'ranged', cause, damage: RUN_RANGED_DAMAGE[cause] };
+    return { kind: 'ranged', cause, damage: rangedDamage(enemy, RUN_RANGED_DAMAGE[cause]) };
   }
   const distance = Math.hypot(enemy.position.x, enemy.position.z);
-  const step = movement(action, enemy);
+  const step = movement(enemy, action);
   const contact = step > 0 && Math.max(0, distance - step) <= contactDistance(enemy);
   if (contact) return { kind: 'contact' };
 }
@@ -146,12 +224,12 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
       while (enemies.some(e => e.id === `spawn-${serial}`)) serial++;
       const spawn: EnemySetup = { id: `spawn-${serial}`, order: 0, archetype: 'remnant', hp: stats.summonHp,
         position: enemy.position, ownerId: enemy.id };
-      const position = spawnPosition(arena, enemies.filter(e => e.hp > 0), spawn, enemy.position);
+      const position = spawnPosition(arena, enemies.filter(reserved), spawn, enemy.position);
       if (!position) {
         action = 'skipSummon';
         break;
       }
-      enemies.push(createLabEnemy({ ...spawn, position, order: nextTargetOrder(enemies) }));
+      enemies.push(createLabEnemy({ ...spawn, position, order: nextTargetOrder(enemies) }, run, enemy.mutations, 'summon'));
       if (enemy.summonsRemaining !== undefined) enemy.summonsRemaining--;
       events.push({ type: 'spawn', enemyId: spawn.id, ownerId: enemy.id });
       break;
@@ -161,7 +239,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
     case 'charge':
     case 'heavyAdvance': {
       const distance = Math.hypot(enemy.position.x, enemy.position.z);
-      const step = movement(action, enemy);
+      const step = movement(enemy, action);
       const remaining = Math.max(0, distance - step);
       const scale = distance > 0 ? remaining / distance : 0;
       enemy.position = { x: enemy.position.x * scale, z: enemy.position.z * scale };
@@ -174,12 +252,13 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
 /** First attack of each visible survivor if the formation and boss phase are left undisturbed. */
 export function runThreatForecast(arena: Arena, enemies: readonly LabEnemy[]) {
   const forecast = new Map<string, { inTurns: 1 | 2; threat: AttackThreat }>();
-  const formation = structuredClone(enemies.filter(enemy => enemy.hp > 0));
-  const visible = [...formation];
+  const formation = structuredClone(enemies.filter(reserved));
+  const visible = formation.filter(e => e.hp > 0 && !e.awaitingPlanning);
   for (const enemy of visible) {
     const { threat } = act(arena, formation, enemy, true);
     if (threat) forecast.set(enemy.id, { inTurns: 1, threat });
   }
+  formation.forEach(regenerate);
   for (const enemy of visible) {
     if (forecast.has(enemy.id)) continue;
     const threat = enemyThreat(enemy);

@@ -8,7 +8,7 @@ import { mountAmmoSort } from './AmmoSort';
 import type { LabFrame } from './labEncounter';
 import type { CombatController } from './CombatController';
 import { ammo, isRound, isSupport, type DamageInstance, type EchoHit, type Round, type Shot } from './rules';
-import { MISSIONS } from './combatMission';
+import type { DamageAllocation } from './shotImpact';
 import { MONSTERS } from './labArena';
 import { availableAmmo, canReserve } from './labStock';
 
@@ -50,6 +50,17 @@ function resourceNote(shot: Shot, labels: string[]) {
   return parts.join(' · ');
 }
 
+function loss(allocation: DamageAllocation) {
+  return `보호막 −${allocation.absorbed} · 체력 −${allocation.removed}`;
+}
+
+function allocationText(hit: DamageInstance, labels: string[]) {
+  if (!hit.shared && !hit.absorbed) return '';
+  const share = hit.shared;
+  return `${labels[hit.lane ?? 0]} ${loss(hit)}` +
+    (share ? ` · ${labels[share.lane]} 분담 ${share.assigned} (${loss(share)})` : '');
+}
+
 function damageIndicator(hit: DamageInstance, label: string): string {
   const wound = hit.woundDamage ? ` <small>${combatIcon('wound')} 상처 +${hit.woundDamage}</small>` : '';
   const impact = hit.impactBonus ? ` <small>${combatIcon('transfer')} 전이 +${hit.impactBonus}</small>` : '';
@@ -81,7 +92,7 @@ function shotRecord(shot: Shot, target: string, labels: string[]): string {
   const health = Number.isFinite(shot.before)
     ? `체력 ${shot.before} → ${shot.after}${shot.damage !== shot.removed ? ` · 실제 감소 ${shot.removed}` : ''}`
     : '';
-  const detail = [shotNote(shot), resourceNote(shot, labels), health].filter(Boolean).join(' · ');
+  const detail = [shotNote(shot), resourceNote(shot, labels), health, ...shot.hits.map(hit => allocationText(hit, labels))].filter(Boolean).join(' · ');
   const blast =
     shot.explosion?.hits
       .map(
@@ -108,13 +119,15 @@ function shotRecord(shot: Shot, target: string, labels: string[]): string {
 
 function shotPreview(frame: Extract<LabFrame, { kind: 'shot' }>, targetName: (id: string) => string) {
   const { shot, state } = frame;
-  const labels = frame.targetId === state.mission?.definition.id ? [targetName(frame.targetId)] : state.enemies.map(e => targetName(e.id));
+  const labels = state.enemies.map(e => targetName(e.id));
   const parts = [ammo[shot.round].name + ' → ' + targetName(frame.targetId), combatIcon('damage') + ' 피해 ' + shot.damage];
-  if (shot.source === 'fork_round') {
+  parts.push(...shot.hits.map(hit => allocationText(hit, labels)));
+  if (shot.source === 'fork_round' && !shot.hits.some(h => h.shared)) {
     parts.push(...shot.hits.map(h => labels[h.lane!] + ' 직접 ' + h.damage));
   }
   for (const { lane, hit } of shot.explosion?.hits ?? []) {
-    if (lane !== shot.explosion?.origin) parts.push(combatIcon('explosive') + ' ' + labels[lane] + ' 폭발 ' + hit.damage);
+    if (hit.absorbed) parts.push(labels[lane] + ' 폭발 ' + loss(hit));
+    else if (lane !== shot.explosion?.origin) parts.push(combatIcon('explosive') + ' ' + labels[lane] + ' 폭발 ' + hit.damage);
   }
   if (shot.woundApplied) parts.push('상처 +' + shot.woundApplied);
   parts.push(resourceNote(shot, labels));
@@ -258,16 +271,25 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     if (!planning && last?.kind === 'support' && !last.support.applied) notices.push(ammo[last.support.round].name + ' · ' + last.support.note);
     if (state.bank) notices.push('이번 턴 첫 공격 +' + state.bank);
     if (planning && cells.length && game.slots.every(r => !r || isSupport(r))) notices.push('지원탄만 장전 · 적 행동 진행');
-    if (planning && predicted.length < cells.length) notices.push('승리 후 남은 탄 미사용');
+    const outcome = preview.at(-1)?.state;
+    if (planning && predicted.length < cells.length) notices.push('표적 소진 · 남은 탄 미사용');
+    if (!laboratory && outcome?.phase === 'defeat') notices.push('사망 예상');
+    const turn = preview.find(f => f.kind === 'turn');
+    if (turn?.state.divisionQueue.length) notices.push('분열 대기 ' + turn.state.divisionQueue.length);
+    if (outcome && turn && outcome.phase === 'planning') {
+      const revivals = turn.state.enemies.filter(e => e.revivalPending).length;
+      if (revivals) notices.push('다음 턴 부활 ' + revivals);
+      const children = outcome.enemies.filter(e => e.origin === 'division' && e.hp > 0 && !state.enemies.some(o => o.id === e.id));
+      if (children.length) notices.push('분열체 등장 ' + children.length);
+    }
     if (planning && selectedIndex >= 0) notices.push(forecasts.get(selectedIndex)?.text ?? '');
     el('.volley-effects').textContent = notices.filter(Boolean).join(' / ');
     const focused = document.activeElement as HTMLElement | null;
     const focusedSlot = focused?.dataset.slot;
     const focusedRecipe = focused?.dataset.recipe;
     const targetName = (id: string) => {
-      if (id === state.mission?.definition.id) return MISSIONS[state.mission.definition.kind].name;
-      const enemy = state.enemies.find((e) => e.id === id) ?? snapshot.stage.enemies.find((e) => e.id === id);
-      return enemy ? `${MONSTERS[enemy.archetype].name} ${enemy.order}` : '표적';
+      const enemy = state.enemies.find((e) => e.id === id) ?? outcome?.enemies.find(e => e.id === id) ?? snapshot.stage.enemies.find((e) => e.id === id);
+      return enemy ? `${'origin' in enemy && enemy.origin === 'division' ? '소형 잔존자' : MONSTERS[enemy.archetype].name} ${enemy.order}` : '표적';
     };
     refreshEquipment?.();
     selected = Math.min(selected, game.slots.length - 1);
@@ -324,14 +346,19 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     if (focusedRecipe !== undefined && planning) root.querySelector<HTMLElement>(`[data-recipe="${focusedRecipe}"]`)?.focus({ preventScroll: true });
     el('[data-preview]').innerHTML = predicted.length
       ? `<ol>${preview
-          .map((f) =>
-            f.kind === 'shot'
+          .map((f) => {
+            const bursts = f.events.flatMap(event => event.type === 'burst' ? event.hits.map(({ targetId, hit }) =>
+              `<li>파열 → ${targetName(targetId)} · ${loss(hit)}</li>`) : []).join('');
+            const line = f.kind === 'shot'
               ? shotPreview(f, targetName)
               : f.kind === 'support' ? `<li>${forecasts.get(f.support.index)?.text}</li>`
               : f.kind === 'echo'
-                ? `<li>${combatIcon('echo')} 반향 → ${targetName(f.targetId)} · 피해 ${f.echo.hit.damage}</li>`
-                : '',
-          )
+                ? `<li>${combatIcon('echo')} 반향 → ${targetName(f.targetId)} · 피해 ${f.echo.hit.damage}${f.echo.hit.absorbed ? ' · ' + loss(f.echo.hit) : ''}</li>`
+              : f.kind === 'turn' ? `<li>냉각 −${heatFormat.format(f.cooling)} · 열 ${heatFormat.format(f.state.weaponHeat)}</li>`
+              : f.kind === 'approach' && f.damage ? `<li>${targetName(f.actorId)} → 체력 −${f.damage}${f.lethal ? ' · 사망' : ''}</li>`
+              : '';
+            return line + bursts;
+          })
           .join('')}</ol>`
       : planning
         ? '탄약을 한 발 이상 장전하세요.'
@@ -343,7 +370,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
               ? shotRecord(
                   f.shot,
                   targetName(f.targetId),
-                  f.targetId === state.mission?.definition.id ? [targetName(f.targetId)] : f.state.enemies.map((e) => targetName(e.id)),
+                  f.state.enemies.map((e) => targetName(e.id)),
                 )
               : f.kind === 'support' ? `<li>${records.get(f.support.index)?.text}</li>`
               : f.kind === 'echo'

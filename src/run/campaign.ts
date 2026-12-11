@@ -1,9 +1,10 @@
 import type { AttachmentSlot } from '../combat/types';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
-import type { MissionResult } from '../prototype/combatMission';
+import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
+import type { MutationId } from '../prototype/mutations';
 import type { DeathCause } from '../prototype/labMonsters';
 import type { Round } from '../prototype/rules';
-import { generateEncounters, RUN_GENERATION, RUN_TUNING as T, type RunEncounter } from './content';
+import { generateEncounters, mutationOrder, RUN_GENERATION, RUN_TUNING as T, type RunEncounter } from './content';
 import { ammoRemovalPreview, combatCredits, offerPreview, rerollCost, safePhase, shopOffers,
   type AmmoRemovalMode, type Inventory, type RunOffer } from './economy';
 import { afterRounds } from './inventory';
@@ -18,9 +19,10 @@ export interface FightResult {
   shots: number;
   hits: number;
   deathCause?: DeathCause;
-  mission?: MissionResult;
 }
-type Action = { type: 'fight'; encounterId: string; kind: RunEncounter['kind']; result: FightResult;
+export interface VolleyInput { targetId: string; magazine: Round[] }
+type Action = { type: 'enter'; encounterId: string; count: number; appliedMutationIds: readonly MutationId[] }
+  | { type: 'fight'; volleys: VolleyInput[]; encounterId: string; kind: RunEncounter['kind']; result: FightResult;
   settlement: ReturnType<typeof combatCredits> }
   | { type: 'advance' | 'reroll' }
   | { type: 'exchange' | 'cancelExchange'; offerId: string }
@@ -29,12 +31,12 @@ type Action = { type: 'fight'; encounterId: string; kind: RunEncounter['kind']; 
   | { type: AmmoRemovalMode; round: Round; quantity: number };
 
 export interface RunState extends Inventory {
-  version: 8;
+  version: 9;
   generation: typeof RUN_GENERATION;
   seed: string;
   instanceId: string;
   buildId: string;
-  phase: 'combat' | 'reward' | 'shop' | 'victory' | 'death';
+  phase: 'entry' | 'combat' | 'reward' | 'shop' | 'victory' | 'death';
   revision: number;
   depth: number;
   schedule: RunEncounter[];
@@ -50,8 +52,8 @@ export interface RunState extends Inventory {
 export const currentEncounter = (run: RunState) => run.schedule[run.depth - 1]!;
 
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
-  return { version: 8, generation: RUN_GENERATION, seed, instanceId, buildId, revision: 0, phase: 'combat', depth: 1,
-    schedule: generateEncounters(seed), hp: T.hp, maxHp: T.hp, credits: 0, capacity: T.capacity,
+  return { version: 9, generation: RUN_GENERATION, seed, instanceId, buildId, revision: 0, phase: 'entry', depth: 1,
+    schedule: generateEncounters(seed), hp: T.hp, maxHp: T.hp, credits: 0, catalysts: 0, catalystVisit: null, capacity: T.capacity,
     ownedAmmo: { ...T.startingAmmo }, ownedAttachments: [], attachments: {}, offers: [], purchased: [],
     rerolls: 0, pending: null, encounters: 0, activeMs: 0, log: [] };
 }
@@ -60,19 +62,43 @@ function record(run: RunState, action: Action, changes: Partial<RunState>): RunS
   return { ...run, ...changes, revision: run.revision + 1, log: [...run.log, { ...action, atRevision: run.revision }] };
 }
 
-export function finishFight(run: RunState, encounterId: string, result: FightResult, revision: number): RunState {
+export function mutationLimit(run: RunState) {
+  return Math.min(run.catalysts, mutationOrder(run.seed, currentEncounter(run)).length);
+}
+
+export function enterEncounter(run: RunState, encounterId: string, count: number, revision: number): RunState {
+  const encounter = currentEncounter(run);
+  if (run.phase !== 'entry' || revision !== run.revision || encounterId !== encounter.id ||
+      !Number.isSafeInteger(count) || count < 0 || count > run.catalysts) return run;
+  const appliedMutationIds = mutationOrder(run.seed, encounter).slice(0, count);
+  if (appliedMutationIds.length !== count) return run;
+  return record(run, { type: 'enter', encounterId, count, appliedMutationIds }, {
+    phase: 'combat', schedule: run.schedule.map(e => e === encounter ? { ...e, appliedMutationIds } : e),
+  });
+}
+
+/** 정산과 저장 복구 모두 실제 표적과 탄창만 재생한다. 화면이 보낸 결과 수치는 사용하지 않는다. */
+export function finishFight(run: RunState, encounterId: string, inputs: readonly VolleyInput[], revision: number): RunState {
   const encounter = currentEncounter(run);
   if (revision !== run.revision || run.phase !== 'combat' || encounterId !== encounter.id ||
-      ![result.hp, result.damageTaken, result.turns, result.shots, result.hits].every(n => Number.isSafeInteger(n) && n >= 0) || result.hp > run.hp ||
-      result.damageTaken < run.hp - result.hp ||
-      (result.deathCause !== undefined && (result.hp !== 0 || !['contact', 'artillery', 'shockwave'].includes(result.deathCause)))) return run;
-  const mission = result.mission;
-  if (encounter.mission ? !mission || mission.id !== encounter.mission.id || !['succeeded', 'failed', 'skipped'].includes(mission.status)
-    : mission !== undefined) return run;
-  const won = result.hp > 0;
+      !encounter.appliedMutationIds || !Array.isArray(inputs)) return run;
+  let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds);
+  const volleys: VolleyInput[] = [];
+  for (const { targetId, magazine } of inputs) {
+    const targeted = selectStartingTarget(state, targetId);
+    if (targeted === state || !Array.isArray(magazine)) return run;
+    const end = [...resolveLabVolley(targeted, magazine, run.attachments)].at(-1);
+    if (!end) return run;
+    state = end.state;
+    volleys.push({ targetId, magazine: [...magazine] });
+  }
+  if (state.phase !== 'victory' && state.phase !== 'defeat') return run;
+  const result: FightResult = { hp: state.playerHp!, damageTaken: state.stats.damageTaken, turns: state.turns,
+    shots: state.stats.cartridges, hits: state.stats.hits, ...(state.deathCause && { deathCause: state.deathCause }) };
+  const won = state.phase === 'victory';
   const phase = !won ? 'death' : encounter.kind === 'boss' ? 'victory' : 'reward';
-  const settlement = combatCredits(encounter.kind, won, result.damageTaken, mission?.status === 'succeeded');
-  return record(run, { type: 'fight', encounterId, kind: encounter.kind, result: structuredClone(result), settlement }, {
+  const settlement = combatCredits(encounter, won);
+  return record(run, { type: 'fight', encounterId, kind: encounter.kind, volleys, result, settlement }, {
     phase, hp: result.hp, credits: run.credits + settlement.totalCredits, encounters: run.encounters + Number(won),
   });
 }
@@ -85,7 +111,7 @@ export function advanceRun(run: RunState, revision: number): RunState {
   if (revision !== run.revision || !safePhase(run.phase) || run.pending) return run;
   const next = record(run, { type: 'advance' }, {});
   if (run.phase === 'reward') return openShop(next);
-  return { ...next, phase: 'combat', depth: run.depth + 1, rerolls: 0, offers: [], purchased: [] };
+  return { ...next, phase: 'entry', depth: run.depth + 1, rerolls: 0, offers: [], purchased: [] };
 }
 
 export function rerollShop(run: RunState, revision: number): RunState {
@@ -108,6 +134,13 @@ export function takeOffer(run: RunState, offerId: string, revision: number, disc
   if (!offer || offer.effect.kind === 'unavailable') return run;
   const preview = offerPreview(run, offer);
   if (preview.disabled) return run;
+  if (offer.effect.kind === 'catalyst') {
+    const visit = currentEncounter(run).id;
+    if (discarded.length || run.pending || offer.effect.visit !== visit || run.catalystVisit === visit) return run;
+    return record(run, { type: 'take', offerId, discarded: [] }, {
+      credits: run.credits - T.prices.catalyst, catalysts: run.catalysts + 1, catalystVisit: visit,
+    });
+  }
   if (preview.overflow && !run.pending) {
     if (discarded.length) return run;
     return record(run, { type: 'exchange', offerId }, { pending: { offerId } });

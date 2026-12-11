@@ -4,9 +4,9 @@ import { combatField, renderCombatField } from '../prototype/CombatField';
 import { mountCombatPlanner } from '../prototype/CombatPlanner';
 import type { LabFrame } from '../prototype/labEncounter';
 import type { LabSetup } from '../prototype/labPresets';
-import { missionForecast, missionPanel } from './MissionPanel';
-import { missionResult } from '../prototype/combatMission';
-import { currentEncounter, type FightResult, type RunState } from './campaign';
+import { MUTATIONS } from '../prototype/mutations';
+import { combatIcon } from '../prototype/CombatIcons';
+import { currentEncounter, type VolleyInput, type RunState } from './campaign';
 import { html } from '../prototype/labDom';
 
 function entrySetup(run: RunState): LabSetup {
@@ -16,18 +16,20 @@ function entrySetup(run: RunState): LabSetup {
 }
 
 export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: GamePresentation, run: RunState,
-  onHealth: (hp: number) => void, onEnd: (result: FightResult) => void) {
+  onHealth: (hp: number) => void, onEnd: (volleys: VolleyInput[]) => void) {
   const setup = entrySetup(run);
+  const ids = currentEncounter(run).appliedMutationIds!;
+  const rules = ids.map(id => MUTATIONS[id]);
+  const strip = rules.length ? `<details class="mutation-strip">
+    <summary>${combatIcon('mutation')} 변이 ${rules.length} · ${rules.map(m => m.name).join(' · ')}</summary>
+    ${rules.map(m => `<p><b>${m.name}</b> ${m.detail}</p>`).join('')}</details>` : '';
   root.innerHTML = `<div class="lab-columns"><section class="lab-field" aria-label="전투 상황">
     <div class="field-head"><h2>${html(setup.stage.name)}</h2><strong data-phase-label role="status"></strong></div>
-    <div data-mission-panel></div>${combatField}</section><section class="lab-planner" aria-label="탄창 편집"></section></div>`;
+    ${strip}${combatField}</section><section class="lab-planner" aria-label="탄창 편집"></section></div>`;
   root.querySelector('.run-scene-dock')!.append(canvas);
   let active = true;
-  const game = new CombatController(setup, render, run.hp, currentEncounter(run).mission);
+  const game = new CombatController(setup, render, run.hp, ids);
   const planner = mountCombatPlanner(root.querySelector('.lab-planner')!, game, () => active, 'extraction');
-
-  const forecast = document.createElement('div');
-  root.querySelector('[data-fire]')!.before(forecast);
 
   function render(kind?: LabFrame['kind'] | 'reset') {
     if (!active) return;
@@ -37,23 +39,17 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
       planner.reset();
     }
     root.dataset.phase = state.phase;
-    renderCombatField(root, scene, game, kind);
+    const preview = game.preview();
+    renderCombatField(root, scene, game, kind, preview);
     onHealth(state.playerHp ?? run.hp);
     if (state.phase === 'defeat' || state.phase === 'victory') {
-      const mission = missionResult(state.mission);
-      onEnd({ ...(mission && { mission }), hp: state.playerHp ?? 0, damageTaken: state.stats.damageTaken,
-        turns: state.turns, shots: state.stats.cartridges, hits: state.stats.hits,
-        ...(state.deathCause ? { deathCause: state.deathCause } : {}) });
+      onEnd(game.history);
       return;
     }
-    const preview = game.preview();
-    root.querySelector<HTMLElement>('[data-mission-panel]')!.innerHTML = missionPanel(state);
-    forecast.innerHTML = missionForecast(state, preview);
     planner.render(preview);
   }
   function target(event: MouseEvent) {
     const clicked = event.target as Element;
-    if (clicked.closest('[data-participate]')) game.participate(game.state.mission?.status !== 'active');
     const button = clicked.closest<HTMLButtonElement>('button[data-target]');
     if (button && !button.disabled) game.selectTarget(button.dataset.target!);
   }
