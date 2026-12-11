@@ -2,6 +2,41 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
 
+// 매 시도마다 독립된 브라우저 저장소에서 실제 공개 화면을 조작한다.
+async function verifyMutationEntry(page) {
+  const loc = selector => page.locator(selector);
+  const click = selector => loc(selector).click();
+  await click('[data-new]');
+  assert.ok(await loc('[data-count]').isDisabled());
+  await click('[data-enter]');
+  await page.getByRole('button', { name: '표준탄 채우기', exact: true }).click();
+  await click('[data-fire]');
+  await loc('.run-content[data-phase="planning"] [data-fire]:enabled').waitFor();
+  await click('[data-fire]');
+  assert.equal(await loc('.settlement-total dd').innerText(), '+2');
+  await click('[data-advance]');
+  const catalyst = loc('[data-offer-kind="catalyst"] [data-offer]');
+  assert.ok(await catalyst.isDisabled());
+  await click('[data-shop-tab="sell"]');
+  await click('[data-open-sell="split_round"]');
+  await click('[data-confirm-ammo]');
+  await loc('[data-open-sell="split_round"]').waitFor({ state: 'hidden' });
+  await click('[data-shop-tab="buy"]');
+  await catalyst.click();
+  await catalyst.filter({ hasText: '구매 완료' }).waitFor();
+  await click('[data-advance]');
+  await loc('[data-count]').selectOption('1');
+  assert.equal(await loc('.mutation-strip').count(), 0);
+  await click('[data-enter]');
+  const rules = loc('.mutation-strip summary');
+  const revealed = await rules.innerText();
+  assert.match(revealed, /변이 1 · .+/);
+  await page.reload();
+  await click('[data-continue]');
+  assert.equal(await rules.innerText(), revealed);
+  console.log('첫 승리 +2장 · 특수탄 판매 · 촉진제 구매 · 재개 확인 · ' + revealed);
+}
+
 const [address, revision] = process.argv.slice(2);
 assert.ok(address && revision, '게시 주소와 소스 리비전이 필요합니다.');
 const expected = 'BUILD ' + revision.slice(0, 7);
@@ -13,13 +48,15 @@ try {
     try {
       const url = new URL(address);
       url.searchParams.set('build', revision);
+      url.searchParams.set('seed', '동굴-15');
       url.searchParams.set('check', String(attempt));
       const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 20000 });
       assert.ok(response?.ok(), '게시 페이지 응답 ' + response?.status());
       const marker = page.locator('.mission-mast .build-id');
       await marker.waitFor({ state: 'visible', timeout: 10000 });
       assert.equal(await marker.innerText(), expected);
-      await page.locator('[data-new]').waitFor({ state: 'visible', timeout: 10000 });
+      await verifyMutationEntry(page);
+      assert.equal(await marker.innerText(), expected);
       console.log('공개 게임 확인 완료 · ' + expected + ' · ' + revision + ' · ' + address);
       break;
     } catch (error) {

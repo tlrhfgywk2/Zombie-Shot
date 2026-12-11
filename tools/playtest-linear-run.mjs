@@ -5,84 +5,40 @@ import { createServer } from 'vite';
 export async function loadGame(server) {
   const modules = await Promise.all([
     'run/campaign', 'run/content', 'run/economy', 'run/save', 'run/inventory',
-    'prototype/labEncounter', 'prototype/combatMission', 'prototype/labStock',
+    'prototype/labEncounter', 'prototype/mutations', 'run/encounters', 'prototype/labStock',
     'prototype/rules', 'combat/AttachmentLoadout', 'simulation/DecisionPolicy',
   ].map(path => server.ssrLoadModule('/src/' + path + '.ts')));
   return Object.assign({}, ...modules);
 }
 
-function battlePlan(g, run, state, outcome, prepareFailure) {
-  const mission = state.mission;
-  let target = g.decisionTarget(state);
-  if (!state.enemies.some(e => e.id === target && e.hp > 0)) target = state.enemies.find(e => e.hp > 0).id;
-  const hostile = g.selectStartingTarget(state, target);
-  const capacity = g.getMagazineCapacity(run.attachments);
-  const standard = Array(capacity).fill('standard');
-  const ordinary = g.decisionMagazine(hostile, run.attachments, 'P5');
-  const play = (id, rounds) => {
-    const start = g.selectStartingTarget(state, id);
-    return { target: id, rounds, frames: [...g.resolveLabVolley(start, rounds, run.attachments)] };
-  };
-  if (mission?.status !== 'active') return play(target, ordinary);
-  const def = mission.definition;
-  if (prepareFailure && !state.turns) return play(target, ['standard']);
-
-  const alive = state.enemies.filter(e => e.hp > 0);
-  if (def.kind === 'specimen') {
-    target = outcome === 'failed' ? def.markedId : alive.find(e => e.id === target && e.id !== def.markedId)?.id
-      ?? alive.find(e => e.id !== def.markedId)?.id ?? def.markedId;
-  } else target = def.id;
-
-  // 표시할 수 있는 이번 탄창 미리보기만 사용한다. 가능한 조합 전체를 탐색하지 않는다.
-  const candidates = [ordinary, standard, ['reinforced', 'reinforced', 'split_round', 'follow_up'],
-    ['echo_round', 'split_round', 'standard'], ['repeat_round', 'split_round', 'standard'],
-    ['heat_charge_round', 'standard'], ['reinforced', 'follow_up'], ['vent_round'], ['split_round']];
-  const seen = new Set();
-  let best;
-  let bestScore = -Infinity;
-  for (const recipe of candidates) {
-    for (let n = 1; n <= Math.min(recipe.length, capacity); n++) {
-      const rounds = recipe.slice(0, n);
-      if (seen.has(String(rounds)) || !g.canReserve(state.remainingAmmo, rounds)) continue;
-      seen.add(String(rounds));
-      const trial = play(target, rounds);
-      const end = trial.frames.at(-1).state;
-      const m = end.mission;
-      const reached = m.status === outcome;
-      const score = (reached ? 10000 : m.status === 'active' ? 0 : -10000)
-        - (end.phase === 'defeat' ? 2000 : 0) + (state.enemies.reduce((n, e) => n + e.hp, 0) - end.enemies.reduce((n, e) => n + e.hp, 0))
-        + (def.kind === 'rescue' && outcome === 'succeeded' ? g.rescueVitals(m).survivor : 0)
-        + (reached && trial.frames.some(f => f.kind === 'echo' || f.kind === 'support') ? 2 : 0) - rounds.length * .1;
-      if (score > bestScore) { best = trial; bestScore = score; }
-    }
-  }
-  if (def.kind === 'device' && outcome === 'succeeded' && best.frames.at(-1).state.mission.status !== outcome) {
-    return play(hostile.targetId, state.weaponHeat < def.minHeat ? ['standard', 'standard'] : ['reinforced'].filter(r => state.remainingAmmo[r]).concat('standard'));
-  }
-  return best;
-}
-
-export function playFight(g, run, outcome = 'skipped', failureMode = g.MISSION_TUNING.missionFailureMode, prepareFailure = false) {
+export function playFight(g, run, opening, priorities = []) {
   const encounter = g.currentEncounter(run);
-  let state = g.startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.mission);
-  if (state.mission) state.mission.failureMode = failureMode;
-  if (outcome !== 'skipped') state = g.setMissionParticipation(state, true);
-  const turns = [];
+  let state = g.startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds);
+  const volleys = [];
   let actions = 0;
-  let actualHeal = 0;
+  let closest = Infinity;
   while (state.phase === 'planning') {
-    assert.ok(turns.length < 40, encounter.stage.id + ' 전투 시간 초과');
-    const { target, rounds, frames } = battlePlan(g, run, state, outcome, prepareFailure);
-    turns.push({ target, rounds, status: frames.at(-1).state.mission?.status });
+    assert.ok(volleys.length < 40, encounter.stage.id + ' 전투 시간 초과');
+    const targetId = state.enemies.find(e => e.hp && e.id === priorities[state.turns])?.id ?? g.decisionTarget(state);
+    const start = g.selectStartingTarget(state, targetId);
+    const magazine = opening?.[state.turns] ?? g.decisionMagazine(start, run.attachments, 'P5');
+    const frames = [...g.resolveLabVolley(start, magazine, run.attachments)];
+    assert.ok(frames.length, '잘못된 탄창 ' + magazine);
+    volleys.push({ targetId, magazine });
     actions += frames.filter(f => f.kind === 'approach').length;
     state = frames.at(-1).state;
-    actualHeal = state.mission?.failureHeal?.amount ?? 0;
+    assert.ok(state.enemies.filter(e => e.hp || e.revivalPending).length <= 4);
+    if (state.phase === 'planning') {
+      const living = state.enemies.filter(e => e.hp > 0);
+      assert.ok(living.length);
+      closest = Math.min(closest, ...living.map(e => Math.hypot(e.position.x, e.position.z)));
+    }
   }
-  const mission = g.missionResult(state.mission);
-  return { turns, actions, actualHeal, damageTaken: state.stats.damageTaken, result: {
-    hp: state.playerHp, damageTaken: state.stats.damageTaken, turns: state.turns, shots: state.stats.cartridges, hits: state.stats.hits,
-    ...(mission && { mission }), ...(state.deathCause && { deathCause: state.deathCause }),
-  } };
+  if (state.phase === 'victory') {
+    assert.equal(state.divisionQueue.length, 0);
+    assert.ok(!state.enemies.some(e => e.hp || e.revivalPending));
+  }
+  return { volleys, actions, closest, turns: state.turns, hp: state.playerHp, cause: state.deathCause, shots: state.stats.cartridges };
 }
 
 const favorites = ['echo_round', 'repeat_round', 'heat_charge_round', 'highExplosive', 'wounding_round',
@@ -104,74 +60,85 @@ function choice(g, run, saveForGear) {
   }).sort((a, b) => value(b) - value(a))[0];
 }
 
-export function playRun(g, seed, { reroll = false, mission = 'skipped', saveForGear = false } = {}) {
+export function playRun(g, seed, { count = 0, saveForGear = false } = {}) {
   let run = g.createRun(seed);
   const entries = [];
-  let hpRecovered = 0;
-  let ammoBought = 0;
-  let gearBought = 0;
-  let spent = 0;
-  let rerolls = 0;
-  while (run.phase === 'combat') {
-    const entry = { run, fight: playFight(g, run, mission) };
-    entries.push(entry);
-    run = g.finishFight(run, g.currentEncounter(run).id, entry.fight.result, run.revision);
-    hpRecovered += run.hp - entry.fight.result.hp;
+  while (run.phase === 'entry') {
+    const entry = run;
+    const id = g.currentEncounter(run).id;
+    run = g.enterEncounter(run, id, Math.min(count, g.mutationLimit(run)), run.revision);
+    const fight = playFight(g, run);
+    const settled = g.finishFight(run, id, fight.volleys, run.revision);
+    assert.equal(settled.hp, fight.hp);
+    const item = { entry, run, fight, settled };
+    entries.push(item);
+    run = settled;
     if (run.phase !== 'reward') break;
-    entry.settlement = run.log.at(-1).settlement;
     run = g.advanceRun(run, run.revision);
-    assert.equal(run.phase, 'shop');
-    if (reroll && run.credits >= g.rerollCost(run.rerolls)) {
-      run = g.rerollShop(run, run.revision);
-      spent += g.rerollCost(0);
-      rerolls++;
+    item.shop = run;
+    const catalyst = run.offers.find(o => o.effect.kind === 'catalyst');
+    if (count && run.catalysts < count && run.depth === 1) {
+      run = g.removeOwnedAmmo(run, run.revision, 'sell', 'split_round', 1);
     }
-    entry.shop = run;
-    const item = choice(g, run, saveForGear);
-    entry.purchaseId = item?.id;
-    if (item) {
-      run = g.takeOffer(run, item.id, run.revision);
-      if (item.effect.kind === 'ammo') ammoBought++;
-      else gearBought++;
-      spent += item.price;
-    }
+    const purchase = run.catalysts < count ? catalyst : choice(g, run, saveForGear);
+    if (purchase) run = g.takeOffer(run, purchase.id, run.revision);
     run = g.advanceRun(run, run.revision);
   }
   assert.ok(['death', 'victory'].includes(run.phase));
-  return { run, entries, hpRecovered, ammoBought, gearBought, spent, rerolls };
+  return { run, entries };
+}
+
+// 같은 배치·체력·장비에서 규칙만 바꾸는 비교군. 상점과 무관하게 조합을 직접 지정한다.
+export function samples(g) {
+  const matrix = [[], ...g.mutationIds.map(id => [id]), ['undying', 'division'], ['undying', 'regeneration'],
+    ['division', 'hiveMind'], ['hiveMind', 'frenzy', 'acceleration']];
+  const plans = {
+    '직접': ['reinforced', 'follow_up', 'reinforced', 'finisher'],
+    '누적': ['serrated_round', 'split_round', 'echo_round', 'pulse_round'],
+    '지원': ['overheat_round', 'standard', 'standard', 'standard'],
+  };
+  const rows = [];
+  for (const id of ['tank', 'drums', 'furnace', 'extraction-gate']) {
+    const stage = g.RUN_ENCOUNTERS.find(e => e.id === id);
+    for (const appliedMutationIds of matrix) {
+      assert.ok(g.compatibleMutations(stage.enemies, appliedMutationIds));
+      for (const [build, first] of Object.entries(plans)) {
+        const late = ['furnace', 'extraction-gate'].includes(id);
+        const opening = [first];
+        if (build === '지원') opening.push(['heat_charge_round', 'reinforced', 'follow_up', 'standard']);
+        const ownedAmmo = late ? { reinforced: 1, follow_up: 1 } : {};
+        for (const r of opening.flat()) if (r !== 'standard') ownedAmmo[r] = (ownedAmmo[r] ?? 0) + 1;
+        const bag = { schedule: [{ stage, appliedMutationIds }], depth: 1, hp: 100, ownedAmmo,
+          attachments: late ? { grip: 'texturedGrip' } : {} };
+        const { turns, hp, shots, cause, closest } = playFight(g, bag, opening);
+        rows.push({ id, build, rules: appliedMutationIds.join('+') || '기본', turns, hp, shots, cause, closest });
+      }
+    }
+  }
+  return rows;
+}
+
+// 소각로에서 장비와 탄을 고정하고 첫 세 턴의 표적만 바꾼다.
+function focusTrials(g) {
+  const stage = g.RUN_ENCOUNTERS.find(e => e.id === 'furnace');
+  return [['division', 'hiveMind'], ['hiveMind', 'frenzy', 'acceleration']].flatMap(appliedMutationIds =>
+    [['e3', 'e3', 'e1'], ['e2', 'e3', 'e2']].map(targets => {
+      const bag = { schedule: [{ stage, appliedMutationIds }], depth: 1, hp: 100, ownedAmmo: { reinforced: 2, follow_up: 1 },
+        attachments: { magazine: 'extendedMagazine', grip: 'texturedGrip' } };
+      return { appliedMutationIds, targets, ...playFight(g, bag, [Array(5).fill('standard')], targets) };
+    }));
 }
 
 async function measure() {
   const server = await createServer({ logLevel: 'error', server: { hmr: false } });
   try {
     const g = await loadGame(server);
-    const seeds = Array.from({ length: 8 }, (_, i) => '동굴-' + (i + 1));
-    const summarize = trials => trials.map(t => ({ seed: t.run.seed, result: t.run.phase, hp: t.run.hp, depth: t.run.depth,
-      deathCause: t.run.log.at(-1)?.result?.deathCause,
-      turns: t.entries.reduce((n, e) => n + e.fight.turns.length, 0), damage: t.entries.reduce((n, e) => n + e.fight.damageTaken, 0),
-      recovered: t.hpRecovered, ammoBought: t.ammoBought, gearBought: t.gearBought, spent: t.spent,
-      rerolls: t.rerolls, credits: t.run.credits,
-      damageFree: t.entries.reduce((n, e) => n + (e.settlement?.damageFreeBonus ?? 0), 0),
-      missions: t.entries.reduce((n, e) => n + (e.settlement?.missionSuccessBonus ?? 0), 0),
-      shops: t.entries.filter(e => e.shop).map(e => ({ depth: e.run.depth, hp: e.shop.hp, credits: e.shop.credits,
-        purchased: e.shop.offers.find(o => o.id === e.purchaseId)?.effect.kind })) }));
-    const trials = seeds.map(s => playRun(g, s));
-    const refreshed = seeds.map(s => playRun(g, s, { reroll: true }));
-    const attempted = seeds.map(s => playRun(g, s, { mission: 'succeeded' }));
-    const saved = seeds.map(s => playRun(g, s, { saveForGear: true }));
-    const failures = [];
-    const opportunities = trials.flatMap(t => t.entries.filter(e => g.currentEncounter(e.run).mission));
-    for (const kind of Object.keys(g.MISSIONS)) {
-      for (const { run } of opportunities.filter(({ run }) => g.currentEncounter(run).mission.kind === kind).slice(0, 3)) {
-        const minor = playFight(g, run, 'failed', 'minor', true);
-        const none = playFight(g, run, 'failed', 'none', true);
-        failures.push({ kind, seed: run.seed, depth: run.depth, result: minor.result.mission.status, healed: minor.actualHeal,
-          extraTurns: minor.result.turns - none.result.turns, extraShots: minor.result.shots - none.result.shots,
-          extraActions: minor.actions - none.actions, extraDamage: minor.damageTaken - none.damageTaken,
-          deathChanged: (minor.result.hp === 0) !== (none.result.hp === 0) });
-      }
-    }
-    console.log(JSON.stringify({ skipped: summarize(trials), refreshed: summarize(refreshed), attempted: summarize(attempted), saved: summarize(saved), failures }, null, 2));
+    const runs = [0, 1].flatMap(count => Array.from({ length: 8 }, (_, i) => {
+      const { run, entries } = playRun(g, '동굴-' + (i + 1), { count });
+      return { seed: run.seed, count, phase: run.phase, hp: run.hp, depth: run.depth, credits: run.credits,
+        turns: entries.reduce((n, e) => n + e.fight.turns, 0), cause: run.log.at(-1).result.deathCause };
+    }));
+    console.log(JSON.stringify({ runs, samples: samples(g), focus: focusTrials(g) }, null, 2));
   } finally { await server.close(); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await measure();
