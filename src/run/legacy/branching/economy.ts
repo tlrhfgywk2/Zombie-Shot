@@ -54,12 +54,12 @@ export interface RunOffer {
   requireUsableGear?: boolean;
 }
 
-import { PREVIOUS_ATTACHMENT_BALANCE } from '../../../data/previousAttachmentBalance';
+import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE } from '../../../data/previousAttachmentBalance';
 import { afterRounds, ammoOverflow, supportsAttachment, eligibleRunAttachment as isEligible, rollRunAttachment as rollAttachment, stockSize, type CarriedGear } from '../../inventory';
 export { afterRounds, stockSize } from '../../inventory';
 
-export const eligibleRunAttachment = (bag: CarriedGear, id: AttachmentId) => id !== 'enhancedExtendedMagazine' && isEligible(bag, id, true);
-export const rollRunAttachment = (bag: CarriedGear, random: () => number, shown: AttachmentId[] = []) => rollAttachment(bag, random, shown, true);
+export const eligibleRunAttachment = (bag: CarriedGear, id: AttachmentId) => id !== 'enhancedExtendedMagazine' && isEligible(bag, id, 'original');
+export const rollRunAttachment = (bag: CarriedGear, random: () => number, shown: AttachmentId[] = []) => rollAttachment(bag, random, shown, 'original');
 
 export type AmmoRemovalMode = 'discard' | 'sell';
 
@@ -89,7 +89,7 @@ const ammoOffer = (slot: number, round: Round, amount = T.ammoReward, price = 0)
   offer('ammo-' + (slot + 1), { kind: 'ammo', round, amount }, ammo[round].name, '조우당 보유량 +' + amount + '발', price);
 export const attachmentOffer = (id: string, item: AttachmentId, price = 0) =>
   offer(id, { kind: 'attachment', item }, ATTACHMENT_DEFINITIONS[item].name,
-    PREVIOUS_ATTACHMENT_BALANCE[item]?.summary ?? ATTACHMENT_DEFINITIONS[item].summary, price);
+    PREVIOUS_ATTACHMENT_BALANCE[item]?.summary ?? EXPANDED_ATTACHMENT_BALANCE[item]?.summary ?? ATTACHMENT_DEFINITIONS[item].summary, price);
 const treatment = (id: string, name: string, amount: number, price = 0) =>
   offer(id, { kind: 'heal', amount }, name, '체력 +' + amount, price);
 export const legacyHealing = (price = 0) => treatment('heal', '응급 처치', L.heal, price);
@@ -193,7 +193,7 @@ export function offerPreview(run: Inventory & { purchased: string[] }, o: RunOff
       if (!prev || !o.itemCost) equipped[item.slot] = effect.item;
       detail += ' · ' + (prev && !o.itemCost ? '장착 시 ' : '') + '탄창 ' + getMagazineCapacity(run.attachments) + ' → ' + getMagazineCapacity(equipped) + '칸';
     }
-    if (!supportsAttachment(left ?? {}, effect.item, true)) {
+    if (!supportsAttachment(left ?? {}, effect.item, 'original')) {
       detail += ' · 현재 보유탄으로 발동 불가';
       if (o.requireUsableGear || o.itemCost || o.roundCost || effect.kind === 'fight') reason ||= '발동에 필요한 보유탄 부족';
     }

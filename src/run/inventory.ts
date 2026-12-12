@@ -1,3 +1,4 @@
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { ATTACHMENT_ORDER, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import { ammo, isSupport, isRound, type Round } from '../prototype/rules';
@@ -22,17 +23,23 @@ function hasMultiHit(owned: AmmoStock) {
   return !!(owned.fork_round || owned.repeat_round || (owned.linked_round && expandedRounds.some(r => isSupport(r) && owned[r])) || owned.split_round || owned.pulse_round || owned.wedge_round || (owned.pursuit_round &&
     Object.entries(owned).some(([r, n]) => n && isRound(r) && !isSupport(r) && ammo[r].family !== 'HEALTH')));
 }
-export function supportsAttachment(stock: AmmoStock, id: AttachmentId, usePreviousAttachments = false) {
-  if (usePreviousAttachments && (id === 'matchBarrel' || id === 'heavyBarrel')) return hasMultiHit(stock);
+export function supportsAttachment(stock: AmmoStock, id: AttachmentId, era: BalanceEra = 'current') {
+  if (era === 'current') {
+    if (id === 'slimGrip') return !!(stock.vulnerability || stock.wounding_round || stock.serrated_round ||
+      stock.explosive || stock.highExplosive || stock.stickyCharge || stock.dispersal || expandedRounds.some(r => isSupport(r) && stock[r]));
+    if (id === 'ergonomicGrip') return !!(stock.follow_up || stock.relay_round || stock.copy);
+    if (id === 'laserLightModule') return !!stock.vulnerability;
+  }
+  if (era === 'original' && (id === 'matchBarrel' || id === 'heavyBarrel')) return hasMultiHit(stock);
   return needsAmmo[id]?.(stock) !== false;
 }
-export function eligibleRunAttachment(bag: CarriedGear, id: AttachmentId, usePreviousAttachments = false) {
+export function eligibleRunAttachment(bag: CarriedGear, id: AttachmentId, era: BalanceEra = 'current') {
   return isAttachmentCompatible(id, 'p220') && !Object.values(bag.attachments).includes(id)
-    && !bag.ownedAttachments.includes(id) && supportsAttachment(bag.ownedAmmo, id, usePreviousAttachments);
+    && !bag.ownedAttachments.includes(id) && supportsAttachment(bag.ownedAmmo, id, era);
 }
-export function rollRunAttachment(bag: CarriedGear, random: () => number, shown: AttachmentId[] = [], usePreviousAttachments = false) {
-  const excluded = ATTACHMENT_ORDER.filter(id => shown.includes(id) || !eligibleRunAttachment(bag, id, usePreviousAttachments));
-  return generateAttachmentReward(excluded, 'p220', random, undefined, usePreviousAttachments);
+export function rollRunAttachment(bag: CarriedGear, random: () => number, shown: AttachmentId[] = [], era: BalanceEra = 'current') {
+  const excluded = ATTACHMENT_ORDER.filter(id => shown.includes(id) || !eligibleRunAttachment(bag, id, era));
+  return generateAttachmentReward(excluded, 'p220', random, undefined, era === 'original');
 }
 export function stockSize(stock: AmmoStock) {
   return Object.entries(stock).reduce((sum, [round, n]) => round === 'standard' ? sum : sum + n, 0);

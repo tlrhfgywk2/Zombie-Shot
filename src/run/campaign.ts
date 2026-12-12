@@ -1,3 +1,4 @@
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 import type { AttachmentSlot } from '../combat/types';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
@@ -37,6 +38,7 @@ export interface RunState extends Inventory {
   instanceId: string;
   buildId: string;
   attachmentBalanceRevision?: number;
+  contentBalanceRevision?: number;
   phase: 'entry' | 'combat' | 'reward' | 'shop' | 'victory' | 'death';
   revision: number;
   depth: number;
@@ -53,7 +55,7 @@ export interface RunState extends Inventory {
 export const currentEncounter = (run: RunState) => run.schedule[run.depth - 1]!;
 
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
-  return { version: RUN_VERSION, generation: RUN_GENERATION, seed, instanceId, buildId, attachmentBalanceRevision: 0,
+  return { version: RUN_VERSION, generation: RUN_GENERATION, seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
     revision: 0, phase: 'entry', depth: 1,
     schedule: generateEncounters(seed), hp: T.hp, maxHp: T.hp, credits: 0, catalysts: 0, catalystVisit: null, capacity: T.capacity,
     ownedAmmo: { ...T.startingAmmo }, ownedAttachments: [], attachments: {}, offers: [], purchased: [],
@@ -81,7 +83,7 @@ export function enterEncounter(run: RunState, encounterId: string, count: number
 
 /** 정산과 저장 복구 모두 실제 표적과 탄창만 재생한다. 화면이 보낸 결과 수치는 사용하지 않는다. */
 export function finishFight(run: RunState, encounterId: string, inputs: readonly VolleyInput[], revision: number,
-  usePreviousAttachments = false): RunState {
+  era: BalanceEra = 'current'): RunState {
   const encounter = currentEncounter(run);
   if (revision !== run.revision || run.phase !== 'combat' || encounterId !== encounter.id ||
       !encounter.appliedMutationIds || !Array.isArray(inputs)) return run;
@@ -90,7 +92,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   for (const { targetId, magazine } of inputs) {
     const targeted = selectStartingTarget(state, targetId);
     if (targeted === state || !Array.isArray(magazine)) return run;
-    const end = [...resolveLabVolley(targeted, magazine, run.attachments, usePreviousAttachments)].at(-1);
+    const end = [...resolveLabVolley(targeted, magazine, run.attachments, era)].at(-1);
     if (!end) return run;
     state = end.state;
     volleys.push({ targetId, magazine: [...magazine] });
@@ -106,24 +108,24 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   });
 }
 
-function openShop(run: RunState, usePreviousAttachments: boolean): RunState {
+function openShop(run: RunState, era: BalanceEra): RunState {
   return { ...run, phase: 'shop', rerolls: 0,
-    offers: shopOffers(run.seed, currentEncounter(run).id, 0, run, usePreviousAttachments), purchased: [] };
+    offers: shopOffers(run.seed, currentEncounter(run).id, 0, run, era), purchased: [] };
 }
 
-export function advanceRun(run: RunState, revision: number, usePreviousAttachments = false): RunState {
+export function advanceRun(run: RunState, revision: number, era: BalanceEra = 'current'): RunState {
   if (revision !== run.revision || !safePhase(run.phase) || run.pending) return run;
   const next = record(run, { type: 'advance' }, {});
-  if (run.phase === 'reward') return openShop(next, usePreviousAttachments);
+  if (run.phase === 'reward') return openShop(next, era);
   return { ...next, phase: 'entry', depth: run.depth + 1, rerolls: 0, offers: [], purchased: [] };
 }
 
-export function rerollShop(run: RunState, revision: number, usePreviousAttachments = false): RunState {
+export function rerollShop(run: RunState, revision: number, era: BalanceEra = 'current'): RunState {
   const cost = rerollCost(run.rerolls);
   if (revision !== run.revision || run.phase !== 'shop' || run.pending || run.credits < cost) return run;
   const rerolls = run.rerolls + 1;
   return record(run, { type: 'reroll' }, { credits: run.credits - cost, rerolls, purchased: [],
-    offers: shopOffers(run.seed, currentEncounter(run).id, rerolls, run, usePreviousAttachments) });
+    offers: shopOffers(run.seed, currentEncounter(run).id, rerolls, run, era) });
 }
 
 export function cancelExchange(run: RunState, offerId: string, revision: number): RunState {

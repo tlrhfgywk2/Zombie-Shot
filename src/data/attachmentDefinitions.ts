@@ -15,7 +15,7 @@ export const ATTACHMENT_SLOT_NAMES: Record<AttachmentSlot, string> = {
 
 export type HitCondition = 'first' | 'every' | 'single' | 'afterFirst' | 'firstMulti' | 'lastMulti' | 'matchingEnds'
   | 'edge' | 'firstAgainst' | 'repeatedTarget' | 'lowHealth' | 'highHealth' | 'consecutive'
-  | 'alternating' | 'afterStatus';
+  | 'alternating' | 'afterStatus' | 'copy';
 
 export type AttachmentModifier =
   | { kind: 'baseDamage'; condition: HitCondition; value: number; threshold?: number }
@@ -37,18 +37,18 @@ export const ATTACHMENT_DEFINITIONS = {
     { kind: 'baseDamage', condition: 'every', value: 1 }),
   heavyBarrel: item('heavyBarrel', 'Heavy Barrel', '중량 총열', 'barrel', 'advanced', '기본 피해가 가장 높은 직접 타격의 기본 피해 +25% (소수점 올림)',
     { kind: 'highestBaseDamagePercent', value: 25 }),
-  compensator: item('compensator', 'Compensator', '보정기', 'muzzle', 'common', '턴 종료 시 열 손실 1 감소',
-    { kind: 'cooling', value: -1 }),
-  muzzleBrake: item('muzzleBrake', 'Muzzle Brake', '제동기', 'muzzle', 'advanced', '매 턴 두 번째와 네 번째 발사 시 열 +1',
-    { kind: 'heatOnShot', positions: [2, 4], value: 1 }),
-  linearCompensator: item('linearCompensator', 'Linear Compensator', '선형 보정기', 'muzzle', 'advanced', '전투 첫 발사 직전 열 +3',
-    { kind: 'openingHeat', value: 3 }),
+  compensator: item('compensator', 'Compensator', '보정기', 'muzzle', 'common', '턴 종료 시 열 손실 7 감소',
+    { kind: 'cooling', value: -7 }),
+  muzzleBrake: item('muzzleBrake', 'Muzzle Brake', '제동기', 'muzzle', 'advanced', '매 턴 두 번째와 네 번째 발사 시 열 +5',
+    { kind: 'heatOnShot', positions: [2, 4], value: 5 }),
+  linearCompensator: item('linearCompensator', 'Linear Compensator', '선형 보정기', 'muzzle', 'advanced', '전투 첫 발사 직전 열 +18',
+    { kind: 'openingHeat', value: 18 }),
   extendedMagazine: item('extendedMagazine', 'Extended Magazine', '확장 탄창', 'magazine', 'advanced', '탄창 용량 +1 · 모든 탄약의 첫 직접 타격 기본 피해 -1',
     { kind: 'capacity', value: 1 }, { kind: 'baseDamage', condition: 'first', value: -1 }),
-  extraPowerSpringMagazine: item('extraPowerSpringMagazine', 'Extra-Power Spring Magazine', '강화 스프링 탄창', 'magazine', 'advanced', '양 끝 탄종이 같으면 마지막 탄의 첫 타격 +6',
-    { kind: 'baseDamage', condition: 'matchingEnds', value: 6 }),
-  lightweightMagazine: item('lightweightMagazine', 'Lightweight Magazine', '경량 탄창', 'magazine', 'advanced', '탄창 용량 -1 · 첫 번째 및 마지막 탄약의 첫 직접 타격 기본 피해 각각 +6',
-    { kind: 'capacity', value: -1 }, { kind: 'baseDamage', condition: 'edge', value: 6 }),
+  extraPowerSpringMagazine: item('extraPowerSpringMagazine', 'Extra-Power Spring Magazine', '강화 스프링 탄창', 'magazine', 'advanced', '두 발 이상 장전하고 양 끝 탄종이 같으면 마지막 탄의 첫 타격 +11',
+    { kind: 'baseDamage', condition: 'matchingEnds', value: 11 }),
+  lightweightMagazine: item('lightweightMagazine', 'Lightweight Magazine', '경량 탄창', 'magazine', 'advanced', '탄창 용량 -1 · 양 끝 탄의 첫 타격 +10 · 전투 시작 열 +10',
+    { kind: 'capacity', value: -1 }, { kind: 'baseDamage', condition: 'edge', value: 10 }, { kind: 'openingHeat', value: 10 }),
   enhancedExtendedMagazine: item('enhancedExtendedMagazine', 'Enhanced Extended Magazine', '개량형 확장 탄창', 'magazine', 'rare', '탄창 용량 +1',
     { kind: 'capacity', value: 1 }),
   reflexSight: item('reflexSight', 'Reflex Sight', '리플렉스 사이트', 'optic', 'common', '매 턴 각 적에게 가하는 첫 직접 타격 +4',
@@ -63,18 +63,18 @@ export const ATTACHMENT_DEFINITIONS = {
     { kind: 'vulnerabilityPercent', value: 10 }),
   tacticalLight: item('tacticalLight', 'Tactical Light', '전술 조명', 'rail', 'common', '충격 전이 발동 시 전이율 +10%p',
     { kind: 'transferBps', value: 1000 }),
-  laserLightModule: item('laserLightModule', 'Laser-Light Module', '레이저·조명 모듈', 'rail', 'advanced', '취약한 적에게 발동한 충격 전이율 +20%p',
+  laserLightModule: item('laserLightModule', 'Laser-Light Module', '레이저·조명 모듈', 'rail', 'advanced', '취약한 적에게 충격 전이율 +20%p · 일반 타격도 전이',
     { kind: 'vulnerableTransferBps', value: 2000 }),
-  infraredAimingModule: item('infraredAimingModule', 'Infrared Aiming Module', '적외선 조준 모듈', 'rail', 'advanced', '기폭 후 폭발치 소모율 −10%p',
-    { kind: 'explosionConsumptionPercent', value: -10 }),
+  infraredAimingModule: item('infraredAimingModule', 'Infrared Aiming Module', '적외선 조준 모듈', 'rail', 'advanced', '기폭 후 폭발치 소모율 −20%p',
+    { kind: 'explosionConsumptionPercent', value: -20 }),
   texturedGrip: item('texturedGrip', 'Textured Grip', '텍스처 그립', 'grip', 'common', '직전과 같은 탄종이면 첫 타격 +3',
     { kind: 'baseDamage', condition: 'consecutive', value: 3 }),
-  ergonomicGrip: item('ergonomicGrip', 'Ergonomic Grip', '인체공학 그립', 'grip', 'advanced', '후속탄의 직전 피해 계승률 +15%p',
-    { kind: 'inheritancePercent', value: 15 }),
+  ergonomicGrip: item('ergonomicGrip', 'Ergonomic Grip', '인체공학 그립', 'grip', 'advanced', '후속·중계탄 계승률 +15%p · 복제탄 첫 타격 +3',
+    { kind: 'inheritancePercent', value: 15 }, { kind: 'baseDamage', condition: 'copy', value: 3 }),
   rubberGrip: item('rubberGrip', 'Rubber Grip', '고무 그립', 'grip', 'common', '앞서 발사한 탄종을 다른 탄종 직후에 발사하면 첫 타격 +4',
     { kind: 'baseDamage', condition: 'alternating', value: 4 }),
-  slimGrip: item('slimGrip', 'Slim Grip', '슬림 그립', 'grip', 'common', '상태만 부여한 탄 다음 탄의 첫 타격 +5',
-    { kind: 'baseDamage', condition: 'afterStatus', value: 5 }),
+  slimGrip: item('slimGrip', 'Slim Grip', '슬림 그립', 'grip', 'common', '상처·취약·폭발치 부여 또는 지원 발동 직후 첫 타격 +4',
+    { kind: 'baseDamage', condition: 'afterStatus', value: 4 }),
 };
 export type AttachmentId = keyof typeof ATTACHMENT_DEFINITIONS;
 export const ATTACHMENT_ORDER = Object.keys(ATTACHMENT_DEFINITIONS) as AttachmentId[];

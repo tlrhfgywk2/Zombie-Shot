@@ -1,3 +1,4 @@
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { AttachmentEffects, highestDirectHit, type Activation } from './attachmentEffects';
 import type { AmmoFamily } from '../combat/types';
@@ -98,7 +99,8 @@ type Event = { kind: 'support'; support: SupportActivation } | { kind: 'shot'; s
 export type Frame = Event & { state: Encounter };
 
 /** Per-magazine state follows actual cartridges across target changes. */
-export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, usePreviousAttachments = false, historical = usePreviousAttachments) {
+export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current') {
+  const historical = era !== 'current';
   const ammo = historical ? previousAmmo : activeAmmo;
   const counts = new Map<Round, number>();
   for (const round of locked) counts.set(round, (counts.get(round) ?? 0) + 1);
@@ -108,8 +110,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   let previousOrigin: number | undefined;
   let previousDamage = 0;
   let previousFamily: AmmoFamily | undefined;
-  let statusOnlyBefore = false;
-  const equipment = new AttachmentEffects(loadout, usePreviousAttachments);
+  let setupBefore = false;
+  const equipment = new AttachmentEffects(loadout, era);
 
   function activate(round: SupportRound, index: number, weapon: { weaponHeat: number; hasFired: boolean }) {
     const activations: Activation[] = [];
@@ -118,7 +120,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     if (!historical && result.applied && round === 'overheat_round') result.heatAfter += 12;
     result.heatAfter += equipment.adjust('heatOnShot', 0, activations, { shot: index + 1 });
     previousFamily = undefined;
-    statusOnlyBefore = false;
+    setupBefore = !historical && result.applied;
     return { ...result, activations };
   }
 
@@ -146,7 +148,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       if (round === 'mixed') bonus = counts.size * ammo.mixed.perType;
       if (round === 'convergence_round') bonus = state.qualifyingHitCount * ammo[round].perPriorHit;
       if (round === 'relay_round' && previousOrigin !== undefined && origin !== previousOrigin) {
-        bonus = Math.min(24, Math.floor(previousDamage * 0.75));
+        const ratio = historical ? 75 : equipment.adjust('inheritancePercent', 75, activations);
+        bonus = Math.min(24, Math.floor(previousDamage * ratio / 100));
       }
       effect = { source: round, bonus };
       if (round === 'linked_round') effect.linkedHits = Math.min(2, support.activated.size);
@@ -192,7 +195,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const highestHit = highestDirectHit(baseHits);
     const powers = baseHits.map((baseHit, hit) => (target: T) => {
       const adjusted = equipment.direct(baseHit + (hit === 0 ? bonus + flat : 0), {
-        magazine: locked, slot: index, hit, hits: baseHits.length, originalBase: baseHit, highestHit, statusOnlyBefore, target,
+        magazine: locked, slot: index, hit, hits: baseHits.length, originalBase: baseHit, highestHit, setupBefore, target,
       }, activations);
       directBases.push({ original: baseHit, adjusted });
       const vulnerabilityPercent = lanes[hit] === undefined ? percent : target.vulnerable?.percent ?? 0;
@@ -212,7 +215,9 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const applied = source === 'vulnerability' && after > 0;
     const woundApplied = after > 0 && definition && 'wound' in definition ? definition.wound * amplified : 0;
     const appliedVulnerability = applied ? equipment.adjust('vulnerabilityPercent', ammo.vulnerability.percent, activations) : 0;
-    statusOnlyBefore = applied && !hits.length && !explosion?.hits.length;
+    setupBefore = historical ? applied && !hits.length && !explosion?.hits.length
+      : applied || woundApplied > 0 || (after > 0 && (converted > 0 || !!payload?.stack))
+        || (!!payload?.adjacentStack && impact.formation.some((e,i) => e.hp > 0 && i !== origin && (affectedIndices?.includes(i) ?? Math.abs(i - origin) === 1)));
     const vulnerable = applied ? { percent: appliedVulnerability, remaining: ammo.vulnerability.turns } : state.vulnerable;
     const preserved = pending.has('preserve_round') && round !== 'standard' && (historical || !!source);
     const heatAfter = heatBefore + (preserved && !historical ? 20 : 0) + equipment.adjust('heatOnShot', ammo[round].heat * (pending.has('overheat_round') ? 2 : 1), activations, { shot: index + 1 });

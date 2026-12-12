@@ -1,5 +1,6 @@
 import { advanceRun, cancelExchange, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { RUN_GENERATION, RUN_VERSION } from './content';
+import { EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
 
 export const RUN_SAVE_KEY = `zombie-shot.extraction.linear.v${RUN_VERSION}`;
@@ -16,13 +17,13 @@ export function hasLegacyRun(storage: Reader, key = BRANCHING_SAVE_KEY) {
   try { return !['victory', 'death'].includes(JSON.parse(raw)?.phase); } catch { return true; }
 }
 
-function replay(run: RunState, action: RunState['log'][number], usePreviousAttachments: boolean): RunState {
+function replay(run: RunState, action: RunState['log'][number], era: BalanceEra): RunState {
   const rev = action.atRevision;
   switch (action.type) {
     case 'enter': return enterEncounter(run, action.encounterId, action.count, rev);
-    case 'fight': return finishFight(run, action.encounterId, action.volleys, rev, usePreviousAttachments);
-    case 'advance': return advanceRun(run, rev, usePreviousAttachments);
-    case 'reroll': return rerollShop(run, rev, usePreviousAttachments);
+    case 'fight': return finishFight(run, action.encounterId, action.volleys, rev, era);
+    case 'advance': return advanceRun(run, rev, era);
+    case 'reroll': return rerollShop(run, rev, era);
     case 'exchange': return takeOffer(run, action.offerId, rev);
     case 'cancelExchange': return cancelExchange(run, action.offerId, rev);
     case 'take': return takeOffer(run, action.offerId, rev, action.discarded);
@@ -32,10 +33,15 @@ function replay(run: RunState, action: RunState['log'][number], usePreviousAttac
   }
 }
 
-function updateAttachmentBalance(run: RunState): RunState {
+function migrate(run: RunState, era: 'expanded' | 'current'): RunState {
   // 현재 진열을 유지하고 설명만 갱신한다. 기준 리비전부터 새 전투·진열 규칙을 사용한다.
-  return { ...run, attachmentBalanceRevision: run.revision, offers: run.offers.map(offer => offer.effect.kind === 'attachment'
-    ? { ...offer, detail: ATTACHMENT_DEFINITIONS[offer.effect.item].summary } : offer) };
+  const boundary = era === 'expanded' ? { attachmentBalanceRevision: run.revision } : { contentBalanceRevision: run.revision };
+  return { ...run, ...boundary, offers: run.offers.map(offer => {
+    if (offer.effect.kind !== 'attachment') return offer;
+    const id = offer.effect.item;
+    const detail = (era === 'expanded' ? EXPANDED_ATTACHMENT_BALANCE[id]?.summary : undefined) ?? ATTACHMENT_DEFINITIONS[id].summary;
+    return { ...offer, detail };
+  }) };
 }
 
 /** 확정 진입·종료된 전투·거래만 재생한다. 진행 중인 전투는 확정된 조우 입구부터 재개한다. */
@@ -49,18 +55,30 @@ export function readRun(storage: Reader = localStorage, includeFinished = false)
         (!includeFinished && ['death', 'victory'].includes(data.phase))) return null;
     const balanceRevision = data.attachmentBalanceRevision;
     if (balanceRevision !== undefined && (!Number.isSafeInteger(balanceRevision) || balanceRevision < 0 || balanceRevision > data.revision)) return null;
+    const content = data.contentBalanceRevision;
+    if (content !== undefined && (balanceRevision === undefined || !Number.isSafeInteger(content)
+      || content < balanceRevision || content > data.revision)) return null;
     let run = createRun(data.seed, data.buildId, data.instanceId);
+    if (content !== 0) delete run.contentBalanceRevision;
     if (balanceRevision !== 0) delete run.attachmentBalanceRevision;
+    function crossBoundary(state: RunState) {
+      if (balanceRevision === state.revision && balanceRevision > 0) state = migrate(state, 'expanded');
+      if (content === state.revision && content > 0) state = migrate(state, 'current');
+      return state;
+    }
     for (const action of data.log) {
-      if (balanceRevision === run.revision && balanceRevision > 0) run = updateAttachmentBalance(run);
-      const next = replay(run, action, balanceRevision === undefined || run.revision < balanceRevision);
+      run = crossBoundary(run);
+      const era = run.attachmentBalanceRevision === undefined ? 'original'
+        : run.contentBalanceRevision === undefined ? 'expanded' : 'current';
+      const next = replay(run, action, era);
       if (next === run) return null;
       run = next;
     }
-    if (balanceRevision === run.revision && balanceRevision > 0) run = updateAttachmentBalance(run);
+    run = crossBoundary(run);
     run.activeMs = data.activeMs;
     for (const k of Object.keys(run) as (keyof RunState)[]) if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;
-    return balanceRevision === undefined ? updateAttachmentBalance(run) : run;
+    if (balanceRevision === undefined) run = migrate(run, 'expanded');
+    return content === undefined ? migrate(run, 'current') : run;
   } catch { return null; }
 }
 
