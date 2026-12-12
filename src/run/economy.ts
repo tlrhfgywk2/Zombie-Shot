@@ -1,5 +1,6 @@
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
+import { PREVIOUS_ATTACHMENT_BALANCE } from '../data/previousAttachmentBalance';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { ammo, isRound, type Round } from '../prototype/rules';
 import { expandedRounds, sampleRounds } from './ammoGeneration';
@@ -27,8 +28,10 @@ export interface RunOffer {
 const ammoOffer = (id: string, round: Round, price: number): RunOffer => ({
   id, name: ammo[round].name, detail: '조우당 보유량 +1발', effect: { kind: 'ammo', round, amount: 1 }, price,
 });
-const gearOffer = (id: string, item: AttachmentId): RunOffer => ({
-  id, name: ATTACHMENT_DEFINITIONS[item].name, detail: ATTACHMENT_DEFINITIONS[item].summary, effect: { kind: 'attachment', item },
+const gearOffer = (id: string, item: AttachmentId, usePreviousAttachments: boolean): RunOffer => ({
+  id, name: ATTACHMENT_DEFINITIONS[item].name,
+  detail: (usePreviousAttachments ? PREVIOUS_ATTACHMENT_BALANCE[item]?.summary : undefined) ?? ATTACHMENT_DEFINITIONS[item].summary,
+  effect: { kind: 'attachment', item },
   price: T.prices.attachment[ATTACHMENT_DEFINITIONS[item].rarity],
 });
 
@@ -38,13 +41,13 @@ export function combatCredits(encounter: RunEncounter, won: boolean) {
   return { baseVictoryCredits, mutationBonus, totalCredits: baseVictoryCredits + mutationBonus };
 }
 
-export function shopOffers(seed: string, encounterId: string, rerolls: number, bag: Inventory): RunOffer[] {
+export function shopOffers(seed: string, encounterId: string, rerolls: number, bag: Inventory, usePreviousAttachments = false): RunOffer[] {
   const setId = encounterId + '/shop/' + rerolls;
   const key = seed + ':' + setId;
   const rounds = sampleRounds(key + ':ammo', expandedRounds).slice(0, 2);
-  const gear = rollRunAttachment(bag, seededRandom(key + ':gear'));
+  const gear = rollRunAttachment(bag, seededRandom(key + ':gear'), [], usePreviousAttachments);
   return [...rounds.map(r => ammoOffer(setId + '/' + r, r, T.prices.ammo)), gear
-    ? gearOffer(setId + '/' + gear, gear)
+    ? gearOffer(setId + '/' + gear, gear, usePreviousAttachments)
     : { id: setId + '/empty', name: '부착물', detail: '제공 가능한 부착물 없음', effect: { kind: 'unavailable' }, price: 0 },
     { id: encounterId + '/shop/catalyst', name: '변이 촉진제', detail: '이번 작전 동안 변이 한도 +1 · 소모되지 않음',
       effect: { kind: 'catalyst', visit: encounterId }, price: T.prices.catalyst }];

@@ -12,10 +12,8 @@ export const getEnabledAttachmentIds = (loadout: LoadoutSnapshot, playerState: P
 export const getMagazineCapacity = (loadout: LoadoutSnapshot, playerState: PlayerCombatState = createPlayerCombatState(), weapon: WeaponId = 'p220'): number => {
   const definition = WEAPON_DEFINITIONS[weapon];
   const modifiers = getEnabledAttachmentIds(loadout, playerState, weapon).flatMap(id => ATTACHMENT_DEFINITIONS[id].modifiers);
-  const capacity = modifiers.reduce((current, mod) => {
-    if (mod.kind === 'setCapacity') return mod.value;
-    return mod.kind === 'capacity' ? current + mod.value : current;
-  }, definition.baseMagazineCapacity);
+  const capacity = modifiers.reduce((current, mod) => mod.kind === 'capacity' ? current + mod.value : current,
+    definition.baseMagazineCapacity);
   return Math.max(1, Math.min(definition.maximumMagazineCapacity, capacity));
 };
 

@@ -36,6 +36,7 @@ export interface RunState extends Inventory {
   seed: string;
   instanceId: string;
   buildId: string;
+  attachmentBalanceRevision?: number;
   phase: 'entry' | 'combat' | 'reward' | 'shop' | 'victory' | 'death';
   revision: number;
   depth: number;
@@ -52,7 +53,8 @@ export interface RunState extends Inventory {
 export const currentEncounter = (run: RunState) => run.schedule[run.depth - 1]!;
 
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
-  return { version: RUN_VERSION, generation: RUN_GENERATION, seed, instanceId, buildId, revision: 0, phase: 'entry', depth: 1,
+  return { version: RUN_VERSION, generation: RUN_GENERATION, seed, instanceId, buildId, attachmentBalanceRevision: 0,
+    revision: 0, phase: 'entry', depth: 1,
     schedule: generateEncounters(seed), hp: T.hp, maxHp: T.hp, credits: 0, catalysts: 0, catalystVisit: null, capacity: T.capacity,
     ownedAmmo: { ...T.startingAmmo }, ownedAttachments: [], attachments: {}, offers: [], purchased: [],
     rerolls: 0, pending: null, encounters: 0, activeMs: 0, log: [] };
@@ -78,7 +80,8 @@ export function enterEncounter(run: RunState, encounterId: string, count: number
 }
 
 /** 정산과 저장 복구 모두 실제 표적과 탄창만 재생한다. 화면이 보낸 결과 수치는 사용하지 않는다. */
-export function finishFight(run: RunState, encounterId: string, inputs: readonly VolleyInput[], revision: number): RunState {
+export function finishFight(run: RunState, encounterId: string, inputs: readonly VolleyInput[], revision: number,
+  usePreviousAttachments = false): RunState {
   const encounter = currentEncounter(run);
   if (revision !== run.revision || run.phase !== 'combat' || encounterId !== encounter.id ||
       !encounter.appliedMutationIds || !Array.isArray(inputs)) return run;
@@ -87,7 +90,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   for (const { targetId, magazine } of inputs) {
     const targeted = selectStartingTarget(state, targetId);
     if (targeted === state || !Array.isArray(magazine)) return run;
-    const end = [...resolveLabVolley(targeted, magazine, run.attachments)].at(-1);
+    const end = [...resolveLabVolley(targeted, magazine, run.attachments, usePreviousAttachments)].at(-1);
     if (!end) return run;
     state = end.state;
     volleys.push({ targetId, magazine: [...magazine] });
@@ -103,23 +106,24 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   });
 }
 
-function openShop(run: RunState): RunState {
-  return { ...run, phase: 'shop', rerolls: 0, offers: shopOffers(run.seed, currentEncounter(run).id, 0, run), purchased: [] };
+function openShop(run: RunState, usePreviousAttachments: boolean): RunState {
+  return { ...run, phase: 'shop', rerolls: 0,
+    offers: shopOffers(run.seed, currentEncounter(run).id, 0, run, usePreviousAttachments), purchased: [] };
 }
 
-export function advanceRun(run: RunState, revision: number): RunState {
+export function advanceRun(run: RunState, revision: number, usePreviousAttachments = false): RunState {
   if (revision !== run.revision || !safePhase(run.phase) || run.pending) return run;
   const next = record(run, { type: 'advance' }, {});
-  if (run.phase === 'reward') return openShop(next);
+  if (run.phase === 'reward') return openShop(next, usePreviousAttachments);
   return { ...next, phase: 'entry', depth: run.depth + 1, rerolls: 0, offers: [], purchased: [] };
 }
 
-export function rerollShop(run: RunState, revision: number): RunState {
+export function rerollShop(run: RunState, revision: number, usePreviousAttachments = false): RunState {
   const cost = rerollCost(run.rerolls);
   if (revision !== run.revision || run.phase !== 'shop' || run.pending || run.credits < cost) return run;
   const rerolls = run.rerolls + 1;
   return record(run, { type: 'reroll' }, { credits: run.credits - cost, rerolls, purchased: [],
-    offers: shopOffers(run.seed, currentEncounter(run).id, rerolls, run) });
+    offers: shopOffers(run.seed, currentEncounter(run).id, rerolls, run, usePreviousAttachments) });
 }
 
 export function cancelExchange(run: RunState, offerId: string, revision: number): RunState {

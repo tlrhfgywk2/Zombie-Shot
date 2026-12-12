@@ -1,5 +1,5 @@
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
-import { AttachmentEffects, type Activation } from './attachmentEffects';
+import { AttachmentEffects, highestDirectHit, type Activation } from './attachmentEffects';
 import type { AmmoFamily } from '../combat/types';
 import { WEAPON_DEFINITIONS } from '../data/weaponDefinitions';
 import { heatDamagePercent, WEAPON_HEAT_BALANCE } from './combatBalance';
@@ -97,7 +97,7 @@ type Event = { kind: 'support'; support: SupportActivation } | { kind: 'shot'; s
 export type Frame = Event & { state: Encounter };
 
 /** Per-magazine state follows actual cartridges across target changes. */
-export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0) {
+export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, usePreviousAttachments = false) {
   const counts = new Map<Round, number>();
   for (const round of locked) counts.set(round, (counts.get(round) ?? 0) + 1);
   const largestGroup = Math.max(0, ...counts.values());
@@ -107,7 +107,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   let previousDamage = 0;
   let previousFamily: AmmoFamily | undefined;
   let statusOnlyBefore = false;
-  const equipment = new AttachmentEffects(loadout);
+  const equipment = new AttachmentEffects(loadout, usePreviousAttachments);
 
   function activate(round: SupportRound, index: number, weapon: { weaponHeat: number; hasFired: boolean }) {
     const activations: Activation[] = [];
@@ -183,9 +183,10 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const before = state.hp;
     let preHeatDamage = 0;
     const directBases: Shot['directBases'] = [];
+    const highestHit = highestDirectHit(baseHits);
     const powers = baseHits.map((baseHit, hit) => (target: T) => {
       const adjusted = equipment.direct(baseHit + (hit === 0 ? bonus + flat : 0), {
-        magazine: locked, slot: index, hit, hits: baseHits.length, statusOnlyBefore, target,
+        magazine: locked, slot: index, hit, hits: baseHits.length, originalBase: baseHit, highestHit, statusOnlyBefore, target,
       }, activations);
       directBases.push({ original: baseHit, adjusted });
       const vulnerabilityPercent = lanes[hit] === undefined ? percent : target.vulnerable?.percent ?? 0;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
+import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, ATTACHMENT_RARITIES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
+import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
 import { compatibleMutations, mutationIds } from '../prototype/mutations';
 import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
@@ -8,10 +9,11 @@ import { generateEncounters, mutationOrder } from './content';
 import { advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, mutationLimit,
   removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type VolleyInput, type RunState } from './campaign';
 import { offerPreview, rerollCost, shopOffers } from './economy';
-import { stockSize } from './inventory';
+import { eligibleRunAttachment, stockSize } from './inventory';
 import { entryScreen, offersScreen, settlementScreen, summaryScreen } from './RunScreens';
 import { hasLegacyRun, readRun, RUN_SAVE_KEY, PREVIOUS_AMMO_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, writeRun } from './save';
 import legacy from './fixtures/v5-baggage-shop.json';
+import preUpdateRun from './fixtures/v11-attachments.json';
 
 const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true);
 const advance = (s: RunState) => advanceRun(s, s.revision);
@@ -189,15 +191,35 @@ describe('진열과 안전 지점 거래', () => {
     expect([0, 1, 2].map(rerollCost)).toEqual([1, 2, 3]);
   });
 
-  it('카탈로그 등급으로 가격·라벨·색을 정하고 확장 탄창 장착 시 한 칸을 더한다', () => {
-    const pool = ATTACHMENT_ORDER.map(id => ATTACHMENT_DEFINITIONS[id].rarity);
-    expect(pool.filter(r => r === 'common')).toHaveLength(9);
-    expect(pool.filter(r => r === 'advanced')).toHaveLength(12);
-    for (const [seed, rarity, price] of [['동굴-1', 'common', 3], ['동굴-4', 'advanced', 4]] as const) {
+  it('22종의 슬롯·등급 분포를 검증하고 공용 보상이 빈 등급을 건너뛴다', () => {
+    const pool = ATTACHMENT_ORDER.map(id => ATTACHMENT_DEFINITIONS[id]);
+    expect(ATTACHMENT_RARITIES.map(rarity => pool.filter(item => item.rarity === rarity).length)).toEqual([9, 12, 1, 0]);
+    expect(ATTACHMENT_SLOT_ORDER.map(slot => pool.filter(item => item.slot === slot).length)).toEqual([3, 3, 4, 4, 4, 4]);
+    const rolls = (rarityRoll: number) => [rarityRoll, 0];
+    for (const [value, rarity] of [[0, 'common'], [.7, 'advanced'], [.99, 'rare']] as const) {
+      const values = rolls(value);
+      const item = generateAttachmentReward([], 'p220', () => values.shift()!);
+      expect(ATTACHMENT_DEFINITIONS[item!].rarity).toBe(rarity);
+    }
+    const weights = { common: 65, advanced: 35, rare: 5, epic: 100 };
+    expect(generateAttachmentReward([], 'p220', () => .99, weights)).toBe('enhancedExtendedMagazine');
+    expect(generateAttachmentReward(ATTACHMENT_ORDER, 'p220', () => .99, weights)).toBeUndefined();
+    for (const id of ['extendedBarrel', 'matchBarrel', 'heavyBarrel'] as const) {
+      expect(eligibleRunAttachment({ ownedAmmo: {}, attachments: {}, ownedAttachments: [] }, id)).toBe(true);
+    }
+  });
+
+  it('카탈로그 등급으로 가격과 라벨을 정하고 두 확장 탄창 모두 한 칸을 더한다', () => {
+    for (const [seed, rarity, price] of [['부착물-상점-0', 'common', 3], ['부착물-상점-17', 'advanced', 4], ['부착물-상점-5', 'rare', 5]] as const) {
       const shop = advance(win(createRun(seed)));
       const offer = shop.offers[2]!;
       expect(offer.price).toBe(price);
       expect(offersScreen(shop)).toContain('data-rarity="' + rarity + '"');
+      if (rarity === 'rare') {
+        expect(offer.effect).toEqual({ kind: 'attachment', item: 'enhancedExtendedMagazine' });
+        expect(offersScreen(shop)).toContain('탄창 · 희귀');
+        expect(getMagazineCapacity({ magazine: 'enhancedExtendedMagazine' })).toBe(5);
+      }
       if (rarity === 'advanced') {
         expect(offer.effect).toEqual({ kind: 'attachment', item: 'extendedMagazine' });
         const paid = buy(removeOwnedAmmo(shop, shop.revision, 'sell', 'reinforced', 2), offer);
@@ -205,6 +227,39 @@ describe('진열과 안전 지점 거래', () => {
         expect(restore(paid)).toEqual(paid);
       }
     }
+  });
+
+  it('이전 빌드의 장비 전투와 구매를 검증해 복원하고 다음 거래·전투에 새 효과를 사용한다', () => {
+    const restored = readRun({ getItem: () => JSON.stringify(preUpdateRun) })!;
+    expect(restored).toEqual({ ...preUpdateRun, attachmentBalanceRevision: preUpdateRun.revision });
+    expect(restored.attachments).toEqual({ barrel: 'extendedBarrel', magazine: 'extendedMagazine' });
+    const { stage } = currentEncounter(restored);
+    const state = startLabEncounter(stage, restored.ownedAmmo);
+    const first = [...resolveLabVolley(state, ['standard'], restored.attachments)].find(frame => frame.kind === 'shot');
+    expect(first).toMatchObject({ shot: { directBases: [{ original: 8, adjusted: 9 }] } });
+    const updated = rerollShop(restored, restored.revision);
+    expect(updated.offers).toEqual(shopOffers(updated.seed, currentEncounter(updated).id, 1, restored));
+    expect(restore(updated)).toEqual(updated);
+    const afterFight = win(advance(updated));
+    expect(afterFight.revision).toBe(updated.revision + 3);
+    expect(restore(afterFight)).toEqual(afterFight);
+    expect(readRun({ getItem: () => JSON.stringify({ ...preUpdateRun, credits: 999 }) })).toBeNull();
+  });
+
+  it('정상 진열에서 희귀 탄창을 구매하고 장착·해제한 저장을 복원한다', () => {
+    let run = createRun('부착물-상점-18');
+    for (let depth = 1; depth < 3; depth++) run = advance(advance(win(run)));
+    run = advance(win(run));
+    const offer = run.offers[2]!;
+    expect(offer.effect).toEqual({ kind: 'attachment', item: 'enhancedExtendedMagazine' });
+    const bought = buy(run, offer);
+    expect(bought.credits).toBe(run.credits - 5);
+    expect(bought.ownedAttachments).toEqual(['enhancedExtendedMagazine']);
+    expect(getMagazineCapacity(bought.attachments)).toBe(5);
+    expect(restore(bought)).toEqual(bought);
+    const unequipped = setEquipment(bought, bought.revision, 'magazine', null);
+    expect(getMagazineCapacity(unequipped.attachments)).toBe(4);
+    expect(restore(unequipped)).toEqual(unequipped);
   });
 
   it('서로 다른 유료 특수탄 두 종과 한 부착물을 시드·방문·진열 회차에 고정한다', () => {

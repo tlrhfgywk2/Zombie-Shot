@@ -7,20 +7,21 @@ export const ATTACHMENT_RARITIES: readonly AttachmentRarity[] = ['common', 'adva
 export const ATTACHMENT_RARITY_NAMES: Record<AttachmentRarity, string> = {
   common: '일반', advanced: '고급', rare: '희귀', epic: '영웅',
 };
-export const ATTACHMENT_REWARD_WEIGHTS: Record<AttachmentRarity, number> = { common: 65, advanced: 35, rare: 0, epic: 0 };
+export const ATTACHMENT_REWARD_WEIGHTS: Record<AttachmentRarity, number> = { common: 65, advanced: 35, rare: 5, epic: 0 };
 export const ATTACHMENT_SLOT_ORDER: readonly AttachmentSlot[] = ['barrel', 'muzzle', 'magazine', 'optic', 'rail', 'grip'];
 export const ATTACHMENT_SLOT_NAMES: Record<AttachmentSlot, string> = {
   barrel: '총열', muzzle: '총구', magazine: '탄창', optic: '조준 장치', rail: '전술 레일', grip: '손잡이',
 };
 
-export type HitCondition = 'single' | 'afterFirst' | 'firstMulti' | 'lastMulti' | 'matchingEnds'
+export type HitCondition = 'first' | 'every' | 'single' | 'afterFirst' | 'firstMulti' | 'lastMulti' | 'matchingEnds'
   | 'edge' | 'firstAgainst' | 'repeatedTarget' | 'lowHealth' | 'highHealth' | 'consecutive'
   | 'alternating' | 'afterStatus';
 
 export type AttachmentModifier =
   | { kind: 'baseDamage'; condition: HitCondition; value: number; threshold?: number }
+  | { kind: 'highestBaseDamagePercent'; value: number }
   | { kind: 'heatOnShot'; positions: readonly number[]; value: number }
-  | { kind: 'capacity' | 'setCapacity' | 'cooling' | 'openingHeat' | 'vulnerabilityPercent'
+  | { kind: 'capacity' | 'cooling' | 'openingHeat' | 'vulnerabilityPercent'
       | 'transferBps' | 'vulnerableTransferBps' | 'explosionConsumptionPercent' | 'inheritancePercent'; value: number };
 
 function item<I extends string, R extends AttachmentRarity>(id: I, englishName: string, name: string, slot: AttachmentSlot, rarity: R,
@@ -30,24 +31,26 @@ function item<I extends string, R extends AttachmentRarity>(id: I, englishName: 
 }
 
 export const ATTACHMENT_DEFINITIONS = {
-  extendedBarrel: item('extendedBarrel', 'Extended Barrel', '연장 총열', 'barrel', 'advanced', '단일 직접 타격 기본 피해 +3',
-    { kind: 'baseDamage', condition: 'single', value: 3 }),
-  matchBarrel: item('matchBarrel', 'Match Barrel', '정밀 총열', 'barrel', 'advanced', '다단 직접 타격의 2타부터 기본 피해 +2',
-    { kind: 'baseDamage', condition: 'afterFirst', value: 2 }),
-  heavyBarrel: item('heavyBarrel', 'Heavy Barrel', '중량 총열', 'barrel', 'advanced', '다단 직접 타격의 첫 타격 −2, 마지막 타격 +4',
-    { kind: 'baseDamage', condition: 'firstMulti', value: -2 }, { kind: 'baseDamage', condition: 'lastMulti', value: 4 }),
+  extendedBarrel: item('extendedBarrel', 'Extended Barrel', '연장 총열', 'barrel', 'advanced', '첫 직접 타격의 기본 피해 +2',
+    { kind: 'baseDamage', condition: 'first', value: 2 }),
+  matchBarrel: item('matchBarrel', 'Match Barrel', '정밀 총열', 'barrel', 'advanced', '모든 직접 타격의 기본 피해 +1',
+    { kind: 'baseDamage', condition: 'every', value: 1 }),
+  heavyBarrel: item('heavyBarrel', 'Heavy Barrel', '중량 총열', 'barrel', 'advanced', '기본 피해가 가장 높은 직접 타격의 기본 피해 +25% (소수점 올림)',
+    { kind: 'highestBaseDamagePercent', value: 25 }),
   compensator: item('compensator', 'Compensator', '보정기', 'muzzle', 'common', '턴 종료 시 열 손실 1 감소',
     { kind: 'cooling', value: -1 }),
   muzzleBrake: item('muzzleBrake', 'Muzzle Brake', '제동기', 'muzzle', 'advanced', '매 턴 두 번째와 네 번째 발사 시 열 +1',
     { kind: 'heatOnShot', positions: [2, 4], value: 1 }),
   linearCompensator: item('linearCompensator', 'Linear Compensator', '선형 보정기', 'muzzle', 'advanced', '전투 첫 발사 직전 열 +3',
     { kind: 'openingHeat', value: 3 }),
-  extendedMagazine: item('extendedMagazine', 'Extended Magazine', '확장 탄창', 'magazine', 'advanced', '탄창 용량 +1',
-    { kind: 'capacity', value: 1 }),
+  extendedMagazine: item('extendedMagazine', 'Extended Magazine', '확장 탄창', 'magazine', 'advanced', '탄창 용량 +1 · 모든 탄약의 첫 직접 타격 기본 피해 -1',
+    { kind: 'capacity', value: 1 }, { kind: 'baseDamage', condition: 'first', value: -1 }),
   extraPowerSpringMagazine: item('extraPowerSpringMagazine', 'Extra-Power Spring Magazine', '강화 스프링 탄창', 'magazine', 'advanced', '양 끝 탄종이 같으면 마지막 탄의 첫 타격 +6',
     { kind: 'baseDamage', condition: 'matchingEnds', value: 6 }),
-  lightweightMagazine: item('lightweightMagazine', 'Lightweight Magazine', '경량 탄창', 'magazine', 'advanced', '탄창 3칸 · 양 끝 탄의 첫 타격 +6',
-    { kind: 'setCapacity', value: 3 }, { kind: 'baseDamage', condition: 'edge', value: 6 }),
+  lightweightMagazine: item('lightweightMagazine', 'Lightweight Magazine', '경량 탄창', 'magazine', 'advanced', '탄창 용량 -1 · 첫 번째 및 마지막 탄약의 첫 직접 타격 기본 피해 각각 +6',
+    { kind: 'capacity', value: -1 }, { kind: 'baseDamage', condition: 'edge', value: 6 }),
+  enhancedExtendedMagazine: item('enhancedExtendedMagazine', 'Enhanced Extended Magazine', '개량형 확장 탄창', 'magazine', 'rare', '탄창 용량 +1',
+    { kind: 'capacity', value: 1 }),
   reflexSight: item('reflexSight', 'Reflex Sight', '리플렉스 사이트', 'optic', 'common', '매 턴 각 적에게 가하는 첫 직접 타격 +4',
     { kind: 'baseDamage', condition: 'firstAgainst', value: 4 }),
   pistolScope: item('pistolScope', 'Low-Power Pistol Scope', '저배율 권총 조준경', 'optic', 'advanced', '매 턴 같은 적을 향한 세 번째 발사부터 첫 타격 +3',

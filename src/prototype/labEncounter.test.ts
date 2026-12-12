@@ -102,7 +102,7 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
     const result = fire(state, Array<Round>(5).fill('standard'), {
       magazine: 'extendedMagazine', optic: 'pistolScope', muzzle: 'muzzleBrake',
     });
-    expect(result.shots.map(f => f.shot.directBases[0]!.adjusted)).toEqual([8, 8, 8, 11, 11]);
+    expect(result.shots.map(f => f.shot.directBases[0]!.adjusted)).toEqual([7, 7, 7, 10, 10]);
     expect(result.shots.map(f => f.shot.heatAfter - f.shot.heatBefore)).toEqual([14, 15, 14, 15, 14]);
     expect(result.end.stats.activations).toMatchObject({ pistolScope: 2, muzzleBrake: 2 });
   });

@@ -68,7 +68,10 @@ describe('탄약 능력치', () => {
     expect(ammoStats('follow_up', false, setup)).toContain('보정 직접 피해 중 65% 추가');
     expect(ammoStats('follow_up')).toContain('보정 직접 피해 중 50% 추가');
     expect(ammoStats('vulnerability', false, setup)).toContain('받는 피해 +35%');
-    expect(ammoStats('wedge_round', false, setup)).toContain('1타 2 · 2타 10');
+    expect(ammoStats('wedge_round', false, setup)).toContain('1타 3 · 2타 9');
+    const heavy = new AttachmentEffects({ barrel: 'heavyBarrel', magazine: 'extendedMagazine' });
+    expect(ammoStats('wedge_round', false, heavy)).toContain('1타 1 · 2타 10');
+    expect(ammoStats('pursuit_round', false, heavy)).toContain('1타 8');
 
     const infrared = new AttachmentEffects({ rail: 'infraredAimingModule' });
     expect(ammoStats('residual', false, infrared)).toContain('폭발치 15% 소모');

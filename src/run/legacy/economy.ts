@@ -1,5 +1,6 @@
 import { getMagazineCapacity } from '../../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../../data/attachmentDefinitions';
+import { PREVIOUS_ATTACHMENT_BALANCE } from '../../data/previousAttachmentBalance';
 import { seededRandom } from '../../exploration/ExplorationRun';
 import { generateAttachmentReward } from '../../progression/AttachmentRewards';
 import type { AmmoStock } from '../../prototype/labStock';
@@ -51,7 +52,7 @@ export function eligibleRunAttachment(bag: Inventory, id: AttachmentId, legacy =
 }
 export function rollRunAttachment(bag: Inventory, random: () => number, shown: AttachmentId[] = [], legacy = false) {
   const excluded = ATTACHMENT_ORDER.filter(id => shown.includes(id) || !eligibleRunAttachment(bag, id, legacy));
-  return generateAttachmentReward(excluded, 'p220', random);
+  return generateAttachmentReward(excluded, 'p220', random, undefined, true);
 }
 export function stockSize(stock: AmmoStock) {
   return Object.entries(stock).reduce((sum, [round, n]) => round === 'standard' ? sum : sum + n, 0);
@@ -75,7 +76,8 @@ function offer(effect: RunEffect, name: string, detail: string, price = 0, hpCos
 const ammoOffer = (round: Round, price = 0, hpCost = 0) =>
   offer({ kind: 'ammo', round }, ammo[round].name, '조우당 보유량 +1발', price, hpCost);
 const attachmentOffer = (item: AttachmentId, price = 0) =>
-  offer({ kind: 'attachment', item }, ATTACHMENT_DEFINITIONS[item].name, ATTACHMENT_DEFINITIONS[item].summary, price);
+  offer({ kind: 'attachment', item }, ATTACHMENT_DEFINITIONS[item].name,
+    PREVIOUS_ATTACHMENT_BALANCE[item]?.summary ?? ATTACHMENT_DEFINITIONS[item].summary, price);
 const heal = (amount: number, price = 0) => offer({ kind: 'heal', amount }, '응급 처치', '체력 +' + amount, price);
 const map = (price: number, legacy: boolean) => offer({ kind: 'map', amount: 1 }, '찢어진 지도', legacy ? '길 한 곳의 목적지 확인 1회' : '현재부터 세 지점의 유형 확인', price);
 const scout = (price: number, legacy: boolean) => offer({ kind: 'scout', amount: 1 }, '야시경 전지', legacy ? '현재 갈림길 전체 유형 확인 1회' : '현재 목적지 한 곳 상세 정찰', price);

@@ -1,12 +1,13 @@
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
+import { PREVIOUS_ATTACHMENT_BALANCE } from '../data/previousAttachmentBalance';
 import type { AttachmentId, AttachmentModifier, HitCondition, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import type { Round } from './rules';
 import type { DamageTarget } from './shotImpact';
 
 export interface Activation {
   id: AttachmentId;
-  kind: AttachmentModifier['kind'];
+  kind: Exclude<AttachmentModifier['kind'], 'highestBaseDamagePercent'>;
   before: number;
   after: number;
   hit?: number;
@@ -15,6 +16,13 @@ export interface Activation {
 interface HitShape {
   hit: number;
   hits: number;
+  originalBase: number;
+  highestHit: number;
+}
+
+// 같은 피해가 여러 번 나오면 발사 순서가 가장 앞선 타격을 유지한다.
+export function highestDirectHit(bases: readonly number[]): number {
+  return bases.reduce((highest, base, hit) => base > bases[highest]! ? hit : highest, 0);
 }
 
 interface HitContext extends HitShape {
@@ -28,6 +36,8 @@ const lastSlot = (c: HitContext) => c.slot === c.magazine.length - 1;
 const previousSame = (c: HitContext) => c.magazine[c.slot] === c.magazine[c.slot - 1];
 
 const hitConditions: Partial<Record<HitCondition, (c: HitShape) => boolean>> = {
+  first,
+  every: () => true,
   single: c => c.hits === 1,
   afterFirst: c => c.hit > 0,
   firstMulti: c => c.hits > 1 && first(c),
@@ -46,26 +56,33 @@ const conditions: Partial<Record<HitCondition, (c: HitContext, threshold: number
   afterStatus: c => first(c) && c.statusOnlyBefore,
 };
 
-type ScalarHook = Exclude<AttachmentModifier['kind'], 'baseDamage' | 'capacity' | 'setCapacity'>;
+type ScalarHook = Exclude<AttachmentModifier['kind'], 'baseDamage' | 'capacity' | 'highestBaseDamagePercent'>;
 
 /** Immutable loadout for one resolution. Each adjustment changes the event's input, never emits another hit. */
 export class AttachmentEffects {
   private readonly modifiers;
 
-  constructor(loadout: LoadoutSnapshot = {}) {
-    this.modifiers = getEnabledAttachmentIds(loadout).flatMap(id =>
-      ATTACHMENT_DEFINITIONS[id].modifiers.map(mod => ({ mod, id })));
+  constructor(loadout: LoadoutSnapshot = {}, usePreviousAttachments = false) {
+    this.modifiers = getEnabledAttachmentIds(loadout).flatMap(id => {
+      const previous = usePreviousAttachments ? PREVIOUS_ATTACHMENT_BALANCE[id]?.directModifiers : undefined;
+      return (previous ?? ATTACHMENT_DEFINITIONS[id].modifiers).map(mod => ({ mod, id }));
+    });
   }
 
   direct(base: number, context: HitShape | HitContext, log: Activation[] = []): number {
     let power = base;
     for (const { id, mod } of this.modifiers) {
-      if (mod.kind !== 'baseDamage') continue;
-      const applies = hitConditions[mod.condition]?.(context)
-        ?? ('target' in context && conditions[mod.condition]?.(context, mod.threshold ?? 0));
-      if (!applies) continue;
-      const after = Math.max(0, power + mod.value);
-      log.push({ id, kind: mod.kind, before: power, after, hit: context.hit });
+      let bonus: number;
+      if (mod.kind === 'highestBaseDamagePercent' && context.hit === context.highestHit) {
+        bonus = Math.ceil(context.originalBase * mod.value / 100);
+      } else if (mod.kind === 'baseDamage') {
+        const applies = hitConditions[mod.condition]?.(context)
+          ?? ('target' in context && conditions[mod.condition]?.(context, mod.threshold ?? 0));
+        if (!applies) continue;
+        bonus = mod.value;
+      } else continue;
+      const after = Math.max(0, power + bonus);
+      log.push({ id, kind: 'baseDamage', before: power, after, hit: context.hit });
       power = after;
     }
     return power;
