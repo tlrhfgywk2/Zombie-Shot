@@ -182,7 +182,7 @@ describe('변이 피해와 턴 경계', () => {
   it('저온 지대와 과잉 성장은 기본 최대 체력에 합산하며 부활 시 재적용하지 않는다', () => {
     const enemy = unit(1, 100, 'remnant', { initialHp: 40 });
     expect(start([enemy], ['lowTemperature']).enemies[0]).toMatchObject({ hp: 44, maxHp: 110 });
-    const combined = start([enemy], ['lowTemperature', 'overgrowth', 'carapace', 'undying', 'division']);
+    const combined = start([enemy], ['lowTemperature', 'overgrowth', 'carapace', 'regeneration', 'undying', 'division']);
     expect(combined.enemies[0]).toMatchObject({ hp: 54, maxHp: 135, shield: 8, maxShield: 8 });
     const { end, events, frames } = fire(combined, ['reinforced', 'reinforced', 'reinforced', 'reinforced']);
     expect(end.enemies[0]).toMatchObject({ hp: 1, maxHp: 135, shield: 0, maxShield: 8, life: 2 });

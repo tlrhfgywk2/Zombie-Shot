@@ -133,7 +133,9 @@ describe('선형 작전 진입과 정산', () => {
     const resumed = restore(committed)!;
     expect(resumed).toEqual(committed);
     expect(enter(resumed, 1)).toBe(resumed);
-    for (const before of [committed, resumed]) expect(restore(fight(before))).toEqual(fight(committed));
+    const settled = fight(committed);
+    expect(fight(resumed)).toEqual(settled);
+    expect(restore(settled)).toEqual(settled);
     const obsolete = JSON.stringify(committed).replaceAll('lowTemperature', 'highTemperature');
     expect(readRun({ getItem: () => obsolete })).toBeNull();
   });
