@@ -8,7 +8,7 @@ import { advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter
 import { mountEquipment } from './RunEquipment';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
-import { entryScreen, kit, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen } from './RunScreens';
+import { entryScreen, kit, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
 import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
 import { hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
 import '../prototype/combat.css';
@@ -37,7 +37,8 @@ export function mountRun(root: HTMLElement) {
   let lastActive: number | null = null;
   let endBattle: (() => void) | undefined;
   let kitOpen = false;
-  let shopTab: 'buy' | 'sell' = 'buy';
+  let shopTab: ShopTab = 'buy';
+  let duplicateChoice: string | undefined;
   const transaction = mountAmmoTransaction(main, () => menu ? null : save, (revision, mode, round, quantity) => {
     if (save && !menu) commit(removeOwnedAmmo(save, revision, mode, round, quantity));
   });
@@ -108,7 +109,13 @@ export function mountRun(root: HTMLElement) {
     equipment.refresh(atHome ? null : save);
     const phase = atHome ? 'title' : save!.phase;
     main.dataset.runPhase = phase;
-    if (phase !== 'shop') shopTab = 'buy';
+    if (phase !== 'shop') {
+      shopTab = 'buy';
+      duplicateChoice = undefined;
+    } else if (save?.pending && !save.offers.some(o => o.id === save?.pending?.offerId)) {
+      shopTab = 'duplicate';
+      duplicateChoice = save.pending.offerId;
+    }
     main.scrollTop = 0;
     el('.run-hud').innerHTML = atHome ? '' : statusStrip(save!);
     const home = el<HTMLButtonElement>('[data-home]');
@@ -154,7 +161,7 @@ export function mountRun(root: HTMLElement) {
         break;
       }
       case 'reward': content.innerHTML = settlementScreen(run); break;
-      case 'shop': content.innerHTML = offersScreen(run, shopTab); break;
+      case 'shop': content.innerHTML = offersScreen(run, shopTab, duplicateChoice); break;
       default: content.innerHTML = summaryScreen(run);
     }
     const last = run.log.at(-1);
@@ -264,12 +271,13 @@ export function mountRun(root: HTMLElement) {
     } else if (save && !menu) {
       const shown = b.closest<HTMLElement>('[data-inventory-revision]')?.dataset.inventoryRevision;
       if (shown !== undefined && Number(shown) !== save.revision) return;
+      const tab = 'closeDuplicate' in d ? 'buy' : d.shopTab;
       if (d.enter) {
         const count = Number(el<HTMLSelectElement>('[data-count]').value);
         commit(enterEncounter(save, d.enter, count, Number(shown)));
-      } else if (d.shopTab === 'buy' || d.shopTab === 'sell') {
-        if (save.phase === 'shop' && !save.pending && shopTab !== d.shopTab) {
-          shopTab = d.shopTab;
+      } else if (tab === 'buy' || tab === 'sell' || tab === 'duplicate') {
+        if (save.phase === 'shop' && !save.pending && shopTab !== tab) {
+          shopTab = tab;
           render(true);
           el(`[data-shop-tab="${shopTab}"]`).focus({ preventScroll: true });
         }
@@ -289,6 +297,12 @@ export function mountRun(root: HTMLElement) {
     if (!(select instanceof HTMLSelectElement)) return;
     if (select.matches('[data-count]') && save?.phase === 'entry') {
       el('[data-bonus]').textContent = select.value;
+      return;
+    }
+    if (select.matches('[data-duplicate-choice]') && save?.phase === 'shop' && !save.pending && !menu) {
+      duplicateChoice = select.value;
+      render(true);
+      el('[data-duplicate-choice]').focus({ preventScroll: true });
       return;
     }
     if (!select.matches('[data-exchange]') || !save?.pending) return;

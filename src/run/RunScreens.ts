@@ -2,7 +2,7 @@ import { AttachmentEffects } from '../prototype/attachmentEffects';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { MONSTERS } from '../prototype/labArena';
 import { RUN_TUNING } from './content';
-import { rerollCost, type RunOffer } from './economy';
+import { ammoOptions, rerollCost, type RunOffer } from './economy';
 import { combatIcon } from '../prototype/CombatIcons';
 import { stockSize } from './inventory';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
@@ -88,20 +88,26 @@ function offerCard(run: RunState, o: RunOffer) {
   const exchanging = run.pending?.offerId === o.id;
   const blocked = p.disabled || !!run.pending && !exchanging;
   const r = effect.kind === 'ammo' && effect.round;
-  const action = exchanging ? '교환 확정' : '구매';
+  const reward = o.source === 'reward';
+  const duplicate = o.source === 'duplicate';
+  const done = duplicate && duplicationUsed(run);
+  const action = exchanging ? '교환 확정' : p.overflow ? '교환할 탄 선택' : reward ? '선택' : duplicate ? '복제 확정' : '구매';
+  const owned = r ? run.ownedAmmo[r] ?? 0 : 0;
+  const label = html(p.reason || action);
   return `<article class="offer-card" data-offer-kind="${effect.kind}"${item ? ` data-rarity="${item.rarity}"` : ''}${r ? ` data-ammo-info` : ''}>
     ${r && effect.kind === 'ammo' ? `<span class="sector-label ammo-category">${ammo[r].role === 'support' ? '지원' : '공격'} · 특수탄</span>
-      <div class="ammo-offer-head"><h2>${html(o.name)}</h2>${ammoStock(run.ownedAmmo[r] ?? 0)}</div>
-      ${ammoStats(r, false, new AttachmentEffects(run.attachments))}<small>조우당 보유량 +${effect.amount}발</small>`
+      <div class="ammo-offer-head"><h2><i class="round-mark" aria-hidden="true"></i>${html(o.name)}</h2>${ammoStock(owned)}</div>
+      ${ammoStats(r, false, new AttachmentEffects(run.attachments))}<small>${duplicate
+        ? `조우당 보유량 ${owned}발${done ? '' : ` → ${owned + 1}발`}` : reward ? '' : `조우당 보유량 +${effect.amount}발`}</small>`
       : `${item ? `<span class="sector-label">${ATTACHMENT_SLOT_NAMES[item.slot]} · ${ATTACHMENT_RARITY_NAMES[item.rarity]}</span>` : effect.kind === 'catalyst'
         ? `<span class="sector-label">${combatIcon('mutation')} 방문당 1개 · 보유 ${run.catalysts}개</span>` : ''}
         <h2>${html(o.name)}</h2><p>${html(p.detail)}</p>`}
     ${effect.kind === 'unavailable' ? '' : `<div class="offer-control">
-      ${exchanging ? `<label>교환할 보유 탄약 1발<select data-exchange><option value="">탄종 선택</option>
-        ${p.discardOptions.map(r => `<option value="${r}">${ammo[r].name} −1발</option>`).join('')}</select></label>
+      ${exchanging ? `<label>보유 한도 초과 · 폐기할 탄약 1발<select data-exchange><option value="">탄종 선택</option>
+        ${p.discardOptions.map(r => `<option value="${r}">${ammo[r].name} (${run.ownedAmmo[r]}발) −1발</option>`).join('')}</select></label>
         <button data-cancel-exchange>취소</button>` : ''}
-      <small>보급권 ${o.price}장</small>
-      <button class="primary" data-offer="${html(o.id)}" ${blocked || exchanging ? 'disabled' : ''}>${html(p.reason || action)}</button></div>`}</article>`;
+      <small>${reward ? '무료 · 1발' : `보급권 ${o.price}장`}</small>
+      <button class="primary" data-offer="${html(o.id)}" aria-label="${html(o.name)} ${label}" ${blocked || exchanging ? 'disabled' : ''}>${label}</button></div>`}</article>`;
 }
 
 function settlementCredits(run: RunState) {
@@ -118,6 +124,15 @@ function settlementCredits(run: RunState) {
 }
 
 export function settlementScreen(run: RunState) {
+  const rewards = ammoOptions(run);
+  if (rewards.length) return `<section class="run-panel reward-panel" data-inventory-revision="${run.revision}">
+    <div class="reward-heading"><div><span class="sector-label">${run.depth}번째 조우 · ${html(currentEncounter(run).stage.name)}</span>
+      <h1>교전 보상</h1></div>${settlementCredits(run)}</div>
+    <div class="panel-heading"><strong>탄약 선택 · 1종</strong><span>휴대 탄약 ${stockSize(run.ownedAmmo)} / ${run.capacity}발</span></div>
+    <div class="offer-grid">${rewards.map(o => offerCard(run, o)).join('')}</div>
+    <div class="trade-navigation"><button data-advance ${run.pending ? 'disabled' : ''}>건너뛰기 →</button></div>
+  </section>`;
+  // 개편 전에 이미 정산한 조우
   return `<section class="run-panel settlement-panel" data-inventory-revision="${run.revision}">
     <span class="sector-label">${run.depth}번째 조우 · ${html(currentEncounter(run).stage.name)}</span>
     <h1>보급권 정산</h1>${settlementCredits(run)}
@@ -125,17 +140,41 @@ export function settlementScreen(run: RunState) {
   </section>`;
 }
 
-export function offersScreen(run: RunState, shopTab: 'buy' | 'sell' = 'buy') {
+export type ShopTab = 'buy' | 'sell' | 'duplicate';
+
+function duplicationUsed(run: RunState) {
+  return (run.progression?.duplications ?? 0) >= RUN_TUNING.duplicationsPerShop;
+}
+
+function duplicationPanel(run: RunState, selection?: string) {
+  const options = ammoOptions(run);
+  const done = duplicationUsed(run);
+  const selected = done ? options.find(o => run.log.some(a => a.type === 'duplicate' && a.offerId === o.id))
+    : options.find(o => o.id === (run.pending?.offerId ?? selection)) ?? options[0];
+  return `<div class="duplication-panel">
+    <div><span class="sector-label">탄약 복제 · 방문당 ${RUN_TUNING.duplicationsPerShop}회</span>
+      <p>복제 비용 ${combatIcon('credits')} 보급권 ${RUN_TUNING.prices.duplication}장 · 남은 공간 ${run.capacity - stockSize(run.ownedAmmo)}발</p>
+      ${done ? '<strong role="status">이번 상점에서 복제 완료</strong>' : ''}
+      ${selected ? `<label>${done ? '복제한 탄약' : '복제할 탄약 선택'}<select data-duplicate-choice ${run.pending || done ? 'disabled' : ''}>
+        ${options.map(o => o.effect.kind === 'ammo' ? `<option value="${o.id}" ${o === selected ? 'selected' : ''}>${o.name} · ${run.ownedAmmo[o.effect.round]}발</option>` : '').join('')}
+      </select></label>` : done ? '' : '<p>복제할 특수탄이 없습니다.</p>'}</div>
+    ${selected ? offerCard(run, selected) : ''}
+  </div>`;
+}
+
+export function offersScreen(run: RunState, shopTab: ShopTab = 'buy', selection?: string) {
   const price = rerollCost(run.rerolls);
   return `<section class="run-panel" data-inventory-revision="${run.revision}"><div class="panel-heading"><div>
     <span class="sector-label">${run.depth}번째 조우 · ${html(currentEncounter(run).stage.name)}</span>
     <h1>상점</h1></div></div>
     <div class="shop-toolbar"><div class="shop-tabs" role="group" aria-label="상점 거래">
-      <button data-shop-tab="buy" aria-pressed="${shopTab === 'buy'}">구매</button><button data-shop-tab="sell" aria-pressed="${shopTab === 'sell'}" ${run.pending ? 'disabled' : ''}>판매</button></div>
+      ${Object.entries({ buy: '구매', sell: '판매', duplicate: '탄약 복제' }).map(([tab, name]) =>
+        `<button data-shop-tab="${tab}" aria-pressed="${shopTab === tab}" ${run.pending && shopTab !== tab ? 'disabled' : ''}>${name}</button>`).join('')}</div>
       <span>휴대 탄약 <b>${stockSize(run.ownedAmmo)} / ${run.capacity}발</b></span></div>
-    ${shopTab === 'sell' ? saleList(run) : `<div class="offer-grid shop-offers">${run.offers.map(o => offerCard(run, o)).join('')}</div>`}
+    ${shopTab === 'duplicate' ? duplicationPanel(run, selection) : shopTab === 'sell' ? saleList(run) : `<div class="offer-grid shop-offers">${run.offers.map(o => offerCard(run, o)).join('')}</div>`}
     <div class="trade-navigation">
-      ${shopTab === 'buy' ? `<button data-reroll ${run.credits < price || run.pending ? 'disabled' : ''}>진열 교체 · 보급권 ${price}장</button>` : ''}
+      ${shopTab === 'buy' ? `<button data-reroll ${run.credits < price || run.pending ? 'disabled' : ''}>진열 교체 · ${price ? `보급권 ${price}장` : '무료'}</button>` : ''}
+      ${shopTab === 'duplicate' && !run.pending ? `<button data-close-duplicate>${duplicationUsed(run) ? '구매로 돌아가기' : '취소'}</button>` : ''}
       <button data-advance class="primary" ${run.pending ? 'disabled' : ''}>다음 조우 →</button>
     </div></section>`;
 }

@@ -200,3 +200,41 @@
 .campaign .lab-preview { word-break: keep-all; }
 .campaign .lab-preview li { margin-block: 6px; }
 .campaign .lab-preview .allocation { display: block; color: #badbeb; }
+
+.ammo-offer-head h2 { display: flex; align-items: center; gap: 9px; }
+.ammo-offer-head .round-mark { height: 1em; width: .36em; }
+.offer-control button { min-height: 44px; justify-content: center; }
+.offer-control label, .offer-control select { min-width: 0; width: 100%; }
+.offer-card .ammo-stat { max-width: 100%; white-space: normal; word-break: keep-all; }
+.offer-card small:empty { display: none; }
+.reward-heading, .duplication-panel { display: grid; gap: 18px; grid-template-columns: 1fr minmax(280px, 38%); align-items: center; }
+.reward-heading { border-bottom: 1px solid var(--border); margin-bottom: 20px; padding-bottom: 20px; }
+.reward-heading .settlement-credits { margin: 0; }
+.reward-panel .panel-heading span, .duplication-panel p { color: var(--dim); }
+.reward-panel .offer-card { padding: clamp(12px, 1.7vw, 24px); gap: 12px; }
+.reward-panel .offer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.duplication-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 850px; }
+.duplication-panel label { display: grid; gap: 8px; margin-top: 12px; }
+.duplication-panel strong { color: var(--acid); }
+.duplication-panel select, .offer-control select {
+  font: inherit; color: inherit; background: #17201a; border: 1px solid #6a7b63; border-radius: 5px;
+  padding: 6px 8px; min-height: 44px; max-width: 100%;
+}
+@media (min-width: 761px) {
+  .offer-card[data-offer-kind=ammo] .offer-control:has(select) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .reward-panel .offer-grid, .duplication-panel { grid-template-columns: minmax(0, 1fr); }
+  .reward-panel .offer-card { gap: 5px; }
+  .reward-panel .offer-control { padding-top: 0; }
+}
+@media (max-width: 620px) {
+  .reward-heading { display: block; padding-bottom: 10px; margin-bottom: 12px; }
+  .reward-heading .settlement-credits { display: flex; align-items: center; gap: 5px 12px; flex-wrap: wrap; }
+  .reward-heading .settlement-credits > div { margin: 0; border: 0; padding: 0; gap: 4px; font-size: .88rem; }
+  .reward-heading .settlement-credits dd { font-size: 1rem; }
+  .reward-heading .settlement-total dt { display: none; }
+  .reward-heading .settlement-total { margin-left: auto; }
+  .reward-panel .panel-heading { flex-wrap: wrap; }
+  .shop-tabs button { min-width: 0; }
+}
