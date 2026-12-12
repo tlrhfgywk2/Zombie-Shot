@@ -117,7 +117,10 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const activations: Activation[] = [];
     const heat = weapon.hasFired ? weapon.weaponHeat : equipment.adjust('openingHeat', weapon.weaponHeat, activations);
     const result = support.activate(round, index, heat);
-    if (!historical && result.applied && round === 'overheat_round') result.heatAfter += 12;
+    if (!historical && result.applied) {
+      if (round === 'overheat_round') result.heatAfter += 12;
+      if (round === 'insulate_round') result.heatAfter += 20;
+    }
     result.heatAfter += equipment.adjust('heatOnShot', 0, activations, { shot: index + 1 });
     previousFamily = undefined;
     setupBefore = !historical && result.applied;
@@ -182,8 +185,9 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     for (let i = 0; i < (effect.linkedHits ?? 0); i++) baseHits.push(historical ? 4 : 6);
     if (pending.has('repeat_round') && base) baseHits.push(base);
     const terminal = pending.has('terminal_round') && base
-      ? (source === 'finisher' && !bonus ? base : 0) + (historical ? 0 : (locked.length - index - 1) * 6) : 0;
-    const flat = vent + terminal + support.bank + (pending.get('heat_charge_round')?.value ?? 0)
+      ? (source === 'finisher' && !bonus ? base : 0) + (historical ? 0 : (locked.length - index - 1) * 5) : 0;
+    const preserved = pending.has('preserve_round') && round !== 'standard' && (historical || !!source);
+    const flat = vent + terminal + (preserved && !historical ? 10 : 0) + support.bank + (pending.get('heat_charge_round')?.value ?? 0)
       + (pending.has('lead_round') ? 6 : 0);
     const amplified = pending.has('amplify_round') ? 2 : 1;
     const intrinsicTransfer = definition && 'transferBps' in definition ? definition.transferBps : 0;
@@ -219,8 +223,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       : applied || woundApplied > 0 || (after > 0 && (converted > 0 || !!payload?.stack))
         || (!!payload?.adjacentStack && impact.formation.some((e,i) => e.hp > 0 && i !== origin && (affectedIndices?.includes(i) ?? Math.abs(i - origin) === 1)));
     const vulnerable = applied ? { percent: appliedVulnerability, remaining: ammo.vulnerability.turns } : state.vulnerable;
-    const preserved = pending.has('preserve_round') && round !== 'standard' && (historical || !!source);
-    const heatAfter = heatBefore + (preserved && !historical ? 20 : 0) + equipment.adjust('heatOnShot', ammo[round].heat * (pending.has('overheat_round') ? 2 : 1), activations, { shot: index + 1 });
+    const heatAfter = heatBefore + equipment.adjust('heatOnShot', ammo[round].heat * (pending.has('overheat_round') ? 2 : 1), activations, { shot: index + 1 });
     previousOrigin = origin;
     previousFamily = ammo[round].family;
     const echoPower = after > 0 && definition && 'echoDamage' in definition ? definition.echoDamage : undefined;
@@ -260,7 +263,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   function cool(weaponHeat: number) {
     const activations: Activation[] = [];
     const cooling = support.pending.has('insulate_round') ? 0 : equipment.adjust('cooling', weaponHeat * WEAPON_HEAT_BALANCE.turnCoolingRate, activations);
-    return { cooling, activations, heatGain: !historical && support.pending.has('insulate_round') ? 20 : 0 };
+    return { cooling, activations };
   }
   return { fire, echo, cool, activate, support };
 }
@@ -305,8 +308,8 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     state = result.state;
     yield { kind: 'echo', state, echo: { shotIndex, hit: result.hit, activations: result.activations } };
   }
-  const { cooling, activations, heatGain } = magazine.cool(state.weaponHeat);
-  state = { ...endTargetTurn(state), bank: magazine.support.prepared, turns: state.turns + 1, weaponHeat: state.weaponHeat - cooling + heatGain };
+  const { cooling, activations } = magazine.cool(state.weaponHeat);
+  state = { ...endTargetTurn(state), bank: magazine.support.prepared, turns: state.turns + 1, weaponHeat: state.weaponHeat - cooling };
   yield { kind: 'turn', state, cooling, activations };
   if (!state.hp) {
     yield { kind: 'victory', state: { ...state, phase: 'victory', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial } };

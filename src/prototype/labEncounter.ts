@@ -200,12 +200,12 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     yield frame({ kind: 'echo', echo, targetId: pending.targetId }, events);
   }
 
-  const { cooling: ordinaryCooling, activations, heatGain } = magazine.cool(state.weaponHeat);
+  const { cooling: ordinaryCooling, activations } = magazine.cool(state.weaponHeat);
   const cooling = mutationCooling(ordinaryCooling, state.weaponHeat, state.mutations);
   state.bank = magazine.support.prepared;
   delete state.effects;
   state.turns++;
-  state.weaponHeat += heatGain - cooling;
+  state.weaponHeat -= cooling;
   state.enemies = state.enemies.map(endTargetTurn);
   recordActivations(state.stats, activations);
   yield frame({ kind: 'turn', cooling, activations });

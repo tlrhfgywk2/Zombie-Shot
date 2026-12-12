@@ -79,7 +79,8 @@ describe('탄약 생성 정책과 저장', () => {
   });
   it('재료가 없는 지원 조합과 변조된 정책·탄종·수량을 구분한다', () => {
     expect(usableSupport('amplify_round', { transmute_round: 1 })).toBe(false);
-    expect(usableSupport('terminal_round', { copy: 1 })).toBe(false);
+    expect(usableSupport('terminal_round', { copy: 1 }, true)).toBe(false);
+    expect(usableSupport('terminal_round', {})).toBe(true);
     expect(usableSupport('preserve_round', { bank_round: 1 })).toBe(false);
     const r = createRun('validation');
     for (const data of [

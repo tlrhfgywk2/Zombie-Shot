@@ -46,7 +46,7 @@ function resourceNote(shot: Shot, labels: string[]) {
     const { lane, wound, explosionStack } = shot.inheritance;
     parts.push(labels[lane] + ' 상속 · 상처 +' + wound + ' · 폭발치 +' + explosionStack);
   }
-  if (shot.preserved) parts.push('재고 보존 · 열 +20');
+  if (shot.preserved) parts.push('재고 보존');
   return parts.join(' · ');
 }
 

@@ -25,7 +25,8 @@ function damageHits(bases: readonly number[], label: string, detail?: string) {
 
 export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot?: Shot) {
   const d = ammo[shot?.source ?? round];
-  const detail = 'detail' in d ? d.detail : undefined;
+  const detail = d === ammo.relay_round ? d.detail.replace('75%', effects.adjust('inheritancePercent', 75, []) + '%')
+    : 'detail' in d ? d.detail : undefined;
   if (shot?.directBases.length) {
     const bases = shot.directBases.map(hit => hit.adjusted);
     return damageHits(bases, '보너스 반영 기본 피해', detail);
@@ -80,11 +81,16 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     stats.push(ammoStat('wound', '+' + wound, shot ? `표적에 적용된 상처 +${wound}` : `생존한 표적에 상처 +${wound}`));
   }
   if ('transferBps' in d) {
-    const rate = effects.transferRate(d.transferBps, false, []) / 100;
-    const vulnerableRate = effects.transferRate(d.transferBps, true, []) / 100;
+    const own = shot?.hits[0]?.ownTransferBps ?? d.transferBps;
+    const rate = effects.transferRate(own, false, []) / 100;
+    const vulnerableRate = effects.transferRate(own, true, []) / 100;
     stats.push(ammoStat('transfer', number(rate) + '%',
       `같은 표적의 이번 턴 직전 유효 타격 피해 중 ${number(rate)}% 전이 · 두 타격 중 높은 고유 전이율 적용`
       + (rate !== vulnerableRate ? ` · 취약한 표적에게는 ${number(vulnerableRate)}%` : '')));
+  }
+  if (!('transferBps' in d) && shot?.hits[0]?.ownTransferBps) {
+    const rate = shot.hits[0].ownTransferBps / 100;
+    stats.push(ammoStat('transfer', number(rate) + '%', '지원 반영 고유 충격 전이율 ' + number(rate) + '%'));
   }
   const transfers = shot?.hits.filter(hit => hit.appliedTransferBps);
   if (transfers?.length) stats.push(ammoStat('transfer', '', transfers.map(hit =>

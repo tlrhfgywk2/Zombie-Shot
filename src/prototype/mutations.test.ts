@@ -35,11 +35,11 @@ describe('변이 피해와 턴 경계', () => {
       expect(b.hit).toMatchObject({ absorbed: 3, removed: 4 });
     }
     const { first, end } = fire(s, ['wounding_round']);
-    expect(first.enemies[0]).toMatchObject({ wound: 3, hp: 50, shield: 3, directHitsThisTurn: 1,
-      previousQualifyingHit: { finalDamage: 5 }, qualifyingHitCount: 1 });
-    expect(end.stats).toMatchObject({ hits: 1, hpRemoved: 0, absorbed: 5, overkill: 0 });
-    expect(end.enemies[0]).toMatchObject({ hp: 50, shield: 8, wound: 1 });
-    expect(fire(s, ['explosive']).end.enemies[0]).toMatchObject({ explosionStack: 4, shield: 8 });
+    expect(first.enemies[0]).toMatchObject({ wound: 3, hp: 49, shield: 0, directHitsThisTurn: 1,
+      previousQualifyingHit: { finalDamage: 9 }, qualifyingHitCount: 1 });
+    expect(end.stats).toMatchObject({ hits: 1, hpRemoved: 1, absorbed: 8, overkill: 0 });
+    expect(end.enemies[0]).toMatchObject({ hp: 49, shield: 8, wound: 1 });
+    expect(fire(s, ['explosive']).end.enemies[0]).toMatchObject({ explosionStack: 3, shield: 8 });
     expect(fire(s, ['vulnerability']).end.enemies[0]).toMatchObject({ vulnerable: { percent: 25 }, shield: 8 });
   });
 
@@ -67,7 +67,7 @@ describe('변이 피해와 턴 경계', () => {
     expect(echoes.frames.filter(f => f.kind === 'echo').map(f => f.state.enemies[0]!.shield)).toEqual([0, 0]);
     expect(echoes.end.enemies[0]!.shield).toBe(8);
     const vulnerable = fire(s, ['vulnerability', 'wounding_round']);
-    expect(vulnerable.end.enemies[0]).toMatchObject({ hp: 80, shield: 8, wound: 1, vulnerable: { percent: 25, remaining: 1 } });
+    expect(vulnerable.end.enemies[0]).toMatchObject({ hp: 76, shield: 8, wound: 1, vulnerable: { percent: 25, remaining: 1 } });
   });
 
   it('공생은 보정·상처·충격까지 합쳐 한 번만 분배한다. 분담자는 추가타도 상태도 받지 않는다', () => {
@@ -80,12 +80,12 @@ describe('변이 피해와 턴 경계', () => {
     const f = frames[0]!;
     if (f.kind !== 'shot') throw Error('직접탄 누락');
     const hit = f.shot.hits[0]!;
-    expect(hit).toMatchObject({ modifiedDamage: 6, woundDamage: 5, impactBonus: 10, damage: 21, assigned: 16,
-      absorbed: 8, removed: 8, shared: { lane: 1, assigned: 5, absorbed: 5, removed: 0 } });
+    expect(hit).toMatchObject({ modifiedDamage: 11, woundDamage: 5, impactBonus: 10, damage: 26, assigned: 20,
+      absorbed: 8, removed: 12, shared: { lane: 1, assigned: 6, absorbed: 6, removed: 0 } });
     expect(hit.assigned + hit.shared!.assigned).toBe(hit.damage);
-    expect(first.stats).toMatchObject({ hits: 1, hpRemoved: 8, absorbed: 13, overkill: 0 });
-    expect(first.enemies[0]).toMatchObject({ wound: 7, previousQualifyingHit: { finalDamage: 21 } });
-    expect(first.enemies[1]).toMatchObject({ wound: 9, shield: 3, qualifyingHitCount: 0, directHitsThisTurn: 0 });
+    expect(first.stats).toMatchObject({ hits: 1, hpRemoved: 12, absorbed: 14, overkill: 0 });
+    expect(first.enemies[0]).toMatchObject({ wound: 7, previousQualifyingHit: { finalDamage: 26 } });
+    expect(first.enemies[1]).toMatchObject({ wound: 9, shield: 2, qualifyingHitCount: 0, directHitsThisTurn: 0 });
     expect(first.enemies[2]!.shield).toBe(8);
     expect(s.enemies[0]!.shield).toBe(8);
   });
@@ -169,10 +169,10 @@ describe('변이 피해와 턴 경계', () => {
   it('열 보정은 보정기와 보온탄 계산 뒤에 소수 정밀도를 유지한다', () => {
     const s = start([unit(1, 100)], ['lowTemperature']);
     const loadout = { muzzle: 'compensator' } as const;
-    expect([...resolveLabVolley(s, ['standard'], loadout)].at(-1)!.state.weaponHeat).toBe(14 - (7 - 1) * 1.25);
+    expect([...resolveLabVolley(s, ['standard'], loadout)].at(-1)!.state.weaponHeat).toBe(14 - (7 - 7) * 1.25);
     expect(fire(s, ['reinforced']).end.weaponHeat).toBe(1.125);
-    expect(fire(s, ['standard', 'insulate_round']).end.weaponHeat).toBe(14);
-    expect([...resolveLabVolley(s, ['insulate_round'], loadout)].at(-1)!.state.weaponHeat).toBe(0);
+    expect(fire(s, ['standard', 'insulate_round']).end.weaponHeat).toBe(34);
+    expect([...resolveLabVolley(s, ['insulate_round'], loadout)].at(-1)!.state.weaponHeat).toBe(20);
     expect(mutationCooling(20, 40, ['lowTemperature'])).toBe(25);
     expect(mutationCooling(38, 40, ['lowTemperature'])).toBe(40);
     expect(mutationCooling(0, 40, ['lowTemperature'])).toBe(0);

@@ -111,7 +111,7 @@ describe('충격 연결과 표적별 타격 수', () => {
     const last = nextHitOrShot(reference.state, 'standard');
     expect([first.hits[0]?.damage, reference.hit.damage, last.hits[0]?.damage]).toEqual([24, 29, 20]);
     const frames = [...resolveVolley(target(), ['wounding_round', 'serrated_round', P])];
-    expect(frames.flatMap(events).map(h => h.damage)).toEqual([5, 6, 14, 15]);
+    expect(frames.flatMap(events).map(h => h.damage)).toEqual([9, 6, 14, 15]);
     expect(frames[2]?.state).toMatchObject({ wound: 9, qualifyingHitCount: 4 });
   });
 

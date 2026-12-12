@@ -12,8 +12,8 @@ const specialStats = {
   wounding_round: [['wound', '+3']], serrated_round: [['wound', '+6']],
   pursuit_round: [['pursuit', '+5']], echo_round: [['echo', '+5']],
   conduit_round: [['transfer', '40%']], pulse_round: [['transfer', '20%']], convergence_round: [['convergence', '+2']],
-  explosive: [['explosive', '+4']], highExplosive: [['explosive', '+6']], stickyCharge: [['explosive', '+8']],
-  dispersal: [['explosive', '+2'], ['spread', '+2']], residual: [['consumption', '25%']],
+  explosive: [['explosive', '+3']], highExplosive: [['explosive', '+6']], stickyCharge: [['explosive', '+8']],
+  dispersal: [['explosive', '+3'], ['spread', '+5']], residual: [['consumption', '25%']],
 } satisfies Partial<Record<Round, [CombatIcon, string][]>>;
 
 describe('탄약 능력치', () => {
@@ -74,8 +74,8 @@ describe('탄약 능력치', () => {
     expect(ammoStats('pursuit_round', false, heavy)).toContain('1타 8');
 
     const infrared = new AttachmentEffects({ rail: 'infraredAimingModule' });
-    expect(ammoStats('residual', false, infrared)).toContain('폭발치 15% 소모');
-    expect(ammoStats('standard', false, infrared)).toContain('폭발치 40% 소모');
+    expect(ammoStats('residual', false, infrared)).toContain('폭발치 5% 소모');
+    expect(ammoStats('standard', false, infrared)).toContain('폭발치 30% 소모');
 
     const module = new AttachmentEffects({ rail: 'laserLightModule' });
     expect(ammoStats('conduit_round', false, module)).toContain('취약한 표적에게는 60%');
@@ -91,7 +91,7 @@ describe('탄약 능력치', () => {
     const copied = ammoStats('copy', true, effects, { shot: shots[2] });
     expect(copied).toContain('후속탄 복제');
     expect(copied).toContain('복제한 추가 피해 +13');
-    expect(copied).toContain('>+1</b>');
+    expect(copied).toContain('>+5</b>');
     expect(ammoStats('follow_up', true, effects, { shot: shots[1] })).toContain('>+10</b>');
   });
 
