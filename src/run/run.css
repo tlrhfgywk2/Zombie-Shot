@@ -173,6 +173,8 @@
 .mutation-strip p { padding-bottom: 8px; color: #d1decf; }
 .mutation-strip b { color: #f6f8ee; }
 .target-card .enemy-shield { color: #97deff; }
+.target-card > .shield-bar { background: #283b44; }
+.target-card > .shield-bar > i, .target-card[aria-pressed=true] > .shield-bar > i { background: #77c8fb; }
 .spawn-queue { padding: 7px; color: var(--acid); grid-column: 1/-1; }
 .outcome .settlement-credits { max-width: 440px; }
 .campaign .field-head { word-break: keep-all; }

@@ -4,7 +4,7 @@ import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../pr
 import type { MutationId } from '../prototype/mutations';
 import type { DeathCause } from '../prototype/labMonsters';
 import type { Round } from '../prototype/rules';
-import { generateEncounters, mutationOrder, RUN_GENERATION, RUN_TUNING as T, type RunEncounter } from './content';
+import { generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type RunEncounter } from './content';
 import { ammoRemovalPreview, combatCredits, offerPreview, rerollCost, safePhase, shopOffers,
   type AmmoRemovalMode, type Inventory, type RunOffer } from './economy';
 import { afterRounds } from './inventory';
@@ -31,7 +31,7 @@ type Action = { type: 'enter'; encounterId: string; count: number; appliedMutati
   | { type: AmmoRemovalMode; round: Round; quantity: number };
 
 export interface RunState extends Inventory {
-  version: 9;
+  version: typeof RUN_VERSION;
   generation: typeof RUN_GENERATION;
   seed: string;
   instanceId: string;
@@ -52,7 +52,7 @@ export interface RunState extends Inventory {
 export const currentEncounter = (run: RunState) => run.schedule[run.depth - 1]!;
 
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
-  return { version: 9, generation: RUN_GENERATION, seed, instanceId, buildId, revision: 0, phase: 'entry', depth: 1,
+  return { version: RUN_VERSION, generation: RUN_GENERATION, seed, instanceId, buildId, revision: 0, phase: 'entry', depth: 1,
     schedule: generateEncounters(seed), hp: T.hp, maxHp: T.hp, credits: 0, catalysts: 0, catalystVisit: null, capacity: T.capacity,
     ownedAmmo: { ...T.startingAmmo }, ownedAttachments: [], attachments: {}, offers: [], purchased: [],
     rerolls: 0, pending: null, encounters: 0, activeMs: 0, log: [] };

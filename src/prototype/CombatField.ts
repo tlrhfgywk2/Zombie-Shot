@@ -46,6 +46,8 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   el('[data-weapon-heat]').textContent = format.format(state.weaponHeat);
   el('[data-heat-multiplier]').textContent = '×' + heatDamageMultiplier(state.weaponHeat).toFixed(2);
   el('[data-turns]').textContent = String(state.turns);
+  const restoredShields = new Map(last?.events.flatMap(event =>
+    event.type === 'shieldRestore' ? [[event.enemyId, event.amount] as const] : []));
   const projected = preview.find(f => f.kind === 'turn')?.state;
   const forecasts = state.playerHp !== undefined && state.phase === 'planning'
     ? runThreatForecast(state.arena, projected?.enemies ?? state.enemies) : undefined;
@@ -53,7 +55,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
     .filter((e) => e.hp > 0 || e.revivalPending)
     .map((e) => {
       const name = e.origin === 'division' ? '소형 잔존자' : MONSTERS[e.archetype].name;
-      if (e.revivalPending) return `<button class="target-card" disabled><strong>${e.order} · ${name}</strong><span>↻ 부활 대기 · 체력 1</span></button>`;
+      if (e.revivalPending) return `<button class="target-card" disabled><strong>${e.order} · ${name}</strong><span>↻ 부활 대기 · 체력 1${e.maxShield ? ' · 보호막 0' : ''}</span></button>`;
       const after = projected?.enemies.find(other => other.id === e.id) ?? e;
       const step = movement(after);
       const intent = after.hp <= 0 ? (after.revivalPending ? '↻ 부활 예정' : '처치 예상') :
@@ -70,17 +72,20 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       }
       const statuses = [
         neighbors.length ? `<span>인접 ${neighbors.map(n => n.order + '번').join('·')}</span>` : '',
-        e.shield ? `<span class="enemy-shield">${combatIcon('shield')} 보호막 ${e.shield}</span>` : '',
         e.hiveStacks ? `<span>군체 ×${e.hiveStacks}</span>` : '',
         e.ownerId ? '<span>새끼</span>' : '',
         e.wound ? `<span>${combatIcon('wound')} 상처 ${e.wound}</span>` : '',
         e.vulnerable ? `<span>${combatIcon('vulnerability')} 취약 +${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴</span>` : '',
         e.explosionStack ? `<span>${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
       ].filter(Boolean);
+      const recovered = restoredShields.get(e.id);
+      const shield = e.maxShield ? `<span class="enemy-shield">${combatIcon('shield')} 보호막 ${e.shield} / ${e.maxShield}</span>
+        <i class="shield-bar" aria-hidden="true"><i style="width:${100 * e.shield / e.maxShield}%"></i></i>
+        ${recovered ? `<span class="enemy-shield">↻ 보호막 +${recovered} 회복</span>` : ''}` : '';
       return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${state.targetId === e.id}" ${state.phase === 'planning' ? '' : 'disabled'}>
         <strong>${e.order} · ${name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} 체력</b>
         <i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i>
-        <span>${distanceLabel(e.position)} · ${intent}</span>${warning}
+        ${shield}<span>${distanceLabel(e.position)} · ${intent}</span>${warning}
         ${statuses.length ? `<em class="lab-target-statuses">${statuses.join('')}</em>` : ''}</button>`;
     })
     .join('') + (state.divisionQueue.length ? `<span class="spawn-queue">분열 대기 ${state.divisionQueue.length}마리</span>` : '');

@@ -55,8 +55,8 @@ function loss(allocation: DamageAllocation) {
   return [absorbed && `보호막 −${absorbed}`, removed && `체력 −${removed}`].filter(Boolean).join(' · ');
 }
 
-function allocationText(hit: DamageInstance, labels: string[]) {
-  if (!hit.shared && !hit.absorbed) return '';
+function allocationText(hit: DamageInstance, labels: string[], showHp = false) {
+  if (!showHp && !hit.shared && !hit.absorbed) return '';
   const share = hit.shared;
   return `${labels[hit.lane ?? 0]} ${loss(hit)}` +
     (share ? ` · ${labels[share.lane]} 분담 ${share.assigned} (${loss(share)})` : '');
@@ -122,12 +122,12 @@ function shotPreview(frame: Extract<LabFrame, { kind: 'shot' }>, targetName: (id
   const { shot, state } = frame;
   const labels = state.enemies.map(e => targetName(e.id));
   const parts = [ammo[shot.round].name + ' → ' + targetName(frame.targetId), combatIcon('damage') + ' 피해 ' + shot.damage];
-  const shares = shot.hits.map(hit => allocationText(hit, labels)).filter(Boolean);
+  const shares = shot.hits.map(hit => allocationText(hit, labels, !!state.enemies[hit.lane ?? 0]?.maxShield)).filter(Boolean);
   if (shot.source === 'fork_round' && !shot.hits.some(h => h.shared)) {
     parts.push(...shot.hits.map(h => labels[h.lane!] + ' 직접 ' + h.damage));
   }
   for (const { lane, hit } of shot.explosion?.hits ?? []) {
-    if (hit.absorbed) parts.push(labels[lane] + ' 폭발 ' + loss(hit));
+    if (state.enemies[lane]?.maxShield) parts.push(labels[lane] + ' 폭발 ' + loss(hit));
     else if (lane !== shot.explosion?.origin) parts.push(combatIcon('explosive') + ' ' + labels[lane] + ' 폭발 ' + hit.damage);
   }
   if (shot.woundApplied) parts.push('상처 +' + shot.woundApplied);
@@ -138,7 +138,7 @@ function shotPreview(frame: Extract<LabFrame, { kind: 'shot' }>, targetName: (id
 function echoRecord({ shotIndex, hit, activations }: EchoHit, target: string): string {
   return `<li data-echo><strong class="lab-shot-name">${shotIndex + 1} · 반향 · ${target}</strong>
     <div class="lab-hits">${damageIndicator(hit, '턴 종료 타격')}${activations.map(activationText).join(' · ')}</div>
-    ${Number.isFinite(hit.before) ? `<small>체력 ${hit.before} → ${hit.after}</small>` : ''}</li>`;
+    ${hit.absorbed ? `<small>${loss(hit)}</small>` : Number.isFinite(hit.before) ? `<small>체력 ${hit.before} → ${hit.after}</small>` : ''}</li>`;
 }
 
 export function mountCombatPlanner(root: HTMLElement, game: CombatController, active: () => boolean,
@@ -354,8 +354,16 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
               ? shotPreview(f, targetName)
               : f.kind === 'support' ? `<li>${forecasts.get(f.support.index)?.text}</li>`
               : f.kind === 'echo'
-                ? `<li>${combatIcon('echo')} 반향 → ${targetName(f.targetId)} · 피해 ${f.echo.hit.damage}${f.echo.hit.absorbed ? ' · ' + loss(f.echo.hit) : ''}</li>`
+                ? `<li>${combatIcon('echo')} 반향 → ${targetName(f.targetId)} · 피해 ${f.echo.hit.damage}${f.state.enemies.some(e => e.id === f.targetId && e.maxShield) ? ' · ' + loss(f.echo.hit) : ''}</li>`
               : f.kind === 'turn' ? `<li>냉각 −${heatFormat.format(f.cooling)} · 열 ${heatFormat.format(f.state.weaponHeat)}</li>`
+              : f.kind === 'cleanup' ? f.events.map(event => {
+                if (event.type === 'shieldRestore') return `<li>${combatIcon('shield')} ${targetName(event.enemyId)} · 보호막 +${event.amount} → ${event.max} / ${event.max}</li>`;
+                if (event.type === 'revive') {
+                  const enemy = f.state.enemies.find(e => e.id === event.enemyId);
+                  return `<li>${targetName(event.enemyId)} 부활 · 체력 1${enemy?.maxShield ? ' · 보호막 0' : ''}</li>`;
+                }
+                return '';
+              }).join('')
               : f.kind === 'approach' && f.damage ? `<li>${targetName(f.actorId)} → 체력 −${f.damage}${f.lethal ? ' · 사망' : ''}</li>`
               : '';
             return line + bursts;
