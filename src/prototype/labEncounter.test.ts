@@ -82,8 +82,8 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
     const result = fire(state, ['wounding_round', 'follow_up', 'copy', 'convergence_round'], { optic: 'pistolScope' });
     expect(result.shots.map(f => [f.targetId, f.shot.heatBefore, f.shot.percent]))
       .toEqual([['e0', 0, 25], ['e1', 5, 0], ['e1', 10, 0], ['e1', 10, 0]]);
-    expect(result.shots[1]!.shot).toMatchObject({ bonus: 3, hits: [{ woundDamage: 0, impactBonus: 0 }] });
-    expect(result.shots[2]!.shot).toMatchObject({ bonus: 3, source: 'follow_up' });
+    expect(result.shots[1]!.shot).toMatchObject({ bonus: 5.5, hits: [{ woundDamage: 0, impactBonus: 0 }] });
+    expect(result.shots[2]!.shot).toMatchObject({ bonus: 5.5, source: 'follow_up' });
     expect(result.shots[3]!.shot).toMatchObject({ bonus: 4, activations: [{ id: 'pistolScope' }] });
     expect(result.shots[1]!.shot.activations).toEqual([]);
     expect(result.end.enemies[1]!.explosionStack).toBe(0);
@@ -103,7 +103,7 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
       magazine: 'extendedMagazine', optic: 'pistolScope', muzzle: 'muzzleBrake',
     });
     expect(result.shots.map(f => f.shot.directBases[0]!.adjusted)).toEqual([7, 7, 7, 10, 10]);
-    expect(result.shots.map(f => f.shot.heatAfter - f.shot.heatBefore)).toEqual([14, 15, 14, 15, 14]);
+    expect(result.shots.map(f => f.shot.heatAfter - f.shot.heatBefore)).toEqual([14, 19, 14, 19, 14]);
     expect(result.end.stats.activations).toMatchObject({ pistolScope: 2, muzzleBrake: 2 });
   });
 });

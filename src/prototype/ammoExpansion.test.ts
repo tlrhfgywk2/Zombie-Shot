@@ -58,16 +58,18 @@ describe('신규 탄약 판정', () => {
     const frame = fire(['bequest_round'], s).attacks[0]!;
     expect(frame.state.enemies.map((e) => [e.hp, e.wound, e.explosionStack])).toEqual([
       [0, 0, 0],
-      [492, 3, 2],
+      [492, 6, 4],
       [492, 0, 0],
     ]);
     s.enemies[0]!.archetype = 'burstSac';
     s.enemies[1]!.hp = 30;
     const burst = fire(['bequest_round'], s).attacks[0]!;
-    expect(burst.state.enemies[2]).toMatchObject({ wound: 3, explosionStack: 2 });
+    expect(burst.state.enemies[2]).toMatchObject({ wound: 6, explosionStack: 4 });
     expect(burst.events.filter((e) => e.type === 'death')).toHaveLength(2);
     s.enemies[0]!.hp = 19;
-    expect(fire(['bequest_round'], s).attacks[0]!.state.enemies[2]!.wound).toBe(0);
+    expect(fire(['bequest_round'], s).attacks[0]!.state.enemies[2]!.wound).toBe(6);
+    s.enemies[0]!.hp = 60;
+    expect(fire(['bequest_round'], s).attacks[0]!.state.enemies[1]!.wound).toBe(3);
     expect(fire(['bequest_round'], encounter(1)).last.phase).toBe('victory');
   });
   it('분기는 첫 타격을 표적마다 기록하고 주 표적만 기폭한다', () => {
@@ -76,10 +78,10 @@ describe('신규 탄약 판정', () => {
     s.enemies[1]!.vulnerable = { percent: 50, remaining: 1 };
     const { shot, state } = fire(['fork_round'], s, { optic: 'reflexSight' }).attacks[0]!;
     expect(shot.hits.map((h) => [h.lane, h.modifiedDamage])).toEqual([
-      [0, 10],
-      [1, 15],
+      [0, 12],
+      [1, 18],
     ]);
-    expect(state.enemies[1]).toMatchObject({ hp: 485, explosionStack: 8, directHitsThisTurn: 1, shotsThisTurn: 0 });
+    expect(state.enemies[1]).toMatchObject({ hp: 482, explosionStack: 8, directHitsThisTurn: 1, shotsThisTurn: 0 });
     expect(shot.heatAfter).toBe(4);
     expect(fire(['fork_round'], encounter()).shots[0]!.hits).toHaveLength(1);
   });
@@ -87,7 +89,7 @@ describe('신규 탄약 판정', () => {
     const s = encounter(1, true);
     const { shots, attacks } = fire(['fork_round', 'insulate_round', 'relay_round', 'copy'], s);
     expect(attacks.map((f) => f.targetId)).toEqual(['e1', 'e2', 'e2']);
-    expect(shots.map((s) => s.bonus)).toEqual([0, 9, 9]);
+    expect(shots.map((s) => s.bonus)).toEqual([0, 12, 12]);
     expect(fire(['reinforced', 'relay_round']).shots[1]!.bonus).toBe(0);
     s.weaponHeat = 100;
     expect(fire(['reinforced', 'relay_round'], s).shots[1]!.bonus).toBe(24);
@@ -102,19 +104,19 @@ describe('신규 탄약 판정', () => {
     expect(
       attacks.map((f) => [f.shot.explosion?.power, f.state.enemies[0]!.wound, f.state.enemies[0]!.explosionStack])
     ).toEqual([
-      [8, 2, 12],
-      [12, 0, 10],
-      [10, 0, 5],
+      [8, 2, 16],
+      [16, 0, 14],
+      [14, 0, 7],
     ]);
   });
   it('증폭은 원본의 고유 부여량만 늘리고 복제의 고유량을 변경하지 않는다', () => {
     expect(fire(['amplify_round', 'serrated_round', 'copy']).shots.map((s) => s.woundApplied)).toEqual([12, 6]);
     expect(
       fire(['amplify_round', 'dispersal'], encounter(500, true)).attacks[0]!.state.enemies.map((e) => e.explosionStack)
-    ).toEqual([4, 4, 4]);
+    ).toEqual([6, 10, 10]);
     const s = encounter();
     s.enemies[0]!.wound = 4;
-    expect(fire(['amplify_round', 'transmute_round'], s).attacks[0]!.state.enemies[0]!.explosionStack).toBe(8);
+    expect(fire(['amplify_round', 'transmute_round'], s).attacks[0]!.state.enemies[0]!.explosionStack).toBe(12);
     expect(fire(['amplify_round', 'vulnerability', 'serrated_round']).shots[1]!.woundApplied).toBe(6);
   });
   it('선도·반복의 첫 타격, 실제 다단 부착물, 복제 이력과 후속 피해', () => {
@@ -128,18 +130,18 @@ describe('신규 탄약 판정', () => {
   });
   it('서로 다른 지원 종류만 세고 연동 복제는 원본의 결정값을 유지한다', () => {
     expect(bases(['linked_round'])).toEqual([[6]]);
-    expect(bases(['insulate_round', 'insulate_round', 'linked_round'])).toEqual([[6, 4]]);
-    expect(bases(['bank_round', 'insulate_round', 'linked_round'])).toEqual([[6, 4, 4]]);
+    expect(bases(['insulate_round', 'insulate_round', 'linked_round'])).toEqual([[6, 6]]);
+    expect(bases(['bank_round', 'insulate_round', 'linked_round'])).toEqual([[6, 6, 6]]);
     expect(bases(['insulate_round', 'linked_round', 'bank_round', 'copy'])).toEqual([
-      [6, 4],
-      [6, 4],
+      [6, 6],
+      [6, 6],
     ]);
   });
   it('물리 순서의 총구·손잡이 조건과 공격 이력을 독립적으로 보존한다', () => {
     expect(bases(['reinforced', 'insulate_round', 'follow_up'])).toEqual([[16], [16]]);
     expect(bases(['reinforced', 'insulate_round', 'copy'])).toEqual([[16], [16]]);
-    expect(bases(['vulnerability', 'insulate_round', 'standard'], undefined, { grip: 'slimGrip' })).toEqual([[], [8]]);
-    expect(bases(['explosive', 'insulate_round', 'pursuit_round'])).toEqual([[5], [7]]);
+    expect(bases(['vulnerability', 'insulate_round', 'standard'], undefined, { grip: 'slimGrip' })).toEqual([[], [12]]);
+    expect(bases(['explosive', 'insulate_round', 'pursuit_round'])).toEqual([[10], [7]]);
     for (const [grip, last] of [
       ['texturedGrip', 16],
       ['rubberGrip', 20],
@@ -149,28 +151,28 @@ describe('신규 탄약 판정', () => {
       fire(['bank_round', 'overheat_round', 'standard', 'vulnerability'], undefined, {
         muzzle: 'muzzleBrake',
       }).shots.map((s) => s.heatAfter)
-    ).toEqual([29, 40]);
+    ).toEqual([45, 60]);
     const opening = fire(['heat_charge_round', 'standard'], undefined, { muzzle: 'linearCompensator' });
-    expect(opening.support[0]!.support).toMatchObject({ heatBefore: 3, heatAfter: 2, value: 1 });
-    expect(opening.shots[0]!.heatBefore).toBe(2);
+    expect(opening.support[0]!.support).toMatchObject({ heatBefore: 18, heatAfter: 9, value: 13 });
+    expect(opening.shots[0]!.heatBefore).toBe(9);
   });
-  it('열전환의 중복 교체는 더 큰 값만 새 비용 전체를 내고 보온은 냉각만 막는다', () => {
+  it('열전환의 중복 교체는 더 큰 값만 새 비용 전체를 내고 보온은 즉시 가열한 뒤 냉각을 막는다', () => {
     const s = encounter();
     s.weaponHeat = 40;
     const { support, shots, last } = fire(['heat_charge_round', 'heat_charge_round', 'insulate_round', 'standard'], s);
-    expect(support.map((f) => f.support.heatAfter)).toEqual([20, 20, 20]);
+    expect(support.map((f) => f.support.heatAfter)).toEqual([20, 20, 40]);
     expect(shots[0]!.directBases[0]!.adjusted).toBe(38);
-    expect(last.weaponHeat).toBe(34);
+    expect(last.weaponHeat).toBe(54);
     const effects = new SupportEffects(0);
     expect(effects.activate('heat_charge_round', 0, 10).heatAfter).toBe(5);
     expect(effects.activate('heat_charge_round', 1, 30)).toMatchObject({ heatAfter: 15, value: 22 });
   });
-  it('종착은 종결탄 원본에만 일시적으로 적용하고 전도는 최솟값으로 첫 타격에만 적용한다', () => {
-    expect(bases(['terminal_round', 'finisher', 'copy'])).toEqual([[16], [8]]);
+  it('종착은 뒤에 장전한 발수와 종결 조건을 한 번만 더하고 전도는 모든 직접 타격에 적용한다', () => {
+    expect(bases(['terminal_round', 'finisher', 'copy'])).toEqual([[21], [8]]);
     expect(bases(['finisher', 'terminal_round', 'copy'])).toEqual([[8], [16]]);
     expect(bases(['terminal_round', 'finisher'])).toEqual([[16]]);
-    expect(fire(['conduct_round', 'pulse_round']).shots[0]!.hits.map((h) => h.ownTransferBps)).toEqual([3000, 2000]);
-    expect(fire(['conduct_round', 'conduit_round']).shots[0]!.hits[0]!.ownTransferBps).toBe(4000);
+    expect(fire(['conduct_round', 'pulse_round']).shots[0]!.hits.map((h) => h.ownTransferBps)).toEqual([5000, 5000]);
+    expect(fire(['conduct_round', 'conduit_round']).shots[0]!.hits[0]!.ownTransferBps).toBe(5000);
   });
   it('보존은 사전 예약을 우회하지 않고 해당 특수탄을 다음 탄창에 남긴다', () => {
     const s = encounter();
@@ -197,7 +199,7 @@ describe('신규 탄약 판정', () => {
     expect(fire(['fork_round', 'copy'], s).shots.map((s) => s.hits.map((h) => h.lane))).toEqual([[0, 1], [1]]);
     s.enemies[0]!.hp = 20;
     s.enemies[0]!.wound = 2;
-    expect(fire(['bequest_round', 'copy'], s).attacks[1]!.state.enemies[1]!.wound).toBe(1);
+    expect(fire(['bequest_round', 'copy'], s).attacks[1]!.state.enemies[1]!.wound).toBe(3);
   });
   it.each(Object.keys(supports).filter(isRound))('%s 활성화는 복제탄의 원본이나 직접 타격이 되지 않는다', (round) => {
     const s = encounter();
@@ -232,9 +234,9 @@ describe('신규 탄약 판정', () => {
   it('동일 지원은 중첩되지 않고 실제 칸의 장비 조건은 종착 효과와 독립적이다', () => {
     expect(bases(['repeat_round', 'repeat_round', 'standard'])).toEqual([[8, 8]]);
     expect(fire(['amplify_round', 'amplify_round', 'serrated_round']).shots[0]!.woundApplied).toBe(12);
-    expect(fire(['overheat_round', 'overheat_round', 'standard']).shots[0]!.heatAfter).toBe(28);
+    expect(fire(['overheat_round', 'overheat_round', 'standard']).shots[0]!.heatAfter).toBe(40);
     const { shots } = fire(['terminal_round', 'finisher', 'standard'], undefined, { magazine: 'lightweightMagazine' });
-    expect(shots.map((s) => s.directBases[0]!.adjusted)).toEqual([16, 14]);
+    expect(shots.map((s) => s.directBases[0]!.adjusted)).toEqual([21, 18]);
   });
 
   it('유산탄은 살아남은 소환체에 상처를 이전하고 인접 처치는 연결 보너스를 만들지 않는다', () => {
@@ -244,7 +246,7 @@ describe('신규 탄약 판정', () => {
     Object.assign(state.enemies[1]!, { ownerId: 'e1', wound: 20 });
     const inherited = fire(['bequest_round'], state).attacks[0]!;
     expect(inherited.events).toEqual([{ type: 'death', enemyId: 'e1' }]);
-    expect(inherited.state.enemies[1]!.wound).toBe(23);
+    expect(inherited.state.enemies[1]!.wound).toBe(26);
     expect(inherited.state.enemies[2]!.wound).toBe(0);
     const second = encounter(500, true);
     second.enemies[1]!.hp = 1;

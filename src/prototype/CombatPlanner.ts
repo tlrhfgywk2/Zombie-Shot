@@ -40,7 +40,7 @@ function resourceNote(shot: Shot, labels: string[]) {
   const parts = [];
   if (shot.source === 'vent_round' && !shot.spentHeat) parts.push('사용할 열 없음');
   if (shot.spentHeat) parts.push('열 ' + (shot.heatBefore + shot.spentHeat) + ' → ' + shot.heatBefore);
-  if (shot.convertedWound) parts.push('상처 −' + shot.convertedWound + ' · 폭발치 +' + (shot.after ? shot.convertedWound * 2 : 0));
+  if (shot.convertedWound) parts.push('상처 −' + shot.convertedWound + ' · 폭발치 +' + shot.convertedStack);
   if (shot.bankUsed) parts.push('축적 +' + shot.bankUsed + (shot.hits.length ? ' 사용' : ' · 타격 없이 소모'));
   if (shot.inheritance) {
     const { lane, wound, explosionStack } = shot.inheritance;

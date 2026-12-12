@@ -77,7 +77,7 @@ export function resolveDamage<T extends DamageTarget>(state: T, source: DamageSo
   const previous = state.previousQualifyingHit;
   // 체력 입력 범위의 큰 정수에서도 곱셈 중간값의 반올림 없이 한 번만 내린다.
   let appliedTransferBps = qualifies && previous ? Math.max(previous.ownTransferBps, ownTransferBps) : 0;
-  if (appliedTransferBps && effects) {
+  if (qualifies && previous && effects && (appliedTransferBps || state.vulnerable)) {
     appliedTransferBps = effects.transferRate(appliedTransferBps, !!state.vulnerable, log, hitIndex);
   }
   const inherited = qualifies && previous

@@ -14,6 +14,7 @@ import { entryScreen, offersScreen, settlementScreen, summaryScreen } from './Ru
 import { hasLegacyRun, readRun, RUN_SAVE_KEY, PREVIOUS_AMMO_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, writeRun } from './save';
 import legacy from './fixtures/v5-baggage-shop.json';
 import preUpdateRun from './fixtures/v11-attachments.json';
+import preAuditRun from './fixtures/v11-content.json';
 
 const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true);
 const advance = (s: RunState) => advanceRun(s, s.revision);
@@ -231,7 +232,7 @@ describe('진열과 안전 지점 거래', () => {
 
   it('이전 빌드의 장비 전투와 구매를 검증해 복원하고 다음 거래·전투에 새 효과를 사용한다', () => {
     const restored = readRun({ getItem: () => JSON.stringify(preUpdateRun) })!;
-    expect(restored).toEqual({ ...preUpdateRun, attachmentBalanceRevision: preUpdateRun.revision });
+    expect(restored).toEqual({ ...preUpdateRun, attachmentBalanceRevision: preUpdateRun.revision, contentBalanceRevision: preUpdateRun.revision });
     expect(restored.attachments).toEqual({ barrel: 'extendedBarrel', magazine: 'extendedMagazine' });
     const { stage } = currentEncounter(restored);
     const state = startLabEncounter(stage, restored.ownedAmmo);
@@ -244,6 +245,35 @@ describe('진열과 안전 지점 거래', () => {
     expect(afterFight.revision).toBe(updated.revision + 3);
     expect(restore(afterFight)).toEqual(afterFight);
     expect(readRun({ getItem: () => JSON.stringify({ ...preUpdateRun, credits: 999 }) })).toBeNull();
+  });
+
+  it('58c1a07의 폭발탄과 선형 보정기 전투를 구 규칙으로 검증하고 경계 이후에만 새 수치를 적용한다', () => {
+    const saved = (data: object) => readRun({ getItem: () => JSON.stringify(data) });
+    const restored = saved(preAuditRun)!;
+    expect(restored).toEqual({ ...preAuditRun, contentBalanceRevision: preAuditRun.revision });
+    expect(restored.attachments.muzzle).toBe('linearCompensator');
+    expect(restored.ownedAmmo.explosive).toBe(1);
+    const next = enter(advance(restored));
+    const s = startLabEncounter(currentEncounter(next).stage, next.ownedAmmo);
+    const first = [...resolveLabVolley(s, ['explosive'], next.attachments)][0]!;
+    expect(first).toMatchObject({ shot: { heatBefore: 18, heatAfter: 27, damage: 12 } });
+    const settled = fight(next);
+    expect(restore(settled)).toEqual(settled);
+    expect(saved({ ...preAuditRun, contentBalanceRevision: 0 })).toBeNull();
+    expect(saved({ ...preAuditRun, contentBalanceRevision: -1 })).toBeNull();
+    expect(saved({ ...preAuditRun, contentBalanceRevision: preAuditRun.revision + 1 })).toBeNull();
+  });
+
+  it('증폭 대상이 없을 때 첫 진열에 증폭탄만 단독으로 제시하지 않는다', () => {
+    let pairs = 0;
+    for (let i = 0; i < 400; i++) {
+      const run = createRun('증폭-' + i);
+      const rounds = shopOffers(run.seed, currentEncounter(run).id, 0, run).flatMap(o => o.effect.kind === 'ammo' ? [o.effect.round] : []);
+      if (!rounds.includes('amplify_round')) continue;
+      pairs++;
+      expect(rounds.some(r => ['wounding_round','serrated_round','explosive','highExplosive','stickyCharge','dispersal'].includes(r))).toBe(true);
+    }
+    expect(pairs).toBeGreaterThan(0);
   });
 
   it('정상 진열에서 희귀 탄창을 구매하고 장착·해제한 저장을 복원한다', () => {

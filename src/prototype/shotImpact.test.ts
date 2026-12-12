@@ -16,14 +16,14 @@ const fire = (start: Encounter, ...rounds: Round[]) => {
 
 describe('폭발 탄약의 장전과 발사', () => {
   it.each([
-    ['explosive', 5, 4, 1], ['highExplosive', 6, 6, 3], ['stickyCharge', 1, 8, 1],
-    ['dispersal', 3, 2, 1], ['residual', 8, 0, 1],
+    ['explosive', 10, 3, 1], ['highExplosive', 6, 6, 3], ['stickyCharge', 1, 8, 1],
+    ['dispersal', 5, 3, 1], ['residual', 8, 0, 1],
   ] as const)('%s 한 칸이 한 발의 피해, 반동, 열만 만든다', (round, damage, stack, recoil) => {
     expect(lockMagazine([round], 1)).toEqual([round]);
     expect(visualRecoil(round)).toBe(recoil);
     const result = fire(enemy(), round);
     expect(result.shots).toHaveLength(1);
-    expect(result.shots[0]).toMatchObject({ damage, explosion: null, heatAfter: 5 });
+    expect(result.shots[0]).toMatchObject({ damage, explosion: null, heatAfter: round === 'explosive' ? 9 : 5 });
     expect(result.end.explosionStack).toBe(stack);
     expect(startEncounter(defaultScenario).explosionStack).toBe(0);
   });
@@ -85,9 +85,9 @@ describe('폭발 탄약의 장전과 발사', () => {
 
   it('복제한 폭발 탄약은 원본 효과를 쓰고 실제 발사한 탄의 열과 반동을 낸다', () => {
     const result = fire(enemy(12), 'residual', 'copy', 'explosive', 'copy');
-    expect(result.frames.slice(0, 4).map(f => f.state.explosionStack)).toEqual([9, 6, 7, 7]);
+    expect(result.frames.slice(0, 4).map(f => f.state.explosionStack)).toEqual([9, 6, 6, 6]);
     expect(result.shots.map(s => visualRecoil(s.round))).toEqual([1, 0, 1, 0]);
-    expect(result.shots.map(s => s.heatAfter)).toEqual([5, 5, 10, 10]);
+    expect(result.shots.map(s => s.heatAfter)).toEqual([5, 5, 14, 14]);
   });
 
   it('처치로 사격을 한 번 종료하고 미발사 탄약의 효과는 생기지 않는다', () => {
@@ -126,21 +126,21 @@ describe('고정 차선과 사격 시작 시점의 폭발 범위', () => {
     expect(c.explosion?.hits).toHaveLength(3);
   });
   it.each([0, 6])('기존 폭발치 %i에서 확산탄 뒤 왼쪽 가장자리를 사격한다', stack => {
-    const a = resolveShotImpact([enemy(), enemy(stack), enemy()], 1, 'dispersal', [3], 0, ammo.dispersal);
-    expect(stacks(a.formation)).toEqual([2, 2 + Math.floor(stack / 2), 2]);
-    expect(health(a.formation)).toEqual([100 - stack, 97 - stack, 100 - stack]);
+    const a = resolveShotImpact([enemy(), enemy(stack), enemy()], 1, 'dispersal', [5], 0, ammo.dispersal);
+    expect(stacks(a.formation)).toEqual([5, 3 + Math.floor(stack / 2), 5]);
+    expect(health(a.formation)).toEqual([100 - stack, 95 - stack, 100 - stack]);
     const b = resolveShotImpact(a.formation, 0, 'standard', [10]);
     expect(b.explosion?.hits.map(e => e.lane)).toEqual([0, 1]);
-    expect(stacks(b.formation)).toEqual([1, 2 + Math.floor(stack / 2), 2]);
+    expect(stacks(b.formation)).toEqual([2, 3 + Math.floor(stack / 2), 5]);
     const right = resolveShotImpact(a.formation, 2, 'standard', [10]);
     expect(right.explosion?.hits.map(e => e.lane)).toEqual([1, 2]);
   });
   it('중심이 먼저 죽어도 양옆을 맞히며 이웃 사망으로 범위가 넓어지지 않는다', () => {
     const start = [enemy(), enemy(4, 0, 5), enemy(8, 0, 1), enemy(), enemy()];
-    const result = resolveShotImpact(start, 2, 'dispersal', [3], 0, ammo.dispersal);
+    const result = resolveShotImpact(start, 2, 'dispersal', [5], 0, ammo.dispersal);
     expect(result.explosion?.hits.map(e => e.lane)).toEqual([1, 3]);
     expect(health(result.formation)).toEqual([100, 0, 0, 92, 100]);
-    expect(stacks(result.formation)).toEqual([0, 0, 0, 2, 0]);
+    expect(stacks(result.formation)).toEqual([0, 0, 0, 5, 0]);
     expect(health(start)).toEqual([100, 5, 1, 100, 100]);
     expect(resolveShotImpact(result.formation, 2, 'standard', [10]).explosion).toBeNull();
   });

@@ -1,6 +1,6 @@
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
-import { PREVIOUS_ATTACHMENT_BALANCE } from '../data/previousAttachmentBalance';
+import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AttachmentId, AttachmentModifier, HitCondition, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import type { Round } from './rules';
 import type { DamageTarget } from './shotImpact';
@@ -28,7 +28,7 @@ export function highestDirectHit(bases: readonly number[]): number {
 interface HitContext extends HitShape {
   magazine: readonly Round[];
   slot: number;
-  statusOnlyBefore: boolean;
+  setupBefore: boolean;
   target: DamageTarget;
 }
 const first = (c: HitShape) => c.hit === 0;
@@ -53,7 +53,8 @@ const conditions: Partial<Record<HitCondition, (c: HitContext, threshold: number
   highHealth: (c, threshold) => first(c) && Number.isFinite(c.target.maxHp) && c.target.hp * 100 >= c.target.maxHp * threshold,
   consecutive: c => first(c) && previousSame(c),
   alternating: c => first(c) && !previousSame(c) && c.magazine.indexOf(c.magazine[c.slot]!) < c.slot,
-  afterStatus: c => first(c) && c.statusOnlyBefore,
+  copy: c => first(c) && c.magazine[c.slot] === 'copy',
+  afterStatus: c => first(c) && c.setupBefore,
 };
 
 type ScalarHook = Exclude<AttachmentModifier['kind'], 'baseDamage' | 'capacity' | 'highestBaseDamagePercent'>;
@@ -62,9 +63,10 @@ type ScalarHook = Exclude<AttachmentModifier['kind'], 'baseDamage' | 'capacity' 
 export class AttachmentEffects {
   private readonly modifiers;
 
-  constructor(loadout: LoadoutSnapshot = {}, usePreviousAttachments = false) {
+  constructor(loadout: LoadoutSnapshot = {}, private readonly era: BalanceEra = 'current') {
     this.modifiers = getEnabledAttachmentIds(loadout).flatMap(id => {
-      const previous = usePreviousAttachments ? PREVIOUS_ATTACHMENT_BALANCE[id]?.directModifiers : undefined;
+      const previous = (era === 'original' ? PREVIOUS_ATTACHMENT_BALANCE[id]?.directModifiers : undefined)
+        ?? (era !== 'current' ? EXPANDED_ATTACHMENT_BALANCE[id]?.directModifiers : undefined);
       return (previous ?? ATTACHMENT_DEFINITIONS[id].modifiers).map(mod => ({ mod, id }));
     });
   }
@@ -76,6 +78,7 @@ export class AttachmentEffects {
       if (mod.kind === 'highestBaseDamagePercent' && context.hit === context.highestHit) {
         bonus = Math.ceil(context.originalBase * mod.value / 100);
       } else if (mod.kind === 'baseDamage') {
+        if (mod.condition === 'matchingEnds' && this.era === 'current' && 'magazine' in context && context.magazine.length < 2) continue;
         const applies = hitConditions[mod.condition]?.(context)
           ?? ('target' in context && conditions[mod.condition]?.(context, mod.threshold ?? 0));
         if (!applies) continue;
@@ -89,7 +92,8 @@ export class AttachmentEffects {
   }
 
   transferRate(base: number, vulnerable: boolean, log: Activation[], hit?: number) {
-    const rate = this.adjust('transferBps', base, log, { hit });
+    if (!base && this.era !== 'current') return 0;
+    const rate = base ? this.adjust('transferBps', base, log, { hit }) : 0;
     return vulnerable ? this.adjust('vulnerableTransferBps', rate, log, { hit }) : rate;
   }
 

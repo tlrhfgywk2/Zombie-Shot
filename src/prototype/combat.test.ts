@@ -127,7 +127,7 @@ describe('취약과 접근 순서', () => {
 describe('상처와 독립 타격', () => {
   it('절개탄과 톱니탄은 기존 상처가 적용된 뒤 상처를 부여하고 합산한다', () => {
     const first = volley(['wounding_round', 'serrated_round']);
-    expect(first.shots[0]).toMatchObject({ damage: 5, woundApplied: 3, hits: [{ modifiedDamage: 5, woundDamage: 0 }] });
+    expect(first.shots[0]).toMatchObject({ damage: 9, woundApplied: 3, hits: [{ modifiedDamage: 9, woundDamage: 0 }] });
     expect(first.shots[1]).toMatchObject({ damage: 6, woundApplied: 6, hits: [{ modifiedDamage: 3, woundDamage: 3 }] });
     expect(first.frames.slice(0, 2).map(frame => frame.state.wound)).toEqual([3, 9]);
     expect(first.end.wound).toBe(4);
