@@ -10,7 +10,7 @@ import { advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter
 import { offerPreview, rerollCost, shopOffers } from './economy';
 import { stockSize } from './inventory';
 import { entryScreen, offersScreen, settlementScreen, summaryScreen } from './RunScreens';
-import { hasLegacyRun, readRun, RUN_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, V7_SAVE_KEY, writeRun } from './save';
+import { hasLegacyRun, readRun, RUN_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, writeRun } from './save';
 import legacy from './fixtures/v5-baggage-shop.json';
 
 const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true);
@@ -55,7 +55,8 @@ describe('선형 작전 진입과 정산', () => {
   });
 
   it('순서의 각 접두사가 전장 전체와 호환된다. 혼자 있는 포격체는 이동·공생 규칙을 단독으로 뽑지 않는다', () => {
-    expect(mutationIds).toHaveLength(11);
+    expect(mutationIds).toEqual(['overgrowth', 'carapace', 'regeneration', 'undying', 'hiveMind', 'absorption', 'symbiosis',
+      'division', 'frenzy', 'lowTemperature', 'acceleration']);
     const seen = new Set<string>();
     for (let i = 0; i < 32; i++) {
       const seed = '순서-' + i;
@@ -118,6 +119,25 @@ describe('선형 작전 진입과 정산', () => {
     expect(summaryScreen(run)).toContain('보스 교전 승리');
     expect(summaryScreen(run)).not.toContain('상점으로');
     expect(createRun(seed).catalysts).toBe(0);
+  });
+
+  it('경화와 저온 지대가 확정된 조우를 v10에서 복원하고 옛 변이로 바꾼 원장은 거부한다', () => {
+    let entry = createRun('경화-100');
+    for (let depth = 1; depth < 4; depth++) {
+      let shop = advance(fight(enter(entry, depth - 1)));
+      if (depth === 1) shop = removeOwnedAmmo(shop, shop.revision, 'sell', 'split_round', 1);
+      entry = advance(catalyst(shop));
+    }
+    const committed = enter(entry, 3);
+    expect(currentEncounter(committed).appliedMutationIds).toEqual(['lowTemperature', 'carapace', 'undying']);
+    const resumed = restore(committed)!;
+    expect(resumed).toEqual(committed);
+    expect(enter(resumed, 1)).toBe(resumed);
+    const settled = fight(committed);
+    expect(fight(resumed)).toEqual(settled);
+    expect(restore(settled)).toEqual(settled);
+    const obsolete = JSON.stringify(committed).replaceAll('lowTemperature', 'highTemperature');
+    expect(readRun({ getItem: () => obsolete })).toBeNull();
   });
 
   it('부활을 앞둔 미완료 전투와 조작한 저장을 거부하고 사망하면 지급하지 않는다', () => {
@@ -272,7 +292,9 @@ describe('진열과 안전 지점 거래', () => {
     const raw = JSON.stringify(legacy, null, 1);
     const v7 = JSON.stringify({ version: 7, generation: 'linear-missions-v1', phase: 'reward', credits: 2 });
     const v8 = JSON.stringify({ version: 8, generation: 'linear-credits-v2', phase: 'combat', credits: 4 });
-    const values = new Map([[BRANCHING_SAVE_KEY, raw], [V7_SAVE_KEY, v7], [PREVIOUS_LINEAR_SAVE_KEY, v8], ['settings', '음량'], ['unlocks', '보존']]);
+    const v9 = JSON.stringify({ version: 9, generation: 'linear-mutations-v3', phase: 'combat',
+      schedule: [{ appliedMutationIds: ['highTemperature'] }] });
+    const values = new Map([[PREVIOUS_MUTATION_SAVE_KEY, v9], [BRANCHING_SAVE_KEY, raw], [V7_SAVE_KEY, v7], [PREVIOUS_LINEAR_SAVE_KEY, v8], ['settings', '음량'], ['unlocks', '보존']]);
     const storage = { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => { values.set(k, v); } };
     expect(hasLegacyRun(storage)).toBe(true);
     expect(hasLegacyRun(storage, PREVIOUS_LINEAR_SAVE_KEY)).toBe(true);
@@ -282,6 +304,7 @@ describe('진열과 안전 지점 거래', () => {
     expect(readRun(storage)).toEqual(r);
     expect(values.get(BRANCHING_SAVE_KEY)).toBe(raw);
     expect(values.get(V7_SAVE_KEY)).toBe(v7);
+    expect(values.get(PREVIOUS_MUTATION_SAVE_KEY)).toBe(v9);
     expect(values.get(PREVIOUS_LINEAR_SAVE_KEY)).toBe(v8);
     expect(values.get('settings')).toBe('음량');
     expect(values.get('unlocks')).toBe('보존');

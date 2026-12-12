@@ -10,7 +10,7 @@ import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
 import { entryScreen, kit, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen } from './RunScreens';
 import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
-import { hasLegacyRun, PREVIOUS_LINEAR_SAVE_KEY, V7_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
+import { hasLegacyRun, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
 import '../prototype/combat.css';
 import '../prototype/laboratory.css';
 import './run.css';
@@ -60,6 +60,8 @@ export function mountRun(root: HTMLElement) {
     if (save?.phase === 'death' || save?.phase === 'victory') menu = false;
     const raw = localStorage.getItem(RUN_SAVE_KEY);
     if (!save && raw) notice.textContent = '저장된 작전을 읽을 수 없습니다. 새 작전을 시작하면 기존 기록을 복구용으로 보관합니다.';
+    else if (!save && hasLegacyRun(localStorage, PREVIOUS_MUTATION_SAVE_KEY))
+      notice.textContent = '변이 규칙이 바뀌어 이전 작전을 이어갈 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
     else if (!save && (hasLegacyRun(localStorage, PREVIOUS_LINEAR_SAVE_KEY) || hasLegacyRun(localStorage, V7_SAVE_KEY))) notice.textContent = '이전 작전은 보급 규칙이 달라 이어할 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
     else if (!save && hasLegacyRun(localStorage)) notice.textContent = '이전 갈래길 작전 기록은 보관되어 있습니다. 새 작전으로 동굴 탈출을 시작하세요.';
   } catch { storageError(); }

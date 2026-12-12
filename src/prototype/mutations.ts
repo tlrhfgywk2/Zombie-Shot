@@ -3,13 +3,13 @@ import type { LabEnemy } from './labMonsters';
 
 export const MUTATION_TUNING = {
   growth: 25, shield: 8, regeneration: 5, hive: 10, absorption: 20, share: 25,
-  childHp: 12, childStep: 0.65, frenzy: 8, coolingReduction: 25, acceleration: 15,
+  childHp: 12, childStep: 0.65, frenzy: 8, coldCooling: 25, coldHp: 10, acceleration: 15,
 } as const;
 const T = MUTATION_TUNING;
 
 export const MUTATIONS = {
   overgrowth: { name: '과잉 성장', detail: `등장 시 최대 체력 +${T.growth}%. 남은 체력 비율 유지` },
-  carapace: { name: '경화', detail: `처음 등장할 때 보호막 ${T.shield}. 체력보다 먼저 소모되며 회복 불가` },
+  carapace: { name: '경화', detail: `보호막 ${T.shield}. 감염체 행동 단계 종료 시 보호막을 완전히 회복합니다.` },
   regeneration: { name: '재생', detail: `적 행동 종료 시 생존자마다 최대 체력의 ${T.regeneration}% 회복` },
   undying: { name: '불사', detail: '첫 사망 후 다음 사격 준비 때 체력 1로 한 번 부활' },
   hiveMind: { name: '군체 의식', detail: `다른 적이 죽을 때마다 이동과 원거리 피해 +${T.hive}% 누적` },
@@ -17,7 +17,7 @@ export const MUTATIONS = {
   symbiosis: { name: '공생', detail: `직접 타격 피해의 ${T.share}%를 가장 가까운 다른 적이 분담 (내림)` },
   division: { name: '분열', detail: `초기 적의 첫 사망 시 소형 잔존자 1마리 등장. 기본 체력 ${T.childHp}, 이동 ${T.childStep} m` },
   frenzy: { name: '광란', detail: `잃은 체력 비율의 제곱에 따라 이동 최대 +${T.frenzy}%` },
-  highTemperature: { name: '고온 지대', detail: `턴 종료 냉각량 −${T.coolingReduction}%. 남은 열로 다음 탄창 피해 증가 가능` },
+  lowTemperature: { name: '저온 지대', detail: `턴 종료 시 총기 냉각량 +${T.coldCooling}%, 감염체 최대 체력 +${T.coldHp}%.` },
   acceleration: { name: '가속 변이', detail: `접근·도약·돌진·강습 이동 거리 +${T.acceleration}%` },
 } as const;
 export type MutationId = keyof typeof MUTATIONS;
@@ -42,9 +42,11 @@ export function compatibleMutations(roster: readonly EnemySetup[], ids: readonly
 }
 
 export function spawnVitals(spec: EnemySetup, ids: readonly MutationId[]) {
-  const maxHp = ids.includes('overgrowth') ? Math.max(1, Math.round(spec.hp * (100 + T.growth) / 100)) : spec.hp;
+  const hpBonus = (ids.includes('overgrowth') ? T.growth : 0) + (ids.includes('lowTemperature') ? T.coldHp : 0);
+  const maxHp = hpBonus ? Math.max(1, Math.round(spec.hp * (100 + hpBonus) / 100)) : spec.hp;
   const hp = spec.initialHp === undefined ? maxHp : Math.max(1, Math.round(maxHp * spec.initialHp / spec.hp));
-  return { maxHp, hp, shield: ids.includes('carapace') ? T.shield : 0 };
+  const maxShield = ids.includes('carapace') ? T.shield : 0;
+  return { maxHp, hp, maxShield, shield: maxShield };
 }
 
 export function nearestLiving(others: readonly LabEnemy[], origin: LabEnemy) {
@@ -86,5 +88,12 @@ export function movementDistance(enemy: LabEnemy, base: number) {
 }
 
 export const rangedDamage = (enemy: LabEnemy, base: number) => Math.round(base * (100 + T.hive * enemy.hiveStacks) / 100);
-export const mutationCooling = (amount: number, ids: readonly MutationId[]) =>
-  ids.includes('highTemperature') ? Math.max(0, amount * (1 - T.coolingReduction / 100)) : amount;
+export function restoreShield(enemy: LabEnemy) {
+  if (enemy.hp <= 0 || enemy.revivalPending || enemy.shield >= enemy.maxShield) return 0;
+  const restored = enemy.maxShield - enemy.shield;
+  enemy.shield = enemy.maxShield;
+  return restored;
+}
+
+export const mutationCooling = (amount: number, heat: number, ids: readonly MutationId[]) =>
+  ids.includes('lowTemperature') ? Math.min(heat, Math.max(0, amount * (1 + T.coldCooling / 100))) : amount;

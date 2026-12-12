@@ -4,7 +4,8 @@ import type { StagePreset } from '../prototype/labPresets';
 import { boss, cluster, crossfire, danger, introductions, late, middle, singles } from './encounters';
 import { shuffle } from './random';
 
-export const RUN_GENERATION = 'linear-mutations-v3';
+export const RUN_VERSION = 10;
+export const RUN_GENERATION = 'linear-mutations-v4';
 export const RUN_TUNING = {
   hp: 100, capacity: 12,
   startingAmmo: { reinforced: 2, split_round: 1, follow_up: 1 },

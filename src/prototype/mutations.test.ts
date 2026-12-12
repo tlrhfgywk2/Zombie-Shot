@@ -4,7 +4,7 @@ import { DEFAULT_ARENA, validPlacement, type Archetype, type EnemySetup } from '
 import { frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from './labEncounter';
 import { enemyIntent, enemyThreat, hasOpposition, movement, runThreatForecast, settleDeaths } from './labMonsters';
 import type { LabSetup, StagePreset } from './labPresets';
-import type { MutationId } from './mutations';
+import { mutationCooling, type MutationId } from './mutations';
 import { resolveDamage, type Round } from './rules';
 
 function unit(order: number, hp: number, archetype: Archetype = 'remnant', extra: Partial<EnemySetup> = {}): EnemySetup {
@@ -14,7 +14,7 @@ function stage(enemies: EnemySetup[]): StagePreset {
   return { version: 1, id: 'test', name: '변이', purpose: '', seed: 0, arena: { ...DEFAULT_ARENA }, enemies };
 }
 const stock = { reinforced: 8, vulnerability: 2, echo_round: 2, wounding_round: 1, insulate_round: 1,
-  explosive: 1, conduit_round: 1, fork_round: 1 };
+  explosive: 1, conduit_round: 1, fork_round: 1, split_round: 1, follow_up: 1 };
 const start = (enemies: EnemySetup[], ids: MutationId[], hp = 100) =>
   startLabEncounter(stage(enemies), stock, undefined, hp, ids);
 const fire = (state: LabEncounter, rounds: Round[] = ['standard']) => {
@@ -26,7 +26,7 @@ describe('변이 피해와 턴 경계', () => {
   it('부상 비율과 최대 체력을 한 번만 늘리고 보호막 8을 모든 피해에 먼저 쓴다', () => {
     const s = start([unit(1, 80, 'remnant', { initialHp: 40 })], ['overgrowth', 'carapace']);
     const e = s.enemies[0]!;
-    expect(e).toMatchObject({ maxHp: 100, hp: 50, shield: 8 });
+    expect(e).toMatchObject({ maxHp: 100, hp: 50, shield: 8, maxShield: 8 });
     for (const kind of ['standard', 'echo', 'explosion', 'burst', 'environment', 'playerEffect'] as const) {
       const a = resolveDamage(e, kind, 5)!;
       expect(a.state).toMatchObject({ hp: 50, shield: 3 });
@@ -38,9 +38,36 @@ describe('변이 피해와 턴 경계', () => {
     expect(first.enemies[0]).toMatchObject({ wound: 3, hp: 50, shield: 3, directHitsThisTurn: 1,
       previousQualifyingHit: { finalDamage: 5 }, qualifyingHitCount: 1 });
     expect(end.stats).toMatchObject({ hits: 1, hpRemoved: 0, absorbed: 5, overkill: 0 });
-    expect(end.enemies[0]!.shield).toBe(3);
-    expect(fire(s, ['explosive']).first.enemies[0]).toMatchObject({ explosionStack: 4, shield: 3 });
+    expect(end.enemies[0]).toMatchObject({ hp: 50, shield: 8, wound: 1 });
+    expect(fire(s, ['explosive']).end.enemies[0]).toMatchObject({ explosionStack: 4, shield: 8 });
     expect(fire(s, ['vulnerability']).end.enemies[0]).toMatchObject({ vulnerable: { percent: 25 }, shield: 8 });
+  });
+
+  it('분열탄의 여러 타격과 후속탄이 한 보호막을 소모하고 전원 행동 뒤 한 번 회복한다', () => {
+    const s = start([unit(1, 30), unit(2, 30)], ['carapace']);
+    const { frames, end, events } = fire(s, ['split_round', 'follow_up']);
+    const [split, follow] = frames.filter(f => f.kind === 'shot');
+    expect(split!.shot.hits.map(h => [h.absorbed, h.removed])).toEqual([[3, 0], [3, 0], [2, 1]]);
+    expect(split!.state.enemies[0]).toMatchObject({ hp: 29, shield: 0, qualifyingHitCount: 3 });
+    expect(follow!.shot.hits[0]).toMatchObject({ modifiedDamage: 13, absorbed: 0, removed: 13 });
+    const actions = frames.filter(f => f.kind === 'approach');
+    expect(actions.map(f => f.state.enemies[0]!.shield)).toEqual([0, 0]);
+    expect(end.enemies[0]).toMatchObject({ hp: 16, shield: 8 });
+    expect(events).toEqual([{ type: 'shieldRestore', enemyId: 'e1', amount: 8, max: 8 }]);
+  });
+
+  it('보호막만 깎은 공격도 전이를 남기고 반향까지 같은 보호막을 소모한다', () => {
+    const s = start([unit(1, 80)], ['carapace']);
+    const chain = fire(s, ['conduit_round', 'echo_round']);
+    const direct = chain.frames.filter(f => f.kind === 'shot');
+    expect(direct[0]!.shot.hits[0]).toMatchObject({ absorbed: 4, removed: 0 });
+    expect(direct[1]!.shot.hits[0]).toMatchObject({ impactBonus: 1, absorbed: 4, removed: 2 });
+    expect(chain.frames.find(f => f.kind === 'echo')!.echo.hit).toMatchObject({ absorbed: 0, removed: 5 });
+    const echoes = fire(s, ['echo_round', 'echo_round']);
+    expect(echoes.frames.filter(f => f.kind === 'echo').map(f => f.state.enemies[0]!.shield)).toEqual([0, 0]);
+    expect(echoes.end.enemies[0]!.shield).toBe(8);
+    const vulnerable = fire(s, ['vulnerability', 'wounding_round']);
+    expect(vulnerable.end.enemies[0]).toMatchObject({ hp: 80, shield: 8, wound: 1, vulnerable: { percent: 25, remaining: 1 } });
   });
 
   it('공생은 보정·상처·충격까지 합쳐 한 번만 분배한다. 분담자는 추가타도 상태도 받지 않는다', () => {
@@ -86,20 +113,29 @@ describe('변이 피해와 턴 경계', () => {
     expect(last.end).toMatchObject({ phase: 'victory', turns: 2, stats: { kills: 2 } });
     expect(hasOpposition(last.end)).toBe(false);
 
+    const afterSurviving = fire(end, ['insulate_round']);
+    expect(afterSurviving.end.enemies[0]).toMatchObject({ hp: 1, maxHp: 5, shield: 8, life: 2, revivalSpent: true });
+    expect(afterSurviving.events).toEqual([{ type: 'shieldRestore', enemyId: 'e1', amount: 8, max: 8 }]);
+
     const many = start([unit(1, 1), unit(2, 110, 'remnant', { initialHp: 61 }), unit(3, 100, 'remnant', { initialHp: 99 })],
       ['carapace', 'undying', 'regeneration']);
+    many.enemies[1]!.shield = 3;
     const volley = fire(many);
-    expect(volley.frames.filter(f => f.kind === 'approach')).toHaveLength(2);
+    expect(volley.frames.filter(f => f.kind === 'approach').map(f => [f.state.enemies[1]!.hp, f.state.enemies[1]!.shield]))
+      .toEqual([[61, 3], [61, 3]]);
+    expect(volley.events.map(e => e.type)).toEqual(['death', 'shieldRestore', 'revive']);
     expect(volley.end.enemies.map(e => [e.hp, e.shield])).toEqual([[1, 0], [67, 8], [100, 8]]);
   });
 
-  it('플레이어 사망 시 대기 중인 적을 부활시키지 않는다', () => {
-    const s = start([unit(1, 2), unit(2, 110, 'artillery')], ['undying'], 10);
+  it('플레이어 사망 시 보호막 회복과 부활을 진행하지 않는다', () => {
+    const s = start([unit(1, 2), unit(2, 110, 'artillery')], ['undying', 'carapace'], 10);
+    s.enemies[1]!.shield = 0;
     s.enemies[1]!.aiStep = 3;
-    const { end, events } = fire(s);
+    const { end, events } = fire(s, ['reinforced']);
     expect(end).toMatchObject({ phase: 'defeat', playerHp: 0, deathCause: 'artillery' });
     expect(end.enemies[0]!.hp).toBe(0);
-    expect(events.some(e => e.type === 'revive')).toBe(false);
+    expect(end.enemies[1]!.shield).toBe(0);
+    expect(events.some(e => e.type === 'revive' || e.type === 'shieldRestore')).toBe(false);
   });
 
   it('실제 사망마다 군체와 영양 흡수를 누적하고 부활 대기자는 받지 않는다', () => {
@@ -123,21 +159,59 @@ describe('변이 피해와 턴 경계', () => {
       ['absorption', 'hiveMind', 'undying']);
     const { first } = fire(s);
     expect(first.enemies.map(e => [e.hp, e.hiveStacks])).toEqual([[0, 0], [0, 0], [100, 2]]);
-    const tie = start([unit(1, 80, 'remnant', { initialHp: 20 }), unit(2, 1), unit(3, 60, 'remnant', { initialHp: 10 })], ['absorption']);
-    expect(fire(selectStartingTarget(tie, 'e2')).first.enemies.map(e => e.hp)).toEqual([36, 0, 10]);
+    const tie = start([unit(1, 80, 'remnant', { initialHp: 20 }), unit(2, 1), unit(3, 60, 'remnant', { initialHp: 10 })], ['absorption', 'carapace']);
+    tie.enemies[0]!.shield = 2;
+    const healed = fire(selectStartingTarget(tie, 'e2'));
+    expect(healed.first.enemies.map(e => [e.hp, e.shield])).toEqual([[36, 2], [0, 0], [10, 8]]);
+    expect(healed.end.enemies[0]).toMatchObject({ hp: 36, shield: 8 });
   });
 
   it('열 보정은 보정기와 보온탄 계산 뒤에 소수 정밀도를 유지한다', () => {
-    const s = start([unit(1, 100)], ['highTemperature']);
+    const s = start([unit(1, 100)], ['lowTemperature']);
     const loadout = { muzzle: 'compensator' } as const;
-    expect([...resolveLabVolley(s, ['standard'], loadout)].at(-1)!.state.weaponHeat).toBe(14 - (7 - 1) * 0.75);
-    expect(fire(s, ['reinforced']).end.weaponHeat).toBe(1.875);
+    expect([...resolveLabVolley(s, ['standard'], loadout)].at(-1)!.state.weaponHeat).toBe(14 - (7 - 1) * 1.25);
+    expect(fire(s, ['reinforced']).end.weaponHeat).toBe(1.125);
     expect(fire(s, ['standard', 'insulate_round']).end.weaponHeat).toBe(14);
     expect([...resolveLabVolley(s, ['insulate_round'], loadout)].at(-1)!.state.weaponHeat).toBe(0);
+    expect(mutationCooling(20, 40, ['lowTemperature'])).toBe(25);
+    expect(mutationCooling(38, 40, ['lowTemperature'])).toBe(40);
+    expect(mutationCooling(0, 40, ['lowTemperature'])).toBe(0);
+    expect(mutationCooling(-2, 40, ['lowTemperature'])).toBe(0);
+  });
+
+  it('저온 지대와 과잉 성장은 기본 최대 체력에 합산하며 부활 시 재적용하지 않는다', () => {
+    const enemy = unit(1, 100, 'remnant', { initialHp: 40 });
+    expect(start([enemy], ['lowTemperature']).enemies[0]).toMatchObject({ hp: 44, maxHp: 110 });
+    const combined = start([enemy], ['lowTemperature', 'overgrowth', 'carapace', 'regeneration', 'undying', 'division']);
+    expect(combined.enemies[0]).toMatchObject({ hp: 54, maxHp: 135, shield: 8, maxShield: 8 });
+    const { end, events, frames } = fire(combined, ['reinforced', 'reinforced', 'reinforced', 'reinforced']);
+    expect(end.enemies[0]).toMatchObject({ hp: 1, maxHp: 135, shield: 0, maxShield: 8, life: 2 });
+    expect(frames.find(f => f.events.some(e => e.type === 'spawn'))!.state.enemies[1])
+      .toMatchObject({ hp: 16, maxHp: 16, shield: 8, maxShield: 8 });
+    expect(events.filter(e => e.type === 'spawn')).toHaveLength(1);
   });
 });
 
 describe('자리 예약과 행동 예고', () => {
+  it('경화와 저온 지대가 겹쳐도 미리보기에는 상태 변화가 없고 실사격과 회복 프레임이 일치한다', () => {
+    vi.useFakeTimers();
+    try {
+      const setup: LabSetup = { version: 1, stage: stage([unit(1, 100), unit(2, 100)]),
+        build: { id: 'test', name: '시험', purpose: '', version: 1, weapon: 'p220', magazine: [], ownedAmmo: stock, attachments: {} } };
+      const game = new CombatController(setup, () => {}, 100, ['carapace', 'lowTemperature']);
+      game.loadRecipe(['echo_round', 'split_round', 'standard']);
+      const entry = structuredClone(game.state);
+      const preview = game.preview();
+      expect(game.preview()).toEqual(preview);
+      expect(game.state).toEqual(entry);
+      expect(preview.at(-1)!.events).toEqual([{ type: 'shieldRestore', enemyId: 'e1', amount: 8, max: 8 }]);
+      expect(preview.find(f => f.kind === 'turn')).toMatchObject({ cooling: 15, state: { weaponHeat: 9 } });
+      game.fire();
+      vi.runAllTimers();
+      expect(game.frames).toEqual(preview);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('네 원본의 부활 자리를 우선하고 최종 사망마다 분열체를 한 번만 들인다', () => {
     const s = start([1, 2, 3, 4].map(i => unit(i, 1, 'remnant', i === 2 ? { initialExplosion: 30 } : {})),
       ['undying', 'division', 'overgrowth', 'carapace', 'hiveMind']);

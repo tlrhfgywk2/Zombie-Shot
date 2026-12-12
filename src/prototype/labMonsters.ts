@@ -1,4 +1,4 @@
-import { movementDistance, MUTATION_TUNING as T, onRealDeath, rangedDamage, regenerate, spawnVitals, type MutationId } from './mutations';
+import { movementDistance, MUTATION_TUNING as T, onRealDeath, rangedDamage, regenerate, restoreShield, spawnVitals, type MutationId } from './mutations';
 import { ammo } from './rules';
 import { arenaNeighbors, contactDistance, enemyStats, MAX_LIVING, nearbyPosition, nextTargetOrder, spawnPosition, type Arena, type EnemySetup } from './labArena';
 import { resolveDamage, type DamageInstance, type DamageTarget } from './shotImpact';
@@ -8,6 +8,7 @@ export interface LabEnemy extends EnemySetup, DamageTarget {
   maxHp: number;
   aiStep: number;
   shield: number;
+  maxShield: number;
   mutations: readonly MutationId[];
   origin: 'initial' | 'summon' | 'division';
   life: number;
@@ -23,6 +24,7 @@ export interface LabEnemy extends EnemySetup, DamageTarget {
 
 export type LabEvent =
   | { type: 'death' | 'collapse' | 'spawn' | 'revive'; enemyId: string; ownerId?: string }
+  | { type: 'shieldRestore'; enemyId: string; amount: number; max: number }
   | { type: 'burst'; enemyId: string; hits: { targetId: string; hit: DamageInstance }[] };
 
 export function createLabEnemy(spec: EnemySetup, run = false, mutations: readonly MutationId[] = [],
@@ -129,6 +131,10 @@ export function beginPlanning(field: Battlefield) {
   const { enemies, arena } = field;
   const events: LabEvent[] = [];
   enemies.forEach(regenerate);
+  for (const enemy of enemies) {
+    const amount = restoreShield(enemy);
+    if (amount) events.push({ type: 'shieldRestore', enemyId: enemy.id, amount, max: enemy.maxShield });
+  }
   for (const enemy of enemies) {
     if (!enemy.revivalPending) continue;
     const position = nearbyPosition(arena, enemies.filter(reserved), enemy, radius(enemy));
