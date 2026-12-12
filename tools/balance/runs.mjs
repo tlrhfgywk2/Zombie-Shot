@@ -1,3 +1,4 @@
+import { acquire } from './acquisition.mjs';
 import assert from 'node:assert/strict';
 import { appraisal, builds, choose, equip, resolve } from './plans.mjs';
 
@@ -176,7 +177,7 @@ function market(g, run, policy, goal, rng, m, items) {
   return g.advanceRun(run, run.revision);
 }
 
-export function simulate(g, { seed, policy, goal }) {
+export function simulate(g, { seed, policy, goal, variant }) {
   let run = g.createRun(seed);
   const entries = [], items = {}, metrics = {};
   const count = (id, name) => inc(items[id] ??= {}, name);
@@ -189,6 +190,14 @@ export function simulate(g, { seed, policy, goal }) {
     const gear = run.attachments;
     let s = g.startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, g.currentEncounter(run).appliedMutationIds);
     const m = { mutations, peakHeat: 0, stock: g.stockSize(run.ownedAmmo), gear: Object.keys(gear).length, credits: run.credits };
+    if (variant) {
+      m.inventory = run.ownedAmmo;
+      m.equipped = gear;
+      m.distinct = Object.keys(run.ownedAmmo).length;
+      m.duplicates = m.stock - m.distinct;
+      m.full = +(m.stock === run.capacity);
+      m.ownedGear = run.ownedAttachments.length;
+    }
     const inputs = [];
     const focus = builds[goal][0].split(' ').filter(r => r && r !== 'standard');
     const parts = [...new Set(focus)];
@@ -206,7 +215,7 @@ export function simulate(g, { seed, policy, goal }) {
         count(r, 'availableTurns');
         if (magazine.includes(r)) count(r, 'selectedTurns');
       }
-      trace(g, s, { ...actual, gear }, m, items);
+      trace(g, s, { ...actual, gear }, m, variant ? undefined : items);
       s = actual.end;
       for (const r of Object.keys(s.stats.usedAmmo)) fired.add(r);
     }
@@ -214,6 +223,7 @@ export function simulate(g, { seed, policy, goal }) {
       count(r, 'ownedFights');
       if (fired.has(r) || Object.values(gear).includes(r)) count(r, 'usedFights');
     }
+    if (variant) m.standard = s.stats.usedAmmo.standard ?? 0;
     add(m, totals(g, s));
     run = g.finishFight(run, id, inputs, run.revision);
     assert.equal(run.hp, s.playerHp);
@@ -222,9 +232,10 @@ export function simulate(g, { seed, policy, goal }) {
     add(metrics, m);
     metrics.peakHeat = Math.max(...entries.map(e => e.peakHeat));
     if (run.phase !== 'reward') break;
-    run = market(g, g.advanceRun(run, run.revision), policy, goal, rng, metrics, items);
+    run = variant ? acquire(g, run, policy, goal, variant, metrics) : market(g, g.advanceRun(run, run.revision), policy, goal, rng, metrics, items);
   }
   assert.ok(['victory', 'death'].includes(run.phase));
+  if (variant) assert.deepEqual(g.readRun({ getItem: () => JSON.stringify(run) }, true), run);
   return { seed, policy, goal, items, entries, metrics: { ...metrics, win: +(run.phase === 'victory'), hp: run.hp,
     depth: run.depth, left: run.credits, ammo: g.stockSize(run.ownedAmmo), attachments: run.ownedAttachments.length,
     pieces: entries.at(-1).pieces, fitted: entries.at(-1).fitted, complete: +entries.some(e=>e.complete) } };
