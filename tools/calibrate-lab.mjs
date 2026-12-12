@@ -36,7 +36,7 @@ const report = {
 };
 console.table([...recommended, ...comparisons].map(r => ({
   stage: r.stageId, build: r.buildId, policy: r.policy, outcome: r.outcome, actions: r.actions, fired: r.cartridges,
-  removed: r.hpRemoved, kills: r.kills, spawned: r.summons, collapsed: r.collapses, skipped: r.skippedSummons, fallback: r.fallbackActions,
+  removed: r.hpRemoved, kills: r.kills, spawned: r.summons, skipped: r.skippedSummons, fallback: r.fallbackActions,
 })));
 if (process.argv.includes('--write')) {
   const dir = new URL('../docs/validation/combat-lab/', import.meta.url);

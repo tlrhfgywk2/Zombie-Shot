@@ -237,14 +237,15 @@ describe('신규 탄약 판정', () => {
     expect(shots.map((s) => s.directBases[0]!.adjusted)).toEqual([16, 14]);
   });
 
-  it('소환주 붕괴와 인접 표적 처치는 별도 탄이나 상속을 만들지 않는다', () => {
+  it('유산탄은 살아남은 소환체에 상처를 이전하고 인접 처치는 연결 보너스를 만들지 않는다', () => {
     const state = encounter(1, true);
     state.enemies[0]!.archetype = 'broodmother';
     state.enemies[0]!.wound = 6;
     Object.assign(state.enemies[1]!, { ownerId: 'e1', wound: 20 });
     const inherited = fire(['bequest_round'], state).attacks[0]!;
-    expect(inherited.events.filter((e) => e.type === 'collapse')).toHaveLength(1);
-    expect(inherited.state.enemies[2]!.wound).toBe(3);
+    expect(inherited.events).toEqual([{ type: 'death', enemyId: 'e1' }]);
+    expect(inherited.state.enemies[1]!.wound).toBe(23);
+    expect(inherited.state.enemies[2]!.wound).toBe(0);
     const second = encounter(500, true);
     second.enemies[1]!.hp = 1;
     expect(fire(['fork_round', 'relay_round'], second).shots[1]!.bonus).toBe(0);

@@ -23,7 +23,6 @@ export interface LabStats {
   overkill: number;
   kills: number;
   summons: number;
-  collapses: number;
   /** Attempted damage, including overkill. The six channels partition total attempted damage. */
   damage: Record<'direct' | 'echo' | 'wound' | 'impact' | 'explosion' | 'burst', number>;
   activations: Partial<Record<AttachmentId, number>>;
@@ -65,7 +64,7 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
     targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',
     weaponHeat: stage.initialHeat ?? 0, hasFired: false, turns: 0, phase: 'planning',
     ownedAmmo: { ...ownedAmmo }, remainingAmmo: restoreStock(ownedAmmo),
-    stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0, collapses: 0,
+    stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0,
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0 }, activations: {} },
   };
 }
@@ -126,7 +125,6 @@ function recordActivations(stats: LabStats, activations: readonly Activation[]) 
 function recordEvents(stats: LabStats, events: readonly LabEvent[]) {
   for (const event of events) {
     if (event.type === 'death') stats.kills++;
-    if (event.type === 'collapse') stats.collapses++;
     if (event.type === 'spawn') stats.summons++;
     if (event.type === 'burst') for (const { hit } of event.hits) recordHit(stats, hit);
   }

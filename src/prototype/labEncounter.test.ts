@@ -261,18 +261,19 @@ describe('연쇄 사망과 적 행동', () => {
     expect(mother.order).toBe(max);
   });
 
-  it('파열낭 연쇄로 무덤어미와 그 새끼만 제거하고 소유 붕괴는 피해에서 제외한다', () => {
+  it('파열낭 연쇄로 무덤어미가 죽어도 파열 범위 밖의 새끼는 살아서 행동한다', () => {
     const a = enemy(0, 1, 'burstSac', { position: { x: -3, z: 10 } });
     const b = enemy(1, 25, 'burstSac', { position: { x: 0, z: 10 } });
     const mother = enemy(2, 32, 'broodmother', { position: { x: 2.7, z: 10 } });
     const child = enemy(3, 35, 'remnant', { position: { x: 5, z: 10 }, ownerId: mother.id });
-    const result = fire(start([a, b, mother, child]));
+    const result = fire(start([a, b, mother, child]), ['standard']);
     expect(result.shots).toHaveLength(1);
     expect(result.events.map(e => [e.type, e.enemyId])).toEqual([
-      ['death', 'e0'], ['burst', 'e0'], ['death', 'e1'], ['burst', 'e1'], ['death', 'e2'], ['collapse', 'e3'],
+      ['death', 'e0'], ['burst', 'e0'], ['death', 'e1'], ['burst', 'e1'], ['death', 'e2'],
     ]);
-    expect(result.end).toMatchObject({ phase: 'victory', stats: { hpRemoved: 58, overkill: 14, kills: 3, collapses: 1, damage: { burst: 64 } } });
-    expect(result.actions).toHaveLength(0);
+    expect(result.end).toMatchObject({ phase: 'planning', targetId: child.id, stats: { hpRemoved: 58, overkill: 14, kills: 3, damage: { burst: 64 } } });
+    expect(result.end.enemies[3]).toMatchObject({ hp: 35, ownerId: mother.id });
+    expect(result.actions.map(a => a.actorId)).toEqual([child.id]);
   });
 
   it('파열낭 피해에는 적의 상처가 적용되고 남은 충격 이력이나 직접 타격 수는 바뀌지 않는다', () => {
@@ -312,11 +313,19 @@ describe('연쇄 사망과 적 행동', () => {
     expect(three.end.stats.summons).toBe(2);
   });
 
-  it('어미 사망으로 독립 개체 또는 다른 어미의 자손은 붕괴하지 않는다', () => {
-    const state = start([enemy(0, 1, 'broodmother'), enemy(1, 1000, 'broodmother'), enemy(2, 90, 'remnant', { ownerId: 'e1' }), enemy(3, 100)]);
-    const opening = fire(state).shots[0]!;
-    expect(opening.events).toEqual([{ type: 'death', enemyId: 'e0' }]);
-    expect(opening.state.enemies.map(e => e.hp)).toEqual([0, 1000, 90, 100]);
+  it('런과 시험장에서 무덤어미가 죽어도 소환된 새끼를 처치할 때까지 전투가 이어진다', () => {
+    for (const playerHp of [undefined, 100]) {
+      const mother = enemy(0, 9, 'broodmother', { overrides: { summonHp: 8 } });
+      const first = fire(start([mother], {}, mother.id, playerHp), ['standard']);
+      const child = first.end.enemies[1]!;
+      expect(child).toMatchObject({ hp: 8, ownerId: mother.id, origin: 'summon', aiStep: 0 });
+      const second = fire(first.end, ['standard']);
+      expect(second.events).toEqual([{ type: 'death', enemyId: mother.id }]);
+      expect(second.end).toMatchObject({ phase: 'planning', targetId: child.id });
+      expect(second.end.enemies[1]).toMatchObject({ hp: child.hp, ownerId: mother.id, aiStep: 1 });
+      expect(second.actions.map(a => a.actorId)).toEqual([child.id]);
+      expect(fire(second.end, ['standard']).end).toMatchObject({ phase: 'victory', stats: { kills: 2, summons: 1 } });
+    }
   });
 
   it.each(['artillery', 'remnant'] as const)('%s의 패배 행동 이후의 이동과 소환을 즉시 중단한다', archetype => {
