@@ -120,12 +120,12 @@ export const STAGES: readonly StagePreset[] = deepFreeze([
   stage('T07', '포격 예고', '충전 중인 포격체가 발사하기 전에 처치한다.', [
     enemy(1, 'remnant', 70, -2.3, 8), enemy(2, 'artillery', 100, 2, 10)]),
   stage('T08', '무덤어미 집중', '새끼를 거느리는 무덤어미 본체를 겨눈다.', [enemy(1, 'broodmother', 350, 0, 9)]),
-  stage('T09', '파열과 붕괴', '파열낭을 먼저 터뜨리고 어미를 집중 공격한다.', [
+  stage('T09', '파열과 소환', '파열낭을 먼저 터뜨리고 어미를 집중 공격한다.', [
     enemy(1, 'burstSac', 40, -1.8, 9), enemy(2, 'broodmother', 300, 0, 9), enemy(3, 'remnant', 35, 0.25, 10.8, 'e2')]),
   stage('T10', '네 마리 혼성전', '충격을 이어가며 접근 속도가 다른 네 적을 상대한다.', [
     enemy(1, 'pouncer', 60, -3.6, 10), enemy(2, 'rambeast', 250, -1, 12), enemy(3, 'remnant', 50, 1.8, 10), enemy(4, 'remnant', 50, 4.2, 11)]),
   stage('T11', '성채수 2,000 HP', '지속 피해와 유한 탄약을 측정하는 대형 표적 시험.', [enemy(1, 'colossus', 2000, 0, 13)]),
-  stage('T12', '가득 찬 소환 자리', '네 자리가 차 있을 때의 소환과 어미 처치 후 붕괴를 본다.', [
+  stage('T12', '가득 찬 소환 자리', '네 자리가 찼을 때의 소환 시도와 어미 처치 후 남는 새끼를 확인한다.', [
     enemy(1, 'broodmother', 350, 0, 10), enemy(2, 'remnant', 35, -2, 10, 'e1'), enemy(3, 'remnant', 35, 2, 10, 'e1'), enemy(4, 'remnant', 35, 0.5, 12, 'e1')]),
 ]);
 function scenario(id: string, buildId: string, difficulty: string, actions: number, fired: number, alternatives: string[] = []): ScenarioPreset {
@@ -135,8 +135,8 @@ function scenario(id: string, buildId: string, difficulty: string, actions: numb
 export const SCENARIOS: readonly ScenarioPreset[] = deepFreeze([
   scenario('T01', 'B0', '입문', 3, 11, ['B10', 'B11', 'B13', 'B14', 'B17']), scenario('T02', 'B6', '입문', 2, 6, ['B15']), scenario('T03', 'B6', '표준', 2, 6, ['B8']),
   scenario('T04', 'B1', '표준', 3, 13), scenario('T05', 'B5', '표준', 2, 8, ['B16', 'B12', 'B15']), scenario('T06', 'B5', '배치 비교', 4, 16),
-  scenario('T07', 'B6', '표준', 3, 7), scenario('T08', 'B1', '압박', 3, 14, ['B2']), scenario('T09', 'B4', '압박', 4, 19),
-  scenario('T10', 'B3', '압박', 6, 28), scenario('T11', 'B9', '지속전 시험', 9, 45), scenario('T12', 'B2', '소환 시험', 3, 13, ['B7']),
+  scenario('T07', 'B6', '표준', 3, 7), scenario('T08', 'B1', '압박', 4, 17, ['B2']), scenario('T09', 'B4', '압박', 4, 20),
+  scenario('T10', 'B3', '압박', 6, 28), scenario('T11', 'B9', '지속전 시험', 9, 45), scenario('T12', 'B2', '소환 시험', 4, 19, ['B7']),
 ]);
 
 // Compare the effective authored values. JSON property order, redundant zero stock and

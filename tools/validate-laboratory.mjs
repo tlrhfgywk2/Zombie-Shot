@@ -133,7 +133,8 @@ async function validate(name, width, height) {
     }
     await wait('victory');
     const mother = await result();
-    assert.ok(mother.summons > 0 && mother.summons === mother.collapses);
+    assert.ok(mother.summons > 0);
+    assert.equal(mother.kills, mother.summons + 1);
     await click('[data-retry]');
     assert.equal(await loc('[data-target]').count(), 1);
 
@@ -173,7 +174,7 @@ async function validate(name, width, height) {
     assert.equal(stop.remainingBeforeRestore.follow_up, 1);
     assert.equal(await loc('main').evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
     assert.deepEqual(errors, []);
-    console.log(`${name} ${width}x${height}: normal, early-stop, defeat, reset, summons ${mother.summons}/collapse ${mother.collapses}; no console errors`);
+    console.log(`${name} ${width}x${height} 소환 ${mother.summons}회, 처치 ${mother.kills}회, 콘솔 오류 없음`);
   } catch (error) {
     console.error(name, await loc('main').getAttribute('data-phase'), errors);
     throw error;

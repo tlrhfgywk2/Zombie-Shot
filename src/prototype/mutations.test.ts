@@ -236,7 +236,7 @@ describe('자리 예약과 행동 예고', () => {
     expect(state).toMatchObject({ phase: 'victory', stats: { kills: 16, summons: 4 } });
   });
 
-  it('소환은 부활 자리를 사용하지 않고 붕괴는 사망·분열·부활에서 제외한다', () => {
+  it('소환은 부활 예약 자리를 사용하지 않으며 새끼는 어미가 죽어도 부활한다', () => {
     const s = start([unit(1, 1), unit(2, 200, 'broodmother'), unit(3, 60), unit(4, 60)], ['undying', 'division']);
     expect(fire(s).frames.some(f => f.kind === 'approach' && f.action === 'skipSummon')).toBe(true);
     const mother = start([unit(1, 90, 'broodmother'), unit(2, 100, 'remnant', { initialHp: 30 })],
@@ -248,8 +248,8 @@ describe('자리 예약과 행동 예고', () => {
     summoned.enemies[0]!.hp = 1;
     summoned.enemies[0]!.summonsRemaining = 0;
     const pending = fire(selectStartingTarget(summoned, baby.id), ['standard', 'standard']);
-    expect(pending.events.map(e => e.type)).toEqual(['death', 'death', 'collapse', 'spawn', 'revive']);
-    expect(pending.end.enemies[2]).toMatchObject({ hp: 0, revivalPending: false, splitSpent: false });
+    expect(pending.events.map(e => e.type)).toEqual(['death', 'death', 'spawn', 'revive', 'revive']);
+    expect(pending.end.enemies[2]).toMatchObject({ hp: 1, life: 2, revivalPending: false, splitSpent: false });
     expect(pending.end.enemies[0]).toMatchObject({ hp: 1, aiStep: 1, summonsRemaining: 0, hiveStacks: 1, shield: 0 });
     expect(enemyIntent(pending.end.enemies[0]!)).toBe('접근');
     expect(pending.end.enemies[1]!.hiveStacks).toBe(2);

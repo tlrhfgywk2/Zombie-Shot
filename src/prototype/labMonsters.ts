@@ -23,7 +23,7 @@ export interface LabEnemy extends EnemySetup, DamageTarget {
 }
 
 export type LabEvent =
-  | { type: 'death' | 'collapse' | 'spawn' | 'revive'; enemyId: string; ownerId?: string }
+  | { type: 'death' | 'spawn' | 'revive'; enemyId: string; ownerId?: string }
   | { type: 'shieldRestore'; enemyId: string; amount: number; max: number }
   | { type: 'burst'; enemyId: string; hits: { targetId: string; hit: DamageInstance }[] };
 
@@ -86,7 +86,7 @@ function updateBossPhase(enemy: LabEnemy) {
   }
 }
 
-/** 고정 표적 순서로 파열과 붕괴를 먼저 끝낸다. 한 묶음의 모든 사망은 같은 생존자 명단을 사용한다. */
+/** 고정 표적 순서로 파열을 먼저 끝낸다. 한 묶음의 모든 사망은 같은 생존자 명단을 사용한다. */
 export function settleDeaths(field: Battlefield): LabEvent[] {
   const { enemies, divisionQueue } = field;
   const events: LabEvent[] = [];
@@ -97,14 +97,6 @@ export function settleDeaths(field: Battlefield): LabEvent[] {
     dead.settledLife = dead.life;
     deaths.push(dead);
     events.push({ type: 'death', enemyId: dead.id });
-    if (dead.archetype === 'broodmother') {
-      for (const child of enemies.filter(e => reserved(e) && e.ownerId === dead.id)) {
-        child.hp = 0;
-        child.revivalPending = false;
-        child.settledLife = child.life;
-        events.push({ type: 'collapse', enemyId: child.id, ownerId: dead.id });
-      }
-    }
     if (dead.archetype !== 'burstSac') continue;
     const { burstDamage, burstRadius } = enemyStats(dead);
     const hits: { targetId: string; hit: DamageInstance }[] = [];
@@ -120,7 +112,6 @@ export function settleDeaths(field: Battlefield): LabEvent[] {
   living.forEach(updateBossPhase);
   for (const dead of deaths) {
     if (onRealDeath(dead, living)) divisionQueue.push({ id: dead.id, position: { ...dead.position }, mutations: dead.mutations });
-    if (dead.ownerId && !living.some(e => e.id === dead.ownerId)) dead.revivalPending = false;
   }
   drainDivision(field, events);
   return events;
