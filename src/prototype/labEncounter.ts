@@ -97,11 +97,7 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, h
   const events = settleDeaths(state);
   if (result.inheritance) {
     const recipient = nearestLiving(historical ? arenaNeighbors(state.enemies, target, state.arena.neighborRadius) : state.enemies, target);
-    if (recipient) {
-      result.shot.inheritance = { ...result.inheritance, lane: state.enemies.indexOf(recipient) };
-      recipient.wound += result.inheritance.wound;
-      recipient.explosionStack += result.inheritance.explosionStack;
-    }
+    if (recipient) magazine.inherit(result.shot, state.enemies.indexOf(recipient), recipient, result.inheritance);
   }
   return { ...result, events };
 }

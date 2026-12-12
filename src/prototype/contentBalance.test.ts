@@ -63,6 +63,8 @@ describe('개편된 탄약과 부착물의 경계 판정', () => {
     const a = fire(['serrated_round','bequest_round','standard'],gear,state);
     expect(a.shots[1]!.inheritance).toEqual({ lane: 1, wound: 3, explosionStack: 0 });
     expect(a.shots[1]!.directBases[0]!.adjusted).toBe(14);
+    expect(a.shots[2]!.directBases[0]!.adjusted).toBe(12);
+    expect(fire(['serrated_round','bequest_round','standard'],gear).shots[2]!.directBases[0]!.adjusted).toBe(8);
     expect(fire(['standard','lead_round','standard'],gear).shots[1]!.directBases[0]!.adjusted).toBe(8);
     expect(fire(['amplify_round','serrated_round'],gear).shots[0]!.directBases[0]!.adjusted).toBe(7);
     expect(resolveDamage(enemy,'standard',-1)).toBeUndefined();

@@ -219,9 +219,10 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const applied = source === 'vulnerability' && after > 0;
     const woundApplied = after > 0 && definition && 'wound' in definition ? definition.wound * amplified : 0;
     const appliedVulnerability = applied ? equipment.adjust('vulnerabilityPercent', ammo.vulnerability.percent, activations) : 0;
+    const stackApplied = (!!payload?.stack && after > 0) || (!!payload?.adjacentStack
+      && impact.formation.some((e, i) => e.hp > 0 && i !== origin && (affectedIndices?.includes(i) ?? Math.abs(i - origin) === 1)));
     setupBefore = historical ? applied && !hits.length && !explosion?.hits.length
-      : applied || woundApplied > 0 || (after > 0 && (converted > 0 || !!payload?.stack))
-        || (!!payload?.adjacentStack && impact.formation.some((e,i) => e.hp > 0 && i !== origin && (affectedIndices?.includes(i) ?? Math.abs(i - origin) === 1)));
+      : applied || woundApplied > 0 || (after > 0 && converted > 0) || stackApplied;
     const vulnerable = applied ? { percent: appliedVulnerability, remaining: ammo.vulnerability.turns } : state.vulnerable;
     const heatAfter = heatBefore + equipment.adjust('heatOnShot', ammo[round].heat * (pending.has('overheat_round') ? 2 : 1), activations, { shot: index + 1 });
     previousOrigin = origin;
@@ -231,7 +232,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     impact.formation[origin] = { ...state, shotsThisTurn: state.shotsThisTurn + 1, wound: state.wound + woundApplied, explosionStack: state.explosionStack + convertedStack, vulnerable };
     const removed = before === Infinity ? 0 : before - after;
     const applicable: Record<SupportRound, boolean> = {
-      amplify_round: !!woundApplied || !!payload?.stack && after > 0 || !!payload?.adjacentStack && impact.formation.some((e, i) => i !== origin && affectedIndices?.includes(i) && e.hp > 0),
+      amplify_round: !!woundApplied || stackApplied,
       conduct_round: hits.some(h => h.ownTransferBps > intrinsicTransfer), repeat_round: !!base && hits.some(h => h.directIndex === baseHits.length - 1),
       preserve_round: preserved, terminal_round: !!terminal, overheat_round: ammo[round].heat > 0,
       lead_round: !!base, heat_charge_round: !!base, bank_round: false, insulate_round: false,
@@ -265,7 +266,14 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const cooling = support.pending.has('insulate_round') ? 0 : equipment.adjust('cooling', weaponHeat * WEAPON_HEAT_BALANCE.turnCoolingRate, activations);
     return { cooling, activations };
   }
-  return { fire, echo, cool, activate, support };
+  // 연쇄 사망 처리 후 실제 수신자가 확정돼야 다음 타격의 상태 조건을 열 수 있다.
+  function inherit(shot: Shot, lane: number, target: DamageTarget, gift: { wound: number; explosionStack: number }) {
+    shot.inheritance = { ...gift, lane };
+    target.wound += gift.wound;
+    target.explosionStack += gift.explosionStack;
+    if (!historical) setupBefore = true;
+  }
+  return { fire, echo, cool, activate, support, inherit };
 }
 
 export function endTargetTurn<T extends DamageTarget>(target: T): T {
@@ -295,8 +303,8 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     const formation = state.adjacentTarget ? [state, state.adjacentTarget] : [state];
     const { formation: next, shot, echoPower, inheritance } = magazine.fire(formation, 0, index, state, undefined, state.adjacentTarget && state.adjacentTarget.hp > 0 ? 1 : undefined);
     if (inheritance && next[1]?.hp) {
-      next[1] = { ...next[1], wound: next[1].wound + inheritance.wound, explosionStack: next[1].explosionStack + inheritance.explosionStack };
-      shot.inheritance = { ...inheritance, lane: 1 };
+      next[1] = { ...next[1] };
+      magazine.inherit(shot, 1, next[1], inheritance);
     }
     state = { ...next[0]!, adjacentTarget: next[1], hasFired: true, weaponHeat: shot.heatAfter };
     if (echoPower) echoes.push({ shotIndex: index, power: echoPower, heat: shot.heatBefore });

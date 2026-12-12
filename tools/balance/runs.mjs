@@ -28,6 +28,7 @@ export function trace(g, start, play, m, items) {
       inc(m, 'woundApplied', a.woundApplied);
       inc(m, 'converted', a.convertedWound);
       inc(m, 'vulnerability', a.appliedVulnerability);
+      m.peakHeat = Math.max(m.peakHeat ?? 0, a.heatBefore + a.spentHeat, a.heatAfter);
       inc(m, 'heatLift', a.hits.reduce((n, hit) => n + hit.modifiedDamage, 0) - a.preHeatDamage);
       if (a.inheritance) inc(m, 'inherited', a.inheritance.wound + a.inheritance.explosionStack);
       for (const u of a.supportUses) if (u.useful) used.add(u.index);
@@ -36,6 +37,7 @@ export function trace(g, start, play, m, items) {
     }
     if (f.kind === 'support' && f.support.applied) {
       const a = f.support;
+      m.peakHeat = Math.max(m.peakHeat ?? 0, a.heatAfter);
       if (a.round === 'heat_charge_round') heatUsed += Math.min(20, Math.floor(a.heatBefore / 2));
       if (end.phase === 'planning' && (a.round === 'insulate_round' && end.weaponHeat || a.round === 'bank_round' && end.bank)) used.add(a.index);
     }
@@ -95,6 +97,8 @@ function market(g, run, policy, goal, rng, m, items) {
   const adaptive = ['adaptive', 'search', 'resource'].includes(policy);
   const standardOnly = goal === 'standard';
   const count = (id, name) => inc(items[id] ??= {}, name);
+  const seen = new Set();
+  const affordable = new Set();
   for (;;) {
     const seed = '상점/' + run.depth;
     const bag = run.ownedAmmo;
@@ -105,11 +109,16 @@ function market(g, run, policy, goal, rng, m, items) {
     for (const o of run.offers) {
       const id = idOf(o);
       if (id === 'unavailable') continue;
-      count(id, 'offered');
+      if (!seen.has(o.id)) count(id, 'offered');
+      seen.add(o.id);
       const preview = g.offerPreview(run, o);
-      if (!preview.disabled) count(id, 'affordable');
+      if (!preview.disabled && !affordable.has(o.id)) {
+        count(id, 'affordable');
+        affordable.add(o.id);
+      }
       const e = o.effect;
-      const sale = o.price === run.credits + 1 && adaptive && run.depth >= 2 && g.stockSize(bag) >= 3;
+      const sale = !run.purchased.includes(o.id) && e.kind !== 'catalyst' && o.price === run.credits + 1
+        && adaptive && run.depth >= 2 && g.stockSize(bag) >= 3;
       if (preview.disabled && !sale) continue;
       if (standardOnly && e.kind === 'ammo') continue;
       let priority = rng();
@@ -147,7 +156,7 @@ function market(g, run, policy, goal, rng, m, items) {
       run = g.removeOwnedAmmo(run, run.revision, 'sell', lowest, 1);
       inc(m, 'sales');
       count(lowest, 'sold');
-      if (sale) count(id, 'affordable');
+      if (sale && !affordable.has(o.id)) count(id, 'affordable');
     }
     const next = g.takeOffer(run, o.id, run.revision);
     assert.ok(next !== run && !next.pending);
@@ -162,7 +171,7 @@ function market(g, run, policy, goal, rng, m, items) {
         inc(m, 'swaps');
       }
     }
-    break;
+    if (run.credits < 2) break;
   }
   return g.advanceRun(run, run.revision);
 }
@@ -179,12 +188,13 @@ export function simulate(g, { seed, policy, goal }) {
     const owned = goal === 'standard' ? {} : run.ownedAmmo;
     const gear = run.attachments;
     let s = g.startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, g.currentEncounter(run).appliedMutationIds);
-    const m = { mutations, stock: g.stockSize(run.ownedAmmo), gear: Object.keys(gear).length, credits: run.credits };
+    const m = { mutations, peakHeat: 0, stock: g.stockSize(run.ownedAmmo), gear: Object.keys(gear).length, credits: run.credits };
     const inputs = [];
     const focus = builds[goal][0].split(' ').filter(r => r && r !== 'standard');
     const parts = [...new Set(focus)];
     const pieces = parts.filter(r => owned[r]).length;
     const fitted = Object.values(gear).includes(builds[goal][1]);
+    const complete = parts.every(r => (owned[r] ?? 0) >= focus.filter(t => t === r).length);
     const fired = new Set();
     while (s.phase === 'planning') {
       assert.ok(s.turns < 45, seed + ' ' + stage.id);
@@ -208,13 +218,14 @@ export function simulate(g, { seed, policy, goal }) {
     run = g.finishFight(run, id, inputs, run.revision);
     assert.equal(run.hp, s.playerHp);
     assert.equal(run.phase === 'death', s.phase === 'defeat');
-    entries.push({ stage: stage.id, depth: run.depth, lost: +(run.phase === 'death'), hp: run.hp, pieces, fitted: +fitted, ...m });
+    entries.push({ stage: stage.id, depth: run.depth, lost: +(run.phase === 'death'), hp: run.hp, pieces, fitted: +fitted, complete: +(complete && fitted), ...m });
     add(metrics, m);
+    metrics.peakHeat = Math.max(...entries.map(e => e.peakHeat));
     if (run.phase !== 'reward') break;
     run = market(g, g.advanceRun(run, run.revision), policy, goal, rng, metrics, items);
   }
   assert.ok(['victory', 'death'].includes(run.phase));
   return { seed, policy, goal, items, entries, metrics: { ...metrics, win: +(run.phase === 'victory'), hp: run.hp,
     depth: run.depth, left: run.credits, ammo: g.stockSize(run.ownedAmmo), attachments: run.ownedAttachments.length,
-    pieces: entries.at(-1).pieces, fitted: entries.at(-1).fitted } };
+    pieces: entries.at(-1).pieces, fitted: entries.at(-1).fitted, complete: +entries.some(e=>e.complete) } };
 }

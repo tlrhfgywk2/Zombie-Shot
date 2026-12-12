@@ -110,6 +110,13 @@ export function controls(g, { index }) {
         }
       }
     }
+    // 특수 공격탄 재고가 1발일 때 보존의 실제 재사용 가치.
+    for (const partner of ['reinforced','serrated_round','highExplosive','vent_round','vulnerability','split_round']) {
+      for (const first of ['preserve_round','standard','repeat_round']) {
+        const row = [first,partner,'standard','standard'];
+        record('reserve',partner,first,heat,{},finish(g,stage,{},row,heat,[]));
+      }
+    }
     for (const [id,[recipe, preferred]] of Object.entries(builds)) {
       if (!recipe) continue;
       const row = recipe.split(' ');

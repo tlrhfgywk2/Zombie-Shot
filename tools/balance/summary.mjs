@@ -20,7 +20,7 @@ export function summary({runs, controls, catalog}) {
   const itemRuns = primary.flatMap(r=>Object.entries(r.items).map(([id,stats])=>({id, policy:r.policy,...stats})));
   const measures = rows => {
     const data = rows.map(r=>r.metrics);
-    return { ...average(data), hpRange: quantiles(data,'hp'), turnRange: quantiles(data,'turns'),
+    return { ...average(data), hpRange: quantiles(data,'hp'), heatRange: quantiles(data,'peakHeat'), turnRange: quantiles(data,'turns'),
       winHp: round(avg(data.filter(m=>m.win),'hp')), stage: pick(rows.flatMap(r=>r.entries),['depth']) };
   };
   const hot = subset('item').filter(c=>c.size === 4);
@@ -32,6 +32,7 @@ export function summary({runs, controls, catalog}) {
     shopByPolicy: group(itemRuns,r=>r.policy,ps=>group(ps,r=>r.id,rs=>rs.reduce(add,{}))),
     item: pick(hot,['id','variant']),
     capacity: pick(subset('item').filter(c=>['item','standard'].includes(c.variant)),['id','size','variant']),
+    reserve: pick(subset('reserve'),['id','variant']),
     gear: pick(subset('gear'),['id']),
     gearBuilds: pick(subset('gear'),['id','variant']),
     builds: pick(subset('build'),['id','variant']),
