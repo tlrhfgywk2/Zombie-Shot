@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict';
+import { appraisal, builds, choose, equip, resolve } from './plans.mjs';
+
+export const inc = (row, name, value = 1) => { row[name] = (row[name] ?? 0) + value; };
+export function add(row, values) {
+  for (const [k,v] of Object.entries(values)) if (typeof v === 'number') inc(row, k, v);
+  return row;
+}
+export function trace(g, start, play, m, items) {
+  const { end, frames, magazine } = play;
+  const used = new Set();
+  const first = frames.find(f => f.kind === 'shot');
+  let heatUsed = 0;
+  for (const f of frames) {
+    if (f.kind === 'approach') {
+      inc(m, 'actions');
+      if (f.damage) inc(m, 'harmful');
+    }
+    if (f.kind === 'turn') {
+      inc(m, 'cooled', f.cooling);
+      if (end.phase === 'planning') inc(m, 'carried', f.state.weaponHeat);
+    }
+    if (f.kind === 'shot') {
+      const a = f.shot;
+      inc(m, 'attacks');
+      heatUsed += a.spentHeat;
+      inc(m, 'preserved', Number(a.preserved));
+      inc(m, 'woundApplied', a.woundApplied);
+      inc(m, 'converted', a.convertedWound);
+      inc(m, 'vulnerability', a.appliedVulnerability);
+      inc(m, 'heatLift', a.hits.reduce((n, hit) => n + hit.modifiedDamage, 0) - a.preHeatDamage);
+      if (a.inheritance) inc(m, 'inherited', a.inheritance.wound + a.inheritance.explosionStack);
+      for (const u of a.supportUses) if (u.useful) used.add(u.index);
+      const d = g.ammo[a.source ?? a.round];
+      if (a.after && d.stack) inc(m, 'payload', d.stack * (a.supportUses.some(u => u.useful && magazine[u.index] === 'amplify_round') ? 2 : 1));
+    }
+    if (f.kind === 'support' && f.support.applied) {
+      const a = f.support;
+      if (a.round === 'heat_charge_round') heatUsed += Math.min(20, Math.floor(a.heatBefore / 2));
+      if (end.phase === 'planning' && (a.round === 'insulate_round' && end.weaponHeat || a.round === 'bank_round' && end.bank)) used.add(a.index);
+    }
+  }
+  const preCool = frames.find(f => f.kind === 'turn');
+  inc(m, 'spentHeat', heatUsed);
+  inc(m, 'generated', preCool.state.weaponHeat + preCool.cooling - start.weaponHeat + heatUsed);
+  inc(m, 'loaded', magazine.length);
+  const slots = frames.filter(f => f.kind === 'shot' || f.kind === 'support');
+  inc(m, 'unfired', magazine.length - slots.length);
+  inc(m, 'supportUseful', used.size);
+  inc(m, 'supportUsed', slots.filter(f => f.kind === 'support').length);
+  if (!items) return;
+  const count = (id, key) => inc(items[id] ??= {}, key);
+  const equipped = play.gear;
+  for (const id of Object.values(equipped)) {
+    count(id, 'equippedTurns');
+    if ((end.stats.activations[id] ?? 0) > (start.stats.activations[id] ?? 0) ||
+        (g.ATTACHMENT_DEFINITIONS[id].slot === 'magazine' && magazine.length > g.P220.capacity)) count(id, 'activeTurns');
+  }
+  for (const [i,r] of magazine.entries()) {
+    count(r, 'loaded');
+    const f = slots[i];
+    if (!f) continue;
+    count(r, 'fired');
+    if (f.kind === 'support') {
+      if (f.support.applied) count(r, 'activated');
+      if (used.has(i)) count(r, 'recipient');
+    } else {
+      const a = f.shot;
+      if (a.bonus || a.applied || a.woundApplied || a.inheritance || a.convertedWound || a.spentHeat ||
+        a.hits.length > 1 || a.explosion || a.hits.some(h => h.impactBonus) || a.round === 'copy' && a.source ||
+        frames.some(x => x.kind === 'echo' && x.echo.shotIndex === i)) count(r, 'activated');
+      if (a.removed || a.woundApplied || a.applied) count(r, 'recipient');
+    }
+    // 같은 탄창의 한 칸만 바꾼다. 장기 이득은 별도 조우 실험으로 측정한다.
+    if (r !== 'standard') {
+      const alt = resolve(g, start, equipped, magazine.map((v,j) => i === j ? 'standard' : v), play.targetId).end;
+      const delta = end.stats.hpRemoved - alt.stats.hpRemoved;
+      inc(items[r], 'marginalHp', delta);
+      if (delta > 0 || end.playerHp > alt.playerHp || end.phase === 'victory' && alt.phase !== 'victory') count(r, 'gain');
+    }
+  }
+  if (first?.shot.bankUsed && first.shot.hits.length) inc(m, 'bankRedeemed');
+}
+
+export function totals(g, state) {
+  const { damage, hpRemoved, overkill, damageTaken, cartridges, absorbed, hits, kills } = state.stats;
+  return { ...damage, hpRemoved, overkill, damageTaken, cartridges, absorbed, hits, kills, turns: state.turns,
+    remaining: g.stockSize(state.finalStock), consumed: g.stockSize(state.ownedAmmo) - g.stockSize(state.finalStock) };
+}
+
+const idOf = o => o.effect.round ?? o.effect.item ?? o.effect.kind;
+function market(g, run, policy, goal, rng, m, items) {
+  const [wanted, preferred] = builds[goal];
+  const goals = wanted.split(' ');
+  const adaptive = ['adaptive', 'search', 'resource'].includes(policy);
+  const standardOnly = goal === 'standard';
+  const count = (id, name) => inc(items[id] ??= {}, name);
+  for (;;) {
+    const seed = '상점/' + run.depth;
+    const bag = run.ownedAmmo;
+    const gear = run.attachments;
+    const value = (loadout, stock) => appraisal(g, run, loadout, stock, policy, seed);
+    const base = policy === 'random' ? 0 : value(gear, bag);
+    const choices = [];
+    for (const o of run.offers) {
+      const id = idOf(o);
+      if (id === 'unavailable') continue;
+      count(id, 'offered');
+      const preview = g.offerPreview(run, o);
+      if (!preview.disabled) count(id, 'affordable');
+      const e = o.effect;
+      const sale = o.price === run.credits + 1 && adaptive && run.depth >= 2 && g.stockSize(bag) >= 3;
+      if (preview.disabled && !sale) continue;
+      if (standardOnly && e.kind === 'ammo') continue;
+      let priority = rng();
+      if (policy !== 'random') {
+        if (e.kind === 'catalyst') {
+          priority = adaptive && run.depth <= 3 && run.hp >= 75 && !run.catalysts ? 1.9 : -1;
+        } else {
+          const next = e.kind === 'ammo' ? value(gear, { ...bag, [id]: (bag[id] ?? 0) + 1 }) : value(equip(g, id, gear), bag);
+          const gain = (next - base) * (e.kind === 'attachment' ? 2.4 : 1);
+          const focus = goals.includes(id) || preferred === id;
+          priority += (focus ? 18 : 0) + gain / o.price + (e.kind === 'attachment' ? 1 : 0);
+          if (sale) priority -= 2;
+        }
+      }
+      choices.push({ o, priority, sale: preview.disabled });
+    }
+    const best = choices.sort((a,b) => b.priority - a.priority)[0];
+    const threshold = policy === 'random' ? (rng() < .32 ? 1 : 0) : adaptive && run.depth < 6 ? .95 : -.5;
+    if (!best || best.priority < threshold) {
+      if (!run.rerolls && run.credits >= 4 && adaptive) {
+        const next = g.rerollShop(run, run.revision);
+        assert.notEqual(next, run);
+        inc(m, 'rerollSpend', run.credits - next.credits);
+        run = next;
+        continue;
+      }
+      break;
+    }
+    const { o, sale } = best;
+    const id = idOf(o);
+    if (sale || g.offerPreview(run, o).overflow) {
+      const candidates = Object.keys(bag).filter(r => bag[r] && r !== id);
+      if (!candidates.length) break;
+      const lowest = candidates.map(r => ({ r, score: value(gear, { ...bag, [r]: bag[r] - 1 }) })).sort((a,b) => b.score - a.score)[0].r;
+      run = g.removeOwnedAmmo(run, run.revision, 'sell', lowest, 1);
+      inc(m, 'sales');
+      count(lowest, 'sold');
+      if (sale) count(id, 'affordable');
+    }
+    const next = g.takeOffer(run, o.id, run.revision);
+    assert.ok(next !== run && !next.pending);
+    count(id, 'bought');
+    run = next;
+    inc(m, o.effect.kind + 'Spend', o.price);
+    if (o.effect.kind === 'attachment') {
+      const slot = g.ATTACHMENT_DEFINITIONS[id].slot;
+      if (gear[slot]) {
+        run = g.setEquipment(run, run.revision, slot, id);
+        count(gear[slot], 'replaced');
+        inc(m, 'swaps');
+      }
+    }
+    break;
+  }
+  return g.advanceRun(run, run.revision);
+}
+
+export function simulate(g, { seed, policy, goal }) {
+  let run = g.createRun(seed);
+  const entries = [], items = {}, metrics = {};
+  const count = (id, name) => inc(items[id] ??= {}, name);
+  while (run.phase === 'entry') {
+    const { id, stage } = g.currentEncounter(run);
+    const rng = g.seededRandom(seed + '/' + run.depth);
+    const mutations = run.hp >= 65 ? Math.min(1, g.mutationLimit(run)) : 0;
+    run = g.enterEncounter(run, id, mutations, run.revision);
+    const owned = goal === 'standard' ? {} : run.ownedAmmo;
+    const gear = run.attachments;
+    let s = g.startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, g.currentEncounter(run).appliedMutationIds);
+    const m = { mutations, stock: g.stockSize(run.ownedAmmo), gear: Object.keys(gear).length, credits: run.credits };
+    const inputs = [];
+    const focus = builds[goal][0].split(' ').filter(r => r && r !== 'standard');
+    const parts = [...new Set(focus)];
+    const pieces = parts.filter(r => owned[r]).length;
+    const fitted = Object.values(gear).includes(builds[goal][1]);
+    const fired = new Set();
+    while (s.phase === 'planning') {
+      assert.ok(s.turns < 45, seed + ' ' + stage.id);
+      const play = choose(g, goal === 'standard' ? { ...s, remainingAmmo: {} } : s, gear, policy, rng);
+      const { magazine, targetId } = play;
+      const actual = goal === 'standard' ? resolve(g, s, gear, magazine, targetId) : play;
+      inputs.push({ targetId, magazine });
+      for (const r of ['standard', ...Object.keys(s.remainingAmmo)]) if (r === 'standard' || s.remainingAmmo[r]) {
+        count(r, 'availableTurns');
+        if (magazine.includes(r)) count(r, 'selectedTurns');
+      }
+      trace(g, s, { ...actual, gear }, m, items);
+      s = actual.end;
+      for (const r of Object.keys(s.stats.usedAmmo)) fired.add(r);
+    }
+    for (const r of ['standard', ...Object.keys(run.ownedAmmo), ...run.ownedAttachments]) {
+      count(r, 'ownedFights');
+      if (fired.has(r) || Object.values(gear).includes(r)) count(r, 'usedFights');
+    }
+    add(m, totals(g, s));
+    run = g.finishFight(run, id, inputs, run.revision);
+    assert.equal(run.hp, s.playerHp);
+    assert.equal(run.phase === 'death', s.phase === 'defeat');
+    entries.push({ stage: stage.id, depth: run.depth, lost: +(run.phase === 'death'), hp: run.hp, pieces, fitted: +fitted, ...m });
+    add(metrics, m);
+    if (run.phase !== 'reward') break;
+    run = market(g, g.advanceRun(run, run.revision), policy, goal, rng, metrics, items);
+  }
+  assert.ok(['victory', 'death'].includes(run.phase));
+  return { seed, policy, goal, items, entries, metrics: { ...metrics, win: +(run.phase === 'victory'), hp: run.hp,
+    depth: run.depth, left: run.credits, ammo: g.stockSize(run.ownedAmmo), attachments: run.ownedAttachments.length,
+    pieces: entries.at(-1).pieces, fitted: entries.at(-1).fitted } };
+}
