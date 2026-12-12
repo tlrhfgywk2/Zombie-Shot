@@ -30,6 +30,7 @@ try {
   }
   assert.equal(g.stockSize(run.ownedAmmo),12);
   assert.equal(run.credits,3);
+  await raceTabs(g, url, first);
   for (const width of [390,1440]) {
     const touch = width === 390;
     const page = await browser.newPage({ viewport:{ width, height:touch ? 844 : 900 }, hasTouch:touch });
@@ -140,4 +141,42 @@ try {
 } finally {
   await browser.close();
   await server.close();
+}
+
+// 두 탭이 같은 판본을 읽은 뒤 쓰기 잠금을 풀어 서로 다른 선택과 연타를 동시에 처리한다.
+async function raceTabs(g, url, reward) {
+  const key = g.RUN_SAVE_KEY;
+  const context = await browser.newContext({ viewport:{ width:390, height:844 } });
+  const pages = [await context.newPage(), await context.newPage()];
+  const [a,b] = pages;
+  async function race(snapshot, selectors, expected) {
+    await a.evaluate(([key,item]) => localStorage.setItem(key, JSON.stringify(item)), [key,snapshot]);
+    await Promise.all(pages.map(async t => {
+      await t.reload();
+      await t.locator('[data-continue]').click();
+      if (expected === 'duplicate') await t.locator('[data-shop-tab="duplicate"]').click();
+    }));
+    await a.evaluate(key => new Promise(ready => {
+      void navigator.locks.request(key, () => new Promise(unlock => { globalThis.releaseLock = unlock; ready(); }));
+    }), key);
+    await Promise.all(pages.map((p,i) => p.locator(selectors[i]).evaluate(button => { button.click(); button.click(); })));
+    await a.evaluate(() => globalThis.releaseLock());
+    await b.evaluate(key => navigator.locks.request(key, () => {}), key);
+    const result = await b.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
+    assert.equal(result.revision, snapshot.revision + 1);
+    assert.equal(result.log.at(-1).type, expected);
+    assert.deepEqual(g.readRun({ getItem:() => JSON.stringify(result) }), result);
+    console.log('동시 입력', expected);
+    return result;
+  }
+  await Promise.all(pages.map(p => p.goto(url)));
+  const shop = await race(reward, g.ammoOptions(reward).map(o => '[data-offer="' + o.id + '"]'), 'claimReward');
+  const sold = g.removeOwnedAmmo(shop, shop.revision, 'sell', 'reinforced', 1);
+  const dup = await race(sold, Array(2).fill('.duplication-panel [data-offer]'), 'duplicate');
+  assert.equal(dup.credits, 0);
+  assert.equal(dup.progression.duplications, 1);
+  const free = await race(dup, Array(2).fill('[data-reroll]'), 'reroll');
+  assert.equal(free.rerolls, 1);
+  assert.equal(free.credits, 0);
+  await context.close();
 }
