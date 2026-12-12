@@ -25,7 +25,6 @@ export function usableSupport(round: SupportRound, owned: AmmoStock) {
       const d = ammo[id];
       return !!owned[id] && ('wound' in d || ('stack' in d && d.stack > 0));
     });
-    case 'terminal_round': return !!owned.finisher;
     case 'preserve_round': return expandedRounds.some(id => !isSupport(id) && !!owned[id]);
     default: return true; // 무제한 표준탄으로 발열·직접 타격·선행 공격 조건을 달성할 수 있다.
   }

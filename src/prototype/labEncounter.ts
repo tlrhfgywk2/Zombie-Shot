@@ -84,7 +84,7 @@ function retarget(state: LabEncounter) {
 
 type Magazine = ReturnType<typeof magazineResolution>;
 
-function fireCartridge(state: LabEncounter, magazine: Magazine, index: number) {
+function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, historical: boolean) {
   const target = state.enemies.find(e => e.id === state.targetId)!;
   const origin = state.enemies.indexOf(target);
   const neighbors = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, state.arena.neighborRadius);
@@ -95,7 +95,7 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number) {
   state.enemies = result.formation;
   const events = settleDeaths(state);
   if (result.inheritance) {
-    const recipient = nearestLiving(arenaNeighbors(state.enemies, target, state.arena.neighborRadius), target);
+    const recipient = nearestLiving(historical ? arenaNeighbors(state.enemies, target, state.arena.neighborRadius) : state.enemies, target);
     if (recipient) {
       result.shot.inheritance = { ...result.inheritance, lane: state.enemies.indexOf(recipient) };
       recipient.wound += result.inheritance.wound;
@@ -132,7 +132,7 @@ function recordEvents(stats: LabStats, events: readonly LabEvent[]) {
 
 /** The generator owns a private working copy. Published frames never alias it or one another. */
 export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], loadout: LoadoutSnapshot = {},
-  usePreviousAttachments = false): Generator<LabFrame, void> {
+  usePreviousAttachments = false, historical = usePreviousAttachments): Generator<LabFrame, void> {
   if (start.phase !== 'planning') return;
   if (slots.length > getMagazineCapacity(loadout)) return;
   const locked = lockMagazine(slots, slots.length);
@@ -140,7 +140,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   const state = structuredClone(start);
   state.phase = 'firing';
   retarget(state);
-  const magazine = magazineResolution(locked, loadout, start.bank, usePreviousAttachments);
+  const magazine = magazineResolution(locked, loadout, start.bank, usePreviousAttachments, historical);
   const echoes: { shotIndex: number; targetId: string; power: number; heat: number }[] = [];
 
   const frame = (step: LabStep, events: LabEvent[] = []): LabFrame => ({ ...step, state: structuredClone(state), events });
@@ -169,7 +169,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
       continue;
     }
     const targetId = state.targetId;
-    const { shot, echoPower, events } = fireCartridge(state, magazine, index);
+    const { shot, echoPower, events } = fireCartridge(state, magazine, index, historical);
     if (!shot.preserved) state.remainingAmmo = spendRound(state.remainingAmmo, round);
     state.effects = [...magazine.support.pending.values()];
     state.bank = magazine.support.bank;
@@ -199,12 +199,12 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     yield frame({ kind: 'echo', echo, targetId: pending.targetId }, events);
   }
 
-  const { cooling: ordinaryCooling, activations } = magazine.cool(state.weaponHeat);
+  const { cooling: ordinaryCooling, activations, heatGain } = magazine.cool(state.weaponHeat);
   const cooling = mutationCooling(ordinaryCooling, state.weaponHeat, state.mutations);
   state.bank = magazine.support.prepared;
   delete state.effects;
   state.turns++;
-  state.weaponHeat -= cooling;
+  state.weaponHeat += heatGain - cooling;
   state.enemies = state.enemies.map(endTargetTurn);
   recordActivations(state.stats, activations);
   yield frame({ kind: 'turn', cooling, activations });
