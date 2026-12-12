@@ -18,7 +18,14 @@ export interface Inventory extends CarriedGear {
 export type RunEffect = { kind: 'ammo'; round: Round; amount: number }
   | { kind: 'catalyst'; visit: string }
   | { kind: 'attachment'; item: AttachmentId } | { kind: 'unavailable' };
+export interface Progression {
+  since: number;
+  reward: Round[];
+  duplications: number;
+}
+
 export interface RunOffer {
+  source?: 'reward' | 'duplicate';
   id: string;
   name: string;
   detail: string;
@@ -28,6 +35,17 @@ export interface RunOffer {
 const ammoOffer = (id: string, round: Round, price: number): RunOffer => ({
   id, name: ammo[round].name, detail: '조우당 보유량 +1발', effect: { kind: 'ammo', round, amount: 1 }, price,
 });
+// 진열과 별도로 제공한다. 복제 목록은 판매·구매 후의 현재 재고에서 다시 만든다.
+export function ammoOptions(run: Inventory & { phase: string; depth: number; progression?: Progression }): RunOffer[] {
+  if (!run.progression || !safePhase(run.phase)) return [];
+  const reward = run.phase === 'reward';
+  const rounds = reward ? run.progression.reward : expandedRounds.filter(r => (run.ownedAmmo[r] ?? 0) > 0);
+  const source = reward ? 'reward' : 'duplicate';
+  return rounds.map(round => ({
+    ...ammoOffer(run.depth + '/' + source + '/' + round, round, reward ? 0 : T.prices.duplication), source,
+  }));
+}
+
 const gearOffer = (id: string, item: AttachmentId, era: BalanceEra): RunOffer => ({
   id, name: ATTACHMENT_DEFINITIONS[item].name,
   detail: (era === 'original' ? PREVIOUS_ATTACHMENT_BALANCE[item]?.summary : undefined)
@@ -60,7 +78,8 @@ export function shopOffers(seed: string, encounterId: string, rerolls: number, b
       effect: { kind: 'catalyst', visit: encounterId }, price: T.prices.catalyst }];
 }
 
-export const rerollCost = (rerolls: number) => T.rerollBase + T.rerollStep * rerolls;
+export const paidRerollCost = (rerolls: number) => T.rerollBase + T.rerollStep * rerolls;
+export const rerollCost = (rerolls: number) => rerolls === 0 ? T.firstReroll : paidRerollCost(rerolls);
 export type AmmoRemovalMode = 'discard' | 'sell';
 export const safePhase = (phase: string) => phase === 'reward' || phase === 'shop';
 
@@ -73,12 +92,13 @@ export function ammoRemovalPreview(run: Inventory & { phase: string; pending: un
   return { valid, owned, remaining: owned - removed, usedAfter: stockSize(run.ownedAmmo) - removed, unitPrice, creditsGain: unitPrice * removed };
 }
 
-export function offerPreview(run: Inventory & { purchased: string[] }, o: RunOffer) {
+export function offerPreview(run: Inventory & { purchased: string[]; progression?: Progression }, o: RunOffer) {
   let reason = '';
   let detail = o.detail;
   let overflow = 0;
   let discardOptions: Round[] = [];
-  if (o.effect.kind === 'catalyst' ? run.catalystVisit === o.effect.visit : run.purchased.includes(o.id)) reason = '구매 완료';
+  if (o.source === 'duplicate' && (!run.progression || run.progression.duplications >= T.duplicationsPerShop)) reason = '복제 완료';
+  else if (o.effect.kind === 'catalyst' ? run.catalystVisit === o.effect.visit : run.purchased.includes(o.id)) reason = '구매 완료';
   else if (run.credits < o.price) reason = '보급권 부족';
   const effect = o.effect;
   if (effect.kind === 'unavailable') reason = o.detail;

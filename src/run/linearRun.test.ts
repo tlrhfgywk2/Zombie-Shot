@@ -188,8 +188,8 @@ describe('진열과 안전 지점 거래', () => {
     expect(currentEncounter(restore(a)!)).toEqual(currentEncounter(a));
     const next = advance(fight(a));
     expect(takeOffer(next, fixed.id, next.revision)).toBe(next);
-    expect(catalyst(next)).toMatchObject({ catalysts: 2, credits: 0 });
-    expect([0, 1, 2].map(rerollCost)).toEqual([1, 2, 3]);
+    expect(catalyst(next)).toMatchObject({ catalysts: 2, credits: 1 });
+    expect([0, 1, 2, 3, 4].map(rerollCost)).toEqual([0, 2, 3, 4, 5]);
   });
 
   it('22종의 슬롯·등급 분포를 검증하고 공용 보상이 빈 등급을 건너뛴다', () => {
@@ -232,7 +232,8 @@ describe('진열과 안전 지점 거래', () => {
 
   it('이전 빌드의 장비 전투와 구매를 검증해 복원하고 다음 거래·전투에 새 효과를 사용한다', () => {
     const restored = readRun({ getItem: () => JSON.stringify(preUpdateRun) })!;
-    expect(restored).toEqual({ ...preUpdateRun, attachmentBalanceRevision: preUpdateRun.revision, contentBalanceRevision: preUpdateRun.revision });
+    expect(restored).toEqual({ ...preUpdateRun, attachmentBalanceRevision: preUpdateRun.revision, contentBalanceRevision: preUpdateRun.revision,
+      progression: { since: preUpdateRun.revision, reward: [], duplications: 0 } });
     expect(restored.attachments).toEqual({ barrel: 'extendedBarrel', magazine: 'extendedMagazine' });
     const { stage } = currentEncounter(restored);
     const state = startLabEncounter(stage, restored.ownedAmmo);
@@ -250,7 +251,8 @@ describe('진열과 안전 지점 거래', () => {
   it('58c1a07의 폭발탄과 선형 보정기 전투를 구 규칙으로 검증하고 경계 이후에만 새 수치를 적용한다', () => {
     const saved = (data: object) => readRun({ getItem: () => JSON.stringify(data) });
     const restored = saved(preAuditRun)!;
-    expect(restored).toEqual({ ...preAuditRun, contentBalanceRevision: preAuditRun.revision });
+    expect(restored).toEqual({ ...preAuditRun, contentBalanceRevision: preAuditRun.revision,
+      progression: { since: preAuditRun.revision, reward: [], duplications: 0 } });
     expect(restored.attachments.muzzle).toBe('linearCompensator');
     expect(restored.ownedAmmo.explosive).toBe(1);
     const next = enter(advance(restored));
@@ -316,7 +318,7 @@ describe('진열과 안전 지점 거래', () => {
     expect(takeOffer(purchase, sold.id, s.revision)).toBe(purchase);
     expect(buy(purchase, sold)).toBe(purchase);
     const again = rerollShop(purchase, purchase.revision);
-    expect(again).toMatchObject({ rerolls: 1, credits: purchase.credits - 1, purchased: [] });
+    expect(again).toMatchObject({ rerolls: 1, credits: purchase.credits, purchased: [] });
     expect(again.ownedAmmo).toEqual(purchase.ownedAmmo);
     expect(again.offers).toHaveLength(4);
     expect(takeOffer(again, sold.id, again.revision)).toBe(again);
@@ -326,13 +328,13 @@ describe('진열과 안전 지점 거래', () => {
     const next = advance(win(advance(again)));
     expect(next.rerolls).toBe(0);
     const replaced = rerollShop(next, next.revision);
-    expect(replaced.credits).toBe(next.credits - 1);
+    expect(replaced.credits).toBe(next.credits);
     expect(replaced.offers.map(o => o.id)).not.toEqual(again.offers.map(o => o.id));
   });
 
   it('가득 찬 가방에서 교환 예약·취소·확정 중 촉진제 잠금과 재고를 보존한다', () => {
     const first = advance(win(createRun('가득 찬 주머니')));
-    // 현재 일곱 전투의 수입으로는 12발을 넘길 수 없어 가방 경계를 직접 구성한다.
+    // 기존 상품 거래만 격리해 가방 경계를 구성한다.
     const run = catalyst({ ...first, credits: 9, capacity: stockSize(first.ownedAmmo) });
     const offer = run.offers[0]!;
     const saved = buy(run, offer);
