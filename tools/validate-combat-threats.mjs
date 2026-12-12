@@ -27,7 +27,12 @@ async function inspect(viewport, base) {
     assert.deepEqual(await slots(), ['', '', '', '']);
     assert.ok(await loc('[data-fire]').isDisabled());
     assert.equal(await page.getByRole('button', { name: '추천 탄창', exact: true }).count(), 0);
-    assert.equal(await loc('[data-round="follow_up"] [data-stock]').textContent(), '1');
+    assert.deepEqual(await loc('.lab-choices button[data-round]:visible').evaluateAll(cards => cards.map(card => card.dataset.round)),
+      ['standard', 'reinforced']);
+    assert.equal(await loc('[data-round="standard"] [data-stock]').textContent(), '∞');
+    assert.equal(await loc('[data-round="reinforced"] [data-stock]').textContent(), '2');
+    for (const [id, base] of [['standard', '8'], ['reinforced', '16']])
+      assert.equal(await loc(`[data-round="${id}"] [data-ammo-stat="damage"] b`).textContent(), base);
     await page.keyboard.press('r');
     assert.equal(await loc('[data-turns]').textContent(), '0');
   }
@@ -44,19 +49,21 @@ async function inspect(viewport, base) {
   }
   try {
     await newRun(springSeed);
-    await click('[data-round=split_round]');
-    await click('[data-round=follow_up]');
-    assert.equal(await loc('[data-round=follow_up] [data-stock]').textContent(), '1');
-    assert.deepEqual(await slots(), ['split_round', 'follow_up', '', '']);
+    await click('[data-round=standard]');
+    await click('[data-round=reinforced]');
+    assert.equal(await loc('[data-round=reinforced] [data-stock]').textContent(), '2');
+    assert.deepEqual(await slots(), ['standard', 'reinforced', '', '']);
+    await loc('[data-slot="0"]').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(output, `시작-탄약-${viewport.width}.png`) });
     await click('[data-slot="0"]');
     await click('[data-shift="1"]');
-    assert.deepEqual(await slots(), ['follow_up', 'split_round', '', '']);
+    assert.deepEqual(await slots(), ['reinforced', 'standard', '', '']);
     await click('[data-slot="1"]');
     await click('[data-clear]');
     await fire();
     assert.equal(await phase(), 'combat');
-    assert.equal(await loc('[data-round=follow_up] [data-stock]').textContent(), '0');
-    assert.deepEqual(await slots(), ['', '', '', '']);
+    assert.equal(await loc('[data-round=reinforced] [data-stock]').textContent(), '1');
+    assert.deepEqual(await slots(), ['reinforced', '', '', '']);
     await click('[data-slot="0"]');
     await click('[data-round=standard]');
     const warning = loc('[data-threat-turn="1"] .fatal-intent');
@@ -78,8 +85,8 @@ async function inspect(viewport, base) {
 
     await newRun(seed);
     await click('[data-round=reinforced]');
-    await click('[data-round=follow_up]');
-    await click('[data-round=split_round]');
+    await click('[data-round=reinforced]');
+    await click('[data-round=standard]');
     await click('[data-round=standard]');
     for (let i = 0; (await phase()) === 'combat' && i < 8; i++) {
       if ((await slots()).includes('')) await page.getByRole('button', { name: '표준탄 채우기', exact: true }).click();

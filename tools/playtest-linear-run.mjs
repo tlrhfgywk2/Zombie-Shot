@@ -60,7 +60,7 @@ function choice(g, run, saveForGear) {
   }).sort((a, b) => value(b) - value(a))[0];
 }
 
-export function playRun(g, seed, { count = 0, saveForGear = false } = {}) {
+export function playRun(g, seed, { count = 0, saveForGear = false, stockUp = false } = {}) {
   let run = g.createRun(seed);
   const entries = [];
   while (run.phase === 'entry') {
@@ -78,10 +78,15 @@ export function playRun(g, seed, { count = 0, saveForGear = false } = {}) {
     item.shop = run;
     const catalyst = run.offers.find(o => o.effect.kind === 'catalyst');
     if (count && run.catalysts < count && run.depth === 1) {
-      run = g.removeOwnedAmmo(run, run.revision, 'sell', 'split_round', 1);
+      run = g.removeOwnedAmmo(run, run.revision, 'sell', 'reinforced', 1);
     }
     const purchase = run.catalysts < count ? catalyst : choice(g, run, saveForGear);
     if (purchase) run = g.takeOffer(run, purchase.id, run.revision);
+    if (stockUp) {
+      for (const offer of [run.offers[2], run.offers[0], run.offers[1]]) {
+        if (!g.offerPreview(run, offer).overflow) run = g.takeOffer(run, offer.id, run.revision);
+      }
+    }
     run = g.advanceRun(run, run.revision);
   }
   assert.ok(['death', 'victory'].includes(run.phase));

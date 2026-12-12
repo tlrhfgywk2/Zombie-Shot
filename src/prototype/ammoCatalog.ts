@@ -1,8 +1,8 @@
 import type { AmmoFamily } from '../combat/types';
 
 export const classicAmmo = {
-  standard: { role: 'attack', name: '표준탄', family: 'HEALTH', base: 9, heat: 14 },
-  reinforced: { role: 'attack', name: '강화탄', family: 'HEALTH', base: 20, heat: 3 },
+  standard: { role: 'attack', name: '표준탄', family: 'HEALTH', base: 8, heat: 14 },
+  reinforced: { role: 'attack', name: '강화탄', family: 'HEALTH', base: 16, heat: 3 },
   follow_up: { role: 'attack', name: '후속탄', family: 'HEALTH', base: 8, previousRatio: 0.5, heat: 5 },
   finisher: { role: 'attack', name: '종결탄', family: 'HEALTH', base: 8, lastBonus: 1, heat: 12 },
   execution: { role: 'attack', name: '처형탄', family: 'HEALTH', base: 6, threshold: 30, bonus: 2.5, heat: 9 },

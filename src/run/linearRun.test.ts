@@ -4,13 +4,13 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
 import { compatibleMutations, mutationIds } from '../prototype/mutations';
 import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
-import { RUN_TUNING, generateEncounters, mutationOrder } from './content';
+import { generateEncounters, mutationOrder } from './content';
 import { advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, mutationLimit,
   removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type VolleyInput, type RunState } from './campaign';
 import { offerPreview, rerollCost, shopOffers } from './economy';
 import { stockSize } from './inventory';
 import { entryScreen, offersScreen, settlementScreen, summaryScreen } from './RunScreens';
-import { hasLegacyRun, readRun, RUN_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, writeRun } from './save';
+import { hasLegacyRun, readRun, RUN_SAVE_KEY, PREVIOUS_AMMO_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, writeRun } from './save';
 import legacy from './fixtures/v5-baggage-shop.json';
 
 const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true);
@@ -37,7 +37,7 @@ const win = (s: RunState) => fight(enter(s));
 describe('선형 작전 진입과 정산', () => {
   it('새 작전은 보급권·촉진제·변이 한도가 모두 0이고 진입 전에는 규칙이 없다', () => {
     const run = createRun('초기');
-    expect(run).toMatchObject({ catalysts: 0, credits: 0, ownedAmmo: RUN_TUNING.startingAmmo, phase: 'entry' });
+    expect(run).toMatchObject({ catalysts: 0, credits: 0, ownedAmmo: { reinforced: 2 }, phase: 'entry' });
     expect(mutationLimit(run)).toBe(0);
     expect(entryScreen(run)).toContain('data-count disabled');
     expect(JSON.stringify(run)).not.toMatch(/mission|appliedMutationIds/);
@@ -77,7 +77,7 @@ describe('선형 작전 진입과 정산', () => {
     expect(mutationLimit({ ...createRun('한도'), catalysts: 15 })).toBe(11);
   });
 
-  it.each([['동굴-2', false], ['동굴-15', true]] as const)('%s 일곱 조우를 실전 입력으로 재생하고 보스까지 한 번씩 정산한다', (seed, boosted) => {
+  it.each([['동굴-11', false], ['동굴-27', true]] as const)('%s 일곱 조우를 실전 입력으로 재생하고 보스까지 한 번씩 정산한다', (seed, boosted) => {
     let run = createRun(seed);
     for (let depth = 1; depth <= 7; depth++) {
       expect(run).toMatchObject({ phase: 'entry', depth, catalysts: boosted ? depth - 1 : 0 });
@@ -109,8 +109,9 @@ describe('선형 작전 진입과 정산', () => {
       expect(run).toMatchObject({ phase: 'shop', depth, purchased: [], rerolls: 0 });
       expect(run.offers.map(o => o.effect.kind)).toEqual(['ammo', 'ammo', 'attachment', 'catalyst']);
       if (boosted) {
-        if (depth === 1) run = removeOwnedAmmo(run, run.revision, 'sell', 'split_round', 1);
+        if (depth === 1) run = removeOwnedAmmo(run, run.revision, 'sell', 'reinforced', 1);
         run = catalyst(run);
+        for (const offer of [run.offers[2]!, run.offers[0]!, run.offers[1]!]) run = buy(run, offer);
       }
       run = advance(run);
     }
@@ -121,11 +122,11 @@ describe('선형 작전 진입과 정산', () => {
     expect(createRun(seed).catalysts).toBe(0);
   });
 
-  it('경화와 저온 지대가 확정된 조우를 v10에서 복원하고 옛 변이로 바꾼 원장은 거부한다', () => {
+  it('경화와 저온 지대가 확정된 조우를 현재 저장에서 복원하고 옛 변이로 바꾼 원장은 거부한다', () => {
     let entry = createRun('경화-100');
     for (let depth = 1; depth < 4; depth++) {
       let shop = advance(fight(enter(entry, depth - 1)));
-      if (depth === 1) shop = removeOwnedAmmo(shop, shop.revision, 'sell', 'split_round', 1);
+      if (depth === 1) shop = removeOwnedAmmo(shop, shop.revision, 'sell', 'reinforced', 1);
       entry = advance(catalyst(shop));
     }
     const committed = enter(entry, 3);
@@ -142,7 +143,7 @@ describe('선형 작전 진입과 정산', () => {
 
   it('부활을 앞둔 미완료 전투와 조작한 저장을 거부하고 사망하면 지급하지 않는다', () => {
     let shop = advance(win(createRun('동굴-6')));
-    shop = catalyst(removeOwnedAmmo(shop, shop.revision, 'sell', 'split_round', 1));
+    shop = catalyst(removeOwnedAmmo(shop, shop.revision, 'sell', 'reinforced', 1));
     const run = enter(advance(shop), 1);
     const e = currentEncounter(run);
     expect(e.appliedMutationIds).toEqual(['undying']);
@@ -294,7 +295,9 @@ describe('진열과 안전 지점 거래', () => {
     const v8 = JSON.stringify({ version: 8, generation: 'linear-credits-v2', phase: 'combat', credits: 4 });
     const v9 = JSON.stringify({ version: 9, generation: 'linear-mutations-v3', phase: 'combat',
       schedule: [{ appliedMutationIds: ['highTemperature'] }] });
-    const values = new Map([[PREVIOUS_MUTATION_SAVE_KEY, v9], [BRANCHING_SAVE_KEY, raw], [V7_SAVE_KEY, v7], [PREVIOUS_LINEAR_SAVE_KEY, v8], ['settings', '음량'], ['unlocks', '보존']]);
+    const v10 = JSON.stringify({ version: 10, generation: 'linear-mutations-v4', phase: 'combat',
+      ownedAmmo: { reinforced: 2, split_round: 1, follow_up: 1 } });
+    const values = new Map([[PREVIOUS_AMMO_SAVE_KEY, v10], [PREVIOUS_MUTATION_SAVE_KEY, v9], [BRANCHING_SAVE_KEY, raw], [V7_SAVE_KEY, v7], [PREVIOUS_LINEAR_SAVE_KEY, v8], ['settings', '음량'], ['unlocks', '보존']]);
     const storage = { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => { values.set(k, v); } };
     expect(hasLegacyRun(storage)).toBe(true);
     expect(hasLegacyRun(storage, PREVIOUS_LINEAR_SAVE_KEY)).toBe(true);
@@ -305,6 +308,7 @@ describe('진열과 안전 지점 거래', () => {
     expect(values.get(BRANCHING_SAVE_KEY)).toBe(raw);
     expect(values.get(V7_SAVE_KEY)).toBe(v7);
     expect(values.get(PREVIOUS_MUTATION_SAVE_KEY)).toBe(v9);
+    expect(values.get(PREVIOUS_AMMO_SAVE_KEY)).toBe(v10);
     expect(values.get(PREVIOUS_LINEAR_SAVE_KEY)).toBe(v8);
     expect(values.get('settings')).toBe('음량');
     expect(values.get('unlocks')).toBe('보존');

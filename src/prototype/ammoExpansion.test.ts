@@ -119,11 +119,11 @@ describe('신규 탄약 판정', () => {
   });
   it('선도·반복의 첫 타격, 실제 다단 부착물, 복제 이력과 후속 피해', () => {
     expect(bases(['lead_round', 'repeat_round', 'finisher', 'copy'])).toEqual([[14, 8], [14]]);
-    expect(bases(['standard', 'lead_round', 'reinforced'])).toEqual([[9], [20]]);
+    expect(bases(['standard', 'lead_round', 'reinforced'])).toEqual([[8], [16]]);
     expect(bases(['repeat_round', 'finisher'], undefined, { barrel: 'heavyBarrel' })).toEqual([[14, 12]]);
     expect(fire(['repeat_round', 'vulnerability', 'split_round']).shots.map((s) => s.hits.length)).toEqual([0, 3]);
     const { shots } = fire(['repeat_round', 'reinforced', 'insulate_round', 'follow_up']);
-    expect(shots[1]!.bonus).toBe(20);
+    expect(shots[1]!.bonus).toBe(16);
     expect(fire(['repeat_round', 'fork_round'], encounter(1, true)).shots[0]!.hits.map((h) => h.lane)).toEqual([0, 1]);
   });
   it('서로 다른 지원 종류만 세고 연동 복제는 원본의 결정값을 유지한다', () => {
@@ -136,13 +136,13 @@ describe('신규 탄약 판정', () => {
     ]);
   });
   it('물리 순서의 총구·손잡이 조건과 공격 이력을 독립적으로 보존한다', () => {
-    expect(bases(['reinforced', 'insulate_round', 'follow_up'])).toEqual([[20], [18]]);
-    expect(bases(['reinforced', 'insulate_round', 'copy'])).toEqual([[20], [20]]);
-    expect(bases(['vulnerability', 'insulate_round', 'standard'], undefined, { grip: 'slimGrip' })).toEqual([[], [9]]);
+    expect(bases(['reinforced', 'insulate_round', 'follow_up'])).toEqual([[16], [16]]);
+    expect(bases(['reinforced', 'insulate_round', 'copy'])).toEqual([[16], [16]]);
+    expect(bases(['vulnerability', 'insulate_round', 'standard'], undefined, { grip: 'slimGrip' })).toEqual([[], [8]]);
     expect(bases(['explosive', 'insulate_round', 'pursuit_round'])).toEqual([[5], [7]]);
     for (const [grip, last] of [
-      ['texturedGrip', 20],
-      ['rubberGrip', 24],
+      ['texturedGrip', 16],
+      ['rubberGrip', 20],
     ] as const)
       expect(bases(['reinforced', 'insulate_round', 'reinforced'], undefined, { grip })[1]).toEqual([last]);
     expect(
@@ -159,7 +159,7 @@ describe('신규 탄약 판정', () => {
     s.weaponHeat = 40;
     const { support, shots, last } = fire(['heat_charge_round', 'heat_charge_round', 'insulate_round', 'standard'], s);
     expect(support.map((f) => f.support.heatAfter)).toEqual([20, 20, 20]);
-    expect(shots[0]!.directBases[0]!.adjusted).toBe(39);
+    expect(shots[0]!.directBases[0]!.adjusted).toBe(38);
     expect(last.weaponHeat).toBe(34);
     const effects = new SupportEffects(0);
     expect(effects.activate('heat_charge_round', 0, 10).heatAfter).toBe(5);
@@ -185,9 +185,9 @@ describe('신규 탄약 판정', () => {
   it('축적은 다음 턴의 첫 공격에서 소모되며 새 준비·냉각·종료와 수명이 다르다', () => {
     const first = fire(['vulnerability', 'standard', 'standard', 'bank_round']).last;
     expect(first.bank).toBe(18);
-    expect(bases(['bank_round', 'reinforced'], first)).toEqual([[38]]);
+    expect(bases(['bank_round', 'reinforced'], first)).toEqual([[34]]);
     const again = fire(['vulnerability', 'bank_round', 'standard'], first);
-    expect(again.shots[1]!.directBases[0]!.adjusted).toBe(9);
+    expect(again.shots[1]!.directBases[0]!.adjusted).toBe(8);
     expect(again.last.bank).toBe(6);
     expect(fire(['bank_round'], first).last.bank).toBe(0);
     expect(fire(['standard'], encounter(1)).last.bank).toBeUndefined();
@@ -230,11 +230,11 @@ describe('신규 탄약 판정', () => {
   });
 
   it('동일 지원은 중첩되지 않고 실제 칸의 장비 조건은 종착 효과와 독립적이다', () => {
-    expect(bases(['repeat_round', 'repeat_round', 'standard'])).toEqual([[9, 9]]);
+    expect(bases(['repeat_round', 'repeat_round', 'standard'])).toEqual([[8, 8]]);
     expect(fire(['amplify_round', 'amplify_round', 'serrated_round']).shots[0]!.woundApplied).toBe(12);
     expect(fire(['overheat_round', 'overheat_round', 'standard']).shots[0]!.heatAfter).toBe(28);
     const { shots } = fire(['terminal_round', 'finisher', 'standard'], undefined, { magazine: 'lightweightMagazine' });
-    expect(shots.map((s) => s.directBases[0]!.adjusted)).toEqual([16, 15]);
+    expect(shots.map((s) => s.directBases[0]!.adjusted)).toEqual([16, 14]);
   });
 
   it('소환주 붕괴와 인접 표적 처치는 별도 탄이나 상속을 만들지 않는다', () => {

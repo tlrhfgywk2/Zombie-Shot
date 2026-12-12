@@ -84,10 +84,10 @@ describe('탄약 능력치', () => {
     const frames = [...resolveVolley(startEncounter(defaultScenario),
       ['reinforced', 'overheat_round', 'follow_up', 'copy'], loadout)];
     const shots = frames.flatMap(frame => frame.kind === 'shot' ? [frame.shot] : []);
-    expect(ammoStats('follow_up', true, effects, { shot: shots[1] })).toContain('65% 추가 · 이번 추가 피해 +15.6');
+    expect(ammoStats('follow_up', true, effects, { shot: shots[1] })).toContain('65% 추가 · 이번 추가 피해 +13');
     const copied = ammoStats('copy', true, effects, { shot: shots[2] });
     expect(copied).toContain('후속탄 복제');
-    expect(copied).toContain('복제한 추가 피해 +15.6');
+    expect(copied).toContain('복제한 추가 피해 +13');
     expect(copied).toContain('>+1</b>');
     expect(ammoStats('follow_up', true, effects, { shot: shots[1] })).toContain('>+10</b>');
   });
