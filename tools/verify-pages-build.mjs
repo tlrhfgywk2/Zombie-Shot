@@ -9,6 +9,15 @@ async function verifyMutationEntry(page) {
   await click('[data-new]');
   assert.ok(await loc('[data-count]').isDisabled());
   await click('[data-enter]');
+  const ammoCards = loc('.lab-choices [data-round]');
+  assert.deepEqual(await ammoCards.evaluateAll(cards => cards.map(card => card.dataset.round)), ['standard', 'reinforced']);
+  const standard = loc('.lab-choices [data-round="standard"]');
+  const reinforced = loc('.lab-choices [data-round="reinforced"]');
+  assert.equal(await standard.locator('[data-stock]').innerText(), '∞');
+  assert.equal(await reinforced.locator('[data-stock]').innerText(), '2');
+  for (const [card, damage] of [[standard, '8'], [reinforced, '16']]) {
+    assert.equal(await card.locator('[data-ammo-stat="damage"] b').innerText(), damage);
+  }
   await page.getByRole('button', { name: '표준탄 채우기', exact: true }).click();
   await click('[data-fire]');
   await loc('.run-content[data-phase="planning"] [data-fire]:enabled').waitFor();
@@ -18,9 +27,9 @@ async function verifyMutationEntry(page) {
   const catalyst = loc('[data-offer-kind="catalyst"] [data-offer]');
   assert.ok(await catalyst.isDisabled());
   await click('[data-shop-tab="sell"]');
-  await click('[data-open-sell="split_round"]');
+  await click('[data-open-sell="reinforced"]');
   await click('[data-confirm-ammo]');
-  await loc('[data-open-sell="split_round"]').waitFor({ state: 'hidden' });
+  await loc('[data-credits]').filter({ hasText: '3장' }).waitFor();
   await click('[data-shop-tab="buy"]');
   await catalyst.click();
   await catalyst.filter({ hasText: '구매 완료' }).waitFor();

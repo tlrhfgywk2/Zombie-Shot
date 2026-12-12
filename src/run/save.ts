@@ -2,6 +2,7 @@ import { advanceRun, cancelExchange, createRun, enterEncounter, finishFight, rem
 import { RUN_GENERATION, RUN_VERSION } from './content';
 
 export const RUN_SAVE_KEY = `zombie-shot.extraction.linear.v${RUN_VERSION}`;
+export const PREVIOUS_AMMO_SAVE_KEY = 'zombie-shot.extraction.linear.v10';
 export const PREVIOUS_MUTATION_SAVE_KEY = 'zombie-shot.extraction.linear.v9';
 export const PREVIOUS_LINEAR_SAVE_KEY = 'zombie-shot.extraction.linear.v8';
 export const V7_SAVE_KEY = 'zombie-shot.extraction.linear.v7';

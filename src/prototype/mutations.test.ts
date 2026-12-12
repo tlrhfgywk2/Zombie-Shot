@@ -120,7 +120,7 @@ describe('변이 피해와 턴 경계', () => {
     const many = start([unit(1, 1), unit(2, 110, 'remnant', { initialHp: 61 }), unit(3, 100, 'remnant', { initialHp: 99 })],
       ['carapace', 'undying', 'regeneration']);
     many.enemies[1]!.shield = 3;
-    const volley = fire(many);
+    const volley = fire(many, ['reinforced']);
     expect(volley.frames.filter(f => f.kind === 'approach').map(f => [f.state.enemies[1]!.hp, f.state.enemies[1]!.shield]))
       .toEqual([[61, 3], [61, 3]]);
     expect(volley.events.map(e => e.type)).toEqual(['death', 'shieldRestore', 'revive']);
@@ -143,12 +143,12 @@ describe('변이 피해와 턴 경계', () => {
       ['undying', 'hiveMind', 'absorption']);
     const a = fire(s, ['standard', 'reinforced']);
     expect(a.first.enemies[1]).toMatchObject({ hp: 30, hiveStacks: 1 });
-    expect(a.end.enemies[1]!.hp).toBe(7);
+    expect(a.end.enemies[1]!.hp).toBe(12);
     const b = fire(selectStartingTarget(a.end, 'e3'), ['standard']);
     expect(b.first.enemies[0]).toMatchObject({ hp: 1, hiveStacks: 1 });
-    expect(b.end.enemies[1]).toMatchObject({ hp: 27, hiveStacks: 2 });
+    expect(b.end.enemies[1]).toMatchObject({ hp: 32, hiveStacks: 2 });
     const c = fire(selectStartingTarget(b.end, 'e1'));
-    expect(c.first.enemies[1]).toMatchObject({ hp: 47, hiveStacks: 3 });
+    expect(c.first.enemies[1]).toMatchObject({ hp: 52, hiveStacks: 3 });
     expect(settleDeaths(c.first)).toEqual([]);
     expect(c.first.enemies[1]!.hiveStacks).toBe(3);
     expect(enemyThreat(c.end.enemies[1]!)).toEqual({ kind: 'ranged', cause: 'artillery', damage: 16 });
@@ -161,7 +161,7 @@ describe('변이 피해와 턴 경계', () => {
     expect(first.enemies.map(e => [e.hp, e.hiveStacks])).toEqual([[0, 0], [0, 0], [100, 2]]);
     const tie = start([unit(1, 80, 'remnant', { initialHp: 20 }), unit(2, 1), unit(3, 60, 'remnant', { initialHp: 10 })], ['absorption', 'carapace']);
     tie.enemies[0]!.shield = 2;
-    const healed = fire(selectStartingTarget(tie, 'e2'));
+    const healed = fire(selectStartingTarget(tie, 'e2'), ['reinforced']);
     expect(healed.first.enemies.map(e => [e.hp, e.shield])).toEqual([[36, 2], [0, 0], [10, 8]]);
     expect(healed.end.enemies[0]).toMatchObject({ hp: 36, shield: 8 });
   });

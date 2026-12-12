@@ -13,7 +13,7 @@ await mkdir(dir, { recursive: true });
 const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
 const g = await loadGame(server);
 const key = g.RUN_SAVE_KEY;
-const full = playRun(g, '동굴-15', { count: 6 });
+const full = playRun(g, '동굴-27', { count: 6, stockUp: true });
 const first = full.entries[0];
 const boss = full.entries.at(-1);
 const rich = full.entries[5].shop;
@@ -21,7 +21,7 @@ const undying = playRun(g, '동굴-6', { count: 1 }).entries[1];
 const long = playRun(g, '긴이름-12').entries[0].shop;
 const fixed = '[data-offer-kind="catalyst"] [data-offer]';
 const buy = (run, index) => g.takeOffer(run, run.offers[index].id, run.revision);
-const packed = buy(buy({ ...rich, capacity: 4 }, 3), 1);
+const packed = buy(buy({ ...rich, capacity: 2 }, 3), 1);
 assert.equal(g.stockSize(packed.ownedAmmo), packed.capacity);
 assert.equal(full.run.phase, 'victory');
 
@@ -110,7 +110,8 @@ try {
     await phase('combat');
     assert.equal(await loc('.mutation-strip').count(), 0);
     await capture('빈탄창');
-    await step(first, 0);
+    await plan('e1', ['standard', 'standard', 'reinforced', 'reinforced']);
+    await fire(1);
     await plan('e1', ['standard', 'standard', 'standard', 'standard']);
     assert.match(await loc('.lab-slots').innerText(), /미발사 예상/);
     await loc('.lab-slots').scrollIntoViewIfNeeded();
@@ -127,7 +128,7 @@ try {
     assert.equal(await loc(fixed).isDisabled(), true);
     await capture('잔액부족');
     await press('[data-shop-tab="sell"]');
-    await press('[data-open-sell="split_round"]');
+    await press('[data-open-sell="reinforced"]');
     await press('[data-confirm-ammo]');
     await revision(first.shop.revision + 1);
     await press('[data-shop-tab="buy"]');
@@ -141,13 +142,13 @@ try {
     assert.equal(await loc('.mutation-strip').count(), 0);
     await press('[data-enter]');
     await phase('combat');
-    assert.match(await loc('.mutation-strip').innerText(), /재생/);
+    assert.match(await loc('.mutation-strip').innerText(), /저온 지대/);
     await plan('e1', ['reinforced', 'standard']);
     await press('[data-slot="1"]');
     await press('[data-shift="-1"]');
     assert.equal(await loc('[data-slot="0"]').getAttribute('data-round-id'), 'standard');
     await resume('combat');
-    assert.match(await loc('.mutation-strip').innerText(), /재생/);
+    assert.match(await loc('.mutation-strip').innerText(), /저온 지대/);
     assert.equal(await loc('[data-count]').count(), 0);
     assert.equal((await saved()).catalysts, 1);
 
@@ -270,12 +271,12 @@ try {
       assert.equal(await loc('.settlement-total dd').textContent(), '+10');
       assert.equal(await loc('[data-advance]').count(), 0);
     }
-    // 여섯 상점의 최대 탄약 순구매량이 8발 미만이다. 이 구간만 로컬 Vite 응답에서 가방을 4발로 줄인다.
+    // 교환 대기 검증에서만 로컬 Vite 응답의 휴대 한도를 2발로 줄인다.
     const config = '**/src/run/content.ts*';
     await page.route(config, async route => {
       const response = await route.fetch();
-      const body = (await response.text()).replace('capacity: 12', 'capacity: 4');
-      assert.ok(body.includes('capacity: 4'));
+      const body = (await response.text()).replace('capacity: 12', 'capacity: 2');
+      assert.ok(body.includes('capacity: 2'));
       await route.fulfill({ response, body });
     });
     await restore(packed);
