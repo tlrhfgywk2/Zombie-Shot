@@ -80,7 +80,7 @@ async function validate(name, width, height) {
     assert.deepEqual(await mag(), recipe);
     assert.deepEqual(await loc('[data-equipment]').evaluateAll(s => s.map(e => e.value)), equipment);
     assert.equal(await read('[data-round="reinforced"] [data-stock]'), '4');
-    assert.equal(await read('[data-round="reinforced"] [data-ammo-stat=damage] b'), '20');
+    assert.equal(await read('[data-round="reinforced"] [data-ammo-stat=damage] b'), '18');
     assert.equal(await read('[data-round="reinforced"] [data-ammo-stat=heat] b'), '+3');
     await checkSorts(['standard', ...recipe], ['일반 피해', '추가 피해']);
     // The second remnant stands on the centre line. Probe its torso on the actual canvas.

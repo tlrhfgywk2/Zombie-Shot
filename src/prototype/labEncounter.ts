@@ -133,7 +133,8 @@ function recordEvents(stats: LabStats, events: readonly LabEvent[]) {
 }
 
 /** The generator owns a private working copy. Published frames never alias it or one another. */
-export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], loadout: LoadoutSnapshot = {}): Generator<LabFrame, void> {
+export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], loadout: LoadoutSnapshot = {},
+  usePreviousAttachments = false): Generator<LabFrame, void> {
   if (start.phase !== 'planning') return;
   if (slots.length > getMagazineCapacity(loadout)) return;
   const locked = lockMagazine(slots, slots.length);
@@ -141,7 +142,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   const state = structuredClone(start);
   state.phase = 'firing';
   retarget(state);
-  const magazine = magazineResolution(locked, loadout, start.bank);
+  const magazine = magazineResolution(locked, loadout, start.bank, usePreviousAttachments);
   const echoes: { shotIndex: number; targetId: string; power: number; heat: number }[] = [];
 
   const frame = (step: LabStep, events: LabEvent[] = []): LabFrame => ({ ...step, state: structuredClone(state), events });

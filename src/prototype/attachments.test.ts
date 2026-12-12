@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
-import { ATTACHMENT_DEFINITIONS as catalog, ATTACHMENT_ORDER, type LoadoutSnapshot } from '../data/attachmentDefinitions';
-import { AttachmentEffects } from './attachmentEffects';
+import { ATTACHMENT_DEFINITIONS as catalog, ATTACHMENT_ORDER, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { AttachmentEffects, highestDirectHit } from './attachmentEffects';
 import { labTestSetup } from './labTestSetup';
 import { CombatController } from './CombatController';
 import { ammo, defaultScenario, resolveVolley, startEncounter, type Encounter, type Round } from './rules';
@@ -22,22 +22,46 @@ function fire(rounds: Round[], equipment: LoadoutSnapshot = {}, start = target()
 
 describe('총열 · 탄창 · 손잡이', () => {
   it.each([
-    ['extendedBarrel', 11, [3, 3, 3]],
-    ['matchBarrel', 8, [3, 5, 5]],
-    ['heavyBarrel', 8, [1, 3, 7]],
-  ] as const)('%s는 해결된 직접 타격 구조를 읽는다', (barrel, single, multi) => {
+    [[10], [12], [11], [13]],
+    [[20], [22], [21], [25]],
+    [[3, 3, 3], [5, 3, 3], [4, 4, 4], [4, 3, 3]],
+    [[2, 8], [4, 8], [3, 9], [2, 10]],
+    [[4, 4], [6, 4], [5, 5], [5, 4]],
+    [[1], [3], [2], [2]],
+    [[7], [9], [8], [9]],
+    [[8], [10], [9], [10]],
+  ])('원본 직접 타격 %j에서 세 총열의 기본 피해를 계산한다', (original, extended, match, heavy) => {
+    const highestHit = highestDirectHit(original);
+    const barrels = ['extendedBarrel', 'matchBarrel', 'heavyBarrel'] as const;
+    expect(barrels.map(barrel => {
+      const effects = new AttachmentEffects({ barrel });
+      return original.map((base, hit) => effects.direct(base, { hit, hits: original.length, originalBase: base, highestHit }));
+    })).toEqual([extended, match, heavy]);
+  });
+  it.each([
+    ['extendedBarrel', 10, [5, 3, 3], 9],
+    ['matchBarrel', 9, [4, 4, 4], 8],
+    ['heavyBarrel', 10, [4, 3, 3], 9],
+  ] as const)('%s는 직접 타격과 복제된 직접 타격에 적용된다', (barrel, single, multi, pursuit) => {
     expect(fire(['standard'], { barrel }).bases).toEqual([[single]]);
     expect(fire(['split_round', 'copy'], { barrel }).bases).toEqual([multi, multi]);
     expect(fire(['vulnerability', 'copy'], { barrel }).bases).toEqual([[], []]);
-    expect(fire(['pursuit_round'], { barrel }).bases[0]).toEqual([barrel === 'extendedBarrel' ? 10 : 7]);
+    expect(fire(['pursuit_round'], { barrel }).bases[0]).toEqual([pursuit]);
   });
-  it('중량 총열은 첫 타격 기본 피해가 2 미만이어도 음수가 되지 않는다', () => {
-    const effects = new AttachmentEffects({ barrel: 'heavyBarrel' });
-    expect(effects.direct(1, { magazine: ['split_round'], slot: 0, hit: 0, hits: 3, target: target(), statusOnlyBefore: false }, [])).toBe(0);
+  it('중량 총열은 지원·조준·취약·열 보정 전 피해로 타격과 보너스를 정한다', () => {
+    const barrel = 'heavyBarrel';
+    const start = target({ weaponHeat: 20, vulnerable: { percent: 25, remaining: 2 } });
+    const result = fire(['lead_round', 'wedge_round'], { barrel, optic: 'reflexSight' }, start);
+    expect(result.bases).toEqual([[12, 10]]);
+    expect(result.shots[0]?.activations.filter(a => a.id === barrel)).toEqual([
+      { id: barrel, kind: 'baseDamage', hit: 1, before: 8, after: 10 },
+    ]);
+    expect(result.shots[0]?.hits.map(hit => hit.modifiedDamage)).toEqual([18, 15]);
+    expect(fire(['finisher'], { barrel }).bases).toEqual([[18]]);
   });
   it('반향은 단일 직접 타격 뒤 별도로 발생한다', () => {
     const f = fire(['echo_round'], { barrel: 'extendedBarrel' });
-    expect(f.bases).toEqual([[8]]);
+    expect(f.bases).toEqual([[7]]);
     expect(f.frames[1]).toMatchObject({ kind: 'echo', echo: { hit: { damage: 5 } } });
   });
   it('강화 스프링은 처음·끝의 실제 탄종과 마지막 탄의 첫 타격만 본다', () => {
@@ -50,7 +74,19 @@ describe('총열 · 탄창 · 손잡이', () => {
     expect(fire(['split_round', 'split_round', 'split_round'], { magazine: 'lightweightMagazine' }).bases).toEqual([[9, 3, 3], [3, 3, 3], [9, 3, 3]]);
     expect(fire(['standard'], { magazine: 'lightweightMagazine' }).bases).toEqual([[14]]);
     expect(fire(['standard', 'mixed', 'finisher'], { magazine: 'lightweightMagazine' }).bases).toEqual([[14], [14], [22]]);
-    expect(fire(['standard', 'standard', 'resonance', 'mixed', 'finisher'], { magazine: 'extendedMagazine' }).bases).toEqual([[8], [8], [14], [16], [16]]);
+    expect(fire(['standard', 'standard', 'resonance', 'mixed', 'finisher'], { magazine: 'extendedMagazine' }).bases).toEqual([[7], [7], [13], [15], [15]]);
+  });
+  it('확장 탄창은 표준탄과 다단의 첫 타격에만 적용되고 상태·기폭·0 피해 판정을 보존한다', () => {
+    const magazine = 'extendedMagazine';
+    const result = fire(['standard', 'split_round', 'vulnerability', 'stickyCharge'], { magazine }, target({ explosionStack: 8 }));
+    expect(result.bases).toEqual([[7], [2, 3, 3], [], [0]]);
+    expect(result.shots[0]?.explosion?.power).toBe(8);
+    expect(result.shots[2]?.appliedVulnerability).toBe(25);
+    expect(result.shots[3]?.hits).toEqual([]);
+    expect(result.end.explosionStack).toBe(8);
+    const effects = new AttachmentEffects({ magazine });
+    expect(effects.direct(0, { hit: 0, hits: 1, originalBase: 0, highestHit: 0 })).toBe(0);
+    expect(fire(['wounding_round'], { magazine }).shots[0]?.woundApplied).toBe(ammo.wounding_round.wound);
   });
   it('텍스처와 고무 그립은 물리 탄종 이력을 탄창별로 평가한다', () => {
     const A = 'standard', B = 'reinforced';
@@ -150,9 +186,9 @@ describe('복합 장비와 회귀', () => {
     const loadout: LoadoutSnapshot = { barrel: 'extendedBarrel', muzzle: 'muzzleBrake', magazine: 'extendedMagazine',
       optic: 'pistolScope', rail: 'laserLightModule', grip: 'ergonomicGrip' };
     const r = fire(['vulnerability', 'reinforced', 'conduit_round', 'follow_up', 'finisher'], loadout);
-    expect(r.shots.map(s => s.damage)).toEqual([0, 25, 33, 57, 33]);
-    expect(r.shots[3]?.hits[0]).toMatchObject({ modifiedDamage: 33, impactBonus: 24 });
-    expect(r.shots[3]?.bonus).toBe(14 * .65);
+    expect(r.shots.map(s => s.damage)).toEqual([0, 22, 27, 47, 30]);
+    expect(r.shots[3]?.hits[0]).toMatchObject({ modifiedDamage: 27, impactBonus: 20 });
+    expect(r.shots[3]?.bonus).toBe(11 * .65);
     expect(r.shots.map(s => s.heatAfter)).toEqual([5, 9, 14, 20, 32]);
   });
   it('B · 폭발과 분열 교대 · 다단 타격당 추가 기폭 방지', () => {
@@ -160,7 +196,7 @@ describe('복합 장비와 회귀', () => {
       optic: 'reflexSight', rail: 'infraredAimingModule', grip: 'rubberGrip' };
     const r = fire(['explosive', 'split_round', 'explosive', 'split_round', 'explosive'], loadout,
       startEncounter({ ...defaultScenario, adjacentHp: 100 }));
-    expect(r.bases).toEqual([[9], [3, 5, 5], [9], [7, 5, 5], [9]]);
+    expect(r.bases).toEqual([[9], [3, 4, 4], [9], [7, 4, 4], [9]]);
     expect(r.shots.map(s => s.explosion?.power ?? 0)).toEqual([0, 4, 2, 5, 3]);
     expect(r.end.adjacentTarget?.hp).toBe(86);
     expect(r.end.adjacentTarget?.directHitsThisTurn).toBe(0);
@@ -170,8 +206,8 @@ describe('복합 장비와 회귀', () => {
     const loadout: LoadoutSnapshot = { barrel: 'extendedBarrel', muzzle: 'linearCompensator', magazine: 'lightweightMagazine',
       optic: 'microRedDot', rail: 'laserSight', grip: 'ergonomicGrip' };
     const r = fire(['reinforced', 'follow_up', 'finisher'], loadout, target({ hp: 400 }));
-    expect(r.bases).toEqual([[28], [32.85], [28]]);
-    expect(r.shots.map(s => s.damage)).toEqual([29, 35, 31]);
+    expect(r.bases).toEqual([[27], [31.2], [27]]);
+    expect(r.shots.map(s => s.damage)).toEqual([28, 33, 30]);
     expect(fire(['vulnerability', 'follow_up', 'finisher'], loadout, r.end).shots[0]?.appliedVulnerability).toBe(35);
   });
   it('시각 반동만 다른 같은 탄약 조건에서 사격 전체 결과가 같다', () => {
@@ -202,7 +238,7 @@ describe('복합 장비와 회귀', () => {
     const r = fire(['split_round', 'echo_round'], { barrel: 'matchBarrel', optic: 'reflexSight' },
       startEncounter({ ...defaultScenario, maxHp: 1, initialExplosion: 7, adjacentHp: 9 }));
     expect(r.shots).toHaveLength(1);
-    expect(r.shots[0]).toMatchObject({ damage: 7, directBases: [{ original: 3, adjusted: 7 }],
+    expect(r.shots[0]).toMatchObject({ damage: 8, directBases: [{ original: 3, adjusted: 8 }],
       explosion: { hits: [{ lane: 1, hit: { damage: 7 } }] } });
     expect(r.end.adjacentTarget?.hp).toBe(2);
   });
@@ -210,9 +246,9 @@ describe('복합 장비와 회귀', () => {
 
 describe('시험장 편집과 실제 발사', () => {
   afterEach(() => vi.useRealTimers());
-  it('21종은 한 슬롯씩 무료 교체·해제할 수 있다', () => {
+  it('22종은 한 슬롯씩 무료 교체·해제할 수 있다', () => {
     const c = new CombatController(labTestSetup(), () => {});
-    expect(ATTACHMENT_ORDER).toHaveLength(21);
+    expect(ATTACHMENT_ORDER).toHaveLength(22);
     for (const id of ATTACHMENT_ORDER) {
       const def = catalog[id];
       expect(c.equip(def.slot, id)).toBe(true);
@@ -223,6 +259,26 @@ describe('시험장 편집과 실제 발사', () => {
     expect(c.equip('optic')).toBe(true);
     expect(c.clearAttachments()).toBe(true);
     expect(c.loadout).toEqual({});
+  });
+  it('탄창 교체·해제 순서에서 용량, 첫 타격, 특수탄 소유와 예약이 일치한다', () => {
+    const stock = { reinforced: 2 };
+    const c = new CombatController(labTestSetup({ ownedAmmo: stock }), () => {});
+    const sequence: [AttachmentId | undefined, number, number][] = [
+      [undefined, 4, 0], ['extendedMagazine', 5, -1], ['enhancedExtendedMagazine', 5, 0],
+      ['lightweightMagazine', 3, 6], [undefined, 4, 0], ['extendedMagazine', 5, -1], [undefined, 4, 0],
+    ];
+    for (const [id, capacity, firstHit] of sequence) {
+      expect(c.equip('magazine', id)).toBe(true);
+      expect(c.slots).toHaveLength(capacity);
+      expect(c.loadout.magazine).toBe(id);
+      expect(c.preview()[0]).toMatchObject({ shot: { directBases: [{ adjusted: ammo.standard.base + firstHit }] } });
+      if (id === 'extendedMagazine' && c.slots[4] !== 'reinforced') {
+        expect(c.edit(4, 'reinforced')).toBe(true);
+      }
+      if (id === 'enhancedExtendedMagazine') expect(c.slots[4]).toBe('reinforced');
+      expect(c.state.ownedAmmo).toEqual(stock);
+      expect(c.state.remainingAmmo).toEqual(stock);
+    }
   });
   it('줄어든 칸의 탄종과 빈 칸은 확장 시 복구되고 빈 칸은 건너뛰어 발사한다', () => {
     const c = new CombatController(labTestSetup({ ownedAmmo: { copy: 1, finisher: 1 } }), () => {});
@@ -258,7 +314,7 @@ describe('시험장 편집과 실제 발사', () => {
     expect(c.echoes).toEqual(first.flatMap(f => f.kind === 'echo' ? [f.echo] : []));
     expect(c.state).toEqual(first.at(-1)?.state);
     c.equip('barrel', 'heavyBarrel');
-    expect(c.preview()[0]).toMatchObject({ shot: { directBases: [{adjusted: 5}, {adjusted: 3}, {adjusted: 7}] } });
+    expect(c.preview()[0]).toMatchObject({ shot: { directBases: [{adjusted: 8}, {adjusted: 3}, {adjusted: 3}] } });
     c.equip('barrel', 'matchBarrel'); c.reset();
     expect(c.preview()).toEqual(first);
   });

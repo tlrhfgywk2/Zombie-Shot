@@ -120,7 +120,7 @@ describe('신규 탄약 판정', () => {
   it('선도·반복의 첫 타격, 실제 다단 부착물, 복제 이력과 후속 피해', () => {
     expect(bases(['lead_round', 'repeat_round', 'finisher', 'copy'])).toEqual([[14, 8], [14]]);
     expect(bases(['standard', 'lead_round', 'reinforced'])).toEqual([[8], [16]]);
-    expect(bases(['repeat_round', 'finisher'], undefined, { barrel: 'heavyBarrel' })).toEqual([[14, 12]]);
+    expect(bases(['repeat_round', 'finisher'], undefined, { barrel: 'heavyBarrel' })).toEqual([[18, 8]]);
     expect(fire(['repeat_round', 'vulnerability', 'split_round']).shots.map((s) => s.hits.length)).toEqual([0, 3]);
     const { shots } = fire(['repeat_round', 'reinforced', 'insulate_round', 'follow_up']);
     expect(shots[1]!.bonus).toBe(16);

@@ -71,7 +71,6 @@ function damageIndicator(hit: DamageInstance, label: string): string {
 const eventNames: Record<Activation['kind'], string> = {
   baseDamage: '기본 피해',
   capacity: '탄창 용량',
-  setCapacity: '탄창 용량',
   cooling: '냉각량',
   openingHeat: '시작 열',
   heatOnShot: '발사 열',

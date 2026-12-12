@@ -4,6 +4,7 @@ import { weaponPayload, spinCylinder } from './WeaponTraits';
 import { createPlayerCombatState, getEnabledAttachmentIds, getMagazineCapacity } from './AttachmentLoadout';
 import { AMMO_DEFINITIONS, AMMO_ORDER } from '../data/ammoDefinitions';
 import { WEAPON_DEFINITIONS, WEAPON_ORDER, type WeaponId } from '../data/weaponDefinitions';
+import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER } from '../data/attachmentDefinitions';
 import { createEnemyState } from '../data/enemyDefinitions';
 import { Player } from '../entities/Player';
 import type { AmmoType } from './types';
@@ -23,11 +24,25 @@ describe('권총 공통 계산과 용량', () => {
     expect(player.magazine.capacity).toBe(weapon.baseMagazineCapacity);
     player.magazine.setCapacity(100);
     expect(player.magazine.capacity).toBe(weapon.maximumMagazineCapacity);
-    for (const [magazine, bonus] of [['extendedMagazine', 1], ['lightweightMagazine', -1]] as const) {
+    for (const [magazine, bonus] of [['extendedMagazine', 1], ['enhancedExtendedMagazine', 1], ['lightweightMagazine', -1]] as const) {
       expect(getMagazineCapacity({ magazine }, undefined, id))
         .toBe(Math.min(weapon.maximumMagazineCapacity, weapon.baseMagazineCapacity + (id === 'm500' ? 0 : bonus)));
       expect(getMagazineCapacity({ magazine }, { ...createPlayerCombatState(), disabledSlots: { magazine: 1 } }, id))
         .toBe(weapon.baseMagazineCapacity);
+    }
+  });
+  it('경량 탄창은 기본 정원에서 1칸을 줄이고 최소 1칸을 유지한다', () => {
+    const weapon = WEAPON_DEFINITIONS.p220;
+    const original = weapon.baseMagazineCapacity;
+    try {
+      for (const [base, capacity] of [[1, 1], [4, 3], [5, 4], [6, 5]] as const) {
+        weapon.baseMagazineCapacity = base;
+        expect(getMagazineCapacity({ magazine: 'lightweightMagazine' })).toBe(capacity);
+      }
+      weapon.baseMagazineCapacity = weapon.maximumMagazineCapacity;
+      expect(getMagazineCapacity({ magazine: 'enhancedExtendedMagazine' })).toBe(weapon.maximumMagazineCapacity);
+    } finally {
+      weapon.baseMagazineCapacity = original;
     }
   });
   it.each(WEAPON_ORDER)('%s의 모든 탄약·거리·부착물 미리보기는 실제 사격 계산과 같다', weaponId => {
@@ -72,13 +87,14 @@ describe('M1911 같은 계열 연속 효과', () => {
   });
 });
 describe('M500 실린더', () => {
-  it.each(['extendedMagazine', 'lightweightMagazine'] as const)('%s는 장착·용량·보상·활성 효과 모든 경로에서 제외한다', magazine => {
+  it.each(['extendedMagazine', 'enhancedExtendedMagazine', 'lightweightMagazine', 'extraPowerSpringMagazine'] as const)('%s는 장착·용량·보상·활성 효과 모든 경로에서 제외한다', magazine => {
     const player = new Player(); player.selectWeapon('m500'); player.claimAttachment(magazine);
     player.equipAttachment(magazine);
     expect(player.loadout.getSnapshot()).toEqual({});
     expect(player.magazine.capacity).toBe(4);
     expect(getEnabledAttachmentIds({ magazine }, undefined, 'm500')).toEqual([]);
-    expect(generateAttachmentReward([], 'm500', () => .4)).not.toBe(magazine);
+    const nonMagazine = ATTACHMENT_ORDER.filter(id => ATTACHMENT_DEFINITIONS[id].slot !== 'magazine');
+    expect(generateAttachmentReward(nonMagazine, 'm500', () => .999)).toBeUndefined();
   });
   it('순서 유지는 원본 그대로이며 회전은 다른 시작 칸으로 원형 순서만 이동한다', () => {
     const original: AmmoType[] = ['ball', 'wounding', 'explosive', 'heavy'];

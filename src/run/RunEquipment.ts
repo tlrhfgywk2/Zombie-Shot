@@ -1,6 +1,6 @@
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
-import { ATTACHMENT_DEFINITIONS as items, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
+import { ATTACHMENT_DEFINITIONS as items, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
 import { canManageAttachments, type RunState } from './campaign';
 
 export function mountEquipment(host: HTMLElement, apply: (revision: number, slot: AttachmentSlot, item: AttachmentId | null) => void) {
@@ -23,7 +23,8 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
         return `<button data-equipment-slot="${slot}" aria-pressed="${selected === slot}"><small>${ATTACHMENT_SLOT_NAMES[slot]}</small>${equipped ? items[equipped].name : '빈 슬롯'}</button>`;
       }).join('')}</div>
       <h3>${ATTACHMENT_SLOT_NAMES[selected]}</h3><ul>${owned.map(id =>
-        `<li><strong>${items[id].name} · ${current === id ? '장착 중' : '보관'}</strong>
+        `<li><strong>${items[id].name}</strong>
+        <small><span class="attachment-rarity" data-rarity="${items[id].rarity}">${ATTACHMENT_RARITY_NAMES[items[id].rarity]}</span> · ${current === id ? '장착 중' : '보관'}</small>
         <p>${items[id].summary}</p><button data-item="${id}">${current === id ? '해제' + capacity() : '장착' + capacity(id)}</button></li>`).join('')}</ul>
       ${owned.length ? '' : '<p>보유 부착물 없음</p>'}`;
     dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close();

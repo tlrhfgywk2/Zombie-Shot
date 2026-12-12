@@ -1,6 +1,6 @@
 import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
 import { html } from './labDom';
-import { AttachmentEffects } from './attachmentEffects';
+import { AttachmentEffects, highestDirectHit } from './attachmentEffects';
 import { EXPLOSION_BALANCE, heatDamageMultiplier } from './combatBalance';
 import { ammo, type DamageInstance, type Round, type Shot } from './rules';
 
@@ -33,9 +33,9 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
   if (round === 'copy') return copy();
   if (d.role === 'support') return ammoStat('support', d.scope, d.detail);
   const bases = 'secondHit' in d ? [d.base, d.secondHit] : Array<number>('hits' in d ? d.hits : 1).fill(d.base);
-  // These rounds can change their hit count even before support effects are considered.
-  if (d.base && round !== 'pursuit_round' && round !== 'linked_round' && round !== 'fork_round') {
-    const adjusted = bases.map((base, hit) => effects.direct(base, { hit, hits: bases.length }));
+  if (d.base) {
+    const highestHit = highestDirectHit(bases);
+    const adjusted = bases.map((base, hit) => effects.direct(base, { hit, hits: bases.length, originalBase: base, highestHit }));
     if (adjusted.some((base, i) => base !== bases[i])) return damageHits(adjusted, '장착 효과 반영 기본 피해', detail);
   }
   if ('secondHit' in d) return ammoStat('damage', `${d.base}→${d.secondHit}`, `기본 피해 · 첫 타격 ${d.base}, 두 번째 타격 ${d.secondHit}`);
