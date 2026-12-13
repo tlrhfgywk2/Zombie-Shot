@@ -53,7 +53,7 @@ if (!isMainThread) {
   const count = Number(countArg ?? defaultCount);
   if (!Number.isSafeInteger(count) || count < 1 || count > 10000) throw Error('시드 수 오류');
   if (!['all','runs','controls','goals',...policies].includes(mode)) throw Error('정책 이름 오류');
-  if (variant && !['base','uniform','weighted','duplicate','free','combined'].includes(variant)) throw Error('획득 실험 이름 오류');
+  if (variant && !['base','uniform','weighted','duplicate','free','combined','length'].includes(variant)) throw Error('획득 실험 이름 오류');
   const ref = version === 'working' ? undefined : git('rev-parse','--verify',version + '^{commit}');
   const code = await bundle(ref, variant);
   const g = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));

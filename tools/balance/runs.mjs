@@ -198,6 +198,11 @@ export function simulate(g, { seed, policy, goal, variant }) {
       m.full = +(m.stock === run.capacity);
       m.ownedGear = run.ownedAttachments.length;
     }
+    if (variant === 'length') {
+      m.entryHp = run.hp;
+      m.kind = g.currentEncounter(run).kind;
+      m.ownedAttachments = run.ownedAttachments;
+    }
     const inputs = [];
     const focus = builds[goal][0].split(' ').filter(r => r && r !== 'standard');
     const parts = [...new Set(focus)];
@@ -226,16 +231,34 @@ export function simulate(g, { seed, policy, goal, variant }) {
     if (variant) m.standard = s.stats.usedAmmo.standard ?? 0;
     add(m, totals(g, s));
     run = g.finishFight(run, id, inputs, run.revision);
+    if (variant === 'length') {
+      const { settlement, result } = run.log.at(-1);
+      const total = Object.values(s.stats.damage).reduce((a,b) => a+b, 0);
+      assert.equal(total, m.hpRemoved + m.absorbed + m.overkill);
+      assert.ok(m.overkill >= 0);
+      if (result.details) assert.deepEqual(result.details.damage, s.stats.damage);
+      m.usedAmmo = s.stats.usedAmmo;
+      m.activations = s.stats.activations;
+      m.income = settlement.totalCredits;
+      m.baseIncome = settlement.baseVictoryCredits;
+    }
     assert.equal(run.hp, s.playerHp);
     assert.equal(run.phase === 'death', s.phase === 'defeat');
     entries.push({ stage: stage.id, depth: run.depth, lost: +(run.phase === 'death'), hp: run.hp, pieces, fitted: +fitted, complete: +(complete && fitted), ...m });
     add(metrics, m);
     metrics.peakHeat = Math.max(...entries.map(e => e.peakHeat));
+    if (run.phase === 'results') run = g.acknowledgeResults(run, run.revision);
     if (run.phase !== 'reward') break;
-    run = variant ? acquire(g, run, policy, goal, variant, metrics) : market(g, g.advanceRun(run, run.revision), policy, goal, rng, metrics, items);
+    run = variant ? acquire(g, run, policy, goal, variant === 'length' ? 'combined' : variant, metrics) : market(g, g.advanceRun(run, run.revision), policy, goal, rng, metrics, items);
   }
   assert.ok(['victory', 'death'].includes(run.phase));
   if (variant) assert.deepEqual(g.readRun({ getItem: () => JSON.stringify(run) }, true), run);
+  if (variant === 'length') {
+    for (const key of ['exchange','discard','sell']) {
+      metrics[key] = run.log.filter(a => a.type === key).reduce((n,a) => n + (a.quantity ?? 1), 0);
+    }
+    assert.equal(metrics.exchange, metrics.replacements ?? 0);
+  }
   return { seed, policy, goal, items, entries, metrics: { ...metrics, win: +(run.phase === 'victory'), hp: run.hp,
     depth: run.depth, left: run.credits, ammo: g.stockSize(run.ownedAmmo), attachments: run.ownedAttachments.length,
     pieces: entries.at(-1).pieces, fitted: entries.at(-1).fitted, complete: +entries.some(e=>e.complete) } };
