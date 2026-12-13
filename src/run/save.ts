@@ -66,7 +66,10 @@ export function readRun(storage: Reader = localStorage, includeFinished = false)
     const since = data.progression?.since;
     if (data.progression !== undefined && (content === undefined || !Number.isSafeInteger(since)
       || since < content || since > data.revision)) return null;
-    let run = createRun(data.seed, data.buildId, data.instanceId);
+    // 일정 식별자 도입 이전의 v11은 모두 7전이다. 원장 재생 전에 일정을 고정한다.
+    const legacy = data.scheduleGeneration === undefined;
+    if (!legacy && data.scheduleGeneration !== 'linear-7' && data.scheduleGeneration !== 'linear-12') return null;
+    let run = createRun(data.seed, data.buildId, data.instanceId, legacy ? 'linear-7' : data.scheduleGeneration);
     if (since !== 0) delete run.progression;
     if (content !== 0) delete run.contentBalanceRevision;
     if (balanceRevision !== 0) delete run.attachmentBalanceRevision;
@@ -86,7 +89,10 @@ export function readRun(storage: Reader = localStorage, includeFinished = false)
     }
     run = crossBoundary(run);
     run.activeMs = data.activeMs;
-    for (const k of Object.keys(run) as (keyof RunState)[]) if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;
+    for (const k of Object.keys(run) as (keyof RunState)[]) {
+      if (legacy && k === 'scheduleGeneration') continue;
+      if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;
+    }
     if (balanceRevision === undefined) run = migrate(run, 'expanded');
     if (content === undefined) run = migrate(run, 'current');
     return since === undefined ? migrateProgression(run) : run;

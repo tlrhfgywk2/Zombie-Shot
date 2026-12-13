@@ -5,7 +5,7 @@ import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../pr
 import type { MutationId } from '../prototype/mutations';
 import type { DeathCause } from '../prototype/labMonsters';
 import type { Round } from '../prototype/rules';
-import { generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type RunEncounter } from './content';
+import { generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type RunEncounter, type ScheduleGeneration } from './content';
 import { ammoReward } from './ammoRewards';
 import { ammoOptions, ammoRemovalPreview, combatCredits, offerPreview, paidRerollCost, rerollCost, type Progression, safePhase, shopOffers,
   type AmmoRemovalMode, type Inventory, type RunOffer } from './economy';
@@ -36,6 +36,7 @@ type Action = { type: 'enter'; encounterId: string; count: number; appliedMutati
 export interface RunState extends Inventory {
   version: typeof RUN_VERSION;
   generation: typeof RUN_GENERATION;
+  scheduleGeneration: ScheduleGeneration;
   seed: string;
   instanceId: string;
   buildId: string;
@@ -57,11 +58,11 @@ export interface RunState extends Inventory {
 
 export const currentEncounter = (run: RunState) => run.schedule[run.depth - 1]!;
 
-export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
-  return { version: RUN_VERSION, generation: RUN_GENERATION, seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
+export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, scheduleGeneration: ScheduleGeneration = 'linear-12'): RunState {
+  return { version: RUN_VERSION, generation: RUN_GENERATION, scheduleGeneration, seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
     progression: { since: 0, reward: [], duplications: 0 },
     revision: 0, phase: 'entry', depth: 1,
-    schedule: generateEncounters(seed), hp: T.hp, maxHp: T.hp, credits: 0, catalysts: 0, catalystVisit: null, capacity: T.capacity,
+    schedule: generateEncounters(seed, scheduleGeneration), hp: T.hp, maxHp: T.hp, credits: 0, catalysts: 0, catalystVisit: null, capacity: T.capacity,
     ownedAmmo: { ...T.startingAmmo }, ownedAttachments: [], attachments: {}, offers: [], purchased: [],
     rerolls: 0, pending: null, encounters: 0, activeMs: 0, log: [] };
 }
