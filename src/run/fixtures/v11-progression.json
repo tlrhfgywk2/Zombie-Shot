@@ -1,0 +1,421 @@
+{
+  "version": 11,
+  "generation": "linear-ammo-v5",
+  "seed": "동굴-11",
+  "instanceId": "동굴-11",
+  "buildId": "LOCAL",
+  "attachmentBalanceRevision": 0,
+  "contentBalanceRevision": 0,
+  "revision": 6,
+  "phase": "shop",
+  "depth": 1,
+  "schedule": [
+    {
+      "id": "encounter-1",
+      "kind": "normal",
+      "stage": {
+        "version": 1,
+        "id": "springwell",
+        "name": "승강기 구덩이",
+        "purpose": "도약 준비를 보고 다음 탄창의 화력을 정하세요.",
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "seed": 0,
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "pouncer",
+            "hp": 83,
+            "position": {
+              "x": 0,
+              "z": 6
+            }
+          }
+        ]
+      },
+      "appliedMutationIds": []
+    },
+    {
+      "id": "encounter-2",
+      "kind": "normal",
+      "stage": {
+        "version": 1,
+        "id": "tank",
+        "name": "배수조",
+        "purpose": "파열낭 옆에 있는 잔존자를 함께 타격할 수 있습니다.",
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "seed": 0,
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "burstSac",
+            "hp": 52,
+            "position": {
+              "x": -1,
+              "z": 5
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "remnant",
+            "hp": 68,
+            "position": {
+              "x": 1,
+              "z": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "encounter-3",
+      "kind": "normal",
+      "stage": {
+        "version": 1,
+        "id": "nursery",
+        "name": "부화실",
+        "purpose": "무덤어미를 처치하면 소환된 새끼가 함께 쓰러집니다.",
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "seed": 0,
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "broodmother",
+            "hp": 202,
+            "position": {
+              "x": 0,
+              "z": 7
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "encounter-4",
+      "kind": "normal",
+      "stage": {
+        "version": 1,
+        "id": "drums",
+        "name": "연료 집적소",
+        "purpose": "파열낭을 중심으로 모인 적에게 폭발을 연결하세요.",
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "seed": 0,
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "burstSac",
+            "hp": 55,
+            "position": {
+              "x": 0,
+              "z": 5
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "remnant",
+            "hp": 90,
+            "position": {
+              "x": -1.5,
+              "z": 5.6
+            }
+          },
+          {
+            "id": "e3",
+            "order": 3,
+            "archetype": "remnant",
+            "hp": 84,
+            "position": {
+              "x": 1.5,
+              "z": 5.5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "encounter-5",
+      "kind": "normal",
+      "stage": {
+        "version": 1,
+        "id": "vault",
+        "name": "격납고 입구",
+        "purpose": "밀집한 파열낭을 이용해 충각수를 노리세요.",
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "seed": 0,
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "burstSac",
+            "hp": 61,
+            "position": {
+              "x": 0,
+              "z": 4.4
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "rambeast",
+            "hp": 180,
+            "position": {
+              "x": -1.8,
+              "z": 5
+            }
+          },
+          {
+            "id": "e3",
+            "order": 3,
+            "archetype": "pouncer",
+            "hp": 92,
+            "position": {
+              "x": 1.5,
+              "z": 5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "encounter-6",
+      "kind": "danger",
+      "stage": {
+        "version": 1,
+        "id": "nest",
+        "name": "위험 구역 · 산란장",
+        "purpose": "포격을 차단하거나 무덤어미부터 제거할 수 있습니다.",
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "seed": 0,
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "artillery",
+            "hp": 139,
+            "position": {
+              "x": -1.7,
+              "z": 7
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "broodmother",
+            "hp": 249,
+            "position": {
+              "x": 0.7,
+              "z": 6.5
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "encounter-7",
+      "kind": "boss",
+      "stage": {
+        "version": 1,
+        "id": "extraction-gate",
+        "name": "탈출 수문 · 성채수",
+        "purpose": "성채수 체력 50%부터 원거리 충격파를 준비합니다.",
+        "arena": {
+          "halfWidth": 8,
+          "depth": 16,
+          "neighborRadius": 3
+        },
+        "seed": 0,
+        "enemies": [
+          {
+            "id": "e1",
+            "order": 1,
+            "archetype": "colossus",
+            "hp": 460,
+            "position": {
+              "x": 0,
+              "z": 8
+            }
+          },
+          {
+            "id": "e2",
+            "order": 2,
+            "archetype": "burstSac",
+            "hp": 68,
+            "position": {
+              "x": -2.2,
+              "z": 8
+            }
+          },
+          {
+            "id": "e3",
+            "order": 3,
+            "archetype": "artillery",
+            "hp": 112,
+            "position": {
+              "x": 2.4,
+              "z": 8.5
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "hp": 100,
+  "maxHp": 100,
+  "credits": 0,
+  "catalysts": 0,
+  "catalystVisit": null,
+  "capacity": 12,
+  "ownedAmmo": {
+    "reinforced": 1,
+    "finisher": 1
+  },
+  "ownedAttachments": [],
+  "attachments": {},
+  "offers": [
+    {
+      "id": "encounter-1/shop/1/finisher",
+      "name": "종결탄",
+      "detail": "조우당 보유량 +1발",
+      "effect": {
+        "kind": "ammo",
+        "round": "finisher",
+        "amount": 1
+      },
+      "price": 2
+    },
+    {
+      "id": "encounter-1/shop/1/bequest_round",
+      "name": "유산탄",
+      "detail": "조우당 보유량 +1발",
+      "effect": {
+        "kind": "ammo",
+        "round": "bequest_round",
+        "amount": 1
+      },
+      "price": 2
+    },
+    {
+      "id": "encounter-1/shop/1/microRedDot",
+      "name": "마이크로 레드닷",
+      "detail": "남은 체력 50% 이하 표적에 첫 타격 +3",
+      "effect": {
+        "kind": "attachment",
+        "item": "microRedDot"
+      },
+      "price": 3
+    },
+    {
+      "id": "encounter-1/shop/catalyst",
+      "name": "변이 촉진제",
+      "detail": "이번 작전 동안 변이 한도 +1 · 소모되지 않음",
+      "effect": {
+        "kind": "catalyst",
+        "visit": "encounter-1"
+      },
+      "price": 3
+    }
+  ],
+  "purchased": [
+    "encounter-1/shop/1/finisher"
+  ],
+  "rerolls": 1,
+  "pending": null,
+  "encounters": 1,
+  "activeMs": 0,
+  "log": [
+    {
+      "type": "enter",
+      "encounterId": "encounter-1",
+      "count": 0,
+      "appliedMutationIds": [],
+      "atRevision": 0
+    },
+    {
+      "type": "fight",
+      "encounterId": "encounter-1",
+      "kind": "normal",
+      "volleys": [
+        {
+          "targetId": "e1",
+          "magazine": [
+            "reinforced",
+            "reinforced",
+            "standard",
+            "standard"
+          ]
+        },
+        {
+          "targetId": "e1",
+          "magazine": [
+            "standard",
+            "standard",
+            "standard",
+            "standard"
+          ]
+        }
+      ],
+      "result": {
+        "hp": 100,
+        "damageTaken": 0,
+        "turns": 2,
+        "shots": 8,
+        "hits": 8
+      },
+      "settlement": {
+        "baseVictoryCredits": 2,
+        "mutationBonus": 0,
+        "totalCredits": 2
+      },
+      "atRevision": 1
+    },
+    {
+      "type": "advance",
+      "atRevision": 2
+    },
+    {
+      "type": "reroll",
+      "atRevision": 3
+    },
+    {
+      "type": "sell",
+      "round": "reinforced",
+      "quantity": 1,
+      "atRevision": 4
+    },
+    {
+      "type": "take",
+      "offerId": "encounter-1/shop/1/finisher",
+      "discarded": [],
+      "atRevision": 5
+    }
+  ]
+}

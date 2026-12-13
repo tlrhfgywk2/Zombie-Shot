@@ -6,7 +6,8 @@ import type { MutationId } from '../prototype/mutations';
 import type { DeathCause } from '../prototype/labMonsters';
 import type { Round } from '../prototype/rules';
 import { generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type RunEncounter } from './content';
-import { ammoRemovalPreview, combatCredits, offerPreview, rerollCost, safePhase, shopOffers,
+import { ammoReward } from './ammoRewards';
+import { ammoOptions, ammoRemovalPreview, combatCredits, offerPreview, paidRerollCost, rerollCost, type Progression, safePhase, shopOffers,
   type AmmoRemovalMode, type Inventory, type RunOffer } from './economy';
 import { afterRounds } from './inventory';
 
@@ -24,10 +25,11 @@ export interface FightResult {
 export interface VolleyInput { targetId: string; magazine: Round[] }
 type Action = { type: 'enter'; encounterId: string; count: number; appliedMutationIds: readonly MutationId[] }
   | { type: 'fight'; volleys: VolleyInput[]; encounterId: string; kind: RunEncounter['kind']; result: FightResult;
-  settlement: ReturnType<typeof combatCredits> }
-  | { type: 'advance' | 'reroll' }
+  settlement: ReturnType<typeof combatCredits>; reward?: Round[] }
+  | { type: 'advance' | 'skipReward' }
+  | { type: 'reroll'; cost?: number }
   | { type: 'exchange' | 'cancelExchange'; offerId: string }
-  | { type: 'take'; offerId: string; discarded: Round[] }
+  | { type: 'take' | 'claimReward' | 'duplicate'; offerId: string; discarded: Round[] }
   | { type: 'equipment'; slot: AttachmentSlot; item: AttachmentId | null }
   | { type: AmmoRemovalMode; round: Round; quantity: number };
 
@@ -39,6 +41,7 @@ export interface RunState extends Inventory {
   buildId: string;
   attachmentBalanceRevision?: number;
   contentBalanceRevision?: number;
+  progression?: Progression;
   phase: 'entry' | 'combat' | 'reward' | 'shop' | 'victory' | 'death';
   revision: number;
   depth: number;
@@ -56,6 +59,7 @@ export const currentEncounter = (run: RunState) => run.schedule[run.depth - 1]!;
 
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
   return { version: RUN_VERSION, generation: RUN_GENERATION, seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
+    progression: { since: 0, reward: [], duplications: 0 },
     revision: 0, phase: 'entry', depth: 1,
     schedule: generateEncounters(seed), hp: T.hp, maxHp: T.hp, credits: 0, catalysts: 0, catalystVisit: null, capacity: T.capacity,
     ownedAmmo: { ...T.startingAmmo }, ownedAttachments: [], attachments: {}, offers: [], purchased: [],
@@ -103,28 +107,31 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   const won = state.phase === 'victory';
   const phase = !won ? 'death' : encounter.kind === 'boss' ? 'victory' : 'reward';
   const settlement = combatCredits(encounter, won);
-  return record(run, { type: 'fight', encounterId, kind: encounter.kind, volleys, result, settlement }, {
+  const reward = phase === 'reward' && run.progression ? ammoReward(run.seed, encounter, run) : undefined;
+  return record(run, { type: 'fight', encounterId, kind: encounter.kind, volleys, result, settlement, ...(reward && { reward }) }, {
+    ...(reward && run.progression && { progression: { ...run.progression, reward: [...reward] } }),
     phase, hp: result.hp, credits: run.credits + settlement.totalCredits, encounters: run.encounters + Number(won),
   });
 }
 
 function openShop(run: RunState, era: BalanceEra): RunState {
   return { ...run, phase: 'shop', rerolls: 0,
+    ...(run.progression && { progression: { ...run.progression, reward: [], duplications: 0 } }),
     offers: shopOffers(run.seed, currentEncounter(run).id, 0, run, era), purchased: [] };
 }
 
 export function advanceRun(run: RunState, revision: number, era: BalanceEra = 'current'): RunState {
   if (revision !== run.revision || !safePhase(run.phase) || run.pending) return run;
-  const next = record(run, { type: 'advance' }, {});
+  const next = record(run, { type: run.phase === 'reward' && run.progression?.reward.length ? 'skipReward' : 'advance' }, {});
   if (run.phase === 'reward') return openShop(next, era);
   return { ...next, phase: 'entry', depth: run.depth + 1, rerolls: 0, offers: [], purchased: [] };
 }
 
 export function rerollShop(run: RunState, revision: number, era: BalanceEra = 'current'): RunState {
-  const cost = rerollCost(run.rerolls);
+  const cost = run.progression ? rerollCost(run.rerolls) : paidRerollCost(run.rerolls);
   if (revision !== run.revision || run.phase !== 'shop' || run.pending || run.credits < cost) return run;
   const rerolls = run.rerolls + 1;
-  return record(run, { type: 'reroll' }, { credits: run.credits - cost, rerolls, purchased: [],
+  return record(run, { type: 'reroll', ...(run.progression && { cost }) }, { credits: run.credits - cost, rerolls, purchased: [],
     offers: shopOffers(run.seed, currentEncounter(run).id, rerolls, run, era) });
 }
 
@@ -135,8 +142,10 @@ export function cancelExchange(run: RunState, offerId: string, revision: number)
 
 /** 초과 시 교환을 예약하고, 교환할 탄까지 확정됐을 때 한 번에 결제한다. */
 export function takeOffer(run: RunState, offerId: string, revision: number, discarded: Round[] = []): RunState {
-  if (revision !== run.revision || run.phase !== 'shop' || (run.pending && run.pending.offerId !== offerId)) return run;
-  const offer = run.offers.find(o => o.id === offerId);
+  if (revision !== run.revision || !safePhase(run.phase) || !Array.isArray(discarded) ||
+      (run.pending && run.pending.offerId !== offerId)) return run;
+  const offer = (run.phase === 'shop' ? run.offers.find(o => o.id === offerId) : undefined)
+    ?? ammoOptions(run).find(o => o.id === offerId);
   if (!offer || offer.effect.kind === 'unavailable') return run;
   const preview = offerPreview(run, offer);
   if (preview.disabled) return run;
@@ -154,14 +163,19 @@ export function takeOffer(run: RunState, offerId: string, revision: number, disc
   if (discarded.length !== preview.overflow || discarded.some(r => !preview.discardOptions.includes(r))) return run;
   const ownedAmmo = afterRounds(run.ownedAmmo, discarded);
   if (!ownedAmmo) return run;
-  const next = record(run, { type: 'take', offerId, discarded: [...discarded] }, { ownedAmmo, pending: null,
-    purchased: [...run.purchased, offerId], credits: run.credits - offer.price });
+  const type = offer.source === 'reward' ? 'claimReward' : offer.source === 'duplicate' ? 'duplicate' : 'take';
+  const next = record(run, { type, offerId, discarded: [...discarded] }, { ownedAmmo, pending: null,
+    purchased: offer.source ? run.purchased : [...run.purchased, offerId], credits: run.credits - offer.price });
   const effect = offer.effect;
   if (effect.kind === 'ammo') ownedAmmo[effect.round] = (ownedAmmo[effect.round] ?? 0) + effect.amount;
   else {
     next.ownedAttachments = [...next.ownedAttachments, effect.item];
     const slot = ATTACHMENT_DEFINITIONS[effect.item].slot;
     if (!next.attachments[slot]) next.attachments = { ...next.attachments, [slot]: effect.item };
+  }
+  if (type === 'claimReward') return openShop(next, 'current');
+  if (type === 'duplicate' && run.progression) {
+    next.progression = { ...run.progression, duplications: run.progression.duplications + 1 };
   }
   return next;
 }

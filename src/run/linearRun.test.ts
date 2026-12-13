@@ -8,13 +8,14 @@ import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
 import { generateEncounters, mutationOrder } from './content';
 import { advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, mutationLimit,
   removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type VolleyInput, type RunState } from './campaign';
-import { offerPreview, rerollCost, shopOffers } from './economy';
+import { ammoOptions, offerPreview, rerollCost, shopOffers } from './economy';
 import { eligibleRunAttachment, stockSize } from './inventory';
 import { entryScreen, offersScreen, settlementScreen, summaryScreen } from './RunScreens';
 import { hasLegacyRun, readRun, RUN_SAVE_KEY, PREVIOUS_AMMO_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, writeRun } from './save';
 import legacy from './fixtures/v5-baggage-shop.json';
 import preUpdateRun from './fixtures/v11-attachments.json';
 import preAuditRun from './fixtures/v11-content.json';
+import paidShop from './fixtures/v11-progression.json';
 
 const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true);
 const advance = (s: RunState) => advanceRun(s, s.revision);
@@ -188,8 +189,8 @@ describe('진열과 안전 지점 거래', () => {
     expect(currentEncounter(restore(a)!)).toEqual(currentEncounter(a));
     const next = advance(fight(a));
     expect(takeOffer(next, fixed.id, next.revision)).toBe(next);
-    expect(catalyst(next)).toMatchObject({ catalysts: 2, credits: 0 });
-    expect([0, 1, 2].map(rerollCost)).toEqual([1, 2, 3]);
+    expect(catalyst(next)).toMatchObject({ catalysts: 2, credits: 1 });
+    expect([0, 1, 2, 3, 4].map(rerollCost)).toEqual([0, 2, 3, 4, 5]);
   });
 
   it('22종의 슬롯·등급 분포를 검증하고 공용 보상이 빈 등급을 건너뛴다', () => {
@@ -232,7 +233,8 @@ describe('진열과 안전 지점 거래', () => {
 
   it('이전 빌드의 장비 전투와 구매를 검증해 복원하고 다음 거래·전투에 새 효과를 사용한다', () => {
     const restored = readRun({ getItem: () => JSON.stringify(preUpdateRun) })!;
-    expect(restored).toEqual({ ...preUpdateRun, attachmentBalanceRevision: preUpdateRun.revision, contentBalanceRevision: preUpdateRun.revision });
+    expect(restored).toEqual({ ...preUpdateRun, attachmentBalanceRevision: preUpdateRun.revision, contentBalanceRevision: preUpdateRun.revision,
+      progression: { since: preUpdateRun.revision, reward: [], duplications: 0 } });
     expect(restored.attachments).toEqual({ barrel: 'extendedBarrel', magazine: 'extendedMagazine' });
     const { stage } = currentEncounter(restored);
     const state = startLabEncounter(stage, restored.ownedAmmo);
@@ -250,7 +252,8 @@ describe('진열과 안전 지점 거래', () => {
   it('58c1a07의 폭발탄과 선형 보정기 전투를 구 규칙으로 검증하고 경계 이후에만 새 수치를 적용한다', () => {
     const saved = (data: object) => readRun({ getItem: () => JSON.stringify(data) });
     const restored = saved(preAuditRun)!;
-    expect(restored).toEqual({ ...preAuditRun, contentBalanceRevision: preAuditRun.revision });
+    expect(restored).toEqual({ ...preAuditRun, contentBalanceRevision: preAuditRun.revision,
+      progression: { since: preAuditRun.revision, reward: [], duplications: 0 } });
     expect(restored.attachments.muzzle).toBe('linearCompensator');
     expect(restored.ownedAmmo.explosive).toBe(1);
     const next = enter(advance(restored));
@@ -316,7 +319,7 @@ describe('진열과 안전 지점 거래', () => {
     expect(takeOffer(purchase, sold.id, s.revision)).toBe(purchase);
     expect(buy(purchase, sold)).toBe(purchase);
     const again = rerollShop(purchase, purchase.revision);
-    expect(again).toMatchObject({ rerolls: 1, credits: purchase.credits - 1, purchased: [] });
+    expect(again).toMatchObject({ rerolls: 1, credits: purchase.credits, purchased: [] });
     expect(again.ownedAmmo).toEqual(purchase.ownedAmmo);
     expect(again.offers).toHaveLength(4);
     expect(takeOffer(again, sold.id, again.revision)).toBe(again);
@@ -326,13 +329,13 @@ describe('진열과 안전 지점 거래', () => {
     const next = advance(win(advance(again)));
     expect(next.rerolls).toBe(0);
     const replaced = rerollShop(next, next.revision);
-    expect(replaced.credits).toBe(next.credits - 1);
+    expect(replaced.credits).toBe(next.credits);
     expect(replaced.offers.map(o => o.id)).not.toEqual(again.offers.map(o => o.id));
   });
 
   it('가득 찬 가방에서 교환 예약·취소·확정 중 촉진제 잠금과 재고를 보존한다', () => {
     const first = advance(win(createRun('가득 찬 주머니')));
-    // 현재 일곱 전투의 수입으로는 12발을 넘길 수 없어 가방 경계를 직접 구성한다.
+    // 기존 상품 거래만 격리해 가방 경계를 구성한다.
     const run = catalyst({ ...first, credits: 9, capacity: stockSize(first.ownedAmmo) });
     const offer = run.offers[0]!;
     const saved = buy(run, offer);
@@ -408,5 +411,159 @@ describe('진열과 안전 지점 거래', () => {
       storage.setItem(RUN_SAVE_KEY, JSON.stringify({ ...r, ...changed }));
       expect(readRun(storage)).toBeNull();
     }
+  });
+});
+
+describe('조우 탄약 선택과 상점 복제', () => {
+  const option = (s: RunState, index = 0) => ammoOptions(s)[index]!;
+  const reroll = (s: RunState) => rerollShop(s, s.revision);
+
+  it('한 번만 정산하고 후보를 고정한다. 선택한 1발은 다음 조우에 보충된다', () => {
+    const r = win(createRun('동굴-11'));
+    expect(r).toMatchObject({ phase: 'reward', credits: 2, ownedAmmo: { reinforced: 2 } });
+    expect(r.progression!.reward).toHaveLength(3);
+    expect(restore(r)).toEqual(r);
+    expect(settlementScreen(r)).not.toMatch(/시너지|추천|가중/);
+    const discarded = removeOwnedAmmo(r,r.revision,'discard','reinforced',1);
+    expect(restore(discarded)!.progression).toEqual(r.progression);
+    const forged = structuredClone(r);
+    forged.progression!.reward.reverse();
+    expect(restore(forged)).toBeNull();
+    const o = option(r);
+    expect(takeOffer(r,'1/reward/standard',r.revision)).toBe(r);
+    expect(takeOffer(r,o.id,r.revision - 1)).toBe(r);
+    const got = buy(r,o);
+    expect(got).toMatchObject({ phase:'shop', credits:2, progression:{ reward:[] }, ownedAmmo:{ reinforced:2, relay_round:1 } });
+    expect(restore(got)).toEqual(got);
+    expect(buy(got,o)).toBe(got);
+    expect(buy(got,option(r,1))).toBe(got);
+    expect(advanceRun(got,r.revision)).toBe(got);
+    const next = enter(advance(got));
+    expect(startLabEncounter(currentEncounter(next).stage,next.ownedAmmo).remainingAmmo).toEqual(got.ownedAmmo);
+    const skipped = advance(r);
+    expect(skipped.log.at(-1)!.type).toBe('skipReward');
+    expect(skipped.ownedAmmo).toEqual(r.ownedAmmo);
+    expect(skipped.credits).toBe(2);
+    expect(restore(skipped)).toEqual(skipped);
+    expect(buy(skipped,o)).toBe(skipped);
+    const tampered = structuredClone(got);
+    tampered.log.at(-1)!.type = 'duplicate';
+    expect(restore(tampered)).toBeNull();
+  });
+
+  it('첫 교체는 잔액 0에서도 한 번, 다음은 2·3장 순으로 지불하며 상점마다 초기화한다', () => {
+    const shop = advance(win(createRun('동굴-11')));
+    const spent = buy(shop);
+    expect(spent.credits).toBe(0);
+    const free = restore(reroll(spent))!;
+    expect(free).toMatchObject({ rerolls:1, credits:0 });
+    expect(free.log.at(-1)).toMatchObject({ type:'reroll', cost:0 });
+    expect(rerollShop(free,spent.revision)).toBe(free);
+    expect(reroll(free)).toBe(free);
+    const sold = removeOwnedAmmo(free,free.revision,'sell','reinforced',2);
+    const paid = restore(reroll(sold))!;
+    expect(paid).toMatchObject({ rerolls:2, credits:0 });
+    expect(paid.log.at(-1)).toMatchObject({ type:'reroll', cost:2 });
+    const next = advance(win(advance(paid)));
+    expect(reroll(next)).toMatchObject({ rerolls:1, credits:next.credits });
+    const rich = { ...shop, credits:5 };
+    expect(reroll(reroll(reroll(rich)))).toMatchObject({ rerolls:3, credits:0 });
+  });
+
+  it('복제탄과 지원탄도 복제하되 현재 보유탄만 허용하고 판매·폐기·교체·복구로 한도를 되돌리지 않는다', () => {
+    const shop = advance(win(createRun('동굴-11')));
+    expect(buy(shop,option(shop))).toBe(shop);
+    const ready = advance(win(advance(shop)));
+    expect(takeOffer(ready,'2/duplicate/standard',ready.revision)).toBe(ready);
+    expect(takeOffer(ready,'2/duplicate/copy',ready.revision)).toBe(ready);
+    const got = buy(ready,option(ready));
+    expect(got).toMatchObject({ credits:1, ownedAmmo:{ reinforced:3 }, progression:{ duplications:1 } });
+    expect(got.offers).toEqual(ready.offers);
+    const sold = removeOwnedAmmo(got,got.revision,'sell','reinforced',2);
+    const again = restore(reroll(sold))!;
+    expect(again.credits).toBe(3);
+    expect(buy(again,option(again))).toBe(again);
+    const empty = removeOwnedAmmo(again,again.revision,'discard','reinforced',1);
+    expect(ammoOptions(empty)).toEqual([]);
+    expect(empty.progression!.duplications).toBe(1);
+    const next = advance(win(advance(again)));
+    expect(buy(next,option(next)).progression!.duplications).toBe(1);
+    expect(restore(buy(next,option(next)))).toEqual(buy(next,option(next)));
+    for (const round of ['copy','preserve_round'] as const) {
+      const owned = { ...ready, ownedAmmo:{ [round]:1 } };
+      const only = option(owned);
+      const removed = removeOwnedAmmo(owned,owned.revision,'sell',round,1);
+      expect(buy(removed,only)).toBe(removed);
+      expect(buy(owned,only).ownedAmmo[round]).toBe(2);
+    }
+  });
+
+  it('실전 12발에서 위험 보상과 지원탄 복제 모두 예약·취소·재개·맞교환을 원자적으로 처리한다', () => {
+    let r = createRun('동굴-11');
+    for (let depth = 1; depth <= 5; depth++) {
+      const reward = win(r);
+      r = advance(buy(buy(reward,option(reward))));
+    }
+    const danger = win(r);
+    expect(danger).toMatchObject({ depth:6, credits:3, phase:'reward' });
+    expect(danger.progression!.reward).toHaveLength(3);
+    expect(stockSize(danger.ownedAmmo)).toBe(12);
+    function exchange(start: RunState, o: ReturnType<typeof option>) {
+      expect(takeOffer(start,o.id,start.revision,['reinforced'])).toBe(start);
+      const pending = restore(buy(start,o))!;
+      expect(pending.pending?.offerId).toBe(o.id);
+      expect(pending.ownedAmmo).toEqual(start.ownedAmmo);
+      expect(pending.credits).toBe(3);
+      expect(advance(pending)).toBe(pending);
+      expect(reroll(pending)).toBe(pending);
+      expect(takeOffer(pending,o.id,pending.revision,['standard'])).toBe(pending);
+      expect(takeOffer(pending,o.id,pending.revision,['reinforced','reinforced'])).toBe(pending);
+      const cancelled = restore(cancelExchange(pending,o.id,pending.revision))!;
+      expect(cancelled.progression).toEqual(start.progression);
+      expect(cancelled.ownedAmmo).toEqual(start.ownedAmmo);
+      expect(cancelled.credits).toBe(3);
+      if (start.phase === 'reward') expect(advance(cancelled).phase).toBe('shop');
+      const resumed = buy(cancelled,o);
+      const done = takeOffer(resumed,o.id,resumed.revision,['reinforced']);
+      expect(done.pending).toBeNull();
+      expect(stockSize(done.ownedAmmo)).toBe(12);
+      expect(takeOffer(done,o.id,resumed.revision,['reinforced'])).toBe(done);
+      expect(restore(done)).toEqual(done);
+      return done;
+    }
+    const shop = exchange(danger,option(danger));
+    expect(shop).toMatchObject({ phase:'shop', credits:3, ownedAmmo:{ mixed:2 } });
+    const support = ammoOptions(shop).find(o => o.id.endsWith('/conduct_round'))!;
+    const done = exchange(shop,support);
+    expect(done).toMatchObject({ credits:0, ownedAmmo:{ conduct_round:2 }, progression:{ duplications:1 } });
+    expect(done.ownedAmmo.reinforced).toBeUndefined();
+    const forged = structuredClone(done);
+    forged.progression!.duplications = 0;
+    expect(restore(forged)).toBeNull();
+  });
+
+  it('a51b51d의 유료 교체 뒤 판매·구매 기록을 보존하고 다음 정산부터만 탄약을 제시한다', () => {
+    const old = readRun({ getItem: () => JSON.stringify(paidShop) })!;
+    expect(old).toEqual({ ...paidShop, progression:{ since:paidShop.revision, reward:[], duplications:0 } });
+    expect(old).toMatchObject({ credits:0, rerolls:1, ownedAmmo:{ reinforced:1, finisher:1 } });
+    expect(reroll(old)).toBe(old);
+    expect(restore(old)).toEqual(old);
+    expect(ammoOptions(old)).toHaveLength(2);
+    const sold = removeOwnedAmmo(old,old.revision,'sell','reinforced',1);
+    expect(reroll(sold)).toBe(sold);
+    const future = win(advance(old));
+    expect(restore(future)!.progression!.reward).toHaveLength(3);
+    const invalid = { ...old, progression:{ ...old.progression!, since:0 } };
+    expect(restore(invalid)).toBeNull();
+
+    const legacy = createRun('이전정산');
+    delete legacy.progression;
+    const settled = win(legacy);
+    const migrated = restore(settled)!;
+    expect(ammoOptions(migrated)).toEqual([]);
+    expect(restore(advance(migrated))).toEqual(advance(migrated));
+    const untouched = restore(advance(settled))!;
+    expect(reroll(untouched).credits).toBe(untouched.credits);
+    expect(restore(reroll(untouched))).toEqual(reroll(untouched));
   });
 });

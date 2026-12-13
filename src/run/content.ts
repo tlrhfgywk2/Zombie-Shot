@@ -9,8 +9,10 @@ export const RUN_GENERATION = 'linear-ammo-v5';
 export const RUN_TUNING = {
   hp: 100, capacity: 12,
   startingAmmo: { reinforced: 2 },
+  rewardStrength: { normal: 1, danger: 3 },
   victoryCredits: { normal: 2, danger: 3, boss: 4 },
-  prices: { ammo: 2, catalyst: 3, attachment: { common: 3, advanced: 4, rare: 5 } }, salePrice: 1, rerollBase: 1, rerollStep: 1,
+  duplicationsPerShop: 1, firstReroll: 0,
+  prices: { ammo: 2, duplication: 3, catalyst: 3, attachment: { common: 3, advanced: 4, rare: 5 } }, salePrice: 1, rerollBase: 1, rerollStep: 1,
 } as const;
 
 type ScheduleSlot = { pool: readonly StagePreset[]; kind: 'normal' | 'danger' | 'boss' };

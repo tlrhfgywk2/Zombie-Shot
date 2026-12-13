@@ -22,11 +22,11 @@ function replay(run: RunState, action: RunState['log'][number], era: BalanceEra)
   switch (action.type) {
     case 'enter': return enterEncounter(run, action.encounterId, action.count, rev);
     case 'fight': return finishFight(run, action.encounterId, action.volleys, rev, era);
-    case 'advance': return advanceRun(run, rev, era);
+    case 'skipReward': case 'advance': return advanceRun(run, rev, era);
     case 'reroll': return rerollShop(run, rev, era);
     case 'exchange': return takeOffer(run, action.offerId, rev);
     case 'cancelExchange': return cancelExchange(run, action.offerId, rev);
-    case 'take': return takeOffer(run, action.offerId, rev, action.discarded);
+    case 'claimReward': case 'duplicate': case 'take': return takeOffer(run, action.offerId, rev, action.discarded);
     case 'discard': case 'sell': return removeOwnedAmmo(run, rev, action.type, action.round, action.quantity);
     case 'equipment': return setEquipment(run, rev, action.slot, action.item);
     default: return run;
@@ -44,6 +44,11 @@ function migrate(run: RunState, era: 'expanded' | 'current'): RunState {
   }) };
 }
 
+function migrateProgression(run: RunState): RunState {
+  // 이전 정산 화면에는 탄약을 소급하지 않는다. 열린 상점의 진열과 유료 교체 횟수도 그대로 둔다.
+  return { ...run, progression: { since: run.revision, reward: [], duplications: 0 } };
+}
+
 /** 확정 진입·종료된 전투·거래만 재생한다. 진행 중인 전투는 확정된 조우 입구부터 재개한다. */
 export function readRun(storage: Reader = localStorage, includeFinished = false): RunState | null {
   try {
@@ -58,12 +63,17 @@ export function readRun(storage: Reader = localStorage, includeFinished = false)
     const content = data.contentBalanceRevision;
     if (content !== undefined && (balanceRevision === undefined || !Number.isSafeInteger(content)
       || content < balanceRevision || content > data.revision)) return null;
+    const since = data.progression?.since;
+    if (data.progression !== undefined && (content === undefined || !Number.isSafeInteger(since)
+      || since < content || since > data.revision)) return null;
     let run = createRun(data.seed, data.buildId, data.instanceId);
+    if (since !== 0) delete run.progression;
     if (content !== 0) delete run.contentBalanceRevision;
     if (balanceRevision !== 0) delete run.attachmentBalanceRevision;
     function crossBoundary(state: RunState) {
       if (balanceRevision === state.revision && balanceRevision > 0) state = migrate(state, 'expanded');
       if (content === state.revision && content > 0) state = migrate(state, 'current');
+      if (since === state.revision && since > 0) state = migrateProgression(state);
       return state;
     }
     for (const action of data.log) {
@@ -78,7 +88,8 @@ export function readRun(storage: Reader = localStorage, includeFinished = false)
     run.activeMs = data.activeMs;
     for (const k of Object.keys(run) as (keyof RunState)[]) if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;
     if (balanceRevision === undefined) run = migrate(run, 'expanded');
-    return content === undefined ? migrate(run, 'current') : run;
+    if (content === undefined) run = migrate(run, 'current');
+    return since === undefined ? migrateProgression(run) : run;
   } catch { return null; }
 }
 
