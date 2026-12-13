@@ -13,7 +13,8 @@
 |동기화한 develop · 보상 개편 적용본|`caf75fde60170c10c14b2917002b0f996d5a2a8c`|
 |비교에 사용한 12전·정산 코드|`58bdb9c62f47e0604ac564abfff613ecc16ad723`|
 |최종 게임 화면|`27bca9250d3042ffcc3faf39aec96a470bf1296b`|
-|브라우저 검증 도구 포함 최종 구현|`51f50190f5ca36ddf05d26c3627158c353d58687`|
+|12전 브라우저 검증 도구 포함 구현|`51f50190f5ca36ddf05d26c3627158c353d58687`|
+|배포 경로 검사까지 포함한 최종 구현|`1e499c2c7fc11ad0cb9ce7470a9aef264fc04540`|
 
 ### 일정과 경제
 
@@ -236,6 +237,7 @@
 - Chromium에서 `결과-1` 시드로 새 작전부터 버튼과 단축키를 거쳐 일반 9회·위험 2회·보스 1회를 진행했다. 각 교전의 표시값과 막대, 저장 결과를 별도로 실행한 실제 판정과 비교했다. 6전의 확인 전후를 각각 다시 불러왔고 10전의 총 피해 435는 체력 감소 406과 초과 29로 일치했다. 12전은 10턴, 총 피해 666, 체력 22로 탈출했다. 새 작전에서 패배했을 때 가한 피해 35와 보급권 0장을 확인했다.
 - 두 탭에서 결과 확인·보상 선택·복제·첫 교체를 동시에 실행해 각각 한 번만 기록됨을 확인했다. 6전 교환 도중 저장한 기존 작전을 재개해 교환을 확정하고 7전 보스 입구에 도달했다. 새 작전의 진입 직전 장비 해제·재장착과 교전 중 잠금도 확인했다.
 - 1440×900 및 390×844에서 기본 결과, 직접 피해 100%, 복합 피해, 긴 이름·큰 수·0 피해를 확인했다. 수치 극단과 긴 이름에는 별도 표시용 입력을 썼다. 장비 변경 후 변이 수 보존과 교환 대기, 저장 실패 복구도 확인했다.
+- 두 화면에서 수동 장전과 접촉 즉사, 결과에서 보상·상점을 거친 뒤 포격 피해와 시험장 추천 탄창을 확인했다. 배포용 빌드에서도 새 작전의 12전 표시, 입구·전투·결과의 부착물 잠금 여부, 여섯 피해 항목, 첫 보급권 2장과 판매·촉진제 구매·변이 재개를 확인했다.
 - 자동 정책은 미래 조우를 미리 보지 않지만 현재 전투의 여러 결과를 계산할 수 있다. 사람의 조준·사고 시간, 판매와 폐기 선호, 완성 조합의 의도적인 운용은 후속 플레이에서 관찰할 항목이다. 표준탄 전용을 제외한 17개 목표에서 같은 시드가 반복되므로 각 시도를 서로 독립적인 플레이어로 간주하지 않는다.
 
 ## 재현
@@ -255,9 +257,20 @@ export CHROMIUM_PATH="$(command -v chromium)"
 node tools/balance/results-browser.mjs audit.local/results-browser
 node tools/balance/progression-browser.mjs audit.local/progression-browser
 RUN_CAPTURE_DIR=audit.local/edges node tools/validate-linear-run.mjs --edges
+RUN_CAPTURE_DIR=audit.local/threats node tools/validate-combat-threats.mjs
 
 node tools/balance/extended.mjs audit.local/extended 58bdb9c62f47e0604ac564abfff613ecc16ad723
 cmp audit.local/extended/metrics.json docs/validation/extended-run-and-combat-results/metrics.json
+```
+
+배포 확인은 같은 환경에서 아래와 같이 로컬 빌드로 재현할 수 있다.
+
+```bash
+VITE_BUILD_SHA="$(git rev-parse HEAD)" npm run build
+node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4188 --strictPort &
+preview_pid=$!
+node tools/verify-pages-build.mjs http://127.0.0.1:4188/Zombie-Shot/ "$(git rev-parse HEAD)"
+kill "$preview_pid"
 ```
 
 이미 원자료가 있으면 마지막 집계 명령의 커밋 뒤에 `summary`를 추가한다. 도구는 두 판본을 별도로 묶어 `base-runs`, `base-goals`, `extended-runs`, `extended-goals`에 기록한다. 이전 [보상 개편 검증](../ammo-rewards-and-build-progression/README.md)의 기본 비교 커밋은 당시 판본으로 고정했다. [중간 밸런스 감사](../mid-development-balance/README.md)의 원본과 재현 절차도 유지했다.
