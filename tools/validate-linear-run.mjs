@@ -13,7 +13,7 @@ await mkdir(dir, { recursive: true });
 const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
 const g = await loadGame(server);
 const key = g.RUN_SAVE_KEY;
-const full = playRun(g, '동굴-27', { count: 6, stockUp: true });
+const full = playRun(g, '동굴-27', { count: 6, stockUp: true, scheduleGeneration: 'linear-7' });
 const first = full.entries[0];
 const boss = full.entries.at(-1);
 const rich = full.entries[5].shop;
@@ -117,6 +117,8 @@ try {
     await loc('.lab-slots').scrollIntoViewIfNeeded();
     await capture('미발사');
     await fire(2);
+    await phase('results');
+    await press('[data-results]');
     await phase('reward');
     assert.equal((await saved()).credits, 2);
     assert.equal(await loc('.settlement-total dd').textContent(), '+2');
@@ -195,6 +197,16 @@ try {
     await restore(boss.entry);
     await loc('[data-count]').selectOption('6');
     await capture('여섯개선택');
+    await press('.kit-dock [data-manage]');
+    await press('[data-equipment-slot="optic"]');
+    await capture('진입전장비');
+    for (let i = 1; i <= 2; i++) {
+      await press('[data-item="reflexSight"]');
+      await revision(boss.entry.revision + i);
+      assert.equal(await loc('[data-count]').inputValue(), '6');
+      assert.equal(await loc('[data-bonus]').textContent(), '6');
+    }
+    await press('.run-equipment [data-close]');
     await page.evaluate(() => { window.Storage.prototype.setItem = () => { throw Error('저장 실패 시험'); }; });
     await press('[data-enter]');
     await loc('[data-reload]').waitFor();
@@ -247,6 +259,8 @@ try {
         await capture('부활');
       } else await fire(i + 1);
     }
+    await phase('results');
+    await press('[data-results]');
     await phase('reward');
     assert.equal(await loc('.settlement-total dd').textContent(), '+3');
     await capture('변이정산');

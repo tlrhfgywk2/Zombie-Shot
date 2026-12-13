@@ -38,7 +38,7 @@ export function playFight(g, run, opening, priorities = []) {
     assert.equal(state.divisionQueue.length, 0);
     assert.ok(!state.enemies.some(e => e.hp || e.revivalPending));
   }
-  return { volleys, actions, closest, turns: state.turns, hp: state.playerHp, cause: state.deathCause, shots: state.stats.cartridges };
+  return { volleys, actions, closest, stats: state.stats, turns: state.turns, hp: state.playerHp, cause: state.deathCause, shots: state.stats.cartridges };
 }
 
 const favorites = ['echo_round', 'repeat_round', 'heat_charge_round', 'highExplosive', 'wounding_round',
@@ -60,8 +60,8 @@ function choice(g, run, saveForGear) {
   }).sort((a, b) => value(b) - value(a))[0];
 }
 
-export function playRun(g, seed, { count = 0, saveForGear = false, stockUp = false } = {}) {
-  let run = g.createRun(seed);
+export function playRun(g, seed, { count = 0, saveForGear = false, stockUp = false, scheduleGeneration } = {}) {
+  let run = g.createRun(seed, 'LOCAL', seed, scheduleGeneration);
   const entries = [];
   while (run.phase === 'entry') {
     const entry = run;
@@ -73,6 +73,7 @@ export function playRun(g, seed, { count = 0, saveForGear = false, stockUp = fal
     const item = { entry, run, fight, settled };
     entries.push(item);
     run = settled;
+    if (run.phase === 'results') run = g.acknowledgeResults(run, run.revision);
     if (run.phase !== 'reward') break;
     run = g.advanceRun(run, run.revision);
     item.shop = run;
