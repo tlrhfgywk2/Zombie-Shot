@@ -1,0 +1,4218 @@
+{
+  "base": {
+    "source": "a51b51d77d6658dc60f6ecd465625b968bf4035e",
+    "hash": "e85b83a1f7229919c5e6f033da3471c7b41cfdf5e06308b9cf4cb9278359b282",
+    "overall": {
+      "n": 640,
+      "encounters": 4354,
+      "totals": {
+        "win": 558,
+        "visits": 3714,
+        "rewards": 0,
+        "rewardAcquired": 0,
+        "skips": 0,
+        "ammoAcquired": 1370,
+        "duplicateAcquired": 0,
+        "attachmentAcquired": 1324,
+        "fullRewards": 0,
+        "replacements": 0,
+        "free": 0,
+        "paid": 126,
+        "ammoSpend": 2740,
+        "duplicateSpend": 0,
+        "attachmentSpend": 4402,
+        "catalystSpend": 126,
+        "rerollSpend": 126,
+        "standard": 64905,
+        "attacks": 78063,
+        "supportUsed": 340,
+        "cartridges": 78403,
+        "full": 0
+      },
+      "clear": 0.87187,
+      "encounterClear": 0.98117,
+      "end": {
+        "hp": 43.46406,
+        "left": 4.61875,
+        "ammo": 4.14063,
+        "attachments": 2.06875
+      },
+      "standardPerAttack": 0.83144,
+      "specialPerAttack": 0.16856,
+      "standardPerSlot": 0.82784,
+      "specialPerSlot": 0.17216,
+      "supportPerSlot": 0.00434,
+      "takeRate": null,
+      "skipRate": null,
+      "saturation": 0,
+      "overflowPerAcquisition": 0,
+      "runsAtCapacity": 0,
+      "runsExchanged": 0,
+      "synergy": {
+        "linked": 512,
+        "beforeBoss": 424,
+        "meanFirstDepth": 4.625,
+        "histogram": {
+          "2": 65,
+          "3": 91,
+          "4": 86,
+          "5": 87,
+          "6": 95,
+          "7": 88
+        }
+      },
+      "depth": {
+        "1": {
+          "n": 640,
+          "stock": 2,
+          "distinct": 1,
+          "duplicates": 1,
+          "full": 0,
+          "clear": 1,
+          "hp": 100,
+          "gear": 0,
+          "credits": 0
+        },
+        "2": {
+          "n": 640,
+          "stock": 2.60312,
+          "distinct": 1.56406,
+          "duplicates": 1.03906,
+          "full": 0,
+          "clear": 1,
+          "hp": 96.1,
+          "gear": 0,
+          "credits": 0.79375
+        },
+        "3": {
+          "n": 640,
+          "stock": 2.93906,
+          "distinct": 1.86563,
+          "duplicates": 1.07344,
+          "full": 0,
+          "clear": 1,
+          "hp": 94.91875,
+          "gear": 0.29844,
+          "credits": 1.01875
+        },
+        "4": {
+          "n": 640,
+          "stock": 3.29531,
+          "distinct": 2.20781,
+          "duplicates": 1.0875,
+          "full": 0,
+          "clear": 1,
+          "hp": 92.63125,
+          "gear": 0.68437,
+          "credits": 0.85781
+        },
+        "5": {
+          "n": 640,
+          "stock": 3.56094,
+          "distinct": 2.45469,
+          "duplicates": 1.10625,
+          "full": 0,
+          "clear": 0.93125,
+          "hp": 82.11406,
+          "gear": 1.08125,
+          "credits": 1.0875
+        },
+        "6": {
+          "n": 596,
+          "stock": 3.81879,
+          "distinct": 2.68121,
+          "duplicates": 1.13758,
+          "full": 0,
+          "clear": 0.93624,
+          "hp": 79.04698,
+          "gear": 1.52349,
+          "credits": 1.13255
+        },
+        "7": {
+          "n": 558,
+          "stock": 4.1362,
+          "distinct": 2.95699,
+          "duplicates": 1.17921,
+          "full": 0,
+          "clear": 1,
+          "hp": 49.85125,
+          "gear": 2.24373,
+          "credits": 1.0448
+        }
+      }
+    },
+    "policies": {
+      "threat": {
+        "n": 128,
+        "encounters": 869,
+        "totals": {
+          "win": 110,
+          "visits": 741,
+          "rewards": 0,
+          "rewardAcquired": 0,
+          "skips": 0,
+          "ammoAcquired": 310,
+          "duplicateAcquired": 0,
+          "attachmentAcquired": 245,
+          "fullRewards": 0,
+          "replacements": 0,
+          "free": 0,
+          "paid": 0,
+          "ammoSpend": 620,
+          "duplicateSpend": 0,
+          "attachmentSpend": 807,
+          "catalystSpend": 0,
+          "rerollSpend": 0,
+          "standard": 13037,
+          "attacks": 15791,
+          "supportUsed": 71,
+          "cartridges": 15862,
+          "full": 0
+        },
+        "clear": 0.85938,
+        "encounterClear": 0.97929,
+        "end": {
+          "hp": 41.6875,
+          "left": 4.72656,
+          "ammo": 4.42188,
+          "attachments": 1.91406
+        },
+        "standardPerAttack": 0.8256,
+        "specialPerAttack": 0.1744,
+        "standardPerSlot": 0.8219,
+        "specialPerSlot": 0.1781,
+        "supportPerSlot": 0.00448,
+        "takeRate": null,
+        "skipRate": null,
+        "saturation": 0,
+        "overflowPerAcquisition": 0,
+        "runsAtCapacity": 0,
+        "runsExchanged": 0,
+        "synergy": {
+          "linked": 104,
+          "beforeBoss": 86,
+          "meanFirstDepth": 4.61538,
+          "histogram": {
+            "2": 13,
+            "3": 17,
+            "4": 19,
+            "5": 21,
+            "6": 16,
+            "7": 18
+          }
+        },
+        "depth": {
+          "1": {
+            "n": 128,
+            "stock": 2,
+            "distinct": 1,
+            "duplicates": 1,
+            "full": 0,
+            "clear": 1,
+            "hp": 100,
+            "gear": 0,
+            "credits": 0
+          },
+          "2": {
+            "n": 128,
+            "stock": 2.6875,
+            "distinct": 1.64844,
+            "duplicates": 1.03906,
+            "full": 0,
+            "clear": 1,
+            "hp": 95.96875,
+            "gear": 0,
+            "credits": 0.625
+          },
+          "3": {
+            "n": 128,
+            "stock": 3.11719,
+            "distinct": 2.03906,
+            "duplicates": 1.07813,
+            "full": 0,
+            "clear": 1,
+            "hp": 94.75,
+            "gear": 0.24219,
+            "credits": 0.90625
+          },
+          "4": {
+            "n": 128,
+            "stock": 3.53906,
+            "distinct": 2.4375,
+            "duplicates": 1.10156,
+            "full": 0,
+            "clear": 1,
+            "hp": 91.9375,
+            "gear": 0.58594,
+            "credits": 0.91406
+          },
+          "5": {
+            "n": 128,
+            "stock": 3.80469,
+            "distinct": 2.67969,
+            "duplicates": 1.125,
+            "full": 0,
+            "clear": 0.92969,
+            "hp": 81.53125,
+            "gear": 0.99219,
+            "credits": 1.07813
+          },
+          "6": {
+            "n": 119,
+            "stock": 4.10924,
+            "distinct": 2.94118,
+            "duplicates": 1.16807,
+            "full": 0,
+            "clear": 0.92437,
+            "hp": 77.10924,
+            "gear": 1.41176,
+            "credits": 1.12605
+          },
+          "7": {
+            "n": 110,
+            "stock": 4.42727,
+            "distinct": 3.22727,
+            "duplicates": 1.2,
+            "full": 0,
+            "clear": 1,
+            "hp": 48.50909,
+            "gear": 2.07273,
+            "credits": 1.3
+          }
+        }
+      },
+      "synergy": {
+        "n": 128,
+        "encounters": 864,
+        "totals": {
+          "win": 108,
+          "visits": 736,
+          "rewards": 0,
+          "rewardAcquired": 0,
+          "skips": 0,
+          "ammoAcquired": 311,
+          "duplicateAcquired": 0,
+          "attachmentAcquired": 241,
+          "fullRewards": 0,
+          "replacements": 0,
+          "free": 0,
+          "paid": 0,
+          "ammoSpend": 622,
+          "duplicateSpend": 0,
+          "attachmentSpend": 794,
+          "catalystSpend": 0,
+          "rerollSpend": 0,
+          "standard": 12722,
+          "attacks": 15452,
+          "supportUsed": 119,
+          "cartridges": 15571,
+          "full": 0
+        },
+        "clear": 0.84375,
+        "encounterClear": 0.97685,
+        "end": {
+          "hp": 40.73438,
+          "left": 4.65625,
+          "ammo": 4.42969,
+          "attachments": 1.88281
+        },
+        "standardPerAttack": 0.82332,
+        "specialPerAttack": 0.17668,
+        "standardPerSlot": 0.81703,
+        "specialPerSlot": 0.18297,
+        "supportPerSlot": 0.00764,
+        "takeRate": null,
+        "skipRate": null,
+        "saturation": 0,
+        "overflowPerAcquisition": 0,
+        "runsAtCapacity": 0,
+        "runsExchanged": 0,
+        "synergy": {
+          "linked": 104,
+          "beforeBoss": 86,
+          "meanFirstDepth": 4.61538,
+          "histogram": {
+            "2": 13,
+            "3": 17,
+            "4": 19,
+            "5": 21,
+            "6": 16,
+            "7": 18
+          }
+        },
+        "depth": {
+          "1": {
+            "n": 128,
+            "stock": 2,
+            "distinct": 1,
+            "duplicates": 1,
+            "full": 0,
+            "clear": 1,
+            "hp": 100,
+            "gear": 0,
+            "credits": 0
+          },
+          "2": {
+            "n": 128,
+            "stock": 2.6875,
+            "distinct": 1.64844,
+            "duplicates": 1.03906,
+            "full": 0,
+            "clear": 1,
+            "hp": 95.96875,
+            "gear": 0,
+            "credits": 0.625
+          },
+          "3": {
+            "n": 128,
+            "stock": 3.11719,
+            "distinct": 2.03906,
+            "duplicates": 1.07813,
+            "full": 0,
+            "clear": 1,
+            "hp": 94.75,
+            "gear": 0.24219,
+            "credits": 0.90625
+          },
+          "4": {
+            "n": 128,
+            "stock": 3.53906,
+            "distinct": 2.4375,
+            "duplicates": 1.10156,
+            "full": 0,
+            "clear": 1,
+            "hp": 92.03125,
+            "gear": 0.58594,
+            "credits": 0.91406
+          },
+          "5": {
+            "n": 128,
+            "stock": 3.80469,
+            "distinct": 2.67969,
+            "duplicates": 1.125,
+            "full": 0,
+            "clear": 0.90625,
+            "hp": 79.28125,
+            "gear": 0.99219,
+            "credits": 1.07813
+          },
+          "6": {
+            "n": 116,
+            "stock": 4.07759,
+            "distinct": 2.93103,
+            "duplicates": 1.14655,
+            "full": 0,
+            "clear": 0.93103,
+            "hp": 77.58621,
+            "gear": 1.43103,
+            "credits": 1.12931
+          },
+          "7": {
+            "n": 108,
+            "stock": 4.40741,
+            "distinct": 3.22222,
+            "duplicates": 1.18519,
+            "full": 0,
+            "clear": 1,
+            "hp": 48.27778,
+            "gear": 2.10185,
+            "credits": 1.25
+          }
+        }
+      },
+      "resource": {
+        "n": 128,
+        "encounters": 871,
+        "totals": {
+          "win": 112,
+          "visits": 743,
+          "rewards": 0,
+          "rewardAcquired": 0,
+          "skips": 0,
+          "ammoAcquired": 248,
+          "duplicateAcquired": 0,
+          "attachmentAcquired": 278,
+          "fullRewards": 0,
+          "replacements": 0,
+          "free": 0,
+          "paid": 41,
+          "ammoSpend": 496,
+          "duplicateSpend": 0,
+          "attachmentSpend": 929,
+          "catalystSpend": 42,
+          "rerollSpend": 41,
+          "standard": 12991,
+          "attacks": 15514,
+          "supportUsed": 40,
+          "cartridges": 15554,
+          "full": 0
+        },
+        "clear": 0.875,
+        "encounterClear": 0.98163,
+        "end": {
+          "hp": 45.19531,
+          "left": 4.54688,
+          "ammo": 3.9375,
+          "attachments": 2.17188
+        },
+        "standardPerAttack": 0.83737,
+        "specialPerAttack": 0.16263,
+        "standardPerSlot": 0.83522,
+        "specialPerSlot": 0.16478,
+        "supportPerSlot": 0.00257,
+        "takeRate": null,
+        "skipRate": null,
+        "saturation": 0,
+        "overflowPerAcquisition": 0,
+        "runsAtCapacity": 0,
+        "runsExchanged": 0,
+        "synergy": {
+          "linked": 101,
+          "beforeBoss": 84,
+          "meanFirstDepth": 4.62376,
+          "histogram": {
+            "2": 13,
+            "3": 19,
+            "4": 16,
+            "5": 15,
+            "6": 21,
+            "7": 17
+          }
+        },
+        "depth": {
+          "1": {
+            "n": 128,
+            "stock": 2,
+            "distinct": 1,
+            "duplicates": 1,
+            "full": 0,
+            "clear": 1,
+            "hp": 100,
+            "gear": 0,
+            "credits": 0
+          },
+          "2": {
+            "n": 128,
+            "stock": 2.54688,
+            "distinct": 1.50781,
+            "duplicates": 1.03906,
+            "full": 0,
+            "clear": 1,
+            "hp": 96.625,
+            "gear": 0,
+            "credits": 0.90625
+          },
+          "3": {
+            "n": 128,
+            "stock": 2.82031,
+            "distinct": 1.75,
+            "duplicates": 1.07031,
+            "full": 0,
+            "clear": 1,
+            "hp": 95.59375,
+            "gear": 0.33594,
+            "credits": 1.09375
+          },
+          "4": {
+            "n": 128,
+            "stock": 3.13281,
+            "distinct": 2.05469,
+            "duplicates": 1.07813,
+            "full": 0,
+            "clear": 1,
+            "hp": 93.71875,
+            "gear": 0.75,
+            "credits": 0.82031
+          },
+          "5": {
+            "n": 128,
+            "stock": 3.39844,
+            "distinct": 2.30469,
+            "duplicates": 1.09375,
+            "full": 0,
+            "clear": 0.92969,
+            "hp": 82.83594,
+            "gear": 1.14063,
+            "credits": 1.09375
+          },
+          "6": {
+            "n": 119,
+            "stock": 3.63025,
+            "distinct": 2.51261,
+            "duplicates": 1.11765,
+            "full": 0,
+            "clear": 0.94118,
+            "hp": 80.70588,
+            "gear": 1.59664,
+            "credits": 1.13445
+          },
+          "7": {
+            "n": 112,
+            "stock": 3.9375,
+            "distinct": 2.76786,
+            "duplicates": 1.16964,
+            "full": 0,
+            "clear": 1,
+            "hp": 51.65179,
+            "gear": 2.35714,
+            "credits": 0.90179
+          }
+        }
+      },
+      "adaptive": {
+        "n": 128,
+        "encounters": 871,
+        "totals": {
+          "win": 111,
+          "visits": 743,
+          "rewards": 0,
+          "rewardAcquired": 0,
+          "skips": 0,
+          "ammoAcquired": 249,
+          "duplicateAcquired": 0,
+          "attachmentAcquired": 277,
+          "fullRewards": 0,
+          "replacements": 0,
+          "free": 0,
+          "paid": 42,
+          "ammoSpend": 498,
+          "duplicateSpend": 0,
+          "attachmentSpend": 926,
+          "catalystSpend": 42,
+          "rerollSpend": 42,
+          "standard": 12990,
+          "attacks": 15549,
+          "supportUsed": 54,
+          "cartridges": 15603,
+          "full": 0
+        },
+        "clear": 0.86719,
+        "encounterClear": 0.98048,
+        "end": {
+          "hp": 44.03906,
+          "left": 4.50781,
+          "ammo": 3.94531,
+          "attachments": 2.16406
+        },
+        "standardPerAttack": 0.83542,
+        "specialPerAttack": 0.16458,
+        "standardPerSlot": 0.83253,
+        "specialPerSlot": 0.16747,
+        "supportPerSlot": 0.00346,
+        "takeRate": null,
+        "skipRate": null,
+        "saturation": 0,
+        "overflowPerAcquisition": 0,
+        "runsAtCapacity": 0,
+        "runsExchanged": 0,
+        "synergy": {
+          "linked": 101,
+          "beforeBoss": 84,
+          "meanFirstDepth": 4.62376,
+          "histogram": {
+            "2": 13,
+            "3": 19,
+            "4": 16,
+            "5": 15,
+            "6": 21,
+            "7": 17
+          }
+        },
+        "depth": {
+          "1": {
+            "n": 128,
+            "stock": 2,
+            "distinct": 1,
+            "duplicates": 1,
+            "full": 0,
+            "clear": 1,
+            "hp": 100,
+            "gear": 0,
+            "credits": 0
+          },
+          "2": {
+            "n": 128,
+            "stock": 2.54688,
+            "distinct": 1.50781,
+            "duplicates": 1.03906,
+            "full": 0,
+            "clear": 1,
+            "hp": 95.96875,
+            "gear": 0,
+            "credits": 0.90625
+          },
+          "3": {
+            "n": 128,
+            "stock": 2.82031,
+            "distinct": 1.75,
+            "duplicates": 1.07031,
+            "full": 0,
+            "clear": 1,
+            "hp": 94.75,
+            "gear": 0.33594,
+            "credits": 1.09375
+          },
+          "4": {
+            "n": 128,
+            "stock": 3.13281,
+            "distinct": 2.05469,
+            "duplicates": 1.07813,
+            "full": 0,
+            "clear": 1,
+            "hp": 92.59375,
+            "gear": 0.75,
+            "credits": 0.82031
+          },
+          "5": {
+            "n": 128,
+            "stock": 3.39844,
+            "distinct": 2.30469,
+            "duplicates": 1.09375,
+            "full": 0,
+            "clear": 0.9375,
+            "hp": 82.67969,
+            "gear": 1.14063,
+            "credits": 1.09375
+          },
+          "6": {
+            "n": 120,
+            "stock": 3.63333,
+            "distinct": 2.50833,
+            "duplicates": 1.125,
+            "full": 0,
+            "clear": 0.925,
+            "hp": 78.6,
+            "gear": 1.59167,
+            "credits": 1.14167
+          },
+          "7": {
+            "n": 111,
+            "stock": 3.92793,
+            "distinct": 2.75676,
+            "duplicates": 1.17117,
+            "full": 0,
+            "clear": 1,
+            "hp": 50.78378,
+            "gear": 2.36036,
+            "credits": 0.9009
+          }
+        }
+      },
+      "search": {
+        "n": 128,
+        "encounters": 879,
+        "totals": {
+          "win": 117,
+          "visits": 751,
+          "rewards": 0,
+          "rewardAcquired": 0,
+          "skips": 0,
+          "ammoAcquired": 252,
+          "duplicateAcquired": 0,
+          "attachmentAcquired": 283,
+          "fullRewards": 0,
+          "replacements": 0,
+          "free": 0,
+          "paid": 43,
+          "ammoSpend": 504,
+          "duplicateSpend": 0,
+          "attachmentSpend": 946,
+          "catalystSpend": 42,
+          "rerollSpend": 43,
+          "standard": 13165,
+          "attacks": 15757,
+          "supportUsed": 56,
+          "cartridges": 15813,
+          "full": 0
+        },
+        "clear": 0.91406,
+        "encounterClear": 0.98749,
+        "end": {
+          "hp": 45.66406,
+          "left": 4.65625,
+          "ammo": 3.96875,
+          "attachments": 2.21094
+        },
+        "standardPerAttack": 0.8355,
+        "specialPerAttack": 0.1645,
+        "standardPerSlot": 0.83254,
+        "specialPerSlot": 0.16746,
+        "supportPerSlot": 0.00354,
+        "takeRate": null,
+        "skipRate": null,
+        "saturation": 0,
+        "overflowPerAcquisition": 0,
+        "runsAtCapacity": 0,
+        "runsExchanged": 0,
+        "synergy": {
+          "linked": 102,
+          "beforeBoss": 84,
+          "meanFirstDepth": 4.64706,
+          "histogram": {
+            "2": 13,
+            "3": 19,
+            "4": 16,
+            "5": 15,
+            "6": 21,
+            "7": 18
+          }
+        },
+        "depth": {
+          "1": {
+            "n": 128,
+            "stock": 2,
+            "distinct": 1,
+            "duplicates": 1,
+            "full": 0,
+            "clear": 1,
+            "hp": 100,
+            "gear": 0,
+            "credits": 0
+          },
+          "2": {
+            "n": 128,
+            "stock": 2.54688,
+            "distinct": 1.50781,
+            "duplicates": 1.03906,
+            "full": 0,
+            "clear": 1,
+            "hp": 95.96875,
+            "gear": 0,
+            "credits": 0.90625
+          },
+          "3": {
+            "n": 128,
+            "stock": 2.82031,
+            "distinct": 1.75,
+            "duplicates": 1.07031,
+            "full": 0,
+            "clear": 1,
+            "hp": 94.75,
+            "gear": 0.33594,
+            "credits": 1.09375
+          },
+          "4": {
+            "n": 128,
+            "stock": 3.13281,
+            "distinct": 2.05469,
+            "duplicates": 1.07813,
+            "full": 0,
+            "clear": 1,
+            "hp": 92.875,
+            "gear": 0.75,
+            "credits": 0.82031
+          },
+          "5": {
+            "n": 128,
+            "stock": 3.39844,
+            "distinct": 2.30469,
+            "duplicates": 1.09375,
+            "full": 0,
+            "clear": 0.95313,
+            "hp": 84.24219,
+            "gear": 1.14063,
+            "credits": 1.09375
+          },
+          "6": {
+            "n": 122,
+            "stock": 3.65574,
+            "distinct": 2.52459,
+            "duplicates": 1.13115,
+            "full": 0,
+            "clear": 0.95902,
+            "hp": 81.14754,
+            "gear": 1.58197,
+            "credits": 1.13115
+          },
+          "7": {
+            "n": 117,
+            "stock": 4,
+            "distinct": 2.82906,
+            "duplicates": 1.17094,
+            "full": 0,
+            "clear": 1,
+            "hp": 49.95726,
+            "gear": 2.31624,
+            "credits": 0.88889
+          }
+        }
+      }
+    },
+    "targetRuns": {
+      "n": 774,
+      "encounters": 5278,
+      "totals": {
+        "win": 666,
+        "visits": 4504,
+        "rewards": 0,
+        "rewardAcquired": 0,
+        "skips": 0,
+        "ammoAcquired": 2017,
+        "duplicateAcquired": 0,
+        "attachmentAcquired": 1415,
+        "fullRewards": 0,
+        "replacements": 0,
+        "free": 0,
+        "paid": 228,
+        "ammoSpend": 4034,
+        "duplicateSpend": 0,
+        "attachmentSpend": 4660,
+        "catalystSpend": 132,
+        "rerollSpend": 229,
+        "standard": 78884,
+        "attacks": 94694,
+        "supportUsed": 764,
+        "cartridges": 95458,
+        "full": 0
+      },
+      "clear": 0.86047,
+      "encounterClear": 0.97954,
+      "end": {
+        "hp": 40.74935,
+        "left": 4.42765,
+        "ammo": 4.60594,
+        "attachments": 1.82817
+      },
+      "standardPerAttack": 0.83304,
+      "specialPerAttack": 0.16696,
+      "standardPerSlot": 0.82637,
+      "specialPerSlot": 0.17363,
+      "supportPerSlot": 0.008,
+      "takeRate": null,
+      "skipRate": null,
+      "saturation": 0,
+      "overflowPerAcquisition": 0,
+      "runsAtCapacity": 0,
+      "runsExchanged": 0,
+      "synergy": {
+        "linked": 684,
+        "beforeBoss": 605,
+        "meanFirstDepth": 4.26462,
+        "histogram": {
+          "2": 74,
+          "3": 215,
+          "4": 110,
+          "5": 105,
+          "6": 101,
+          "7": 79
+        }
+      },
+      "depth": {
+        "1": {
+          "n": 774,
+          "stock": 2,
+          "distinct": 1,
+          "duplicates": 1,
+          "full": 0,
+          "clear": 1,
+          "hp": 100,
+          "gear": 0,
+          "credits": 0
+        },
+        "2": {
+          "n": 774,
+          "stock": 2.49742,
+          "distinct": 1.49742,
+          "duplicates": 1,
+          "full": 0,
+          "clear": 1,
+          "hp": 95.53488,
+          "gear": 0,
+          "credits": 1.00517
+        },
+        "3": {
+          "n": 774,
+          "stock": 2.99096,
+          "distinct": 1.95478,
+          "duplicates": 1.03618,
+          "full": 0,
+          "clear": 1,
+          "hp": 94.4186,
+          "gear": 0.35788,
+          "credits": 0.7584
+        },
+        "4": {
+          "n": 774,
+          "stock": 3.4832,
+          "distinct": 2.42636,
+          "duplicates": 1.05685,
+          "full": 0,
+          "clear": 1,
+          "hp": 91.87597,
+          "gear": 0.60853,
+          "credits": 0.79199
+        },
+        "5": {
+          "n": 774,
+          "stock": 3.84755,
+          "distinct": 2.77132,
+          "duplicates": 1.07623,
+          "full": 0,
+          "clear": 0.95866,
+          "hp": 82.14729,
+          "gear": 0.94703,
+          "credits": 1.04651
+        },
+        "6": {
+          "n": 742,
+          "stock": 4.25067,
+          "distinct": 3.13881,
+          "duplicates": 1.11186,
+          "full": 0,
+          "clear": 0.89757,
+          "hp": 73.88949,
+          "gear": 1.31402,
+          "credits": 0.99596
+        },
+        "7": {
+          "n": 666,
+          "stock": 4.60961,
+          "distinct": 3.5045,
+          "duplicates": 1.10511,
+          "full": 0,
+          "clear": 1,
+          "hp": 47.35736,
+          "gear": 1.97748,
+          "credits": 0.93393
+        }
+      }
+    },
+    "targets": {
+      "standard": {
+        "n": 43,
+        "need": {},
+        "types": 0,
+        "rounds": 0,
+        "copies": 0,
+        "bestTypes": 0,
+        "bestCopies": 0,
+        "bestRounds": 0,
+        "gear": 21,
+        "half": 21,
+        "allAmmo": 43,
+        "complete": 21,
+        "attachment": "texturedGrip",
+        "synergy": {
+          "linked": 0,
+          "beforeBoss": 0,
+          "meanFirstDepth": null,
+          "histogram": {}
+        }
+      },
+      "general": {
+        "n": 43,
+        "need": {
+          "reinforced": 1,
+          "follow_up": 1,
+          "finisher": 1
+        },
+        "types": 3,
+        "rounds": 3,
+        "copies": 0,
+        "bestTypes": 1.5814,
+        "bestCopies": 0,
+        "bestRounds": 1.5814,
+        "gear": 3,
+        "half": 26,
+        "allAmmo": 0,
+        "complete": 0,
+        "attachment": "extendedBarrel",
+        "synergy": {
+          "linked": 16,
+          "beforeBoss": 13,
+          "meanFirstDepth": 4.4375,
+          "histogram": {
+            "2": 4,
+            "3": 2,
+            "4": 2,
+            "5": 2,
+            "6": 3,
+            "7": 3
+          }
+        }
+      },
+      "heavy": {
+        "n": 43,
+        "need": {
+          "reinforced": 1,
+          "follow_up": 1,
+          "copy": 1,
+          "execution": 1
+        },
+        "types": 4,
+        "rounds": 4,
+        "copies": 0,
+        "bestTypes": 1.86047,
+        "bestCopies": 0,
+        "bestRounds": 1.86047,
+        "gear": 4,
+        "half": 8,
+        "allAmmo": 1,
+        "complete": 0,
+        "attachment": "heavyBarrel",
+        "synergy": {
+          "linked": 27,
+          "beforeBoss": 25,
+          "meanFirstDepth": 4.18519,
+          "histogram": {
+            "2": 5,
+            "3": 5,
+            "4": 6,
+            "5": 4,
+            "6": 5,
+            "7": 2
+          }
+        }
+      },
+      "multi": {
+        "n": 43,
+        "need": {
+          "wounding_round": 1,
+          "split_round": 2,
+          "wedge_round": 1,
+          "convergence_round": 1
+        },
+        "types": 4,
+        "rounds": 5,
+        "copies": 1,
+        "bestTypes": 1.11628,
+        "bestCopies": 0,
+        "bestRounds": 1.11628,
+        "gear": 4,
+        "half": 6,
+        "allAmmo": 0,
+        "complete": 0,
+        "attachment": "matchBarrel",
+        "synergy": {
+          "linked": 11,
+          "beforeBoss": 10,
+          "meanFirstDepth": 4.54545,
+          "histogram": {
+            "3": 3,
+            "4": 3,
+            "5": 2,
+            "6": 2,
+            "7": 1
+          }
+        }
+      },
+      "vulnerable": {
+        "n": 43,
+        "need": {
+          "vulnerability": 1,
+          "pain": 1,
+          "reinforced": 1,
+          "follow_up": 1,
+          "execution": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 2.25581,
+        "bestCopies": 0,
+        "bestRounds": 2.25581,
+        "gear": 3,
+        "half": 19,
+        "allAmmo": 0,
+        "complete": 0,
+        "attachment": "laserSight",
+        "synergy": {
+          "linked": 25,
+          "beforeBoss": 23,
+          "meanFirstDepth": 4.52,
+          "histogram": {
+            "2": 4,
+            "3": 4,
+            "4": 3,
+            "5": 5,
+            "6": 7,
+            "7": 2
+          }
+        }
+      },
+      "wound": {
+        "n": 43,
+        "need": {
+          "amplify_round": 1,
+          "serrated_round": 1,
+          "split_round": 1,
+          "echo_round": 1,
+          "pulse_round": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 1.30233,
+        "bestCopies": 0,
+        "bestRounds": 1.30233,
+        "gear": 3,
+        "half": 5,
+        "allAmmo": 0,
+        "complete": 0,
+        "attachment": "matchBarrel",
+        "synergy": {
+          "linked": 11,
+          "beforeBoss": 10,
+          "meanFirstDepth": 5.36364,
+          "histogram": {
+            "4": 2,
+            "5": 4,
+            "6": 4,
+            "7": 1
+          }
+        }
+      },
+      "impact": {
+        "n": 43,
+        "need": {
+          "reinforced": 1,
+          "conduit_round": 1,
+          "pulse_round": 1,
+          "split_round": 1,
+          "convergence_round": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 2,
+        "bestCopies": 0,
+        "bestRounds": 2,
+        "gear": 6,
+        "half": 14,
+        "allAmmo": 0,
+        "complete": 0,
+        "attachment": "tacticalLight",
+        "synergy": {
+          "linked": 22,
+          "beforeBoss": 22,
+          "meanFirstDepth": 3.63636,
+          "histogram": {
+            "2": 5,
+            "3": 7,
+            "4": 4,
+            "5": 3,
+            "6": 3
+          }
+        }
+      },
+      "blast": {
+        "n": 43,
+        "need": {
+          "stickyCharge": 1,
+          "highExplosive": 1,
+          "residual": 1,
+          "dispersal": 1,
+          "explosive": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 1.34884,
+        "bestCopies": 0,
+        "bestRounds": 1.34884,
+        "gear": 0,
+        "half": 8,
+        "allAmmo": 0,
+        "complete": 0,
+        "attachment": "infraredAimingModule",
+        "synergy": {
+          "linked": 8,
+          "beforeBoss": 6,
+          "meanFirstDepth": 5.625,
+          "histogram": {
+            "4": 1,
+            "5": 3,
+            "6": 2,
+            "7": 2
+          }
+        }
+      },
+      "hot": {
+        "n": 43,
+        "need": {
+          "overheat_round": 1,
+          "vent_round": 1,
+          "reinforced": 1
+        },
+        "types": 3,
+        "rounds": 3,
+        "copies": 0,
+        "bestTypes": 1.60465,
+        "bestCopies": 0,
+        "bestRounds": 1.60465,
+        "gear": 3,
+        "half": 23,
+        "allAmmo": 4,
+        "complete": 0,
+        "attachment": "muzzleBrake",
+        "synergy": {
+          "linked": 5,
+          "beforeBoss": 3,
+          "meanFirstDepth": 5.6,
+          "histogram": {
+            "4": 1,
+            "5": 2,
+            "7": 2
+          }
+        }
+      },
+      "retain": {
+        "n": 43,
+        "need": {
+          "reinforced": 1,
+          "insulate_round": 1
+        },
+        "types": 2,
+        "rounds": 2,
+        "copies": 0,
+        "bestTypes": 1.27907,
+        "bestCopies": 0,
+        "bestRounds": 1.27907,
+        "gear": 9,
+        "half": 16,
+        "allAmmo": 12,
+        "complete": 5,
+        "attachment": "compensator",
+        "synergy": {
+          "linked": 0,
+          "beforeBoss": 0,
+          "meanFirstDepth": null,
+          "histogram": {}
+        }
+      },
+      "spend": {
+        "n": 43,
+        "need": {
+          "heat_charge_round": 1,
+          "reinforced": 1,
+          "vent_round": 1
+        },
+        "types": 3,
+        "rounds": 3,
+        "copies": 0,
+        "bestTypes": 1.48837,
+        "bestCopies": 0,
+        "bestRounds": 1.48837,
+        "gear": 4,
+        "half": 22,
+        "allAmmo": 2,
+        "complete": 0,
+        "attachment": "linearCompensator",
+        "synergy": {
+          "linked": 1,
+          "beforeBoss": 1,
+          "meanFirstDepth": 5,
+          "histogram": {
+            "5": 1
+          }
+        }
+      },
+      "repeat": {
+        "n": 43,
+        "need": {
+          "resonance": 2
+        },
+        "types": 1,
+        "rounds": 2,
+        "copies": 1,
+        "bestTypes": 0.30233,
+        "bestCopies": 0,
+        "bestRounds": 0.30233,
+        "gear": 13,
+        "half": 3,
+        "allAmmo": 0,
+        "complete": 0,
+        "attachment": "texturedGrip",
+        "synergy": {
+          "linked": 0,
+          "beforeBoss": 0,
+          "meanFirstDepth": null,
+          "histogram": {}
+        }
+      },
+      "mixed": {
+        "n": 43,
+        "need": {
+          "reinforced": 1,
+          "mixed": 1,
+          "finisher": 1,
+          "execution": 1
+        },
+        "types": 4,
+        "rounds": 4,
+        "copies": 0,
+        "bestTypes": 1.65116,
+        "bestCopies": 0,
+        "bestRounds": 1.65116,
+        "gear": 13,
+        "half": 10,
+        "allAmmo": 0,
+        "complete": 0,
+        "attachment": "rubberGrip",
+        "synergy": {
+          "linked": 0,
+          "beforeBoss": 0,
+          "meanFirstDepth": null,
+          "histogram": {}
+        }
+      },
+      "edge": {
+        "n": 43,
+        "need": {
+          "reinforced": 2,
+          "finisher": 1
+        },
+        "types": 2,
+        "rounds": 3,
+        "copies": 1,
+        "bestTypes": 1.23256,
+        "bestCopies": 1,
+        "bestRounds": 2.23256,
+        "gear": 4,
+        "half": 43,
+        "allAmmo": 10,
+        "complete": 0,
+        "attachment": "extraPowerSpringMagazine",
+        "synergy": {
+          "linked": 4,
+          "beforeBoss": 4,
+          "meanFirstDepth": 3.25,
+          "histogram": {
+            "3": 3,
+            "4": 1
+          }
+        }
+      },
+      "support": {
+        "n": 43,
+        "need": {
+          "lead_round": 1,
+          "repeat_round": 1,
+          "linked_round": 1,
+          "reinforced": 1,
+          "finisher": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 1.86047,
+        "bestCopies": 0,
+        "bestRounds": 1.86047,
+        "gear": 10,
+        "half": 16,
+        "allAmmo": 0,
+        "complete": 0,
+        "attachment": "slimGrip",
+        "synergy": {
+          "linked": 14,
+          "beforeBoss": 13,
+          "meanFirstDepth": 4.35714,
+          "histogram": {
+            "2": 2,
+            "3": 3,
+            "4": 3,
+            "5": 1,
+            "6": 4,
+            "7": 1
+          }
+        }
+      },
+      "cross": {
+        "n": 43,
+        "need": {
+          "serrated_round": 1,
+          "transmute_round": 1,
+          "explosive": 1,
+          "split_round": 1,
+          "residual": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 1.32558,
+        "bestCopies": 0,
+        "bestRounds": 1.32558,
+        "gear": 1,
+        "half": 3,
+        "allAmmo": 0,
+        "complete": 0,
+        "attachment": "infraredAimingModule",
+        "synergy": {
+          "linked": 6,
+          "beforeBoss": 6,
+          "meanFirstDepth": 5.16667,
+          "histogram": {
+            "4": 1,
+            "5": 3,
+            "6": 2
+          }
+        }
+      },
+      "transfer": {
+        "n": 43,
+        "need": {
+          "vulnerability": 1,
+          "reinforced": 1,
+          "conduit_round": 1,
+          "pulse_round": 1,
+          "split_round": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 2.13953,
+        "bestCopies": 0,
+        "bestRounds": 2.13953,
+        "gear": 0,
+        "half": 15,
+        "allAmmo": 1,
+        "complete": 0,
+        "attachment": "laserLightModule",
+        "synergy": {
+          "linked": 25,
+          "beforeBoss": 24,
+          "meanFirstDepth": 3.68,
+          "histogram": {
+            "2": 5,
+            "3": 9,
+            "4": 4,
+            "5": 4,
+            "6": 2,
+            "7": 1
+          }
+        }
+      },
+      "inherit": {
+        "n": 43,
+        "need": {
+          "reinforced": 1,
+          "follow_up": 1,
+          "copy": 1,
+          "relay_round": 1,
+          "execution": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 2.11628,
+        "bestCopies": 0,
+        "bestRounds": 2.11628,
+        "gear": 2,
+        "half": 12,
+        "allAmmo": 1,
+        "complete": 0,
+        "attachment": "ergonomicGrip",
+        "synergy": {
+          "linked": 29,
+          "beforeBoss": 27,
+          "meanFirstDepth": 3.7931,
+          "histogram": {
+            "2": 9,
+            "3": 6,
+            "4": 4,
+            "5": 4,
+            "6": 4,
+            "7": 2
+          }
+        }
+      }
+    }
+  },
+  "combined": {
+    "source": "1e5639aba79b2b58e4f76273cc3776a43176ffed",
+    "hash": "6640e7e9f15073d6458f4e0b08c50f9a5f93745dc2b8063183a15262254a7d94",
+    "overall": {
+      "n": 640,
+      "encounters": 4433,
+      "totals": {
+        "win": 605,
+        "visits": 3793,
+        "rewards": 3793,
+        "rewardAcquired": 3793,
+        "skips": 0,
+        "ammoAcquired": 1448,
+        "duplicateAcquired": 239,
+        "attachmentAcquired": 1265,
+        "fullRewards": 18,
+        "replacements": 73,
+        "free": 3793,
+        "paid": 13,
+        "ammoSpend": 2896,
+        "duplicateSpend": 717,
+        "attachmentSpend": 4129,
+        "catalystSpend": 180,
+        "rerollSpend": 26,
+        "standard": 49993,
+        "attacks": 74836,
+        "supportUsed": 1409,
+        "cartridges": 76245,
+        "full": 150
+      },
+      "clear": 0.94531,
+      "encounterClear": 0.9921,
+      "end": {
+        "hp": 48.0125,
+        "left": 4.51563,
+        "ammo": 10.44844,
+        "attachments": 1.97656
+      },
+      "standardPerAttack": 0.66803,
+      "specialPerAttack": 0.33197,
+      "standardPerSlot": 0.65569,
+      "specialPerSlot": 0.34431,
+      "supportPerSlot": 0.01848,
+      "takeRate": 1,
+      "skipRate": 0,
+      "saturation": 0.03384,
+      "overflowPerAcquisition": 0.01332,
+      "runsAtCapacity": 132,
+      "runsExchanged": 56,
+      "synergy": {
+        "linked": 637,
+        "beforeBoss": 627,
+        "meanFirstDepth": 3.29984,
+        "histogram": {
+          "2": 211,
+          "3": 198,
+          "4": 117,
+          "5": 58,
+          "6": 43,
+          "7": 10
+        }
+      },
+      "depth": {
+        "1": {
+          "n": 640,
+          "stock": 2,
+          "distinct": 1,
+          "duplicates": 1,
+          "full": 0,
+          "clear": 1,
+          "hp": 100,
+          "gear": 0,
+          "credits": 0
+        },
+        "2": {
+          "n": 640,
+          "stock": 3.65781,
+          "distinct": 2.58125,
+          "duplicates": 1.07656,
+          "full": 0,
+          "clear": 1,
+          "hp": 97.46875,
+          "gear": 0,
+          "credits": 0.68437
+        },
+        "3": {
+          "n": 640,
+          "stock": 5.09219,
+          "distinct": 3.80625,
+          "duplicates": 1.28594,
+          "full": 0,
+          "clear": 1,
+          "hp": 96.41406,
+          "gear": 0.26875,
+          "credits": 0.74844
+        },
+        "4": {
+          "n": 640,
+          "stock": 6.50938,
+          "distinct": 4.9625,
+          "duplicates": 1.54688,
+          "full": 0,
+          "clear": 0.99687,
+          "hp": 93.51406,
+          "gear": 0.53906,
+          "credits": 0.79844
+        },
+        "5": {
+          "n": 638,
+          "stock": 7.87774,
+          "distinct": 6.06897,
+          "duplicates": 1.80878,
+          "full": 0,
+          "clear": 0.98276,
+          "hp": 88.24608,
+          "gear": 0.91223,
+          "credits": 0.90752
+        },
+        "6": {
+          "n": 627,
+          "stock": 9.26316,
+          "distinct": 7.09091,
+          "duplicates": 2.17225,
+          "full": 18,
+          "clear": 0.9697,
+          "hp": 83.19617,
+          "gear": 1.33333,
+          "credits": 0.80542
+        },
+        "7": {
+          "n": 608,
+          "stock": 10.56743,
+          "distinct": 7.88322,
+          "duplicates": 2.68421,
+          "full": 132,
+          "clear": 0.99507,
+          "hp": 50.53947,
+          "gear": 2.00658,
+          "credits": 0.65789
+        }
+      }
+    },
+    "policies": {
+      "threat": {
+        "n": 128,
+        "encounters": 885,
+        "totals": {
+          "win": 121,
+          "visits": 757,
+          "rewards": 757,
+          "rewardAcquired": 757,
+          "skips": 0,
+          "ammoAcquired": 321,
+          "duplicateAcquired": 63,
+          "attachmentAcquired": 222,
+          "fullRewards": 6,
+          "replacements": 22,
+          "free": 757,
+          "paid": 0,
+          "ammoSpend": 642,
+          "duplicateSpend": 189,
+          "attachmentSpend": 721,
+          "catalystSpend": 0,
+          "rerollSpend": 0,
+          "standard": 10232,
+          "attacks": 15383,
+          "supportUsed": 197,
+          "cartridges": 15580,
+          "full": 45
+        },
+        "clear": 0.94531,
+        "encounterClear": 0.99209,
+        "end": {
+          "hp": 44.32813,
+          "left": 4.42969,
+          "ammo": 10.74219,
+          "attachments": 1.73438
+        },
+        "standardPerAttack": 0.66515,
+        "specialPerAttack": 0.33485,
+        "standardPerSlot": 0.65674,
+        "specialPerSlot": 0.34326,
+        "supportPerSlot": 0.01264,
+        "takeRate": 1,
+        "skipRate": 0,
+        "saturation": 0.05085,
+        "overflowPerAcquisition": 0.01928,
+        "runsAtCapacity": 39,
+        "runsExchanged": 16,
+        "synergy": {
+          "linked": 128,
+          "beforeBoss": 126,
+          "meanFirstDepth": 3.21875,
+          "histogram": {
+            "2": 47,
+            "3": 39,
+            "4": 21,
+            "5": 11,
+            "6": 8,
+            "7": 2
+          }
+        },
+        "depth": {
+          "1": {
+            "n": 128,
+            "stock": 2,
+            "distinct": 1,
+            "duplicates": 1,
+            "full": 0,
+            "clear": 1,
+            "hp": 100,
+            "gear": 0,
+            "credits": 0
+          },
+          "2": {
+            "n": 128,
+            "stock": 3.71875,
+            "distinct": 2.63281,
+            "duplicates": 1.08594,
+            "full": 0,
+            "clear": 1,
+            "hp": 97,
+            "gear": 0,
+            "credits": 0.5625
+          },
+          "3": {
+            "n": 128,
+            "stock": 5.21875,
+            "distinct": 3.91406,
+            "duplicates": 1.30469,
+            "full": 0,
+            "clear": 1,
+            "hp": 95.78125,
+            "gear": 0.25,
+            "credits": 0.6875
+          },
+          "4": {
+            "n": 128,
+            "stock": 6.71094,
+            "distinct": 5.11719,
+            "duplicates": 1.59375,
+            "full": 0,
+            "clear": 1,
+            "hp": 92.6875,
+            "gear": 0.51563,
+            "credits": 0.71875
+          },
+          "5": {
+            "n": 128,
+            "stock": 8.14063,
+            "distinct": 6.25,
+            "duplicates": 1.89063,
+            "full": 0,
+            "clear": 0.96875,
+            "hp": 85.15625,
+            "gear": 0.80469,
+            "credits": 0.86719
+          },
+          "6": {
+            "n": 124,
+            "stock": 9.54839,
+            "distinct": 7.27419,
+            "duplicates": 2.27419,
+            "full": 6,
+            "clear": 0.97581,
+            "hp": 81.6129,
+            "gear": 1.18548,
+            "credits": 0.74194
+          },
+          "7": {
+            "n": 121,
+            "stock": 10.84298,
+            "distinct": 8.01653,
+            "duplicates": 2.82645,
+            "full": 39,
+            "clear": 1,
+            "hp": 46.89256,
+            "gear": 1.79339,
+            "credits": 0.61157
+          }
+        }
+      },
+      "synergy": {
+        "n": 128,
+        "encounters": 889,
+        "totals": {
+          "win": 123,
+          "visits": 761,
+          "rewards": 761,
+          "rewardAcquired": 761,
+          "skips": 0,
+          "ammoAcquired": 322,
+          "duplicateAcquired": 64,
+          "attachmentAcquired": 225,
+          "fullRewards": 6,
+          "replacements": 23,
+          "free": 761,
+          "paid": 0,
+          "ammoSpend": 644,
+          "duplicateSpend": 192,
+          "attachmentSpend": 731,
+          "catalystSpend": 0,
+          "rerollSpend": 0,
+          "standard": 9645,
+          "attacks": 14890,
+          "supportUsed": 393,
+          "cartridges": 15283,
+          "full": 46
+        },
+        "clear": 0.96094,
+        "encounterClear": 0.99438,
+        "end": {
+          "hp": 49.03125,
+          "left": 4.46094,
+          "ammo": 10.78125,
+          "attachments": 1.75781
+        },
+        "standardPerAttack": 0.64775,
+        "specialPerAttack": 0.35225,
+        "standardPerSlot": 0.63109,
+        "specialPerSlot": 0.36891,
+        "supportPerSlot": 0.02571,
+        "takeRate": 1,
+        "skipRate": 0,
+        "saturation": 0.05174,
+        "overflowPerAcquisition": 0.02005,
+        "runsAtCapacity": 40,
+        "runsExchanged": 17,
+        "synergy": {
+          "linked": 128,
+          "beforeBoss": 126,
+          "meanFirstDepth": 3.21875,
+          "histogram": {
+            "2": 47,
+            "3": 39,
+            "4": 21,
+            "5": 11,
+            "6": 8,
+            "7": 2
+          }
+        },
+        "depth": {
+          "1": {
+            "n": 128,
+            "stock": 2,
+            "distinct": 1,
+            "duplicates": 1,
+            "full": 0,
+            "clear": 1,
+            "hp": 100,
+            "gear": 0,
+            "credits": 0
+          },
+          "2": {
+            "n": 128,
+            "stock": 3.71875,
+            "distinct": 2.63281,
+            "duplicates": 1.08594,
+            "full": 0,
+            "clear": 1,
+            "hp": 97.1875,
+            "gear": 0,
+            "credits": 0.5625
+          },
+          "3": {
+            "n": 128,
+            "stock": 5.21875,
+            "distinct": 3.91406,
+            "duplicates": 1.30469,
+            "full": 0,
+            "clear": 1,
+            "hp": 96.0625,
+            "gear": 0.25,
+            "credits": 0.6875
+          },
+          "4": {
+            "n": 128,
+            "stock": 6.71094,
+            "distinct": 5.11719,
+            "duplicates": 1.59375,
+            "full": 0,
+            "clear": 0.99219,
+            "hp": 92.75,
+            "gear": 0.51563,
+            "credits": 0.71875
+          },
+          "5": {
+            "n": 127,
+            "stock": 8.14173,
+            "distinct": 6.25197,
+            "duplicates": 1.88976,
+            "full": 0,
+            "clear": 0.99213,
+            "hp": 88.53543,
+            "gear": 0.80315,
+            "credits": 0.87402
+          },
+          "6": {
+            "n": 126,
+            "stock": 9.55556,
+            "distinct": 7.28571,
+            "duplicates": 2.26984,
+            "full": 6,
+            "clear": 0.98413,
+            "hp": 83.84127,
+            "gear": 1.1746,
+            "credits": 0.7619
+          },
+          "7": {
+            "n": 124,
+            "stock": 10.85484,
+            "distinct": 8.01613,
+            "duplicates": 2.83871,
+            "full": 40,
+            "clear": 0.99194,
+            "hp": 50.6129,
+            "gear": 1.79032,
+            "credits": 0.58871
+          }
+        }
+      },
+      "resource": {
+        "n": 128,
+        "encounters": 887,
+        "totals": {
+          "win": 120,
+          "visits": 759,
+          "rewards": 759,
+          "rewardAcquired": 759,
+          "skips": 0,
+          "ammoAcquired": 268,
+          "duplicateAcquired": 37,
+          "attachmentAcquired": 273,
+          "fullRewards": 2,
+          "replacements": 8,
+          "free": 759,
+          "paid": 5,
+          "ammoSpend": 536,
+          "duplicateSpend": 111,
+          "attachmentSpend": 893,
+          "catalystSpend": 60,
+          "rerollSpend": 10,
+          "standard": 10327,
+          "attacks": 14950,
+          "supportUsed": 221,
+          "cartridges": 15171,
+          "full": 19
+        },
+        "clear": 0.9375,
+        "encounterClear": 0.99098,
+        "end": {
+          "hp": 48.60156,
+          "left": 4.54688,
+          "ammo": 10.25,
+          "attachments": 2.13281
+        },
+        "standardPerAttack": 0.69077,
+        "specialPerAttack": 0.30923,
+        "standardPerSlot": 0.68071,
+        "specialPerSlot": 0.31929,
+        "supportPerSlot": 0.01457,
+        "takeRate": 1,
+        "skipRate": 0,
+        "saturation": 0.02142,
+        "overflowPerAcquisition": 0.00752,
+        "runsAtCapacity": 17,
+        "runsExchanged": 7,
+        "synergy": {
+          "linked": 127,
+          "beforeBoss": 125,
+          "meanFirstDepth": 3.35433,
+          "histogram": {
+            "2": 39,
+            "3": 40,
+            "4": 25,
+            "5": 12,
+            "6": 9,
+            "7": 2
+          }
+        },
+        "depth": {
+          "1": {
+            "n": 128,
+            "stock": 2,
+            "distinct": 1,
+            "duplicates": 1,
+            "full": 0,
+            "clear": 1,
+            "hp": 100,
+            "gear": 0,
+            "credits": 0
+          },
+          "2": {
+            "n": 128,
+            "stock": 3.61719,
+            "distinct": 2.54688,
+            "duplicates": 1.07031,
+            "full": 0,
+            "clear": 1,
+            "hp": 97.9375,
+            "gear": 0,
+            "credits": 0.76563
+          },
+          "3": {
+            "n": 128,
+            "stock": 5.00781,
+            "distinct": 3.73438,
+            "duplicates": 1.27344,
+            "full": 0,
+            "clear": 1,
+            "hp": 97.08594,
+            "gear": 0.28125,
+            "credits": 0.78906
+          },
+          "4": {
+            "n": 128,
+            "stock": 6.375,
+            "distinct": 4.85938,
+            "duplicates": 1.51563,
+            "full": 0,
+            "clear": 1,
+            "hp": 94.17969,
+            "gear": 0.55469,
+            "credits": 0.85156
+          },
+          "5": {
+            "n": 128,
+            "stock": 7.70313,
+            "distinct": 5.94531,
+            "duplicates": 1.75781,
+            "full": 0,
+            "clear": 0.98438,
+            "hp": 88.86719,
+            "gear": 0.98438,
+            "credits": 0.92969
+          },
+          "6": {
+            "n": 126,
+            "stock": 9.07937,
+            "distinct": 6.96825,
+            "duplicates": 2.11111,
+            "full": 2,
+            "clear": 0.96032,
+            "hp": 82.57937,
+            "gear": 1.42857,
+            "credits": 0.84127
+          },
+          "7": {
+            "n": 121,
+            "stock": 10.38843,
+            "distinct": 7.80165,
+            "duplicates": 2.58678,
+            "full": 17,
+            "clear": 0.99174,
+            "hp": 51.41322,
+            "gear": 2.14876,
+            "credits": 0.70248
+          }
+        }
+      },
+      "adaptive": {
+        "n": 128,
+        "encounters": 886,
+        "totals": {
+          "win": 119,
+          "visits": 758,
+          "rewards": 758,
+          "rewardAcquired": 758,
+          "skips": 0,
+          "ammoAcquired": 269,
+          "duplicateAcquired": 38,
+          "attachmentAcquired": 271,
+          "fullRewards": 2,
+          "replacements": 10,
+          "free": 758,
+          "paid": 4,
+          "ammoSpend": 538,
+          "duplicateSpend": 114,
+          "attachmentSpend": 887,
+          "catalystSpend": 60,
+          "rerollSpend": 8,
+          "standard": 10021,
+          "attacks": 14969,
+          "supportUsed": 307,
+          "cartridges": 15276,
+          "full": 20
+        },
+        "clear": 0.92969,
+        "encounterClear": 0.98984,
+        "end": {
+          "hp": 47.16406,
+          "left": 4.50781,
+          "ammo": 10.24219,
+          "attachments": 2.11719
+        },
+        "standardPerAttack": 0.66945,
+        "specialPerAttack": 0.33055,
+        "standardPerSlot": 0.656,
+        "specialPerSlot": 0.344,
+        "supportPerSlot": 0.0201,
+        "takeRate": 1,
+        "skipRate": 0,
+        "saturation": 0.02257,
+        "overflowPerAcquisition": 0.00939,
+        "runsAtCapacity": 18,
+        "runsExchanged": 8,
+        "synergy": {
+          "linked": 127,
+          "beforeBoss": 125,
+          "meanFirstDepth": 3.35433,
+          "histogram": {
+            "2": 39,
+            "3": 40,
+            "4": 25,
+            "5": 12,
+            "6": 9,
+            "7": 2
+          }
+        },
+        "depth": {
+          "1": {
+            "n": 128,
+            "stock": 2,
+            "distinct": 1,
+            "duplicates": 1,
+            "full": 0,
+            "clear": 1,
+            "hp": 100,
+            "gear": 0,
+            "credits": 0
+          },
+          "2": {
+            "n": 128,
+            "stock": 3.61719,
+            "distinct": 2.54688,
+            "duplicates": 1.07031,
+            "full": 0,
+            "clear": 1,
+            "hp": 97.65625,
+            "gear": 0,
+            "credits": 0.76563
+          },
+          "3": {
+            "n": 128,
+            "stock": 5.00781,
+            "distinct": 3.73438,
+            "duplicates": 1.27344,
+            "full": 0,
+            "clear": 1,
+            "hp": 96.61719,
+            "gear": 0.28125,
+            "credits": 0.78906
+          },
+          "4": {
+            "n": 128,
+            "stock": 6.375,
+            "distinct": 4.85938,
+            "duplicates": 1.51563,
+            "full": 0,
+            "clear": 1,
+            "hp": 93.99219,
+            "gear": 0.55469,
+            "credits": 0.85156
+          },
+          "5": {
+            "n": 128,
+            "stock": 7.70313,
+            "distinct": 5.94531,
+            "duplicates": 1.75781,
+            "full": 0,
+            "clear": 0.98438,
+            "hp": 88.58594,
+            "gear": 0.98438,
+            "credits": 0.92969
+          },
+          "6": {
+            "n": 126,
+            "stock": 9.07937,
+            "distinct": 6.96825,
+            "duplicates": 2.11111,
+            "full": 2,
+            "clear": 0.95238,
+            "hp": 82.07143,
+            "gear": 1.42857,
+            "credits": 0.84127
+          },
+          "7": {
+            "n": 120,
+            "stock": 10.4,
+            "distinct": 7.78333,
+            "duplicates": 2.61667,
+            "full": 18,
+            "clear": 0.99167,
+            "hp": 50.30833,
+            "gear": 2.13333,
+            "credits": 0.68333
+          }
+        }
+      },
+      "search": {
+        "n": 128,
+        "encounters": 886,
+        "totals": {
+          "win": 122,
+          "visits": 758,
+          "rewards": 758,
+          "rewardAcquired": 758,
+          "skips": 0,
+          "ammoAcquired": 268,
+          "duplicateAcquired": 37,
+          "attachmentAcquired": 274,
+          "fullRewards": 2,
+          "replacements": 10,
+          "free": 758,
+          "paid": 4,
+          "ammoSpend": 536,
+          "duplicateSpend": 111,
+          "attachmentSpend": 897,
+          "catalystSpend": 60,
+          "rerollSpend": 8,
+          "standard": 9768,
+          "attacks": 14644,
+          "supportUsed": 291,
+          "cartridges": 14935,
+          "full": 20
+        },
+        "clear": 0.95313,
+        "encounterClear": 0.99323,
+        "end": {
+          "hp": 50.9375,
+          "left": 4.63281,
+          "ammo": 10.22656,
+          "attachments": 2.14063
+        },
+        "standardPerAttack": 0.66703,
+        "specialPerAttack": 0.33297,
+        "standardPerSlot": 0.65403,
+        "specialPerSlot": 0.34597,
+        "supportPerSlot": 0.01948,
+        "takeRate": 1,
+        "skipRate": 0,
+        "saturation": 0.02257,
+        "overflowPerAcquisition": 0.00941,
+        "runsAtCapacity": 18,
+        "runsExchanged": 8,
+        "synergy": {
+          "linked": 127,
+          "beforeBoss": 125,
+          "meanFirstDepth": 3.35433,
+          "histogram": {
+            "2": 39,
+            "3": 40,
+            "4": 25,
+            "5": 12,
+            "6": 9,
+            "7": 2
+          }
+        },
+        "depth": {
+          "1": {
+            "n": 128,
+            "stock": 2,
+            "distinct": 1,
+            "duplicates": 1,
+            "full": 0,
+            "clear": 1,
+            "hp": 100,
+            "gear": 0,
+            "credits": 0
+          },
+          "2": {
+            "n": 128,
+            "stock": 3.61719,
+            "distinct": 2.54688,
+            "duplicates": 1.07031,
+            "full": 0,
+            "clear": 1,
+            "hp": 97.5625,
+            "gear": 0,
+            "credits": 0.76563
+          },
+          "3": {
+            "n": 128,
+            "stock": 5.00781,
+            "distinct": 3.73438,
+            "duplicates": 1.27344,
+            "full": 0,
+            "clear": 1,
+            "hp": 96.52344,
+            "gear": 0.28125,
+            "credits": 0.78906
+          },
+          "4": {
+            "n": 128,
+            "stock": 6.375,
+            "distinct": 4.85938,
+            "duplicates": 1.51563,
+            "full": 0,
+            "clear": 0.99219,
+            "hp": 93.96094,
+            "gear": 0.55469,
+            "credits": 0.85156
+          },
+          "5": {
+            "n": 127,
+            "stock": 7.70079,
+            "distinct": 5.95276,
+            "duplicates": 1.74803,
+            "full": 0,
+            "clear": 0.98425,
+            "hp": 90.10236,
+            "gear": 0.98425,
+            "credits": 0.93701
+          },
+          "6": {
+            "n": 125,
+            "stock": 9.056,
+            "distinct": 6.96,
+            "duplicates": 2.096,
+            "full": 2,
+            "clear": 0.976,
+            "hp": 85.872,
+            "gear": 1.448,
+            "credits": 0.84
+          },
+          "7": {
+            "n": 122,
+            "stock": 10.34426,
+            "distinct": 7.79508,
+            "duplicates": 2.54918,
+            "full": 18,
+            "clear": 1,
+            "hp": 53.44262,
+            "gear": 2.17213,
+            "credits": 0.70492
+          }
+        }
+      }
+    },
+    "targetRuns": {
+      "n": 774,
+      "encounters": 5339,
+      "totals": {
+        "win": 719,
+        "visits": 4565,
+        "rewards": 4565,
+        "rewardAcquired": 4313,
+        "skips": 252,
+        "ammoAcquired": 1984,
+        "duplicateAcquired": 293,
+        "attachmentAcquired": 1358,
+        "fullRewards": 47,
+        "replacements": 156,
+        "free": 4565,
+        "paid": 16,
+        "ammoSpend": 3968,
+        "duplicateSpend": 879,
+        "attachmentSpend": 4468,
+        "catalystSpend": 213,
+        "rerollSpend": 32,
+        "standard": 62875,
+        "attacks": 91633,
+        "supportUsed": 2152,
+        "cartridges": 93785,
+        "full": 280
+      },
+      "clear": 0.92894,
+      "encounterClear": 0.9897,
+      "end": {
+        "hp": 44.00517,
+        "left": 4.42636,
+        "ammo": 10.31266,
+        "attachments": 1.75452
+      },
+      "standardPerAttack": 0.68616,
+      "specialPerAttack": 0.31384,
+      "standardPerSlot": 0.67042,
+      "specialPerSlot": 0.32958,
+      "supportPerSlot": 0.02295,
+      "takeRate": 0.9448,
+      "skipRate": 0.0552,
+      "saturation": 0.05244,
+      "overflowPerAcquisition": 0.02367,
+      "runsAtCapacity": 233,
+      "runsExchanged": 114,
+      "synergy": {
+        "linked": 761,
+        "beforeBoss": 750,
+        "meanFirstDepth": 3.19842,
+        "histogram": {
+          "2": 247,
+          "3": 292,
+          "4": 113,
+          "5": 53,
+          "6": 45,
+          "7": 11
+        }
+      },
+      "depth": {
+        "1": {
+          "n": 774,
+          "stock": 2,
+          "distinct": 1,
+          "duplicates": 1,
+          "full": 0,
+          "clear": 1,
+          "hp": 100,
+          "gear": 0,
+          "credits": 0
+        },
+        "2": {
+          "n": 774,
+          "stock": 3.56072,
+          "distinct": 2.4845,
+          "duplicates": 1.07623,
+          "full": 0,
+          "clear": 1,
+          "hp": 96.82171,
+          "gear": 0,
+          "credits": 0.76744
+        },
+        "3": {
+          "n": 774,
+          "stock": 5.01163,
+          "distinct": 3.73127,
+          "duplicates": 1.28036,
+          "full": 0,
+          "clear": 1,
+          "hp": 95.70543,
+          "gear": 0.27132,
+          "credits": 0.67054
+        },
+        "4": {
+          "n": 774,
+          "stock": 6.43282,
+          "distinct": 4.98966,
+          "duplicates": 1.44315,
+          "full": 0,
+          "clear": 0.99225,
+          "hp": 92.62016,
+          "gear": 0.49225,
+          "credits": 0.77003
+        },
+        "5": {
+          "n": 768,
+          "stock": 7.78906,
+          "distinct": 6.10417,
+          "duplicates": 1.6849,
+          "full": 0,
+          "clear": 0.97786,
+          "hp": 86.11198,
+          "gear": 0.84245,
+          "credits": 0.91927
+        },
+        "6": {
+          "n": 751,
+          "stock": 9.16378,
+          "distinct": 7.17177,
+          "duplicates": 1.99201,
+          "full": 48,
+          "clear": 0.96405,
+          "hp": 80.82024,
+          "gear": 1.26764,
+          "credits": 0.76831
+        },
+        "7": {
+          "n": 724,
+          "stock": 10.48757,
+          "distinct": 7.94613,
+          "duplicates": 2.54144,
+          "full": 232,
+          "clear": 0.99309,
+          "hp": 47.0442,
+          "gear": 1.7942,
+          "credits": 0.65193
+        }
+      }
+    },
+    "targets": {
+      "standard": {
+        "n": 43,
+        "need": {},
+        "types": 0,
+        "rounds": 0,
+        "copies": 0,
+        "bestTypes": 0,
+        "bestCopies": 0,
+        "bestRounds": 0,
+        "gear": 21,
+        "half": 21,
+        "allAmmo": 43,
+        "complete": 21,
+        "attachment": "texturedGrip",
+        "synergy": {
+          "linked": 0,
+          "beforeBoss": 0,
+          "meanFirstDepth": null,
+          "histogram": {}
+        }
+      },
+      "general": {
+        "n": 43,
+        "need": {
+          "reinforced": 1,
+          "follow_up": 1,
+          "finisher": 1
+        },
+        "types": 3,
+        "rounds": 3,
+        "copies": 0,
+        "bestTypes": 2.16279,
+        "bestCopies": 0,
+        "bestRounds": 2.16279,
+        "gear": 1,
+        "half": 35,
+        "allAmmo": 15,
+        "complete": 1,
+        "attachment": "extendedBarrel",
+        "synergy": {
+          "linked": 29,
+          "beforeBoss": 28,
+          "meanFirstDepth": 3.51724,
+          "histogram": {
+            "2": 11,
+            "3": 7,
+            "4": 3,
+            "5": 2,
+            "6": 5,
+            "7": 1
+          }
+        }
+      },
+      "heavy": {
+        "n": 43,
+        "need": {
+          "reinforced": 1,
+          "follow_up": 1,
+          "copy": 1,
+          "execution": 1
+        },
+        "types": 4,
+        "rounds": 4,
+        "copies": 0,
+        "bestTypes": 2.7907,
+        "bestCopies": 0,
+        "bestRounds": 2.7907,
+        "gear": 5,
+        "half": 29,
+        "allAmmo": 8,
+        "complete": 3,
+        "attachment": "heavyBarrel",
+        "synergy": {
+          "linked": 40,
+          "beforeBoss": 40,
+          "meanFirstDepth": 3.275,
+          "histogram": {
+            "2": 13,
+            "3": 13,
+            "4": 7,
+            "5": 4,
+            "6": 3
+          }
+        }
+      },
+      "multi": {
+        "n": 43,
+        "need": {
+          "wounding_round": 1,
+          "split_round": 2,
+          "wedge_round": 1,
+          "convergence_round": 1
+        },
+        "types": 4,
+        "rounds": 5,
+        "copies": 1,
+        "bestTypes": 2.23256,
+        "bestCopies": 0.55814,
+        "bestRounds": 2.7907,
+        "gear": 5,
+        "half": 25,
+        "allAmmo": 7,
+        "complete": 0,
+        "attachment": "matchBarrel",
+        "synergy": {
+          "linked": 28,
+          "beforeBoss": 27,
+          "meanFirstDepth": 4.03571,
+          "histogram": {
+            "2": 3,
+            "3": 8,
+            "4": 8,
+            "5": 4,
+            "6": 4,
+            "7": 1
+          }
+        }
+      },
+      "vulnerable": {
+        "n": 43,
+        "need": {
+          "vulnerability": 1,
+          "pain": 1,
+          "reinforced": 1,
+          "follow_up": 1,
+          "execution": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 3.48837,
+        "bestCopies": 0,
+        "bestRounds": 3.48837,
+        "gear": 7,
+        "half": 34,
+        "allAmmo": 10,
+        "complete": 4,
+        "attachment": "laserSight",
+        "synergy": {
+          "linked": 36,
+          "beforeBoss": 35,
+          "meanFirstDepth": 3.47222,
+          "histogram": {
+            "2": 14,
+            "3": 7,
+            "4": 5,
+            "5": 5,
+            "6": 4,
+            "7": 1
+          }
+        }
+      },
+      "wound": {
+        "n": 43,
+        "need": {
+          "amplify_round": 1,
+          "serrated_round": 1,
+          "split_round": 1,
+          "echo_round": 1,
+          "pulse_round": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 2.81395,
+        "bestCopies": 0,
+        "bestRounds": 2.81395,
+        "gear": 2,
+        "half": 29,
+        "allAmmo": 1,
+        "complete": 0,
+        "attachment": "matchBarrel",
+        "synergy": {
+          "linked": 31,
+          "beforeBoss": 27,
+          "meanFirstDepth": 4.45161,
+          "histogram": {
+            "2": 1,
+            "3": 9,
+            "4": 9,
+            "5": 3,
+            "6": 5,
+            "7": 4
+          }
+        }
+      },
+      "impact": {
+        "n": 43,
+        "need": {
+          "reinforced": 1,
+          "conduit_round": 1,
+          "pulse_round": 1,
+          "split_round": 1,
+          "convergence_round": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 3.30233,
+        "bestCopies": 0,
+        "bestRounds": 3.30233,
+        "gear": 6,
+        "half": 37,
+        "allAmmo": 3,
+        "complete": 0,
+        "attachment": "tacticalLight",
+        "synergy": {
+          "linked": 37,
+          "beforeBoss": 37,
+          "meanFirstDepth": 3,
+          "histogram": {
+            "2": 17,
+            "3": 9,
+            "4": 7,
+            "5": 2,
+            "6": 2
+          }
+        }
+      },
+      "blast": {
+        "n": 43,
+        "need": {
+          "stickyCharge": 1,
+          "highExplosive": 1,
+          "residual": 1,
+          "dispersal": 1,
+          "explosive": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 2.69767,
+        "bestCopies": 0,
+        "bestRounds": 2.69767,
+        "gear": 1,
+        "half": 26,
+        "allAmmo": 2,
+        "complete": 0,
+        "attachment": "infraredAimingModule",
+        "synergy": {
+          "linked": 24,
+          "beforeBoss": 18,
+          "meanFirstDepth": 5.16667,
+          "histogram": {
+            "3": 2,
+            "4": 7,
+            "5": 6,
+            "6": 3,
+            "7": 6
+          }
+        }
+      },
+      "hot": {
+        "n": 43,
+        "need": {
+          "overheat_round": 1,
+          "vent_round": 1,
+          "reinforced": 1
+        },
+        "types": 3,
+        "rounds": 3,
+        "copies": 0,
+        "bestTypes": 2.18605,
+        "bestCopies": 0,
+        "bestRounds": 2.18605,
+        "gear": 4,
+        "half": 38,
+        "allAmmo": 13,
+        "complete": 1,
+        "attachment": "muzzleBrake",
+        "synergy": {
+          "linked": 15,
+          "beforeBoss": 10,
+          "meanFirstDepth": 5.46667,
+          "histogram": {
+            "3": 1,
+            "4": 3,
+            "5": 4,
+            "6": 2,
+            "7": 5
+          }
+        }
+      },
+      "retain": {
+        "n": 43,
+        "need": {
+          "reinforced": 1,
+          "insulate_round": 1
+        },
+        "types": 2,
+        "rounds": 2,
+        "copies": 0,
+        "bestTypes": 1.60465,
+        "bestCopies": 0,
+        "bestRounds": 1.60465,
+        "gear": 9,
+        "half": 32,
+        "allAmmo": 26,
+        "complete": 3,
+        "attachment": "compensator",
+        "synergy": {
+          "linked": 0,
+          "beforeBoss": 0,
+          "meanFirstDepth": null,
+          "histogram": {}
+        }
+      },
+      "spend": {
+        "n": 43,
+        "need": {
+          "heat_charge_round": 1,
+          "reinforced": 1,
+          "vent_round": 1
+        },
+        "types": 3,
+        "rounds": 3,
+        "copies": 0,
+        "bestTypes": 2.13953,
+        "bestCopies": 0,
+        "bestRounds": 2.13953,
+        "gear": 3,
+        "half": 39,
+        "allAmmo": 12,
+        "complete": 1,
+        "attachment": "linearCompensator",
+        "synergy": {
+          "linked": 1,
+          "beforeBoss": 1,
+          "meanFirstDepth": 4,
+          "histogram": {
+            "4": 1
+          }
+        }
+      },
+      "repeat": {
+        "n": 43,
+        "need": {
+          "resonance": 2
+        },
+        "types": 1,
+        "rounds": 2,
+        "copies": 1,
+        "bestTypes": 0.55814,
+        "bestCopies": 0.51163,
+        "bestRounds": 1.06977,
+        "gear": 8,
+        "half": 22,
+        "allAmmo": 22,
+        "complete": 2,
+        "attachment": "texturedGrip",
+        "synergy": {
+          "linked": 22,
+          "beforeBoss": 16,
+          "meanFirstDepth": 5.31818,
+          "histogram": {
+            "3": 1,
+            "4": 7,
+            "5": 4,
+            "6": 4,
+            "7": 6
+          }
+        }
+      },
+      "mixed": {
+        "n": 43,
+        "need": {
+          "reinforced": 1,
+          "mixed": 1,
+          "finisher": 1,
+          "execution": 1
+        },
+        "types": 4,
+        "rounds": 4,
+        "copies": 0,
+        "bestTypes": 2.5814,
+        "bestCopies": 0,
+        "bestRounds": 2.5814,
+        "gear": 15,
+        "half": 22,
+        "allAmmo": 9,
+        "complete": 3,
+        "attachment": "rubberGrip",
+        "synergy": {
+          "linked": 0,
+          "beforeBoss": 0,
+          "meanFirstDepth": null,
+          "histogram": {}
+        }
+      },
+      "edge": {
+        "n": 43,
+        "need": {
+          "reinforced": 2,
+          "finisher": 1
+        },
+        "types": 2,
+        "rounds": 3,
+        "copies": 1,
+        "bestTypes": 1.46512,
+        "bestCopies": 1,
+        "bestRounds": 2.46512,
+        "gear": 0,
+        "half": 43,
+        "allAmmo": 20,
+        "complete": 0,
+        "attachment": "extraPowerSpringMagazine",
+        "synergy": {
+          "linked": 0,
+          "beforeBoss": 0,
+          "meanFirstDepth": null,
+          "histogram": {}
+        }
+      },
+      "support": {
+        "n": 43,
+        "need": {
+          "lead_round": 1,
+          "repeat_round": 1,
+          "linked_round": 1,
+          "reinforced": 1,
+          "finisher": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 3.16279,
+        "bestCopies": 0,
+        "bestRounds": 3.16279,
+        "gear": 6,
+        "half": 33,
+        "allAmmo": 2,
+        "complete": 1,
+        "attachment": "slimGrip",
+        "synergy": {
+          "linked": 33,
+          "beforeBoss": 31,
+          "meanFirstDepth": 4,
+          "histogram": {
+            "2": 9,
+            "3": 6,
+            "4": 5,
+            "5": 4,
+            "6": 7,
+            "7": 2
+          }
+        }
+      },
+      "cross": {
+        "n": 43,
+        "need": {
+          "serrated_round": 1,
+          "transmute_round": 1,
+          "explosive": 1,
+          "split_round": 1,
+          "residual": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 2.97674,
+        "bestCopies": 0,
+        "bestRounds": 2.97674,
+        "gear": 0,
+        "half": 28,
+        "allAmmo": 3,
+        "complete": 0,
+        "attachment": "infraredAimingModule",
+        "synergy": {
+          "linked": 27,
+          "beforeBoss": 23,
+          "meanFirstDepth": 4.88889,
+          "histogram": {
+            "3": 3,
+            "4": 9,
+            "5": 7,
+            "6": 4,
+            "7": 4
+          }
+        }
+      },
+      "transfer": {
+        "n": 43,
+        "need": {
+          "vulnerability": 1,
+          "reinforced": 1,
+          "conduit_round": 1,
+          "pulse_round": 1,
+          "split_round": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 3.34884,
+        "bestCopies": 0,
+        "bestRounds": 3.34884,
+        "gear": 2,
+        "half": 35,
+        "allAmmo": 6,
+        "complete": 0,
+        "attachment": "laserLightModule",
+        "synergy": {
+          "linked": 38,
+          "beforeBoss": 38,
+          "meanFirstDepth": 2.89474,
+          "histogram": {
+            "2": 20,
+            "3": 9,
+            "4": 4,
+            "5": 3,
+            "6": 2
+          }
+        }
+      },
+      "inherit": {
+        "n": 43,
+        "need": {
+          "reinforced": 1,
+          "follow_up": 1,
+          "copy": 1,
+          "relay_round": 1,
+          "execution": 1
+        },
+        "types": 5,
+        "rounds": 5,
+        "copies": 0,
+        "bestTypes": 3.46512,
+        "bestCopies": 0,
+        "bestRounds": 3.46512,
+        "gear": 1,
+        "half": 39,
+        "allAmmo": 4,
+        "complete": 0,
+        "attachment": "ergonomicGrip",
+        "synergy": {
+          "linked": 42,
+          "beforeBoss": 42,
+          "meanFirstDepth": 2.83333,
+          "histogram": {
+            "2": 17,
+            "3": 19,
+            "4": 3,
+            "5": 2,
+            "6": 1
+          }
+        }
+      }
+    }
+  },
+  "paired": {
+    "threat": {
+      "win": {
+        "n": 128,
+        "mean": 0.086,
+        "interval": [
+          0.021,
+          0.151
+        ],
+        "range": [
+          0,
+          0,
+          1
+        ],
+        "up": 15,
+        "down": 4
+      },
+      "hp": {
+        "n": 128,
+        "mean": 2.641,
+        "interval": [
+          -1.563,
+          6.845
+        ],
+        "range": [
+          -30,
+          0,
+          30
+        ],
+        "up": 51,
+        "down": 45
+      },
+      "turns": {
+        "n": 128,
+        "mean": -0.445,
+        "interval": [
+          -1.5,
+          0.609
+        ],
+        "range": [
+          -5,
+          -2,
+          8
+        ],
+        "up": 35,
+        "down": 79
+      },
+      "damageTaken": {
+        "n": 128,
+        "mean": -2.641,
+        "interval": [
+          -6.845,
+          1.563
+        ],
+        "range": [
+          -30,
+          0,
+          30
+        ],
+        "up": 45,
+        "down": 51
+      },
+      "harmful": {
+        "n": 128,
+        "mean": 0.156,
+        "interval": [
+          -0.083,
+          0.396
+        ],
+        "range": [
+          -1,
+          0,
+          2
+        ],
+        "up": 49,
+        "down": 42
+      },
+      "depth": {
+        "n": 128,
+        "mean": 0.125,
+        "interval": [
+          0.018,
+          0.232
+        ],
+        "range": [
+          0,
+          0,
+          1
+        ],
+        "up": 15,
+        "down": 5
+      },
+      "ammo": {
+        "n": 128,
+        "mean": 6.32,
+        "interval": [
+          6.041,
+          6.6
+        ],
+        "range": [
+          4,
+          6,
+          8
+        ],
+        "up": 128,
+        "down": 0
+      },
+      "attachments": {
+        "n": 128,
+        "mean": -0.18,
+        "interval": [
+          -0.391,
+          0.032
+        ],
+        "range": [
+          -2,
+          0,
+          1
+        ],
+        "up": 34,
+        "down": 47
+      }
+    },
+    "synergy": {
+      "win": {
+        "n": 128,
+        "mean": 0.117,
+        "interval": [
+          0.046,
+          0.188
+        ],
+        "range": [
+          0,
+          0,
+          1
+        ],
+        "up": 19,
+        "down": 4
+      },
+      "hp": {
+        "n": 128,
+        "mean": 8.297,
+        "interval": [
+          3.925,
+          12.669
+        ],
+        "range": [
+          -18,
+          6,
+          42
+        ],
+        "up": 65,
+        "down": 37
+      },
+      "turns": {
+        "n": 128,
+        "mean": -0.477,
+        "interval": [
+          -1.624,
+          0.671
+        ],
+        "range": [
+          -7,
+          -2,
+          10
+        ],
+        "up": 37,
+        "down": 82
+      },
+      "damageTaken": {
+        "n": 128,
+        "mean": -8.297,
+        "interval": [
+          -12.669,
+          -3.925
+        ],
+        "range": [
+          -42,
+          -6,
+          18
+        ],
+        "up": 37,
+        "down": 65
+      },
+      "harmful": {
+        "n": 128,
+        "mean": -0.078,
+        "interval": [
+          -0.324,
+          0.167
+        ],
+        "range": [
+          -2,
+          0,
+          2
+        ],
+        "up": 39,
+        "down": 52
+      },
+      "depth": {
+        "n": 128,
+        "mean": 0.195,
+        "interval": [
+          0.072,
+          0.318
+        ],
+        "range": [
+          0,
+          0,
+          1
+        ],
+        "up": 19,
+        "down": 3
+      },
+      "ammo": {
+        "n": 128,
+        "mean": 6.352,
+        "interval": [
+          6.074,
+          6.63
+        ],
+        "range": [
+          4,
+          7,
+          8
+        ],
+        "up": 128,
+        "down": 0
+      },
+      "attachments": {
+        "n": 128,
+        "mean": -0.125,
+        "interval": [
+          -0.34,
+          0.09
+        ],
+        "range": [
+          -2,
+          0,
+          1
+        ],
+        "up": 35,
+        "down": 45
+      }
+    },
+    "resource": {
+      "win": {
+        "n": 128,
+        "mean": 0.063,
+        "interval": [
+          -0.009,
+          0.134
+        ],
+        "range": [
+          0,
+          0,
+          1
+        ],
+        "up": 15,
+        "down": 7
+      },
+      "hp": {
+        "n": 128,
+        "mean": 3.406,
+        "interval": [
+          -1.033,
+          7.846
+        ],
+        "range": [
+          -18,
+          0,
+          30
+        ],
+        "up": 59,
+        "down": 45
+      },
+      "turns": {
+        "n": 128,
+        "mean": -0.758,
+        "interval": [
+          -1.788,
+          0.272
+        ],
+        "range": [
+          -6,
+          -2,
+          8
+        ],
+        "up": 38,
+        "down": 80
+      },
+      "damageTaken": {
+        "n": 128,
+        "mean": -3.406,
+        "interval": [
+          -7.846,
+          1.033
+        ],
+        "range": [
+          -30,
+          0,
+          18
+        ],
+        "up": 45,
+        "down": 59
+      },
+      "harmful": {
+        "n": 128,
+        "mean": 0,
+        "interval": [
+          -0.235,
+          0.235
+        ],
+        "range": [
+          -1,
+          0,
+          2
+        ],
+        "up": 38,
+        "down": 45
+      },
+      "depth": {
+        "n": 128,
+        "mean": 0.125,
+        "interval": [
+          0.016,
+          0.234
+        ],
+        "range": [
+          0,
+          0,
+          1
+        ],
+        "up": 16,
+        "down": 6
+      },
+      "ammo": {
+        "n": 128,
+        "mean": 6.313,
+        "interval": [
+          6.03,
+          6.595
+        ],
+        "range": [
+          4,
+          6,
+          8
+        ],
+        "up": 128,
+        "down": 0
+      },
+      "attachments": {
+        "n": 128,
+        "mean": -0.039,
+        "interval": [
+          -0.22,
+          0.142
+        ],
+        "range": [
+          -1,
+          0,
+          1
+        ],
+        "up": 36,
+        "down": 39
+      }
+    },
+    "adaptive": {
+      "win": {
+        "n": 128,
+        "mean": 0.063,
+        "interval": [
+          -0.015,
+          0.14
+        ],
+        "range": [
+          0,
+          0,
+          1
+        ],
+        "up": 17,
+        "down": 9
+      },
+      "hp": {
+        "n": 128,
+        "mean": 3.125,
+        "interval": [
+          -1.28,
+          7.53
+        ],
+        "range": [
+          -28,
+          0,
+          28
+        ],
+        "up": 64,
+        "down": 44
+      },
+      "turns": {
+        "n": 128,
+        "mean": -0.672,
+        "interval": [
+          -1.746,
+          0.402
+        ],
+        "range": [
+          -7,
+          -2,
+          9
+        ],
+        "up": 39,
+        "down": 78
+      },
+      "damageTaken": {
+        "n": 128,
+        "mean": -3.125,
+        "interval": [
+          -7.53,
+          1.28
+        ],
+        "range": [
+          -30,
+          -6,
+          24
+        ],
+        "up": 44,
+        "down": 64
+      },
+      "harmful": {
+        "n": 128,
+        "mean": -0.016,
+        "interval": [
+          -0.245,
+          0.213
+        ],
+        "range": [
+          -1,
+          0,
+          2
+        ],
+        "up": 38,
+        "down": 50
+      },
+      "depth": {
+        "n": 128,
+        "mean": 0.117,
+        "interval": [
+          0.005,
+          0.229
+        ],
+        "range": [
+          0,
+          0,
+          1
+        ],
+        "up": 17,
+        "down": 8
+      },
+      "ammo": {
+        "n": 128,
+        "mean": 6.297,
+        "interval": [
+          6.014,
+          6.58
+        ],
+        "range": [
+          4,
+          6,
+          8
+        ],
+        "up": 128,
+        "down": 0
+      },
+      "attachments": {
+        "n": 128,
+        "mean": -0.047,
+        "interval": [
+          -0.234,
+          0.14
+        ],
+        "range": [
+          -1,
+          0,
+          1
+        ],
+        "up": 36,
+        "down": 39
+      }
+    },
+    "search": {
+      "win": {
+        "n": 128,
+        "mean": 0.039,
+        "interval": [
+          -0.024,
+          0.102
+        ],
+        "range": [
+          0,
+          0,
+          0
+        ],
+        "up": 11,
+        "down": 6
+      },
+      "hp": {
+        "n": 128,
+        "mean": 5.273,
+        "interval": [
+          1.505,
+          9.041
+        ],
+        "range": [
+          -18,
+          4,
+          30
+        ],
+        "up": 65,
+        "down": 36
+      },
+      "turns": {
+        "n": 128,
+        "mean": -1.766,
+        "interval": [
+          -2.826,
+          -0.705
+        ],
+        "range": [
+          -7,
+          -2,
+          4
+        ],
+        "up": 23,
+        "down": 92
+      },
+      "damageTaken": {
+        "n": 128,
+        "mean": -5.273,
+        "interval": [
+          -9.041,
+          -1.505
+        ],
+        "range": [
+          -30,
+          -5,
+          18
+        ],
+        "up": 36,
+        "down": 65
+      },
+      "harmful": {
+        "n": 128,
+        "mean": -0.305,
+        "interval": [
+          -0.536,
+          -0.073
+        ],
+        "range": [
+          -2,
+          0,
+          1
+        ],
+        "up": 29,
+        "down": 56
+      },
+      "depth": {
+        "n": 128,
+        "mean": 0.055,
+        "interval": [
+          -0.052,
+          0.162
+        ],
+        "range": [
+          0,
+          0,
+          0
+        ],
+        "up": 11,
+        "down": 6
+      },
+      "ammo": {
+        "n": 128,
+        "mean": 6.258,
+        "interval": [
+          5.988,
+          6.528
+        ],
+        "range": [
+          4,
+          6,
+          8
+        ],
+        "up": 128,
+        "down": 0
+      },
+      "attachments": {
+        "n": 128,
+        "mean": -0.07,
+        "interval": [
+          -0.261,
+          0.121
+        ],
+        "range": [
+          -1,
+          0,
+          1
+        ],
+        "up": 35,
+        "down": 39
+      }
+    }
+  },
+  "isolated": {
+    "uniform": {
+      "n": 128,
+      "encounters": 876,
+      "totals": {
+        "win": 117,
+        "visits": 748,
+        "rewards": 748,
+        "rewardAcquired": 748,
+        "skips": 0,
+        "ammoAcquired": 218,
+        "duplicateAcquired": 0,
+        "attachmentAcquired": 301,
+        "fullRewards": 0,
+        "replacements": 1,
+        "free": 0,
+        "paid": 60,
+        "ammoSpend": 436,
+        "duplicateSpend": 0,
+        "attachmentSpend": 993,
+        "catalystSpend": 99,
+        "rerollSpend": 61,
+        "standard": 10533,
+        "attacks": 15026,
+        "supportUsed": 304,
+        "cartridges": 15330,
+        "full": 6
+      },
+      "clear": 0.91406,
+      "encounterClear": 0.98744,
+      "end": {
+        "hp": 45.13281,
+        "left": 4.78125,
+        "ammo": 9.53906,
+        "attachments": 2.35156
+      },
+      "standardPerAttack": 0.70098,
+      "specialPerAttack": 0.29902,
+      "standardPerSlot": 0.68708,
+      "specialPerSlot": 0.31292,
+      "supportPerSlot": 0.01983,
+      "takeRate": 1,
+      "skipRate": 0,
+      "saturation": 0.00685,
+      "overflowPerAcquisition": 0.00104,
+      "runsAtCapacity": 6,
+      "runsExchanged": 1,
+      "synergy": {
+        "linked": 127,
+        "beforeBoss": 124,
+        "meanFirstDepth": 3.37008,
+        "histogram": {
+          "2": 35,
+          "3": 41,
+          "4": 31,
+          "5": 12,
+          "6": 5,
+          "7": 3
+        }
+      },
+      "depth": {
+        "1": {
+          "n": 128,
+          "stock": 2,
+          "distinct": 1,
+          "duplicates": 1,
+          "full": 0,
+          "clear": 1,
+          "hp": 100,
+          "gear": 0,
+          "credits": 0
+        },
+        "2": {
+          "n": 128,
+          "stock": 3.4375,
+          "distinct": 2.36719,
+          "duplicates": 1.07031,
+          "full": 0,
+          "clear": 1,
+          "hp": 97.28125,
+          "gear": 0,
+          "credits": 1.125
+        },
+        "3": {
+          "n": 128,
+          "stock": 4.63281,
+          "distinct": 3.40625,
+          "duplicates": 1.22656,
+          "full": 0,
+          "clear": 1,
+          "hp": 96.24219,
+          "gear": 0.42188,
+          "credits": 0.96875
+        },
+        "4": {
+          "n": 128,
+          "stock": 5.89063,
+          "distinct": 4.51563,
+          "duplicates": 1.375,
+          "full": 0,
+          "clear": 0.99219,
+          "hp": 93.02344,
+          "gear": 0.82031,
+          "credits": 0.75781
+        },
+        "5": {
+          "n": 127,
+          "stock": 7.15748,
+          "distinct": 5.59843,
+          "duplicates": 1.55906,
+          "full": 0,
+          "clear": 0.94488,
+          "hp": 85.11024,
+          "gear": 1.1811,
+          "credits": 1.20472
+        },
+        "6": {
+          "n": 120,
+          "stock": 8.44167,
+          "distinct": 6.61667,
+          "duplicates": 1.825,
+          "full": 0,
+          "clear": 0.975,
+          "hp": 83.65,
+          "gear": 1.71667,
+          "credits": 1.01667
+        },
+        "7": {
+          "n": 117,
+          "stock": 9.75214,
+          "distinct": 7.59829,
+          "duplicates": 2.15385,
+          "full": 6,
+          "clear": 1,
+          "hp": 49.37607,
+          "gear": 2.45299,
+          "credits": 0.94872
+        }
+      }
+    },
+    "weighted": {
+      "n": 128,
+      "encounters": 881,
+      "totals": {
+        "win": 117,
+        "visits": 753,
+        "rewards": 753,
+        "rewardAcquired": 753,
+        "skips": 0,
+        "ammoAcquired": 225,
+        "duplicateAcquired": 0,
+        "attachmentAcquired": 299,
+        "fullRewards": 0,
+        "replacements": 2,
+        "free": 0,
+        "paid": 64,
+        "ammoSpend": 450,
+        "duplicateSpend": 0,
+        "attachmentSpend": 984,
+        "catalystSpend": 108,
+        "rerollSpend": 64,
+        "standard": 10557,
+        "attacks": 15128,
+        "supportUsed": 283,
+        "cartridges": 15411,
+        "full": 6
+      },
+      "clear": 0.91406,
+      "encounterClear": 0.98751,
+      "end": {
+        "hp": 45.96094,
+        "left": 4.84375,
+        "ammo": 9.625,
+        "attachments": 2.33594
+      },
+      "standardPerAttack": 0.69785,
+      "specialPerAttack": 0.30215,
+      "standardPerSlot": 0.68503,
+      "specialPerSlot": 0.31497,
+      "supportPerSlot": 0.01836,
+      "takeRate": 1,
+      "skipRate": 0,
+      "saturation": 0.00681,
+      "overflowPerAcquisition": 0.00204,
+      "runsAtCapacity": 6,
+      "runsExchanged": 2,
+      "synergy": {
+        "linked": 127,
+        "beforeBoss": 124,
+        "meanFirstDepth": 3.40157,
+        "histogram": {
+          "2": 34,
+          "3": 42,
+          "4": 28,
+          "5": 15,
+          "6": 5,
+          "7": 3
+        }
+      },
+      "depth": {
+        "1": {
+          "n": 128,
+          "stock": 2,
+          "distinct": 1,
+          "duplicates": 1,
+          "full": 0,
+          "clear": 1,
+          "hp": 100,
+          "gear": 0,
+          "credits": 0
+        },
+        "2": {
+          "n": 128,
+          "stock": 3.41406,
+          "distinct": 2.35156,
+          "duplicates": 1.0625,
+          "full": 0,
+          "clear": 1,
+          "hp": 97.1875,
+          "gear": 0,
+          "credits": 1.17188
+        },
+        "3": {
+          "n": 128,
+          "stock": 4.59375,
+          "distinct": 3.40625,
+          "duplicates": 1.1875,
+          "full": 0,
+          "clear": 1,
+          "hp": 96.14844,
+          "gear": 0.42188,
+          "credits": 0.97656
+        },
+        "4": {
+          "n": 128,
+          "stock": 5.90625,
+          "distinct": 4.54688,
+          "duplicates": 1.35938,
+          "full": 0,
+          "clear": 1,
+          "hp": 93.33594,
+          "gear": 0.79688,
+          "credits": 0.74219
+        },
+        "5": {
+          "n": 128,
+          "stock": 7.1875,
+          "distinct": 5.64063,
+          "duplicates": 1.54688,
+          "full": 0,
+          "clear": 0.95313,
+          "hp": 85.17969,
+          "gear": 1.1875,
+          "credits": 1.10156
+        },
+        "6": {
+          "n": 122,
+          "stock": 8.42623,
+          "distinct": 6.62295,
+          "duplicates": 1.80328,
+          "full": 0,
+          "clear": 0.97541,
+          "hp": 83.36066,
+          "gear": 1.7377,
+          "credits": 0.93443
+        },
+        "7": {
+          "n": 119,
+          "stock": 9.79832,
+          "distinct": 7.69748,
+          "duplicates": 2.10084,
+          "full": 6,
+          "clear": 0.98319,
+          "hp": 49.43697,
+          "gear": 2.40336,
+          "credits": 0.97479
+        }
+      }
+    },
+    "duplicate": {
+      "n": 128,
+      "encounters": 874,
+      "totals": {
+        "win": 114,
+        "visits": 746,
+        "rewards": 0,
+        "rewardAcquired": 0,
+        "skips": 0,
+        "ammoAcquired": 221,
+        "duplicateAcquired": 65,
+        "attachmentAcquired": 250,
+        "fullRewards": 0,
+        "replacements": 0,
+        "free": 0,
+        "paid": 15,
+        "ammoSpend": 442,
+        "duplicateSpend": 195,
+        "attachmentSpend": 836,
+        "catalystSpend": 30,
+        "rerollSpend": 15,
+        "standard": 12928,
+        "attacks": 15577,
+        "supportUsed": 54,
+        "cartridges": 15631,
+        "full": 0
+      },
+      "clear": 0.89063,
+      "encounterClear": 0.98398,
+      "end": {
+        "hp": 44.59375,
+        "left": 4.49219,
+        "ammo": 4.23438,
+        "attachments": 1.95313
+      },
+      "standardPerAttack": 0.82994,
+      "specialPerAttack": 0.17006,
+      "standardPerSlot": 0.82707,
+      "specialPerSlot": 0.17293,
+      "supportPerSlot": 0.00345,
+      "takeRate": null,
+      "skipRate": null,
+      "saturation": 0,
+      "overflowPerAcquisition": 0,
+      "runsAtCapacity": 0,
+      "runsExchanged": 0,
+      "synergy": {
+        "linked": 85,
+        "beforeBoss": 70,
+        "meanFirstDepth": 4.47059,
+        "histogram": {
+          "2": 13,
+          "3": 19,
+          "4": 11,
+          "5": 14,
+          "6": 13,
+          "7": 15
+        }
+      },
+      "depth": {
+        "1": {
+          "n": 128,
+          "stock": 2,
+          "distinct": 1,
+          "duplicates": 1,
+          "full": 0,
+          "clear": 1,
+          "hp": 100,
+          "gear": 0,
+          "credits": 0
+        },
+        "2": {
+          "n": 128,
+          "stock": 2.54688,
+          "distinct": 1.50781,
+          "duplicates": 1.03906,
+          "full": 0,
+          "clear": 1,
+          "hp": 95.96875,
+          "gear": 0,
+          "credits": 0.90625
+        },
+        "3": {
+          "n": 128,
+          "stock": 2.85938,
+          "distinct": 1.75,
+          "duplicates": 1.10938,
+          "full": 0,
+          "clear": 1,
+          "hp": 94.75,
+          "gear": 0.30469,
+          "credits": 1.09375
+        },
+        "4": {
+          "n": 128,
+          "stock": 3.20313,
+          "distinct": 2.04688,
+          "duplicates": 1.15625,
+          "full": 0,
+          "clear": 1,
+          "hp": 92.59375,
+          "gear": 0.71094,
+          "credits": 0.8125
+        },
+        "5": {
+          "n": 128,
+          "stock": 3.46875,
+          "distinct": 2.24219,
+          "duplicates": 1.22656,
+          "full": 0,
+          "clear": 0.9375,
+          "hp": 82.67969,
+          "gear": 1.09375,
+          "credits": 1.04688
+        },
+        "6": {
+          "n": 120,
+          "stock": 3.775,
+          "distinct": 2.41667,
+          "duplicates": 1.35833,
+          "full": 0,
+          "clear": 0.95,
+          "hp": 80.69167,
+          "gear": 1.49167,
+          "credits": 1.03333
+        },
+        "7": {
+          "n": 114,
+          "stock": 4.23684,
+          "distinct": 2.55263,
+          "duplicates": 1.68421,
+          "full": 0,
+          "clear": 1,
+          "hp": 50.07018,
+          "gear": 2.09649,
+          "credits": 0.83333
+        }
+      }
+    },
+    "free": {
+      "n": 128,
+      "encounters": 869,
+      "totals": {
+        "win": 112,
+        "visits": 741,
+        "rewards": 0,
+        "rewardAcquired": 0,
+        "skips": 0,
+        "ammoAcquired": 340,
+        "duplicateAcquired": 0,
+        "attachmentAcquired": 248,
+        "fullRewards": 0,
+        "replacements": 0,
+        "free": 741,
+        "paid": 1,
+        "ammoSpend": 680,
+        "duplicateSpend": 0,
+        "attachmentSpend": 815,
+        "catalystSpend": 27,
+        "rerollSpend": 2,
+        "standard": 12693,
+        "attacks": 15607,
+        "supportUsed": 78,
+        "cartridges": 15685,
+        "full": 0
+      },
+      "clear": 0.875,
+      "encounterClear": 0.98159,
+      "end": {
+        "hp": 43.03906,
+        "left": 4.28906,
+        "ammo": 4.65625,
+        "attachments": 1.9375
+      },
+      "standardPerAttack": 0.81329,
+      "specialPerAttack": 0.18671,
+      "standardPerSlot": 0.80924,
+      "specialPerSlot": 0.19076,
+      "supportPerSlot": 0.00497,
+      "takeRate": null,
+      "skipRate": null,
+      "saturation": 0,
+      "overflowPerAcquisition": 0,
+      "runsAtCapacity": 0,
+      "runsExchanged": 0,
+      "synergy": {
+        "linked": 109,
+        "beforeBoss": 88,
+        "meanFirstDepth": 4.62385,
+        "histogram": {
+          "2": 17,
+          "3": 18,
+          "4": 17,
+          "5": 15,
+          "6": 21,
+          "7": 21
+        }
+      },
+      "depth": {
+        "1": {
+          "n": 128,
+          "stock": 2,
+          "distinct": 1,
+          "duplicates": 1,
+          "full": 0,
+          "clear": 1,
+          "hp": 100,
+          "gear": 0,
+          "credits": 0
+        },
+        "2": {
+          "n": 128,
+          "stock": 2.76563,
+          "distinct": 1.71094,
+          "duplicates": 1.05469,
+          "full": 0,
+          "clear": 1,
+          "hp": 96.34375,
+          "gear": 0,
+          "credits": 0.46875
+        },
+        "3": {
+          "n": 128,
+          "stock": 3.27344,
+          "distinct": 2.14063,
+          "duplicates": 1.13281,
+          "full": 0,
+          "clear": 1,
+          "hp": 95.21875,
+          "gear": 0.1875,
+          "credits": 0.78906
+        },
+        "4": {
+          "n": 128,
+          "stock": 3.71094,
+          "distinct": 2.54688,
+          "duplicates": 1.16406,
+          "full": 0,
+          "clear": 0.98438,
+          "hp": 91.3125,
+          "gear": 0.44531,
+          "credits": 0.83594
+        },
+        "5": {
+          "n": 126,
+          "stock": 4.00794,
+          "distinct": 2.8254,
+          "duplicates": 1.18254,
+          "full": 0,
+          "clear": 0.94444,
+          "hp": 83.39683,
+          "gear": 0.88889,
+          "credits": 0.87302
+        },
+        "6": {
+          "n": 119,
+          "stock": 4.34454,
+          "distinct": 3.10924,
+          "duplicates": 1.23529,
+          "full": 0,
+          "clear": 0.94118,
+          "hp": 79.59664,
+          "gear": 1.33613,
+          "credits": 0.81513
+        },
+        "7": {
+          "n": 112,
+          "stock": 4.59821,
+          "distinct": 3.33929,
+          "duplicates": 1.25893,
+          "full": 0,
+          "clear": 1,
+          "hp": 49.1875,
+          "gear": 2.14286,
+          "credits": 0.73214
+        }
+      }
+    }
+  }
+}
