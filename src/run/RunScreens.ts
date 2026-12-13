@@ -185,7 +185,7 @@ export function offersScreen(run: RunState, shopTab: ShopTab = 'buy', selection?
     </div></section>`;
 }
 
-export function summaryScreen(run: RunState) {
+export function summaryScreen(run: RunState, compact = false) {
   const victory = run.phase === 'victory';
   const { stage, kind } = currentEncounter(run);
   const result = encounterFight(run)!.result;
@@ -202,11 +202,11 @@ export function summaryScreen(run: RunState) {
       <h2>${html(stage.name)}</h2>
       ${causeText ? `<p class="death-cause">${causeText}</p>` : ''}
       ${combatStats(result)}
-      ${terminal ? `<div class="mission-summary">
-        <strong>작전 기록</strong> · ${formatTime(run.activeMs)} · 조우 승리 ${run.encounters}회
+      ${terminal ? `<details class="mission-summary" ${compact ? '' : 'open'}>
+        <summary><strong>작전 기록</strong> · ${formatTime(run.activeMs)} · 조우 승리 ${run.encounters}회</summary>
         ${victory ? settlementCredits(run) : ''}
         <p>P220 · ${rounds.map(r => ammo[r].name + ' ' + run.ownedAmmo[r] + '발').join(' · ') || '표준탄'}</p>
-        ${gear.length ? `<p>${gear.join(' · ')}</p>` : ''}</div>` : ''}
+        ${gear.length ? `<p>${gear.join(' · ')}</p>` : ''}</details>` : ''}
     </div>${damageReport(result)}</div>
     <div class="trade-navigation">${terminal ? '<button class="primary" data-new>새 작전 →</button>'
       : '<button class="primary" data-results>보상 확인 →</button>'}</div>

@@ -291,3 +291,17 @@
   .outcome .trade-navigation { margin-top: 14px; padding-top: 12px; }
   .outcome .primary { width: 100%; }
 }
+.mission-summary summary { cursor: pointer; }
+.mission-summary summary::marker { color: var(--acid); }
+.damage-report.wide-values li { grid-template-columns: auto minmax(0, 1fr) 7ch; }
+.damage-report.wide-values li > i { grid-row: 2; grid-column: 1 / -1; }
+.wide-values .damage-allocation { grid-template-columns: 1fr; gap: 6px; }
+.wide-values .damage-allocation > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+@media (max-width: 900px) {
+  .mission-summary { margin-top: 6px; padding-top: 0; border: 0; }
+  .mission-summary summary { font-size: .9rem; padding-block: 4px; }
+  .outcome:has(.mission-summary) .outcome-grid { gap: 8px; }
+  .outcome:has(.mission-summary) .fight-stats { margin: 8px 0; padding-top: 8px; }
+  .outcome:has(.mission-summary) .damage-report { padding-top: 8px; }
+  .outcome:has(.mission-summary) .damage-report li { padding-block: 4px; }
+}

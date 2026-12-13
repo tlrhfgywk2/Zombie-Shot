@@ -163,7 +163,9 @@ export function mountRun(root: HTMLElement) {
       }
       case 'reward': content.innerHTML = settlementScreen(run); break;
       case 'shop': content.innerHTML = offersScreen(run, shopTab, duplicateChoice); break;
-      default: content.innerHTML = summaryScreen(run);
+      case 'death': case 'victory': case 'results':
+        content.innerHTML = summaryScreen(run, window.matchMedia('(max-width: 900px)').matches);
+        break;
     }
     if (selection) {
       const select = content.querySelector<HTMLSelectElement>('[data-count],[data-exchange]');

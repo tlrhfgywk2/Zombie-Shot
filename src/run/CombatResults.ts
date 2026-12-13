@@ -34,7 +34,7 @@ export function damageReport({ details }: FightResult) {
   if (!details) return '<p>이전 교전의 세부 피해 기록이 없습니다.</p>';
   const { damage, hpRemoved, absorbed, overkill } = details;
   const total = Object.values(damage).reduce((sum, n) => sum + n, 0);
-  return `<section class="damage-report" aria-label="피해 유형별 비중">
+  return `<section class="damage-report${total >= 10000 ? ' wide-values' : ''}" aria-label="피해 유형별 비중">
     <div class="damage-heading"><h2>총 피해량</h2><strong data-stat="total">${number.format(total)}</strong></div>
     <div class="damage-basis">보호막 흡수·초과 피해 포함</div>
     <ul>${channels.map(([key, label, icon]) => {
