@@ -92,9 +92,15 @@ async function inspect(viewport, base) {
       if ((await slots()).includes('')) await page.getByRole('button', { name: '표준탄 채우기', exact: true }).click();
       await fire();
     }
+    assert.equal(await phase(), 'results');
+    await click('[data-results]');
+    await loc('main[data-run-phase="reward"]').waitFor();
     assert.equal(await phase(), 'reward');
+    // 같은 위치에 뜨는 다음 화면의 버튼은 360ms 동안 연타로 처리된다.
+    await page.waitForTimeout(400);
     await click('[data-advance]');
     await loc('main[data-run-phase="shop"]').waitFor();
+    await page.waitForTimeout(400);
     await click('[data-advance]');
     await click('[data-enter]');
     await checkEmpty();

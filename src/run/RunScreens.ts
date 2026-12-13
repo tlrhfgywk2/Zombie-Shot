@@ -4,6 +4,7 @@ import { MONSTERS } from '../prototype/labArena';
 import { RUN_TUNING } from './content';
 import { ammoOptions, rerollCost, type RunOffer } from './economy';
 import { combatIcon } from '../prototype/CombatIcons';
+import { combatStats, damageReport } from './CombatResults';
 import { stockSize } from './inventory';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoStock, ammoStats } from '../prototype/AmmoStats';
@@ -67,7 +68,7 @@ export function kit(run: RunState) {
       const item = run.attachments[slot];
       return `<li>${ATTACHMENT_SLOT_NAMES[slot]}<b title="${item ? html(ATTACHMENT_DEFINITIONS[item].summary) : ''}">${item ? ATTACHMENT_DEFINITIONS[item].name : '빈 슬롯'}</b></li>`;
     }).join('')}</ul></section></div></details>
-    <button data-manage ${canManageAttachments(run.phase) && !run.pending ? '' : 'disabled'}>부착물 관리</button>`;
+    <button data-manage ${canManageAttachments(run.phase) ? '' : 'disabled'}>부착물 관리</button>`;
 }
 
 function saleList(run: RunState) {
@@ -110,10 +111,15 @@ function offerCard(run: RunState, o: RunOffer) {
       <button class="primary" data-offer="${html(o.id)}" aria-label="${html(o.name)} ${label}" ${blocked || exchanging ? 'disabled' : ''}>${label}</button></div>`}</article>`;
 }
 
-function settlementCredits(run: RunState) {
+function encounterFight(run: RunState) {
   const encounter = currentEncounter(run);
   const fight = run.log.find(a => a.type === 'fight' && a.encounterId === encounter.id);
-  if (fight?.type !== 'fight') return '';
+  return fight?.type === 'fight' ? fight : undefined;
+}
+
+function settlementCredits(run: RunState) {
+  const fight = encounterFight(run);
+  if (!fight) return '';
   const { baseVictoryCredits, mutationBonus, totalCredits } = fight.settlement;
   const row = (label: string, credits: number) => `<div><dt>${label}</dt><dd>+${credits}</dd></div>`;
   return `<dl class="settlement-credits">
@@ -179,19 +185,30 @@ export function offersScreen(run: RunState, shopTab: ShopTab = 'buy', selection?
     </div></section>`;
 }
 
-export function summaryScreen(run: RunState) {
+export function summaryScreen(run: RunState, compact = false) {
   const victory = run.phase === 'victory';
-  const last = run.log.at(-1);
-  const cause = last?.type === 'fight' ? last.result.deathCause : undefined;
+  const { stage, kind } = currentEncounter(run);
+  const result = encounterFight(run)!.result;
+  const terminal = victory || run.phase === 'death';
+  const cause = result.deathCause;
   const causeText = cause && { contact: '근접 접촉 · 즉사', artillery: '포격체의 포격 · 체력 소진', shockwave: '성채수의 충격파 · 체력 소진' }[cause];
   const gear = Object.values(run.attachments).map(id => ATTACHMENT_DEFINITIONS[id].name);
   const rounds = Object.keys(run.ownedAmmo).filter(isRound).sort((a,b) => (run.ownedAmmo[b] ?? 0) - (run.ownedAmmo[a] ?? 0)).slice(0, 3);
-  return `<section class="run-panel outcome ${victory ? 'extracted' : 'fallen'}"><span class="sector-label">작전 종료</span>
-    <h1>${victory ? '탈출 성공' : '작전 중 사망'}</h1>
-    ${victory ? settlementCredits(run) : ''}
-    ${!victory && causeText ? `<p class="death-cause">${causeText}</p>` : ''}
-    <div class="summary-stats"><div>활동 시간<b>${formatTime(run.activeMs)}</b></div>
-      <div>조우 승리<b>${run.encounters}회</b></div><div>도달 지점<b>${run.depth} / ${run.schedule.length}</b></div></div>
-    <p>P220 · ${rounds.map(r => ammo[r].name + ' ' + run.ownedAmmo[r] + '발').join(' · ') || '표준탄'}</p>
-    ${gear.length ? `<p>${gear.join(' · ')}</p>` : ''}<button class="primary" data-new>새 작전 →</button></section>`;
+  const status = run.phase === 'death' ? '교전 패배' : '교전 승리';
+  return `<section class="run-panel outcome ${run.phase === 'death' ? 'fallen' : 'extracted'}" data-inventory-revision="${run.revision}" aria-label="교전 결과">
+    <div class="outcome-grid"><div class="fight-summary">
+      <span class="sector-label">${run.depth} / ${run.schedule.length} · ${encounterLabel[kind]}${terminal ? ' · ' + status : ''}</span>
+      <h1>${terminal ? victory ? '탈출 성공' : '작전 중 사망' : status}</h1>
+      <h2>${html(stage.name)}</h2>
+      ${causeText ? `<p class="death-cause">${causeText}</p>` : ''}
+      ${combatStats(result)}
+      ${terminal ? `<details class="mission-summary" ${compact ? '' : 'open'}>
+        <summary><strong>작전 기록</strong> · ${formatTime(run.activeMs)} · 조우 승리 ${run.encounters}회</summary>
+        ${victory ? settlementCredits(run) : ''}
+        <p>P220 · ${rounds.map(r => ammo[r].name + ' ' + run.ownedAmmo[r] + '발').join(' · ') || '표준탄'}</p>
+        ${gear.length ? `<p>${gear.join(' · ')}</p>` : ''}</details>` : ''}
+    </div>${damageReport(result)}</div>
+    <div class="trade-navigation">${terminal ? '<button class="primary" data-new>새 작전 →</button>'
+      : '<button class="primary" data-results>보상 확인 →</button>'}</div>
+  </section>`;
 }

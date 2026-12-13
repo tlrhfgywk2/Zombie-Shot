@@ -16,14 +16,27 @@ export const RUN_TUNING = {
 } as const;
 
 type ScheduleSlot = { pool: readonly StagePreset[]; kind: 'normal' | 'danger' | 'boss' };
-export const ENCOUNTER_SCHEDULE: readonly ScheduleSlot[] = [
+export type ScheduleGeneration = 'linear-7' | 'linear-12';
+const midPool = [...middle, crossfire];
+const latePool = [...late, cluster];
+const opening: readonly ScheduleSlot[] = [
   { pool: singles, kind: 'normal' },
   { pool: introductions, kind: 'normal' },
   { pool: middle, kind: 'normal' },
-  { pool: [...middle, crossfire], kind: 'normal' },
-  { pool: [...late, cluster], kind: 'normal' },
+  { pool: midPool, kind: 'normal' },
+  { pool: latePool, kind: 'normal' },
   { pool: danger, kind: 'danger' },
-  { pool: [boss], kind: 'boss' },
+];
+const finale: ScheduleSlot = { pool: [boss], kind: 'boss' };
+const legacySchedule = [...opening, finale];
+export const ENCOUNTER_SCHEDULE: readonly ScheduleSlot[] = [
+  ...opening,
+  { pool: midPool, kind: 'normal' },
+  { pool: latePool, kind: 'normal' },
+  { pool: latePool, kind: 'normal' },
+  { pool: danger, kind: 'danger' },
+  { pool: latePool, kind: 'normal' },
+  finale,
 ];
 
 export interface RunEncounter {
@@ -44,12 +57,17 @@ export function mutationOrder(seed: string, encounter: RunEncounter) {
   }
 }
 
-export function generateEncounters(seed: string): RunEncounter[] {
+export function generateEncounters(seed: string, generation: ScheduleGeneration = 'linear-12'): RunEncounter[] {
+  const schedule = generation === 'linear-7' ? legacySchedule : ENCOUNTER_SCHEDULE;
   const seen = new Set<string>();
-  return ENCOUNTER_SCHEDULE.map(({ pool, kind }, i) => {
+  return schedule.map(({ pool, kind }, i) => {
     const id = 'encounter-' + (i + 1);
     const candidates = shuffle(pool, seededRandom(seed + ':stage:' + id));
-    const stage = candidates.find(s => !seen.has(s.id)) ?? candidates[0]!;
+    let stage = candidates.find(s => !seen.has(s.id));
+    if (!stage && kind === 'normal') {
+      stage = shuffle([...midPool, ...latePool], seededRandom(seed + ':fallback:' + id)).find(s => !seen.has(s.id));
+    }
+    if (!stage) throw new Error(id + '에 배정할 미사용 전장이 없습니다.');
     seen.add(stage.id);
     return { id, kind, stage };
   });

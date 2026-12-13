@@ -3,7 +3,7 @@ import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
 import { isRound } from '../prototype/rules';
-import { advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
+import { acknowledgeResults, advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
   type RunState } from './campaign';
 import { mountEquipment } from './RunEquipment';
 import { mountRunBattle } from './RunBattle';
@@ -101,6 +101,7 @@ export function mountRun(root: HTMLElement) {
   }
   function render(keepPosition = false) {
     const scrollTop = keepPosition ? main.scrollTop : 0;
+    const selection = keepPosition && content.querySelector<HTMLSelectElement>('[data-count],[data-exchange]')?.value;
     transaction.close();
     endBattle?.();
     endBattle = undefined;
@@ -162,7 +163,16 @@ export function mountRun(root: HTMLElement) {
       }
       case 'reward': content.innerHTML = settlementScreen(run); break;
       case 'shop': content.innerHTML = offersScreen(run, shopTab, duplicateChoice); break;
-      default: content.innerHTML = summaryScreen(run);
+      case 'death': case 'victory': case 'results':
+        content.innerHTML = summaryScreen(run, window.matchMedia('(max-width: 900px)').matches);
+        break;
+    }
+    if (selection) {
+      const select = content.querySelector<HTMLSelectElement>('[data-count],[data-exchange]');
+      if (select && [...select.options].some(o => o.value === selection)) {
+        select.value = selection;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     }
     const last = run.log.at(-1);
     const acquired = last?.type === 'take' && run.ownedAttachments.find(id => last.offerId.endsWith('/' + id));
@@ -189,7 +199,7 @@ export function mountRun(root: HTMLElement) {
       let activeMs = save.activeMs;
       if (persist) {
         try {
-          const checkpoint = readRun(localStorage);
+          const checkpoint = readRun(localStorage, true);
           if (!checkpoint || checkpoint.instanceId !== save.instanceId || checkpoint.revision !== save.revision) {
             save = checkpoint;
             menu = true;
@@ -288,6 +298,7 @@ export function mountRun(root: HTMLElement) {
         const round = content.querySelector<HTMLSelectElement>('[data-exchange]')?.value;
         commit(takeOffer(save, d.offer, Number(shown), isRound(round) ? [round] : []));
       } else if ('cancelExchange' in d && save.pending) commit(cancelExchange(save, save.pending.offerId, Number(shown)));
+      else if ('results' in d) commit(acknowledgeResults(save, Number(shown)));
       else if ('advance' in d) commit(advanceRun(save, Number(shown)));
       else if ('reroll' in d) commit(rerollShop(save, Number(shown)));
     }

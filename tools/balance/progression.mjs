@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 import { builds, stockOf } from './plans.mjs';
 import { group, load, paired, sum } from './summary.mjs';
 
-const [dir = 'audit.local/progression', candidate = 'HEAD', mode = 'run'] = process.argv.slice(2);
+const [dir = 'audit.local/progression', candidate = '1e5639aba79b2b58e4f76273cc3776a43176ffed', mode = 'run'] = process.argv.slice(2);
 const baseline = 'a51b51d77d6658dc60f6ecd465625b968bf4035e';
 const variants = ['uniform','weighted','duplicate','free'];
 if (mode === 'run') {

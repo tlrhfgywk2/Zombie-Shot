@@ -7,8 +7,14 @@ async function verifyMutationEntry(page) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
   await click('[data-new]');
+  await loc('main[data-run-phase="entry"]').waitFor();
+  assert.match(await loc('.run-hud').innerText(), /1\s*\/\s*12/);
+  const manage = loc('.kit-dock [data-manage]');
+  assert.ok(await manage.isEnabled());
   assert.ok(await loc('[data-count]').isDisabled());
   await click('[data-enter]');
+  await loc('main[data-run-phase="combat"]').waitFor();
+  assert.ok(await manage.isDisabled());
   const ammoCards = loc('.lab-choices [data-round]');
   assert.deepEqual(await ammoCards.evaluateAll(cards => cards.map(card => card.dataset.round)), ['standard', 'reinforced']);
   const standard = loc('.lab-choices [data-round="standard"]');
@@ -22,6 +28,11 @@ async function verifyMutationEntry(page) {
   await click('[data-fire]');
   await loc('.run-content[data-phase="planning"] [data-fire]:enabled').waitFor();
   await click('[data-fire]');
+  await loc('main[data-run-phase="results"]').waitFor();
+  assert.equal(await loc('[data-channel]').count(), 6);
+  assert.ok(Number(await loc('[data-stat="total"]').innerText()) > 0);
+  assert.ok(await manage.isEnabled());
+  await click('[data-results]');
   assert.equal(await loc('.settlement-total dd').innerText(), '+2');
   await click('[data-advance]');
   const catalyst = loc('[data-offer-kind="catalyst"] [data-offer]');
@@ -43,7 +54,7 @@ async function verifyMutationEntry(page) {
   await page.reload();
   await click('[data-continue]');
   assert.equal(await rules.innerText(), revealed);
-  console.log('첫 승리 +2장 · 특수탄 판매 · 촉진제 구매 · 재개 확인 · ' + revealed);
+  console.log('12전 · 장비 잠금 · 교전 결과 · 첫 승리 +2장 · 특수탄 판매 · 촉진제 구매 · 재개 확인 · ' + revealed);
 }
 
 const [address, revision] = process.argv.slice(2);

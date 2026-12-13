@@ -42,7 +42,7 @@
 .panel-heading { justify-content: space-between; gap: 10px; }
 .run-panel h1 { margin: 6px 0 14px; font-size: clamp(2rem, 4.5vw, 3.8rem); line-height: 1.12; letter-spacing: -.065em; }
 .run-panel h2 { font-size: clamp(1.2rem, 2.2vw, 2rem); letter-spacing: -.045em; }
-.offer-grid, .kit-grid, .summary-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.offer-grid, .kit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .offer-grid { margin-top: 20px; }
 .offer-card { min-width: 0; display: flex; flex-direction: column; border: 1px solid #53614f; padding: clamp(16px, 2vw, 30px); background: #232d24; }
 .offer-card h2 { overflow-wrap: anywhere; }
@@ -77,9 +77,6 @@
 .kit-quantity { flex-shrink: 0; }
 .outcome { border-top: 3px solid var(--acid); }
 .fallen { border-top-color: #e09177; }
-.summary-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 580px; margin: 20px 0; }
-.summary-stats b { display: block; margin-top: 4px; font-size: 1.3rem; }
-.outcome button { margin-top: 22px; }
 .outcome .death-cause { color: #ffc2ac; font-size: var(--combat-value-prominent); font-weight: 700; }
 .kit-quantity, .shop-toolbar, .shop-tabs, .sale-list li, .quantity-row, .quantity-stepper, .trade-preview div, .trade-actions {
   display: flex; align-items: center; gap: 10px;
@@ -130,7 +127,7 @@
   .run-panel { padding: 15px 12px; }.run-panel h1 { margin-bottom: 10px; }
   .offer-grid { grid-template-columns: 1fr; margin-top: 12px; gap: 8px; }.offer-card { padding: 12px; }
   .offer-control { padding-top: 4px; }
-  .kit-grid { grid-template-columns: 1fr; gap: 0; }.summary-stats { gap: 8px; }
+  .kit-grid { grid-template-columns: 1fr; gap: 0; }
   .kit-quantity button { min-height: 42px; }.run-kit summary { flex-wrap: wrap; }
 }
 .equipment-slots small { display: block; }
@@ -237,4 +234,74 @@
   .reward-heading .settlement-total { margin-left: auto; }
   .reward-panel .panel-heading { flex-wrap: wrap; }
   .shop-tabs button { min-width: 0; }
+}
+
+.outcome { padding: clamp(20px, 3vw, 40px); word-break: keep-all; overflow-wrap: anywhere; }
+.outcome-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: clamp(24px, 4vw, 70px); }
+.fight-summary h1 { margin: 10px 0; }
+.fight-summary h2 { color: #d4decf; font-size: 1.35rem; }
+.fallen .sector-label { color: #ffb89d; }
+.fight-stats, .damage-allocation {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 8px;
+  padding-top: 20px; margin: 0; border-top: 1px solid var(--border);
+}
+.fight-stats { margin: 26px 0 16px; }
+.outcome dt, .special-usage, .damage-basis, .damage-share { color: var(--dim); }
+.outcome dd { margin: 4px 0 0; font-weight: 750; font-size: 1.4rem; }
+.special-usage .combat-icon { margin-right: 4px; }
+.mission-summary { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.mission-summary p { margin-top: 4px; }
+.mission-summary .settlement-credits { margin: 8px 0; }
+.mission-summary .settlement-credits > div { padding-block: 2px; }
+.damage-report { padding-left: clamp(24px, 4vw, 70px); border-left: 1px solid var(--border); }
+.damage-heading { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
+.damage-heading h2 { font-size: 1.4rem; flex-shrink: 0; }
+.damage-heading strong { font-size: clamp(2rem, 3.2vw, 3rem); color: var(--acid); line-height: 1.12; }
+.damage-basis { font-size: .9rem; }
+.damage-report ul { padding: 0; margin: 18px 0; list-style: none; }
+.damage-report li {
+  --channel: var(--acid);
+  display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(4ch, 18%) 7ch;
+  align-items: center; gap: 12px; padding: 8px 0; font-size: var(--combat-value-size); text-align: right;
+}
+.damage-report [data-channel=echo] { --channel: #bfbaff; }
+.damage-report [data-channel=wound] { --channel: #f5adbb; }
+.damage-report [data-channel=impact] { --channel: #a6d8dd; }
+.damage-report [data-channel=explosion] { --channel: #ffd084; }
+.damage-report [data-channel=burst] { --channel: #ff9f80; }
+.damage-report .combat-icon { color: var(--channel); margin-right: 4px; }
+.damage-report li > i { background: #344039; height: 8px; border-radius: 2px; overflow: hidden; }
+.damage-report i i { display: block; height: 100%; background: var(--channel); }
+.damage-report li b { font-size: var(--combat-value-prominent); }
+.damage-allocation > div:not(:first-child) { text-align: right; }
+.outcome .trade-navigation { padding-top: 18px; margin-top: 26px; border-top: 1px solid var(--border); }
+.outcome .primary { min-width: 200px; }
+@media (max-width: 900px) {
+  .outcome { padding: 16px 14px; }
+  .outcome-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .fight-summary h1 { margin: 5px 0; font-size: 2rem; }
+  .fight-summary h2, .damage-heading h2 { font-size: 1.15rem; }
+  .fight-stats { margin: 14px 0 10px; gap: 8px; }
+  .fight-stats, .damage-allocation { padding-top: 12px; font-size: .88rem; }
+  .outcome dd { margin-top: 1px; font-size: 1.17rem; }
+  .damage-report { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--border); }
+  .damage-report ul { margin: 8px 0; }
+  .damage-report li { padding: 5px 0; gap: 6px; }
+  .damage-basis, .special-usage { font-size: .84rem; }
+  .outcome .trade-navigation { margin-top: 14px; padding-top: 12px; }
+  .outcome .primary { width: 100%; }
+}
+.mission-summary summary { cursor: pointer; }
+.mission-summary summary::marker { color: var(--acid); }
+.damage-report.wide-values li { grid-template-columns: auto minmax(0, 1fr) 7ch; }
+.damage-report.wide-values li > i { grid-row: 2; grid-column: 1 / -1; }
+.wide-values .damage-allocation { grid-template-columns: 1fr; gap: 6px; }
+.wide-values .damage-allocation > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+@media (max-width: 900px) {
+  .mission-summary { margin-top: 6px; padding-top: 0; border: 0; }
+  .mission-summary summary { font-size: .9rem; padding-block: 4px; }
+  .outcome:has(.mission-summary) .outcome-grid { gap: 8px; }
+  .outcome:has(.mission-summary) .fight-stats { margin: 8px 0; padding-top: 8px; }
+  .outcome:has(.mission-summary) .damage-report { padding-top: 8px; }
+  .outcome:has(.mission-summary) .damage-report li { padding-block: 4px; }
 }

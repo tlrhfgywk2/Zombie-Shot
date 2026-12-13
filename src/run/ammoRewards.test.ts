@@ -52,7 +52,7 @@ describe('현행 작전의 탄약 보상', () => {
     let moved = 0;
     for (let i = 0; i < 150; i++) {
       const run = createRun('표시-' + i);
-      for (const e of [run.schedule[0]!, run.schedule[5]!]) {
+      for (const e of [run.schedule[0]!, run.schedule[5]!, run.schedule[9]!]) {
         if (e.kind === 'boss') throw Error();
         const raw = drawReward(rewardPool(bag), e.kind, seededRandom(run.seed + ':ammo-reward:' + e.id));
         const result = ammoReward(run.seed, e, bag);
@@ -62,7 +62,7 @@ describe('현행 작전의 탄약 보상', () => {
         expect(result).not.toContain('standard');
         if (raw[2] !== result[2]) moved++;
       }
-      expect(ammoReward(run.seed, run.schedule[6]!, bag)).toEqual([]);
+      expect(ammoReward(run.seed, run.schedule.at(-1)!, bag)).toEqual([]);
     }
     expect(moved).toBeGreaterThan(150);
   });

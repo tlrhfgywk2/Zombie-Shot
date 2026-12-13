@@ -1,4 +1,4 @@
-import { advanceRun, cancelExchange, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
+import { acknowledgeResults, advanceRun, cancelExchange, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { RUN_GENERATION, RUN_VERSION } from './content';
 import { EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
@@ -22,6 +22,7 @@ function replay(run: RunState, action: RunState['log'][number], era: BalanceEra)
   switch (action.type) {
     case 'enter': return enterEncounter(run, action.encounterId, action.count, rev);
     case 'fight': return finishFight(run, action.encounterId, action.volleys, rev, era);
+    case 'acknowledgeResults': return acknowledgeResults(run, rev);
     case 'skipReward': case 'advance': return advanceRun(run, rev, era);
     case 'reroll': return rerollShop(run, rev, era);
     case 'exchange': return takeOffer(run, action.offerId, rev);
@@ -66,7 +67,15 @@ export function readRun(storage: Reader = localStorage, includeFinished = false)
     const since = data.progression?.since;
     if (data.progression !== undefined && (content === undefined || !Number.isSafeInteger(since)
       || since < content || since > data.revision)) return null;
-    let run = createRun(data.seed, data.buildId, data.instanceId);
+    // 일정 식별자 도입 이전의 v11은 모두 7전이다. 원장 재생 전에 일정을 고정한다.
+    const legacy = data.scheduleGeneration === undefined;
+    if (!legacy && (since === undefined || (data.scheduleGeneration !== 'linear-7' && data.scheduleGeneration !== 'linear-12'))) return null;
+    let run = createRun(data.seed, data.buildId, data.instanceId, legacy ? 'linear-7' : data.scheduleGeneration);
+    if (legacy && data.resultsSince !== undefined) return null;
+    const resultsSince = legacy ? data.revision : data.resultsSince;
+    if (!Number.isSafeInteger(resultsSince) || resultsSince < (since ?? 0) || resultsSince > data.revision ||
+        (run.scheduleGeneration === 'linear-12' && resultsSince !== 0)) return null;
+    run.resultsSince = resultsSince;
     if (since !== 0) delete run.progression;
     if (content !== 0) delete run.contentBalanceRevision;
     if (balanceRevision !== 0) delete run.attachmentBalanceRevision;
@@ -86,7 +95,10 @@ export function readRun(storage: Reader = localStorage, includeFinished = false)
     }
     run = crossBoundary(run);
     run.activeMs = data.activeMs;
-    for (const k of Object.keys(run) as (keyof RunState)[]) if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;
+    for (const k of Object.keys(run) as (keyof RunState)[]) {
+      if (legacy && (k === 'scheduleGeneration' || k === 'resultsSince')) continue;
+      if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;
+    }
     if (balanceRevision === undefined) run = migrate(run, 'expanded');
     if (content === undefined) run = migrate(run, 'current');
     return since === undefined ? migrateProgression(run) : run;
