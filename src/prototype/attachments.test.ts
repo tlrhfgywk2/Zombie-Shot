@@ -82,8 +82,8 @@ describe('총열 · 탄창 · 손잡이', () => {
     expect(result.bases).toEqual([[7], [2, 3, 3], [], [0]]);
     expect(result.shots[0]?.explosion?.power).toBe(8);
     expect(result.shots[2]?.appliedVulnerability).toBe(25);
-    expect(result.shots[3]?.hits).toEqual([]);
-    expect(result.end.explosionStack).toBe(8);
+    expect(result.shots[3]).toMatchObject({ hits: [], explosion: null });
+    expect(result.end.explosionStack).toBe(10);
     const effects = new AttachmentEffects({ magazine });
     expect(effects.direct(0, { hit: 0, hits: 1, originalBase: 0, highestHit: 0 })).toBe(0);
     expect(fire(['wounding_round'], { magazine }).shots[0]?.woundApplied).toBe(ammo.wounding_round.wound);
@@ -160,7 +160,7 @@ describe('열 · 표적 · 전술 레일', () => {
     const result = fire(['vulnerability', 'copy', 'split_round'], { rail: 'laserSight' }, target({ explosionStack: 8 }));
     expect(result.shots.map(s => s.appliedVulnerability)).toEqual([35, 35, 0]);
     expect(result.end.vulnerable).toEqual({ percent: 35, remaining: 1 });
-    expect(result.shots[2]?.explosion?.hits[0]?.hit.modifiedDamage).toBe(3);
+    expect(result.shots[2]?.explosion?.hits[0]?.hit.modifiedDamage).toBe(11);
     expect(fire(['standard'], { rail: 'laserSight' }, target({ vulnerable: { percent: 20, remaining: 2 } })).shots[0]?.percent).toBe(20);
   });
   it.each([['tacticalLight', false, 5000], ['laserLightModule', false, 4000], ['laserLightModule', true, 6000]] as const)(

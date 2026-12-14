@@ -40,6 +40,7 @@ export interface RunState extends Inventory {
   generation: typeof RUN_GENERATION;
   scheduleGeneration: ScheduleGeneration;
   resultsSince: number;
+  detonationSince: number;
   seed: string;
   instanceId: string;
   buildId: string;
@@ -62,7 +63,8 @@ export interface RunState extends Inventory {
 export const currentEncounter = (run: RunState) => run.schedule[run.depth - 1]!;
 
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, scheduleGeneration: ScheduleGeneration = 'linear-12'): RunState {
-  return { version: RUN_VERSION, generation: RUN_GENERATION, scheduleGeneration, resultsSince: 0, seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
+  return { version: RUN_VERSION, generation: RUN_GENERATION, scheduleGeneration, resultsSince: 0, detonationSince: 0,
+    seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
     progression: { since: 0, reward: [], duplications: 0 },
     revision: 0, phase: 'entry', depth: 1,
     schedule: generateEncounters(seed, scheduleGeneration), hp: T.hp, maxHp: T.hp, credits: 0, catalysts: 0, catalystVisit: null, capacity: T.capacity,
@@ -96,11 +98,12 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   if (revision !== run.revision || run.phase !== 'combat' || encounterId !== encounter.id ||
       !encounter.appliedMutationIds || !Array.isArray(inputs)) return run;
   let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds);
+  const legacyDetonation = revision < run.detonationSince;
   const volleys: VolleyInput[] = [];
   for (const { targetId, magazine } of inputs) {
     const targeted = selectStartingTarget(state, targetId);
     if (targeted === state || !Array.isArray(magazine)) return run;
-    const end = [...resolveLabVolley(targeted, magazine, run.attachments, era)].at(-1);
+    const end = [...resolveLabVolley(targeted, magazine, run.attachments, era, legacyDetonation)].at(-1);
     if (!end) return run;
     state = end.state;
     volleys.push({ targetId, magazine: [...magazine] });

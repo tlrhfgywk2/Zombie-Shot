@@ -183,7 +183,7 @@ describe('결과 확인, 원장 복구와 12전 경제', () => {
 
   it('caf75fd의 6전 보상 교환 중 저장을 보존하고 7전 보스의 새 결과를 검증한다', () => {
     const run = restore(pending)!;
-    expect(run).toEqual({ ...pending,scheduleGeneration:'linear-7',resultsSince:pending.revision });
+    expect(run).toEqual({ ...pending,scheduleGeneration:'linear-7',resultsSince:pending.revision,detonationSince:pending.revision });
     expect(restore(run)).toEqual(run);
     const shop = takeOffer(run,run.pending!.offerId,run.revision,['reinforced']);
     const boss = next(shop);
