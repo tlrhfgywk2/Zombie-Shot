@@ -76,6 +76,10 @@ export function readRun(storage: Reader = localStorage, includeFinished = false)
     if (!Number.isSafeInteger(resultsSince) || resultsSince < (since ?? 0) || resultsSince > data.revision ||
         (run.scheduleGeneration === 'linear-12' && resultsSince !== 0)) return null;
     run.resultsSince = resultsSince;
+    // 이전 저장에서 확정된 교전만 피해 0 기폭을 허용한다. 진행 중인 교전은 새 규칙으로 재개한다.
+    const detonationSince = data.detonationSince === undefined ? data.revision : data.detonationSince;
+    if (!Number.isSafeInteger(detonationSince) || detonationSince < resultsSince || detonationSince > data.revision) return null;
+    run.detonationSince = detonationSince;
     if (since !== 0) delete run.progression;
     if (content !== 0) delete run.contentBalanceRevision;
     if (balanceRevision !== 0) delete run.attachmentBalanceRevision;
@@ -97,6 +101,7 @@ export function readRun(storage: Reader = localStorage, includeFinished = false)
     run.activeMs = data.activeMs;
     for (const k of Object.keys(run) as (keyof RunState)[]) {
       if (legacy && (k === 'scheduleGeneration' || k === 'resultsSince')) continue;
+      if (k === 'detonationSince' && data.detonationSince === undefined) continue;
       if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;
     }
     if (balanceRevision === undefined) run = migrate(run, 'expanded');

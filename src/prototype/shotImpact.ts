@@ -112,7 +112,8 @@ export interface ExplosionEvent {
 export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], origin: number, round: Round | null,
   directDamage: readonly (number | ((target: T) => DamagePower))[], transferBps = 0, payload?: ExplosionPayload,
   effects?: AttachmentEffects, log: Activation[] = [], affectedIndices?: readonly number[],
-  hitLanes: readonly number[] = [], firstTransfer = transferBps, shareWith?: (formation: readonly T[], target: T) => T | undefined) {
+  hitLanes: readonly number[] = [], firstTransfer = transferBps, shareWith?: (formation: readonly T[], target: T) => T | undefined,
+  legacyDetonation = false) {
   const formation = [...start];
   const target = formation[origin];
   const hits: DamageInstance[] = [];
@@ -143,7 +144,9 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     formation[lane] = { ...result.state, directHitsThisTurn: enemy.directHitsThisTurn + 1 };
   }
 
-  if (power > 0) {
+  let remainingAtOrigin = power;
+  // 직접 타격 기록은 보호막과 분담으로 체력 피해가 없더라도 양의 보정 피해를 뜻한다.
+  if (power > 0 && (legacyDetonation || hits.some(hit => hit.lane === origin))) {
     explosion = { origin, power, hits: [] };
     for (const lane of area) {
       const result = resolveDamage(formation[lane]!, 'explosion', power);
@@ -151,10 +154,10 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
       explosion.hits.push({ lane, hit: result.hit });
       formation[lane] = result.state;
     }
+    const baseConsumption = (payload?.consumption ?? EXPLOSION_BALANCE.consumption) * 100;
+    const consumption = effects?.adjust('explosionConsumptionPercent', baseConsumption, log, { max: 100 }) ?? baseConsumption;
+    remainingAtOrigin = Math.floor(power * (100 - consumption) / 100);
   }
-  const baseConsumption = (payload?.consumption ?? EXPLOSION_BALANCE.consumption) * 100;
-  const consumption = power && effects ? effects.adjust('explosionConsumptionPercent', baseConsumption, log, { max: 100 }) : baseConsumption;
-  const remainingAtOrigin = Math.floor(power * (100 - consumption) / 100);
   for (const lane of area) {
     const enemy = formation[lane]!;
     if (!enemy.hp) continue;

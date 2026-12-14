@@ -99,7 +99,8 @@ type Event = { kind: 'support'; support: SupportActivation } | { kind: 'shot'; s
 export type Frame = Event & { state: Encounter };
 
 /** Per-magazine state follows actual cartridges across target changes. */
-export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current') {
+export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
+  legacyDetonation = false) {
   const historical = era !== 'current';
   const ammo = historical ? previousAmmo : activeAmmo;
   const counts = new Map<Round, number>();
@@ -209,7 +210,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const payload = definition && 'stack' in definition ? { ...definition, stack: definition.stack * amplified,
       adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified } : undefined;
     const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices, lanes,
-      conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith);
+      conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith, legacyDetonation);
     state = impact.formation[origin]!;
     const { hits, explosion, attemptedHits } = impact;
     const baseDamage = baseHits.slice(0, attemptedHits).reduce((sum, value) => sum + value, 0);

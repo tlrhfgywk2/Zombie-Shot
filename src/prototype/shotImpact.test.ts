@@ -43,14 +43,21 @@ describe('폭발 탄약의 장전과 발사', () => {
     expect(fire(enemy(1), 'residual').end.explosionStack).toBe(0);
   });
 
-  it('홀수 내림과 턴 보존, 빈 복제와 상태탄 명중을 구분한다', () => {
+  it('기폭할 때만 폭발치를 내림해 소모하며 미발사와 빈 복제는 보존한다', () => {
     const result = fire(enemy(5), 'standard', 'standard', 'standard', 'standard');
     expect(result.shots.map(s => s.explosion?.power ?? 0)).toEqual([5, 2, 1, 0]);
     expect(result.frames.slice(0, 4).map(f => f.state.explosionStack)).toEqual([2, 1, 0, 0]);
     expect(fire(enemy(8)).end.explosionStack).toBe(8);
     expect(fire(enemy(8), 'copy').shots[0]?.explosion).toBeNull();
-    expect(fire(enemy(8), 'vulnerability').shots[0]).toMatchObject({ hits: [], damage: 8, applied: true });
-    expect(fire(enemy(8, 0, 4), 'vulnerability').shots[0]).toMatchObject({ after: 0, applied: false });
+  });
+
+  it('취약탄과 그 복제는 폭발치를 보존하며 다음 접착폭약탄이 기폭한다', () => {
+    const result = fire(enemy(8, 0, 4), 'vulnerability', 'copy', 'stickyCharge');
+    for (const shot of result.shots.slice(0, 2)) {
+      expect(shot).toMatchObject({ hits: [], damage: 0, after: 4, applied: true, explosion: null });
+    }
+    expect(result.frames.slice(0, 2).map(f => f.state.explosionStack)).toEqual([8, 8]);
+    expect(result.shots[2]).toMatchObject({ hits: [{ modifiedDamage: 1 }], explosion: { power: 8 } });
   });
 
   it('취약이 폭발·상처·전이를 증폭하고 폭발의 피해는 전이 이력을 보존한다', () => {
@@ -100,6 +107,18 @@ describe('폭발 탄약의 장전과 발사', () => {
 });
 
 describe('고정 차선과 사격 시작 시점의 폭발 범위', () => {
+  it('직접 피해 0은 범위 피해 없이 폭발치를 쌓고, 보호막이 흡수한 피해 1은 기폭한다', () => {
+    const start = [enemy(), { ...enemy(8), shield: 10 }, enemy()];
+    const zero = resolveShotImpact(start, 1, 'stickyCharge', [0], 0, ammo.stickyCharge);
+    expect(zero.explosion).toBeNull();
+    expect(health(zero.formation)).toEqual([100, 100, 100]);
+    expect(stacks(zero.formation)).toEqual([0, 16, 0]);
+    const one = resolveShotImpact(start, 1, 'stickyCharge', [1], 0, ammo.stickyCharge);
+    expect(one.hits[0]).toMatchObject({ modifiedDamage: 1, absorbed: 1, removed: 0 });
+    expect(one.explosion?.power).toBe(8);
+    expect(health(one.formation)).toEqual([92, 100, 92]);
+  });
+
   it('중앙 직접 피해 10 및 세 표적 폭발 6으로 총 28, 인접 폭발치 보존', () => {
     const result = resolveShotImpact([enemy(8), enemy(6), enemy(4)], 1, 'standard', [10]);
     expect(health(result.formation)).toEqual([94, 84, 94]);
