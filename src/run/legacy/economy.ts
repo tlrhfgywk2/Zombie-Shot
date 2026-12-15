@@ -1,10 +1,10 @@
 import { getMagazineCapacity } from '../../combat/AttachmentLoadout';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../../data/attachmentDefinitions';
+import { v11Attachment, V11_ATTACHMENT_ORDER as ATTACHMENT_ORDER, isAttachmentCompatible as checkAttachment, type AttachmentId, type LoadoutSnapshot } from '../../data/attachmentDefinitions';
 import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE } from '../../data/previousAttachmentBalance';
 import { seededRandom } from '../../exploration/ExplorationRun';
 import { generateAttachmentReward } from '../../progression/AttachmentRewards';
 import type { AmmoStock } from '../../prototype/labStock';
-import { ammo, isClassicRound as isRound, type Round } from '../../prototype/rules';
+import { v11Ammo as ammo, isClassicRound as isRound, type Round } from '../../prototype/rules';
 import { RUN_TUNING as T, type RunNode } from './content';
 import type { RunPhase } from './campaign';
 
@@ -47,7 +47,7 @@ function hasMultiHit(owned: AmmoStock) {
     Object.entries(owned).some(([r, n]) => n && isRound(r) && ammo[r].family !== 'HEALTH')));
 }
 export function eligibleRunAttachment(bag: Inventory, id: AttachmentId, legacy = false) {
-  return isAttachmentCompatible(id, 'p220') && !Object.values(bag.attachments).includes(id)
+  return checkAttachment(id, 'p220', undefined, 'v11') && !Object.values(bag.attachments).includes(id)
     && (legacy || !bag.ownedAttachments.includes(id)) && needsAmmo[id]?.(bag.ownedAmmo) !== false;
 }
 export function rollRunAttachment(bag: Inventory, random: () => number, shown: AttachmentId[] = [], legacy = false) {
@@ -76,8 +76,8 @@ function offer(effect: RunEffect, name: string, detail: string, price = 0, hpCos
 const ammoOffer = (round: Round, price = 0, hpCost = 0) =>
   offer({ kind: 'ammo', round }, ammo[round].name, '조우당 보유량 +1발', price, hpCost);
 const attachmentOffer = (item: AttachmentId, price = 0) =>
-  offer({ kind: 'attachment', item }, ATTACHMENT_DEFINITIONS[item].name,
-    PREVIOUS_ATTACHMENT_BALANCE[item]?.summary ?? EXPANDED_ATTACHMENT_BALANCE[item]?.summary ?? ATTACHMENT_DEFINITIONS[item].summary, price);
+  offer({ kind: 'attachment', item }, v11Attachment(item).name,
+    PREVIOUS_ATTACHMENT_BALANCE[item]?.summary ?? EXPANDED_ATTACHMENT_BALANCE[item]?.summary ?? v11Attachment(item).summary, price);
 const heal = (amount: number, price = 0) => offer({ kind: 'heal', amount }, '응급 처치', '체력 +' + amount, price);
 const map = (price: number, legacy: boolean) => offer({ kind: 'map', amount: 1 }, '찢어진 지도', legacy ? '길 한 곳의 목적지 확인 1회' : '현재부터 세 지점의 유형 확인', price);
 const scout = (price: number, legacy: boolean) => offer({ kind: 'scout', amount: 1 }, '야시경 전지', legacy ? '현재 갈림길 전체 유형 확인 1회' : '현재 목적지 한 곳 상세 정찰', price);
@@ -134,12 +134,12 @@ export function offerPreview(run: Inventory & { purchased: string[] }, offer: Ru
       detail += ' · 보유 탄약 1발 교환';
     }
   } else if (effect.kind === 'attachment') {
-    const { slot } = ATTACHMENT_DEFINITIONS[effect.item];
+    const { slot } = v11Attachment(effect.item);
     const prev = run.attachments[slot];
     disabled ||= prev === effect.item || (!legacy && run.ownedAttachments.includes(effect.item));
-    const oldSize = getMagazineCapacity(run.attachments);
-    const newSize = getMagazineCapacity({ ...run.attachments, [slot]: effect.item });
-    detail += ' · ' + (prev ? ATTACHMENT_DEFINITIONS[prev].name + ' 유지 · 새 부착물 보관' : '빈 슬롯에 장착') + (slot === 'magazine' ? ' · 장착 시 탄창 ' + oldSize + ' → ' + newSize + '칸' : '');
+    const oldSize = getMagazineCapacity(run.attachments, undefined, 'p220', 'v11');
+    const newSize = getMagazineCapacity({ ...run.attachments, [slot]: effect.item }, undefined, 'p220', 'v11');
+    detail += ' · ' + (prev ? v11Attachment(prev).name + ' 유지 · 새 부착물 보관' : '빈 슬롯에 장착') + (slot === 'magazine' ? ' · 장착 시 탄창 ' + oldSize + ' → ' + newSize + '칸' : '');
     if (needsAmmo[effect.item]?.(run.ownedAmmo) === false) detail += ' · 현재 보유탄으로 발동 불가';
   } else if (effect.kind === 'heal') {
     disabled ||= run.hp >= run.maxHp;

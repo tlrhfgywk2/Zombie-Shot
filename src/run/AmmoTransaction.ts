@@ -1,7 +1,7 @@
 import { AttachmentEffects } from '../prototype/attachmentEffects';
 import { ammoStats } from '../prototype/AmmoStats';
 import { combatIcon } from '../prototype/CombatIcons';
-import { ammo, type Round } from '../prototype/rules';
+import { knownAmmo as ammo, type Round } from '../prototype/rules';
 import { ammoRemovalPreview, type AmmoRemovalMode, type RunState } from './campaign';
 
 /** 화면에 표시한 재고와 가격을 확인한 뒤 해당 판본에만 적용한다. */

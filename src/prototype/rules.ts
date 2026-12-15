@@ -13,7 +13,7 @@ import { SupportEffects, type SupportActivation } from './supportEffects';
 export const P220 = { name: 'P220', capacity: WEAPON_DEFINITIONS.p220.baseMagazineCapacity } as const;
 
 export * from './ammoCatalog';
-import { ammo as activeAmmo, previousAmmo, isRound, isSupport, type Round, type SupportRound } from './ammoCatalog';
+import { ammo as activeAmmo, knownAmmo, previousAmmo, v11Ammo, isKnownRound, isRound, isSupport, type Round, type SupportRound } from './ammoCatalog';
 export interface Scenario {
   maxHp: number;
   distance: number;
@@ -77,6 +77,7 @@ export interface Shot extends ShotEffect {
   woundApplied: number;
   explosion: ExplosionEvent | null;
   appliedVulnerability: number;
+  vulnerabilityTurns?: number;
   activations: Activation[];
   supportUses: { index: number; useful: boolean }[];
   preserved: boolean;
@@ -90,9 +91,9 @@ export interface Shot extends ShotEffect {
 
 export interface EchoHit { shotIndex: number; hit: DamageInstance; activations: Activation[] }
 
-export function lockMagazine(slots: readonly (Round | null)[], capacity: number): readonly Round[] | null {
+export function lockMagazine(slots: readonly (Round | null)[], capacity: number, era: BalanceEra = 'current'): readonly Round[] | null {
   const copy = Array.from(slots);
-  return capacity > 0 && copy.length === capacity && copy.every(isRound) ? Object.freeze(copy) : null;
+  return capacity > 0 && copy.length === capacity && copy.every(era === 'current' ? isRound : isKnownRound) ? Object.freeze(copy) : null;
 }
 
 type Event = { kind: 'support'; support: SupportActivation } | { kind: 'shot'; shot: Shot } | { kind: 'echo'; echo: EchoHit } | { kind: 'turn'; cooling: number; activations: Activation[] } | { kind: 'approach' | 'cleanup' | 'victory' | 'defeat' };
@@ -101,17 +102,20 @@ export type Frame = Event & { state: Encounter };
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
   legacyDetonation = false) {
-  const historical = era !== 'current';
-  const ammo = historical ? previousAmmo : activeAmmo;
+  const revised = era === 'current';
+  const historical = era === 'original' || era === 'expanded';
+  const ammo = revised ? knownAmmo : historical ? previousAmmo : v11Ammo;
   const counts = new Map<Round, number>();
   for (const round of locked) counts.set(round, (counts.get(round) ?? 0) + 1);
   const largestGroup = Math.max(0, ...counts.values());
   let effect: ShotEffect & { pursuitDamage?: number; linkedHits?: number } = { source: null, bonus: 0 };
-  const support = new SupportEffects(bank);
+  const support = new SupportEffects(bank, !revised);
   let previousOrigin: number | undefined;
   let previousDamage = 0;
   let previousFamily: AmmoFamily | undefined;
   let setupBefore = false;
+  let previousRound: Round | undefined;
+  let firedDirectHitThisTurn = false;
   const equipment = new AttachmentEffects(loadout, era);
 
   function activate(round: SupportRound, index: number, weapon: { weaponHeat: number; hasFired: boolean }) {
@@ -123,6 +127,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       if (round === 'insulate_round') result.heatAfter += 20;
     }
     result.heatAfter += equipment.adjust('heatOnShot', 0, activations, { shot: index + 1 });
+    previousRound = round;
     previousFamily = undefined;
     setupBefore = !historical && result.applied;
     return { ...result, activations };
@@ -130,7 +135,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
 
   function fire<T extends DamageTarget>(formation: readonly T[], origin: number, index: number,
     weapon: { weaponHeat: number; hasFired: boolean }, affectedIndices?: readonly number[], secondary?: number,
-    shareWith?: (formation: readonly T[], target: T) => T | undefined) {
+    shareWith?: (formation: readonly T[], target: T) => T | undefined, threatens?: (target: T) => boolean) {
     const round = locked[index]!;
     if (isSupport(round)) throw new Error('지원탄에는 공격 표적을 지정할 수 없습니다.');
     let state = formation[origin]!;
@@ -197,10 +202,13 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const before = state.hp;
     let preHeatDamage = 0;
     const directBases: Shot['directBases'] = [];
-    const highestHit = highestDirectHit(baseHits);
+    const rawBases = baseHits.map((baseHit, hit) => baseHit + (hit === 0 ? bonus + flat : 0));
+    const equipmentBases = revised ? rawBases : baseHits;
+    const highestHit = highestDirectHit(equipmentBases);
     const powers = baseHits.map((baseHit, hit) => (target: T) => {
-      const adjusted = equipment.direct(baseHit + (hit === 0 ? bonus + flat : 0), {
-        magazine: locked, slot: index, hit, hits: baseHits.length, originalBase: baseHit, highestHit, setupBefore, target,
+      const adjusted = equipment.direct(rawBases[hit]!, {
+        magazine: locked, slot: index, hit, hits: baseHits.length, originalBase: equipmentBases[hit]!, highestHit, setupBefore, target,
+        previousRound, firedDirectHitThisTurn: firedDirectHitThisTurn || hit > 0, threatens: threatens && (() => threatens(target)),
       }, activations);
       directBases.push({ original: baseHit, adjusted });
       const vulnerabilityPercent = lanes[hit] === undefined ? percent : target.vulnerable?.percent ?? 0;
@@ -210,7 +218,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const payload = definition && 'stack' in definition ? { ...definition, stack: definition.stack * amplified,
       adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified } : undefined;
     const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices, lanes,
-      conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith, legacyDetonation);
+      conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith, revised ? 'current' : legacyDetonation ? 'pre-detonation-fix' : 'v11');
     state = impact.formation[origin]!;
     const { hits, explosion, attemptedHits } = impact;
     const baseDamage = baseHits.slice(0, attemptedHits).reduce((sum, value) => sum + value, 0);
@@ -224,16 +232,22 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       && impact.formation.some((e, i) => e.hp > 0 && i !== origin && (affectedIndices?.includes(i) ?? Math.abs(i - origin) === 1)));
     setupBefore = historical ? applied && !hits.length && !explosion?.hits.length
       : applied || woundApplied > 0 || (after > 0 && converted > 0) || stackApplied;
-    const vulnerable = applied ? { percent: appliedVulnerability, remaining: ammo.vulnerability.turns } : state.vulnerable;
-    const heatAfter = heatBefore + equipment.adjust('heatOnShot', ammo[round].heat * (pending.has('overheat_round') ? 2 : 1), activations, { shot: index + 1 });
+    const vulnerabilityTurns = applied ? equipment.adjust('vulnerabilityTurns', ammo.vulnerability.turns, activations) : 0;
+    const vulnerable = applied ? { percent: appliedVulnerability, remaining: vulnerabilityTurns } : state.vulnerable;
+    const intrinsicHeat = ammo[round].heat * (pending.has('overheat_round') ? 2 : 1);
+    const heatAfter = heatBefore + (revised
+      ? equipment.adjust('heatOnAttack', intrinsicHeat, activations, { shot: support.attacks + 1 })
+      : equipment.adjust('heatOnShot', intrinsicHeat, activations, { shot: index + 1 }));
+    previousRound = round;
+    firedDirectHitThisTurn ||= hits.length > 0;
     previousOrigin = origin;
     previousFamily = ammo[round].family;
     const echoPower = after > 0 && definition && 'echoDamage' in definition ? definition.echoDamage : undefined;
-    const convertedStack = after > 0 ? converted * (historical ? 2 : 3) : 0;
+    const convertedStack = after > 0 ? converted * (historical ? 2 : 3) * (revised ? amplified : 1) : 0;
     impact.formation[origin] = { ...state, shotsThisTurn: state.shotsThisTurn + 1, wound: state.wound + woundApplied, explosionStack: state.explosionStack + convertedStack, vulnerable };
     const removed = before === Infinity ? 0 : before - after;
     const applicable: Record<SupportRound, boolean> = {
-      amplify_round: !!woundApplied || stackApplied,
+      amplify_round: !!woundApplied || stackApplied || (revised && convertedStack > 0),
       conduct_round: hits.some(h => h.ownTransferBps > intrinsicTransfer), repeat_round: !!base && hits.some(h => h.directIndex === baseHits.length - 1),
       preserve_round: preserved, terminal_round: !!terminal, overheat_round: ammo[round].heat > 0,
       lead_round: !!base, heat_charge_round: !!base, bank_round: false, insulate_round: false,
@@ -244,7 +258,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     support.consumeAttack();
     const shot: Shot = {
       index, round, supportUses, preserved, bankUsed, spentHeat: vent, convertedWound: converted, convertedStack, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
-      hits, woundApplied, source, bonus, explosion, appliedVulnerability, activations, directBases,
+      hits, woundApplied, source, bonus, explosion, appliedVulnerability, ...(revised && { vulnerabilityTurns }), activations, directBases,
     };
     // 사망 처리로 지워지기 전의 상처와 이번 기폭에서 소모하고 남은 양만 복사한다.
     const divisor = historical || after > 0 ? 2 : 1;
@@ -264,7 +278,10 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
 
   function cool(weaponHeat: number) {
     const activations: Activation[] = [];
-    const cooling = support.pending.has('insulate_round') ? 0 : equipment.adjust('cooling', weaponHeat * WEAPON_HEAT_BALANCE.turnCoolingRate, activations);
+    const rate = support.pending.has('insulate_round') ? WEAPON_HEAT_BALANCE.turnCoolingBps
+      : equipment.adjust('coolingRateBps', WEAPON_HEAT_BALANCE.turnCoolingBps, activations);
+    const cooling = support.pending.has('insulate_round') ? 0
+      : equipment.adjust('cooling', weaponHeat * (rate / 10_000), activations, { max: weaponHeat });
     return { cooling, activations };
   }
   // 연쇄 사망 처리 후 실제 수신자가 확정돼야 다음 타격의 상태 조건을 열 수 있다.
@@ -274,11 +291,14 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     target.explosionStack += gift.explosionStack;
     if (!historical) setupBefore = true;
   }
-  return { fire, echo, cool, activate, support, inherit };
+  const woundLossBps = equipment.adjust('woundLossRateBps', WEAPON_HEAT_BALANCE.woundLossBps, []);
+  const movementPercent = equipment.adjust('movementPercent', 100, []);
+  return { fire, echo, cool, activate, support, inherit, woundLossBps, movementPercent };
 }
 
-export function endTargetTurn<T extends DamageTarget>(target: T): T {
-  return { ...target, shotsThisTurn: 0, directHitsThisTurn: 0, wound: Math.floor(target.wound / 2),
+export function endTargetTurn<T extends DamageTarget>(target: T, woundLossBps = WEAPON_HEAT_BALANCE.woundLossBps): T {
+  const wound = Number(BigInt(target.wound) * BigInt(10_000 - woundLossBps) / 10_000n);
+  return { ...target, shotsThisTurn: 0, directHitsThisTurn: 0, wound,
     previousQualifyingHit: null, qualifyingHitCount: 0 };
 }
 
@@ -288,10 +308,10 @@ export function tickVulnerability<T extends DamageTarget>(target: T): T {
 }
 
 /** Original single-target diagnostic adapter, including its passive adjacent dummy. */
-export function* resolveVolley(start: Encounter, locked: readonly Round[], loadout: LoadoutSnapshot = {}): Generator<Frame, void> {
-  if (start.phase !== 'planning' || !locked.every(isRound)) return;
+export function* resolveVolley(start: Encounter, locked: readonly Round[], loadout: LoadoutSnapshot = {}, era: BalanceEra = 'current'): Generator<Frame, void> {
+  if (start.phase !== 'planning' || !locked.every(era === 'current' ? isRound : isKnownRound)) return;
   let state: Encounter = { ...start, phase: 'firing' };
-  const magazine = magazineResolution(locked, loadout, start.bank);
+  const magazine = magazineResolution(locked, loadout, start.bank, era);
   const echoes: { shotIndex: number; power: number; heat: number }[] = [];
   for (const [index, round] of locked.entries()) {
     if (state.hp <= 0) break;
@@ -302,7 +322,8 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
       continue;
     }
     const formation = state.adjacentTarget ? [state, state.adjacentTarget] : [state];
-    const { formation: next, shot, echoPower, inheritance } = magazine.fire(formation, 0, index, state, undefined, state.adjacentTarget && state.adjacentTarget.hp > 0 ? 1 : undefined);
+    const { formation: next, shot, echoPower, inheritance } = magazine.fire(formation, 0, index, state, undefined, state.adjacentTarget && state.adjacentTarget.hp > 0 ? 1 : undefined,
+      undefined, target => target.distance <= target.approach * magazine.movementPercent / 100);
     if (inheritance && next[1]?.hp) {
       next[1] = { ...next[1] };
       magazine.inherit(shot, 1, next[1], inheritance);
@@ -318,13 +339,13 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     yield { kind: 'echo', state, echo: { shotIndex, hit: result.hit, activations: result.activations } };
   }
   const { cooling, activations } = magazine.cool(state.weaponHeat);
-  state = { ...endTargetTurn(state), bank: magazine.support.prepared, turns: state.turns + 1, weaponHeat: state.weaponHeat - cooling };
+  state = { ...endTargetTurn(state, magazine.woundLossBps), bank: magazine.support.prepared, turns: state.turns + 1, weaponHeat: state.weaponHeat - cooling };
   yield { kind: 'turn', state, cooling, activations };
   if (!state.hp) {
     yield { kind: 'victory', state: { ...state, phase: 'victory', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial } };
     return;
   }
-  state = { ...state, phase: 'approach', actions: state.actions + 1, distance: Math.max(0, state.distance - state.approach) };
+  state = { ...state, phase: 'approach', actions: state.actions + 1, distance: Math.max(0, state.distance - state.approach * magazine.movementPercent / 100) };
   yield { kind: 'approach', state };
   if (!state.distance) {
     yield { kind: 'defeat', state: { ...state, phase: 'defeat', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial } };

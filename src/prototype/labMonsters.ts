@@ -184,9 +184,11 @@ export function enemyIntent(enemy: LabEnemy): string {
   return enemy.bossPhase === 1 ? `1단계 · ${label}` : label;
 }
 
-export function movement(enemy: LabEnemy, action = nextAction(enemy)) {
-  if (action === 'move') return movementDistance(enemy, enemyStats(enemy).approach);
-  if (action === 'leap' || action === 'charge' || action === 'heavyAdvance') return movementDistance(enemy, enemyStats(enemy).advance);
+export function movement(enemy: LabEnemy, action = nextAction(enemy), movementPercent = 100) {
+  const scaled = (base: number) => movementDistance(enemy, movementPercent === 100 ? base : base * movementPercent / 100);
+  if (action === 'move') return scaled(enemyStats(enemy).approach);
+  if (action === 'leap' || action === 'charge') return scaled(enemyStats(enemy).advance);
+  if (action === 'heavyAdvance') return movementDistance(enemy, enemyStats(enemy).advance);
   return 0;
 }
 
@@ -194,24 +196,24 @@ export type DeathCause = 'contact' | keyof typeof RUN_RANGED_DAMAGE;
 type AttackThreat = { kind: 'contact' } | { kind: 'ranged'; cause: keyof typeof RUN_RANGED_DAMAGE; damage: number };
 
 /** 적 의도와 실제 행동 모두 이번 움직임으로 접촉점에 도달하는지 확인한다. */
-export function enemyThreat(enemy: LabEnemy, action = nextAction(enemy)): AttackThreat | undefined {
+export function enemyThreat(enemy: LabEnemy, action = nextAction(enemy), movementPercent = 100): AttackThreat | undefined {
   if (enemy.hp <= 0) return;
   if (action === 'ranged') {
     const cause = enemy.bossPhase === 2 ? 'shockwave' : 'artillery';
     return { kind: 'ranged', cause, damage: rangedDamage(enemy, RUN_RANGED_DAMAGE[cause]) };
   }
   const distance = Math.hypot(enemy.position.x, enemy.position.z);
-  const step = movement(enemy, action);
+  const step = movement(enemy, action, movementPercent);
   const contact = step > 0 && Math.max(0, distance - step) <= contactDistance(enemy);
   if (contact) return { kind: 'contact' };
 }
 
 /** Each survivor gets exactly one action. A blocked summon still advances the scheduled cycle. */
-export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = false) {
+export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = false, movementPercent = 100) {
   let action = nextAction(enemy);
   const events: LabEvent[] = [];
   const stats = enemyStats(enemy);
-  const threat = enemyThreat(enemy, action);
+  const threat = enemyThreat(enemy, action, movementPercent);
   enemy.aiStep++;
   switch (action) {
     case 'ranged':
@@ -237,7 +239,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
     case 'charge':
     case 'heavyAdvance': {
       const distance = Math.hypot(enemy.position.x, enemy.position.z);
-      const step = movement(enemy, action);
+      const step = movement(enemy, action, movementPercent);
       const remaining = Math.max(0, distance - step);
       const scale = distance > 0 ? remaining / distance : 0;
       enemy.position = { x: enemy.position.x * scale, z: enemy.position.z * scale };
@@ -248,18 +250,18 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
 }
 
 /** First attack of each visible survivor if the formation and boss phase are left undisturbed. */
-export function runThreatForecast(arena: Arena, enemies: readonly LabEnemy[]) {
+export function runThreatForecast(arena: Arena, enemies: readonly LabEnemy[], movementPercent = 100) {
   const forecast = new Map<string, { inTurns: 1 | 2; threat: AttackThreat }>();
   const formation = structuredClone(enemies.filter(reserved));
   const visible = formation.filter(e => e.hp > 0 && !e.awaitingPlanning);
   for (const enemy of visible) {
-    const { threat } = act(arena, formation, enemy, true);
+    const { threat } = act(arena, formation, enemy, true, movementPercent);
     if (threat) forecast.set(enemy.id, { inTurns: 1, threat });
   }
   formation.forEach(regenerate);
   for (const enemy of visible) {
     if (forecast.has(enemy.id)) continue;
-    const threat = enemyThreat(enemy);
+    const threat = enemyThreat(enemy, undefined, movementPercent);
     if (threat) forecast.set(enemy.id, { inTurns: 2, threat });
   }
   return forecast;

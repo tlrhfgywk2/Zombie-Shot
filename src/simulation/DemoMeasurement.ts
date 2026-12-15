@@ -1,4 +1,4 @@
-import { ATTACHMENT_DEFINITIONS, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
 import type { StagePreset } from '../prototype/labPresets';
 import type { AmmoStock } from '../prototype/labStock';
@@ -30,7 +30,7 @@ export function measureFight(stage: StagePreset, stock: AmmoStock, attachments: 
     for (const enemy of state.enemies.filter(e => e.hp > 0)) {
       if (!firstSeen.has(enemy.id)) firstSeen.set(enemy.id, state.turns + 1);
     }
-    state = selectStartingTarget(state, policyTarget(policy, state));
+    state = selectStartingTarget(state, policyTarget(policy, state, attachments));
     const rounds = policyMagazine(policy, state.remainingAmmo, attachments);
     if (rounds.every(round => round === 'standard')) standardOnly++;
     if (!Object.values(state.remainingAmmo).some(n => n && n > 0)) outOfSpecials++;

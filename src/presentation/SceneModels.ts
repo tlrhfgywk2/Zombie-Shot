@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { AmmoType, AttachmentSlot } from '../combat/types';
-import { ATTACHMENT_DEFINITIONS, type AttachmentId } from '../data/attachmentDefinitions';
+import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, type AttachmentId } from '../data/attachmentDefinitions';
 import { AMMO_DEFINITIONS } from '../data/ammoDefinitions';
 
 export interface PistolModel {
@@ -219,10 +219,12 @@ export const createAttachmentModel = (id: AttachmentId): THREE.Group => {
       for (const side of [-1, 1]) box(0.075, 0.09, 0.012, x, 0.035, side * 0.17, port);
     }
   } else if (item.slot === 'magazine') {
-    const height = advanced ? 0.32 : 0.12;
-    box(0.48, height, 0.38, 0, -height / 2, 0, advanced ? metal : dark);
+    const capacityChange = item.modifiers.find(mod => mod.kind === 'capacity')?.value ?? 0;
+    const extended = capacityChange > 0;
+    const height = extended ? 0.32 : capacityChange < 0 ? 0.12 : 0.19;
+    box(0.48, height, 0.38, 0, -height / 2, 0, extended ? metal : dark);
     box(0.54, 0.055, 0.42, 0, -height, 0);
-    if (advanced) for (const side of [-1, 1]) box(0.06, 0.17, 0.009, 0, -0.15, side * 0.196, port);
+    if (extended) for (const side of [-1, 1]) box(0.06, 0.17, 0.009, 0, -0.15, side * 0.196, port);
   } else if (item.slot === 'optic' && id !== 'pistolScope') {
     box(0.12, 0.04, 0.17, 1.17, 0.02, 0);
     box(0.075, 0.12, 0.09, 1.17, 0.08, 0, green);

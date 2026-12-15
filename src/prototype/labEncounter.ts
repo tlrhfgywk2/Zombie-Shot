@@ -1,9 +1,10 @@
 import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { EXPLOSION_BALANCE } from './combatBalance';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { arenaNeighbors, MAX_LIVING, type Arena } from './labArena';
 import type { StagePreset } from './labPresets';
-import { act, beginPlanning, hasOpposition, initialEnemies, settleDeaths, type DeathCause, type DivisionSpawn, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
+import { act, beginPlanning, enemyThreat, hasOpposition, initialEnemies, settleDeaths, type DeathCause, type DivisionSpawn, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
 import { canReserve, restoreStock, spendRound, type AmmoStock } from './labStock';
 import type { SupportActivation } from './supportEffects';
 import { isSupport, endTargetTurn, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type Round, type Shot } from './rules';
@@ -56,7 +57,7 @@ type LabStep = { kind: 'support'; support: SupportActivation } | { kind: 'shot';
   | { kind: 'victory' | 'defeat' | 'cleanup' };
 export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 
-export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number, mutations: readonly MutationId[] = []): LabEncounter {
+export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number, mutations: readonly MutationId[] = [], era: BalanceEra = 'current'): LabEncounter {
   if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
   if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0)) throw new RangeError('진입 체력이 올바르지 않습니다.');
   const enemies = initialEnemies(stage.enemies, playerHp !== undefined, mutations);
@@ -64,7 +65,7 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
     arena: { ...stage.arena }, enemies, playerHp, mutations, divisionQueue: [],
     targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',
     weaponHeat: stage.initialHeat ?? 0, hasFired: false, turns: 0, phase: 'planning',
-    ownedAmmo: { ...ownedAmmo }, remainingAmmo: restoreStock(ownedAmmo),
+    ownedAmmo: { ...ownedAmmo }, remainingAmmo: restoreStock(ownedAmmo, era),
     stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0,
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0 }, activations: {} },
   };
@@ -85,18 +86,23 @@ function retarget(state: LabEncounter) {
 
 type Magazine = ReturnType<typeof magazineResolution>;
 
-function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, historical: boolean) {
+function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, era: BalanceEra) {
   const target = state.enemies.find(e => e.id === state.targetId)!;
   const origin = state.enemies.indexOf(target);
-  const neighbors = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, state.arena.neighborRadius);
+  const revised = era === 'current';
+  const radius = revised ? EXPLOSION_BALANCE.radiusMeters : state.arena.neighborRadius;
+  const neighbors = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, radius);
   const affected = state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : []);
   const secondary = nearestLiving(neighbors, target);
   const result = magazine.fire(state.enemies, origin, index, state, affected, secondary && state.enemies.indexOf(secondary),
-    state.mutations.includes('symbiosis') ? nearestLiving : undefined);
+    state.mutations.includes('symbiosis') ? nearestLiving : undefined,
+    enemy => !enemy.awaitingPlanning && !!enemyThreat(enemy, undefined, magazine.movementPercent));
   state.enemies = result.formation;
   const events = settleDeaths(state);
   if (result.inheritance) {
-    const recipient = nearestLiving(historical ? arenaNeighbors(state.enemies, target, state.arena.neighborRadius) : state.enemies, target);
+    const eligible = revised ? state.enemies.filter(e => neighbors.some(neighbor => neighbor.id === e.id))
+      : era === 'v11' ? state.enemies : arenaNeighbors(state.enemies, target, radius);
+    const recipient = nearestLiving(eligible, target);
     if (recipient) magazine.inherit(result.shot, state.enemies.indexOf(recipient), recipient, result.inheritance);
   }
   return { ...result, events };
@@ -131,9 +137,9 @@ function recordEvents(stats: LabStats, events: readonly LabEvent[]) {
 export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], loadout: LoadoutSnapshot = {},
   era: BalanceEra = 'current', legacyDetonation = false): Generator<LabFrame, void> {
   if (start.phase !== 'planning') return;
-  if (slots.length > getMagazineCapacity(loadout)) return;
-  const locked = lockMagazine(slots, slots.length);
-  if (!locked || !canReserve(start.remainingAmmo, locked) || !start.enemies.some(e => e.hp > 0)) return;
+  if (slots.length > getMagazineCapacity(loadout, undefined, 'p220', era)) return;
+  const locked = lockMagazine(slots, slots.length, era);
+  if (!locked || !canReserve(start.remainingAmmo, locked, era) || !start.enemies.some(e => e.hp > 0)) return;
   const state = structuredClone(start);
   state.phase = 'firing';
   retarget(state);
@@ -147,7 +153,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     delete state.bank;
     delete state.effects;
     state.finalStock = { ...state.remainingAmmo };
-    state.remainingAmmo = restoreStock(state.ownedAmmo);
+    state.remainingAmmo = restoreStock(state.ownedAmmo, era);
     state.weaponHeat = 0;
     return frame({ kind: outcome });
   }
@@ -166,7 +172,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
       continue;
     }
     const targetId = state.targetId;
-    const { shot, echoPower, events } = fireCartridge(state, magazine, index, era !== 'current');
+    const { shot, echoPower, events } = fireCartridge(state, magazine, index, era);
     if (!shot.preserved) state.remainingAmmo = spendRound(state.remainingAmmo, round);
     state.effects = [...magazine.support.pending.values()];
     state.bank = magazine.support.bank;
@@ -202,7 +208,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   delete state.effects;
   state.turns++;
   state.weaponHeat -= cooling;
-  state.enemies = state.enemies.map(endTargetTurn);
+  state.enemies = state.enemies.map(e => endTargetTurn(e, magazine.woundLossBps));
   recordActivations(state.stats, activations);
   yield frame({ kind: 'turn', cooling, activations });
 
@@ -214,7 +220,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   state.phase = 'approach';
   for (const enemy of eligible) {
     if (enemy.hp <= 0) continue;
-    const { action, events, threat } = act(state.arena, state.enemies, enemy, state.playerHp !== undefined);
+    const { action, events, threat } = act(state.arena, state.enemies, enemy, state.playerHp !== undefined, magazine.movementPercent);
     let damage = 0;
     let lethal = false;
     if (threat) {

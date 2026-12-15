@@ -6,7 +6,7 @@ import { Encounter } from '../combat/Encounter';
 import type { AmmoType, AttachmentSlot } from '../combat/types';
 import type { AttachmentId } from '../data/attachmentDefinitions';
 import { AMMO_DEFINITIONS, AMMO_ORDER, countAllocations, type SpecialAmmoType } from '../data/ammoDefinitions';
-import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
+import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
 import { ExplorationRun, EXPLORATION_TOOLS, EVENT_NAMES, RUN_LENGTH, encounterName, merchantOffers, seededRandom, type ExplorationTool } from '../exploration/ExplorationRun';
 import type { ExplorationChoice, ExplorationScreen } from '../ui/ExplorationView';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';

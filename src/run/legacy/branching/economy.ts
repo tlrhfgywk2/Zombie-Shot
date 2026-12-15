@@ -1,8 +1,8 @@
 import { getMagazineCapacity } from '../../../combat/AttachmentLoadout';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, isAttachmentCompatible, type AttachmentId, type AttachmentRarity, type LoadoutSnapshot } from '../../../data/attachmentDefinitions';
+import { v11Attachment, V11_ATTACHMENT_ORDER as ATTACHMENT_ORDER, isAttachmentCompatible as checkAttachment, type AttachmentId, type AttachmentRarity, type LoadoutSnapshot } from '../../../data/attachmentDefinitions';
 import { seededRandom } from '../../../exploration/ExplorationRun';
 import type { AmmoStock } from '../../../prototype/labStock';
-import { ammo, isRound, type Round } from '../../../prototype/rules';
+import { v11Ammo as ammo, isKnownRound as isRound, type Round } from '../../../prototype/rules';
 import { LEGACY_TUNING as L, RUN_TUNING as T, shuffle, type RunNode } from './content';
 import type { EventUnlock } from './events';
 import type { RunPhase } from './campaign';
@@ -88,8 +88,8 @@ export function offer(id: string, effect: RunEffect, name: string, detail: strin
 const ammoOffer = (slot: number, round: Round, amount = T.ammoReward, price = 0) =>
   offer('ammo-' + (slot + 1), { kind: 'ammo', round, amount }, ammo[round].name, '조우당 보유량 +' + amount + '발', price);
 export const attachmentOffer = (id: string, item: AttachmentId, price = 0) =>
-  offer(id, { kind: 'attachment', item }, ATTACHMENT_DEFINITIONS[item].name,
-    PREVIOUS_ATTACHMENT_BALANCE[item]?.summary ?? EXPANDED_ATTACHMENT_BALANCE[item]?.summary ?? ATTACHMENT_DEFINITIONS[item].summary, price);
+  offer(id, { kind: 'attachment', item }, v11Attachment(item).name,
+    PREVIOUS_ATTACHMENT_BALANCE[item]?.summary ?? EXPANDED_ATTACHMENT_BALANCE[item]?.summary ?? v11Attachment(item).summary, price);
 const treatment = (id: string, name: string, amount: number, price = 0) =>
   offer(id, { kind: 'heal', amount }, name, '체력 +' + amount, price);
 export const legacyHealing = (price = 0) => treatment('heal', '응급 처치', L.heal, price);
@@ -104,7 +104,7 @@ export function ammoSample(seed: string, pool: readonly Round[] = specialRounds,
   return candidates.map((r, i) => ammoOffer(i, r, amount));
 }
 const rarityPool = (bag: MaterialBag, rarity: AttachmentRarity) =>
-  ATTACHMENT_ORDER.filter(id => ATTACHMENT_DEFINITIONS[id].rarity === rarity && eligibleRunAttachment(bag, id));
+  ATTACHMENT_ORDER.filter(id => v11Attachment(id).rarity === rarity && eligibleRunAttachment(bag, id));
 
 export function rarityItem(bag: MaterialBag, rarity: AttachmentRarity, seed: string) {
   return shuffle(rarityPool(bag, rarity), seededRandom(seed))[0];
@@ -157,7 +157,7 @@ export function offerPreview(run: Inventory & { purchased: string[] }, o: RunOff
   if (o.ropeCost) costs.push('등반 로프 ' + o.ropeCost + '개');
   if (o.roundCost) costs.push('보유 특수탄 ' + o.roundCost.map(r => ammo[r].name).join(' + '));
   if (o.healingCost) costs.push(itemInfo[o.healingCost.item].name + ' ' + o.healingCost.amount + '개');
-  if (o.itemCost) costs.push(ATTACHMENT_DEFINITIONS[o.itemCost].name + ' 반납');
+  if (o.itemCost) costs.push(v11Attachment(o.itemCost).name + ' 반납');
   const left = afterRounds(run.ownedAmmo, o.roundCost ?? []);
   let reason = '';
   if (run.purchased.includes(o.id)) reason = '구매 완료';
@@ -179,19 +179,19 @@ export function offerPreview(run: Inventory & { purchased: string[] }, o: RunOff
     ({ overflow, discardOptions } = exchange);
     if (!exchange.canExchange) reason ||= '교환할 보유 특수탄 부족';
   } else if (effect.kind === 'attachment' || effect.kind === 'fight') {
-    const item = ATTACHMENT_DEFINITIONS[effect.item];
-    if (!isAttachmentCompatible(effect.item, 'p220') || run.ownedAttachments.includes(effect.item)) reason ||= '이미 보유한 부착물';
+    const item = v11Attachment(effect.item);
+    if (!checkAttachment(effect.item, 'p220', undefined, 'v11') || run.ownedAttachments.includes(effect.item)) reason ||= '이미 보유한 부착물';
     const equipped = { ...run.attachments };
     if (o.itemCost) {
-      const slot = ATTACHMENT_DEFINITIONS[o.itemCost].slot;
+      const slot = v11Attachment(o.itemCost).slot;
       if (equipped[slot] === o.itemCost) delete equipped[slot];
-      if (ATTACHMENT_DEFINITIONS[o.itemCost].rarity !== item.rarity) reason ||= '등급 불일치';
+      if (v11Attachment(o.itemCost).rarity !== item.rarity) reason ||= '등급 불일치';
     }
     const prev = equipped[item.slot];
-    detail += ' · ' + (prev ? ATTACHMENT_DEFINITIONS[prev].name + ' 유지 · 새 부착물 보관' : '빈 슬롯에 장착');
-    if (item.slot === 'magazine' || (o.itemCost && ATTACHMENT_DEFINITIONS[o.itemCost].slot === 'magazine')) {
+    detail += ' · ' + (prev ? v11Attachment(prev).name + ' 유지 · 새 부착물 보관' : '빈 슬롯에 장착');
+    if (item.slot === 'magazine' || (o.itemCost && v11Attachment(o.itemCost).slot === 'magazine')) {
       if (!prev || !o.itemCost) equipped[item.slot] = effect.item;
-      detail += ' · ' + (prev && !o.itemCost ? '장착 시 ' : '') + '탄창 ' + getMagazineCapacity(run.attachments) + ' → ' + getMagazineCapacity(equipped) + '칸';
+      detail += ' · ' + (prev && !o.itemCost ? '장착 시 ' : '') + '탄창 ' + getMagazineCapacity(run.attachments, undefined, 'p220', 'v11') + ' → ' + getMagazineCapacity(equipped, undefined, 'p220', 'v11') + '칸';
     }
     if (!supportsAttachment(left ?? {}, effect.item, 'original')) {
       detail += ' · 현재 보유탄으로 발동 불가';

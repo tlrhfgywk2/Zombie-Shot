@@ -16,7 +16,7 @@ import {
   type ScenarioPreset,
 } from './labPresets';
 import { downloadJson } from './labDom';
-import { ammo, isRound } from './rules';
+import { knownAmmo as ammo, isRound } from './rules';
 import './combat.css';
 import './laboratory.css';
 
@@ -122,7 +122,7 @@ export function mountCombat(root: HTMLElement) {
       `<div class="section-title"><h3>추천 빌드 · ${build.name}</h3><small>${build.id} / P220</small></div>
       <div class="recipe-strip">${build.magazine.map((r, i) => `<span data-family="${ammo[r].family}"><small>${i + 1}</small>${ammo[r].name}</span>`).join('')}</div>
       <button class="primary start-recommended" data-start-recommended>추천 설정으로 시작 <b>→</b></button>
-      <small class="calibration-note">${scenario.calibration} · ${scenario.notes}</small><div class="scenario-secondary"><button data-edit-stage>사본 편집</button>${hasCurrentBuild ? `<button data-current-build ${previousBuild ? '' : 'disabled'}>현재 빌드로 시작${previousBuild ? '' : ' · 빈 칸'}</button>` : ''}
+      <div class="scenario-secondary"><button data-edit-stage>사본 편집</button>${hasCurrentBuild ? `<button data-current-build ${previousBuild ? '' : 'disabled'}>현재 빌드로 시작${previousBuild ? '' : ' · 빈 칸'}</button>` : ''}
       ${alternatives.map((b) => `<button data-alt="${b.id}">${b.id} 비교 · ${b.name}</button>`).join('')}</div>`;
   }
   function renderCombat(kind?: LabFrame['kind'] | 'reset') {

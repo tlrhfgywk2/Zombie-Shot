@@ -1,4 +1,4 @@
-import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
+import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
 import { mountAttachmentPanel } from './AttachmentPanel';
 import { AttachmentEffects, type Activation } from './attachmentEffects';
 import { heatDamageMultiplier } from './combatBalance';
@@ -7,7 +7,7 @@ import { combatIcon } from './CombatIcons';
 import { mountAmmoSort } from './AmmoSort';
 import type { LabFrame } from './labEncounter';
 import type { CombatController } from './CombatController';
-import { ammo, isRound, isSupport, type DamageInstance, type EchoHit, type Round, type Shot } from './rules';
+import { ammo as activeAmmo, knownAmmo as ammo, isRound, isSupport, type DamageInstance, type EchoHit, type Round, type Shot } from './rules';
 import type { DamageAllocation } from './shotImpact';
 import { MONSTERS } from './labArena';
 import { availableAmmo, canReserve } from './labStock';
@@ -25,12 +25,12 @@ function shotNote(shot: Shot) {
     execution: '처형',
     resonance: '동조',
     mixed: '혼합',
-    convergence_round: '집속',
+    convergence_round: '연타 증폭',
   };
   const parts = [];
   if (shot.round === 'copy') parts.push(`${ammo[shot.source].name} 복제`);
   if (shot.bonus) parts.push(`${labels[shot.source]} +${shot.bonus}`);
-  if (shot.applied) parts.push(`취약 ${shot.appliedVulnerability}% · ${ammo.vulnerability.turns}턴`);
+  if (shot.applied) parts.push(`취약 ${shot.appliedVulnerability}% · ${shot.vulnerabilityTurns ?? ammo.vulnerability.turns}턴`);
   else if (shot.percent) parts.push(`취약 +${shot.percent}%`);
   if (shot.woundApplied) parts.push(`상처 +${shot.woundApplied}`);
   return parts.join(' · ');
@@ -44,7 +44,7 @@ function resourceNote(shot: Shot, labels: string[]) {
   if (shot.bankUsed) parts.push('축적 +' + shot.bankUsed + (shot.hits.length ? ' 사용' : ' · 타격 없이 소모'));
   if (shot.inheritance) {
     const { lane, wound, explosionStack } = shot.inheritance;
-    parts.push(labels[lane] + ' 상속 · 상처 +' + wound + ' · 폭발치 +' + explosionStack);
+    parts.push(labels[lane] + ' 상태 전파 · 상처 +' + wound + ' · 폭발치 +' + explosionStack);
   }
   if (shot.preserved) parts.push('재고 보존');
   return parts.join(' · ');
@@ -74,6 +74,11 @@ const eventNames: Record<Activation['kind'], string> = {
   cooling: '냉각량',
   openingHeat: '시작 열',
   heatOnShot: '발사 열',
+  heatOnAttack: '공격탄 추가 열',
+  coolingRateBps: '냉각률',
+  woundLossRateBps: '상처 감소율',
+  movementPercent: '이동 거리',
+  vulnerabilityTurns: '취약 지속시간',
   vulnerabilityPercent: '취약 증폭률',
   transferBps: '전이율',
   vulnerableTransferBps: '전이율',
@@ -143,7 +148,7 @@ function echoRecord({ shotIndex, hit, activations }: EchoHit, target: string): s
 export function mountCombatPlanner(root: HTMLElement, game: CombatController, active: () => boolean,
   mode: 'laboratory' | 'extraction' = 'laboratory') {
   const laboratory = mode === 'laboratory';
-  const rounds = Object.keys(ammo).filter(isRound);
+  const rounds = Object.keys(activeAmmo).filter(isRound);
   root.innerHTML = `<div class="planner-head"><h2>P220 <small>탄창</small></h2><span data-selected></span></div>
     <div class="lab-slots" aria-label="발사 순서"></div>
     <output class="volley-effects" aria-live="polite"></output>

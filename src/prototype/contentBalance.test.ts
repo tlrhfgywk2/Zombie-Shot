@@ -4,18 +4,18 @@ import { ammoStats } from './AmmoStats';
 import { AttachmentEffects } from './attachmentEffects';
 import { startLabEncounter, resolveLabVolley } from './labEncounter';
 import { labTestSetup } from './labTestSetup';
-import { ammo, isRound, type Round } from './ammoCatalog';
+import { v11Ammo as ammo, isRound, type Round } from './ammoCatalog';
 import { resolveDamage } from './shotImpact';
 
 const stock = Object.fromEntries(Object.keys(ammo).filter(r => r !== 'standard').map(r => [r, 5]));
-const start = () => startLabEncounter(labTestSetup({ hp: 100000, distance: 8 }).stage, stock, undefined, 100);
+const start = () => startLabEncounter(labTestSetup({ hp: 100000, distance: 8 }).stage, stock, undefined, 100, [], 'v11');
 function fire(row: Round[], gear: LoadoutSnapshot = {}, state = start()) {
-  const frames = [...resolveLabVolley(state, row, gear)];
+  const frames = [...resolveLabVolley(state, row, gear, 'v11')];
   const shots = frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []);
   return { shots, end: frames.at(-1)!.state };
 }
 
-describe('개편된 탄약과 부착물의 경계 판정', () => {
+describe('v11 탄약과 부착물의 경계 판정', () => {
   it.each(Object.keys(ammo).filter(isRound))('%s 이후 복제 연쇄는 유한하고 실제 재고만 소비한다', r => {
     const state = start();
     state.weaponHeat = 200;
@@ -77,6 +77,6 @@ describe('개편된 탄약과 부착물의 경계 판정', () => {
     enemy.hp = 1;
     const gear = { grip: 'ergonomicGrip' } as const;
     expect(fire(['reinforced','relay_round'],gear,state).shots[1]!.bonus).toBe(14);
-    expect(ammoStats('relay_round',false,new AttachmentEffects(gear))).toContain('90%');
+    expect(ammoStats('relay_round',false,new AttachmentEffects(gear, 'v11'))).toContain('90%');
   });
 });

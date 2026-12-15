@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACHMENT_DEFINITIONS as gear, ATTACHMENT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
+import { v11Attachment, V11_ATTACHMENT_ORDER as ATTACHMENT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
-import { ammo, type Round } from '../prototype/rules';
+import { v11Ammo as ammo, type Round } from '../prototype/rules';
 import { createRun, currentOffers, currentStage, declinePending, enterNode, finishFight, leaveNode, openPack, readRun,
   removeOwnedAmmo, routeChoices, selectMaterials, setEquipment, stockSize, takeOffer, transactionId, useInjector,
   useMap, useRope, writeRun, type RunState } from './legacy/branching/campaign';
@@ -90,7 +90,7 @@ describe('방문과 서비스', () => {
     for (const o of cache.offers) {
       expect(o.effect.kind).toBe('attachment');
       if (o.effect.kind !== 'attachment') throw Error();
-      expect(gear[o.effect.item].rarity).toBe('advanced');
+      expect(v11Attachment(o.effect.item).rarity).toBe('advanced');
       const got = take(cache, o.id);
       expect(got.ownedAttachments).toContain(o.effect.item);
       expect(got.hp).toBe(cache.hp - o.hpCost);
@@ -112,13 +112,13 @@ describe('방문과 서비스', () => {
     const selected = selectMaterials(run, run.currentId!, { rounds: [], item: 'extendedMagazine' });
     const o = selected.offers.find(o => o.itemCost)!;
     if (o.effect.kind !== 'attachment') throw Error();
-    expect(gear[o.effect.item].rarity).toBe(gear.extendedMagazine.rarity);
-    expect(isAttachmentCompatible(o.effect.item, 'p220')).toBe(true);
+    expect(v11Attachment(o.effect.item).rarity).toBe(v11Attachment('extendedMagazine').rarity);
+    expect(isAttachmentCompatible(o.effect.item, 'p220', undefined, 'v11')).toBe(true);
     expect(selected.ownedAttachments).toEqual(run.ownedAttachments);
     const swapped = take(selected, o.id);
     expect(swapped.ownedAttachments).toEqual([o.effect.item]);
     expect(Object.values(swapped.attachments)).not.toContain('extendedMagazine');
-    expect(getMagazineCapacity(swapped.attachments)).toBe(getMagazineCapacity({ [gear[o.effect.item].slot]: o.effect.item }));
+    expect(getMagazineCapacity(swapped.attachments, undefined, 'p220', 'v11')).toBe(getMagazineCapacity({ [v11Attachment(o.effect.item).slot]: o.effect.item }));
     expect(swapped.ownedAmmo).toEqual(run.ownedAmmo);
     const saturated = { ...run, materialBag: { ...run.materialBag!, ownedAttachments: [...ATTACHMENT_ORDER] }, ownedAttachments: [...ATTACHMENT_ORDER] };
     const blocked = selectMaterials(saturated, run.currentId!, { rounds: [], item: 'extendedMagazine' });
@@ -188,7 +188,7 @@ describe('반복 없는 열두 이벤트', () => {
         expect(traded.ownedAmmo[r]).toBe((run.ownedAmmo[r] ?? 0) + 2);
       } else {
         const item = traded.ownedAttachments.at(-1)!;
-        expect(gear[item].rarity).toBe('common');
+        expect(v11Attachment(item).rarity).toBe('common');
         expect(traded.ownedAttachments).toHaveLength(run.ownedAttachments.length + 1);
       }
       resume(traded);
@@ -203,7 +203,7 @@ describe('반복 없는 열두 이벤트', () => {
       const o = run.offers.find(o => o.effect.kind === 'attachment')!;
       const claimed = take(run, o.id);
       expect(claimed.hp).toBe(run.hp - cost);
-      expect(gear[claimed.ownedAttachments.at(-1)!].rarity).toBe(rarity);
+      expect(v11Attachment(claimed.ownedAttachments.at(-1)!).rarity).toBe(rarity);
       expect(claimed.credits).toBe(run.credits);
       const weak = { ...run, hp: cost };
       expect(take(weak, o.id)).toBe(weak);
@@ -224,7 +224,7 @@ describe('반복 없는 열두 이벤트', () => {
     expect(resume(again).offers).toEqual(selected.offers);
     const exchange = take(again, again.offers[0]!.id);
     expect(exchange.ownedAttachments).not.toContain(item);
-    expect(gear[exchange.ownedAttachments.at(-1)!].rarity).toBe(gear[item].rarity);
+    expect(v11Attachment(exchange.ownedAttachments.at(-1)!).rarity).toBe(v11Attachment(item).rarity);
     const passage = event('passage');
     expect(take(passage, 'secure-passage')).toMatchObject({ phase: 'route', depth: passage.depth,
       ropes: passage.ropes - 1, mapCharges: passage.mapCharges + 1, credits: passage.credits + 3 });
@@ -251,7 +251,7 @@ describe('반복 없는 열두 이벤트', () => {
     const won = resume(finishFight(combat, combat.currentId!, result(50)));
     expect(won).toMatchObject({ phase: 'route', credits: nest.credits + 4, depth: nest.depth });
     expect(won.ownedAttachments).toContain(combat.eventFight!.item);
-    expect(gear[combat.eventFight!.item].rarity).toBe('advanced');
+    expect(v11Attachment(combat.eventFight!.item).rarity).toBe('advanced');
     expect(finishFight(won, combat.currentId!, result(50))).toBe(won);
     const dead = finishFight(combat, combat.currentId!, result(0));
     expect(dead).toMatchObject({ phase: 'death', hp: 0, credits: nest.credits, ownedAttachments: nest.ownedAttachments });
@@ -294,7 +294,7 @@ describe('탐색 물품과 만재 교환', () => {
     expect(useMap(opened)).toBe(opened);
     expect(useRope(opened, route.route[route.depth]![0]!.id)).toBe(opened);
     const item = route.ownedAttachments[0]!;
-    expect(setEquipment(opened, opened.revision, gear[item].slot, item)).toBe(opened);
+    expect(setEquipment(opened, opened.revision, v11Attachment(item).slot, item)).toBe(opened);
     const claimed = resume(take(opened, offers[0]!.id));
     expect(claimed.phase).toBe('route');
     expect(stockSize(claimed.ownedAmmo)).toBe(stockSize(route.ownedAmmo) + 1);

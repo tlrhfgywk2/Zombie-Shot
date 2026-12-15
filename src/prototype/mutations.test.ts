@@ -13,12 +13,12 @@ function unit(order: number, hp: number, archetype: Archetype = 'remnant', extra
 function stage(enemies: EnemySetup[]): StagePreset {
   return { version: 1, id: 'test', name: '변이', purpose: '', seed: 0, arena: { ...DEFAULT_ARENA }, enemies };
 }
-const stock = { reinforced: 8, vulnerability: 2, echo_round: 2, wounding_round: 1, insulate_round: 1,
-  explosive: 1, conduit_round: 1, fork_round: 1, split_round: 1, follow_up: 1 };
-const start = (enemies: EnemySetup[], ids: MutationId[], hp = 100) =>
-  startLabEncounter(stage(enemies), stock, undefined, hp, ids);
+const stock = { reinforced: 8, vulnerability: 2, wounding_round: 1, insulate_round: 1,
+  explosive: 1, conduit_round: 1, split_round: 1, follow_up: 1 };
+const start = (enemies: EnemySetup[], ids: MutationId[], hp = 100, legacy = false) =>
+  startLabEncounter(stage(enemies), legacy ? { ...stock, echo_round: 2 } : stock, undefined, hp, ids, legacy ? 'v11' : 'current');
 const fire = (state: LabEncounter, rounds: Round[] = ['standard']) => {
-  const frames = [...resolveLabVolley(state, rounds)];
+  const frames = [...resolveLabVolley(state, rounds, {}, rounds.includes('echo_round') ? 'v11' : 'current')];
   return { frames, end: frames.at(-1)!.state, first: frames[0]!.state, events: frames.flatMap(f => f.events) };
 };
 
@@ -57,7 +57,7 @@ describe('변이 피해와 턴 경계', () => {
   });
 
   it('보호막만 깎은 공격도 전이를 남기고 반향까지 같은 보호막을 소모한다', () => {
-    const s = start([unit(1, 80)], ['carapace']);
+    const s = start([unit(1, 80)], ['carapace'], 100, true);
     const chain = fire(s, ['conduit_round', 'echo_round']);
     const direct = chain.frames.filter(f => f.kind === 'shot');
     expect(direct[0]!.shot.hits[0]).toMatchObject({ absorbed: 4, removed: 0 });
@@ -91,7 +91,7 @@ describe('변이 피해와 턴 경계', () => {
   });
 
   it('반향은 분담하지 않고 각 반향의 사망을 다음 타격 전에 정산한다', () => {
-    const s = start([unit(1, 13), unit(2, 100)], ['symbiosis', 'undying', 'hiveMind']);
+    const s = start([unit(1, 13), unit(2, 100)], ['symbiosis', 'undying', 'hiveMind'], 100, true);
     const { frames, end } = fire(s, ['echo_round', 'echo_round']);
     const echoes = frames.filter(f => f.kind === 'echo');
     expect(echoes).toHaveLength(1);
@@ -169,7 +169,7 @@ describe('변이 피해와 턴 경계', () => {
   it('열 보정은 보정기와 보온탄 계산 뒤에 소수 정밀도를 유지한다', () => {
     const s = start([unit(1, 100)], ['lowTemperature']);
     const loadout = { muzzle: 'compensator' } as const;
-    expect([...resolveLabVolley(s, ['standard'], loadout)].at(-1)!.state.weaponHeat).toBe(14 - (7 - 7) * 1.25);
+    expect([...resolveLabVolley(s, ['standard'], loadout)].at(-1)!.state.weaponHeat).toBe(14 - (7 - 5) * 1.25);
     expect(fire(s, ['reinforced']).end.weaponHeat).toBe(1.125);
     expect(fire(s, ['standard', 'insulate_round']).end.weaponHeat).toBe(34);
     expect([...resolveLabVolley(s, ['insulate_round'], loadout)].at(-1)!.state.weaponHeat).toBe(20);
@@ -199,7 +199,7 @@ describe('자리 예약과 행동 예고', () => {
       const setup: LabSetup = { version: 1, stage: stage([unit(1, 100), unit(2, 100)]),
         build: { id: 'test', name: '시험', purpose: '', version: 1, weapon: 'p220', magazine: [], ownedAmmo: stock, attachments: {} } };
       const game = new CombatController(setup, () => {}, 100, ['carapace', 'lowTemperature']);
-      game.loadRecipe(['echo_round', 'split_round', 'standard']);
+      game.loadRecipe(['conduit_round', 'split_round', 'standard']);
       const entry = structuredClone(game.state);
       const preview = game.preview();
       expect(game.preview()).toEqual(preview);

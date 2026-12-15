@@ -1,3 +1,4 @@
+import { EXPLOSION_BALANCE } from './combatBalance';
 import {
   MONSTERS,
   MAX_LIVING,
@@ -67,7 +68,7 @@ export function mountArenaEditor(
     const { arena, enemies } = stage;
     const stats = e ? enemyStats(e) : null;
     const burst = e?.archetype === 'burstSac' && stats !== null;
-    const radius = burst ? stats.burstRadius : arena.neighborRadius;
+    const radius = burst ? stats.burstRadius : EXPLOSION_BALANCE.radiusMeters;
     const neighbors = e ? arenaNeighbors(enemies, e, radius) : [];
     const sorted = [...enemies].sort((a, b) => a.order - b.order);
     root.innerHTML = `<section class="arena-map-panel">

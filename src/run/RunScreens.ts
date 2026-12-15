@@ -1,15 +1,15 @@
 import { AttachmentEffects } from '../prototype/attachmentEffects';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
+import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { MONSTERS } from '../prototype/labArena';
 import { RUN_TUNING } from './content';
-import { ammoOptions, rerollCost, type RunOffer } from './economy';
+import { ammoOptions, isCurrentOffer, rerollCost, type RunOffer } from './economy';
 import { combatIcon } from '../prototype/CombatIcons';
 import { combatStats, damageReport } from './CombatResults';
 import { stockSize } from './inventory';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoStock, ammoStats } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
-import { ammo, isRound } from '../prototype/rules';
+import { knownAmmo as ammo, isRound } from '../prototype/rules';
 import { ammoRemovalPreview, canManageAttachments, currentEncounter, mutationLimit, offerPreview, type RunState } from './campaign';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
@@ -177,7 +177,7 @@ export function offersScreen(run: RunState, shopTab: ShopTab = 'buy', selection?
       ${Object.entries({ buy: '구매', sell: '판매', duplicate: '탄약 복제' }).map(([tab, name]) =>
         `<button data-shop-tab="${tab}" aria-pressed="${shopTab === tab}" ${run.pending && shopTab !== tab ? 'disabled' : ''}>${name}</button>`).join('')}</div>
       <span>휴대 탄약 <b>${stockSize(run.ownedAmmo)} / ${run.capacity}발</b></span></div>
-    ${shopTab === 'duplicate' ? duplicationPanel(run, selection) : shopTab === 'sell' ? saleList(run) : `<div class="offer-grid shop-offers">${run.offers.map(o => offerCard(run, o)).join('')}</div>`}
+    ${shopTab === 'duplicate' ? duplicationPanel(run, selection) : shopTab === 'sell' ? saleList(run) : `<div class="offer-grid shop-offers">${run.offers.filter(isCurrentOffer).map(o => offerCard(run, o)).join('')}</div>`}
     <div class="trade-navigation">
       ${shopTab === 'buy' ? `<button data-reroll ${run.credits < price || run.pending ? 'disabled' : ''}>진열 교체 · ${price ? `보급권 ${price}장` : '무료'}</button>` : ''}
       ${shopTab === 'duplicate' && !run.pending ? `<button data-close-duplicate>${duplicationUsed(run) ? '구매로 돌아가기' : '취소'}</button>` : ''}

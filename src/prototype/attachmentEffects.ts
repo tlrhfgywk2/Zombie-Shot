@@ -1,5 +1,5 @@
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
-import { ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
+import { attachmentDefinition } from '../data/attachmentDefinitions';
 import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AttachmentId, AttachmentModifier, HitCondition, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import type { Round } from './rules';
@@ -29,6 +29,9 @@ interface HitContext extends HitShape {
   magazine: readonly Round[];
   slot: number;
   setupBefore: boolean;
+  previousRound?: Round;
+  firedDirectHitThisTurn: boolean;
+  threatens?: (target: DamageTarget) => boolean;
   target: DamageTarget;
 }
 const first = (c: HitShape) => c.hit === 0;
@@ -54,6 +57,10 @@ const conditions: Partial<Record<HitCondition, (c: HitContext, threshold: number
   consecutive: c => first(c) && previousSame(c),
   alternating: c => first(c) && !previousSame(c) && c.magazine.indexOf(c.magazine[c.slot]!) < c.slot,
   copy: c => first(c) && c.magazine[c.slot] === 'copy',
+  firstInEncounter: c => !c.target.hasDirectHit,
+  firstInTurn: c => !c.firedDirectHitThisTurn,
+  threatening: c => !!c.threatens?.(c.target),
+  lowHealthEachHit: (c, threshold) => Number.isFinite(c.target.maxHp) && c.target.hp * 100 <= c.target.maxHp * threshold,
   afterStatus: c => first(c) && c.setupBefore,
 };
 
@@ -64,10 +71,10 @@ export class AttachmentEffects {
   private readonly modifiers;
 
   constructor(loadout: LoadoutSnapshot = {}, private readonly era: BalanceEra = 'current') {
-    this.modifiers = getEnabledAttachmentIds(loadout).flatMap(id => {
+    this.modifiers = getEnabledAttachmentIds(loadout, undefined, 'p220', era).flatMap(id => {
       const previous = (era === 'original' ? PREVIOUS_ATTACHMENT_BALANCE[id]?.directModifiers : undefined)
-        ?? (era !== 'current' ? EXPANDED_ATTACHMENT_BALANCE[id]?.directModifiers : undefined);
-      return (previous ?? ATTACHMENT_DEFINITIONS[id].modifiers).map(mod => ({ mod, id }));
+        ?? ((era === 'original' || era === 'expanded') ? EXPANDED_ATTACHMENT_BALANCE[id]?.directModifiers : undefined);
+      return (previous ?? attachmentDefinition(id, era)!.modifiers).map(mod => ({ mod, id }));
     });
   }
 
@@ -78,8 +85,10 @@ export class AttachmentEffects {
       if (mod.kind === 'highestBaseDamagePercent' && context.hit === context.highestHit) {
         bonus = Math.ceil(context.originalBase * mod.value / 100);
       } else if (mod.kind === 'baseDamage') {
-        if (mod.condition === 'matchingEnds' && this.era === 'current' && 'magazine' in context && context.magazine.length < 2) continue;
-        const applies = hitConditions[mod.condition]?.(context)
+        if (mod.condition === 'matchingEnds' && this.era === 'v11' && 'magazine' in context && context.magazine.length < 2) continue;
+        const applies = mod.condition === 'consecutive' && this.era === 'current' && 'magazine' in context
+          ? first(context) && context.previousRound === context.magazine[context.slot]
+          : hitConditions[mod.condition]?.(context)
           ?? ('target' in context && conditions[mod.condition]?.(context, mod.threshold ?? 0));
         if (!applies) continue;
         bonus = mod.value;
@@ -92,7 +101,7 @@ export class AttachmentEffects {
   }
 
   transferRate(base: number, vulnerable: boolean, log: Activation[], hit?: number) {
-    if (!base && this.era !== 'current') return 0;
+    if (!base && (this.era === 'original' || this.era === 'expanded')) return 0;
     const rate = base ? this.adjust('transferBps', base, log, { hit }) : 0;
     return vulnerable ? this.adjust('vulnerableTransferBps', rate, log, { hit }) : rate;
   }
@@ -100,11 +109,17 @@ export class AttachmentEffects {
   adjust(kind: ScalarHook, base: number, log: Activation[], options: { shot?: number; hit?: number; max?: number } = {}) {
     let result = base;
     for (const { id, mod } of this.modifiers) {
-      if (mod.kind !== kind || (mod.kind === 'heatOnShot' && !mod.positions.includes(options.shot ?? 0))) continue;
+      if (mod.kind !== kind) continue;
+      if (mod.kind === 'heatOnShot' && !mod.positions.includes(options.shot ?? 0)) continue;
+      if (mod.kind === 'heatOnAttack' && (options.shot ?? 0) < mod.from) continue;
       const after = Math.max(0, Math.min(options.max ?? Infinity, result + mod.value));
       if (after !== result) log.push({ id, kind, before: result, after, hit: options.hit });
       result = after;
     }
     return result;
   }
+}
+
+export function magazineMovementPercent(loadout: LoadoutSnapshot): number {
+  return new AttachmentEffects(loadout).adjust('movementPercent', 100, []);
 }

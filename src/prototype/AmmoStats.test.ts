@@ -13,7 +13,7 @@ const specialStats = {
   pursuit_round: [['pursuit', '+5']], echo_round: [['echo', '+5']],
   conduit_round: [['transfer', '40%']], pulse_round: [['transfer', '20%']], convergence_round: [['convergence', '+2']],
   explosive: [['explosive', '+3']], highExplosive: [['explosive', '+6']], stickyCharge: [['explosive', '+8']],
-  dispersal: [['explosive', '+3'], ['spread', '+5']], residual: [['consumption', '25%']],
+  dispersal: [['explosive', '+3'], ['spread', '+5']], residual: [['consumption', '37.5%']],
 } satisfies Partial<Record<Round, [CombatIcon, string][]>>;
 
 describe('탄약 능력치', () => {
@@ -56,7 +56,7 @@ describe('탄약 능력치', () => {
 
   it('툴팁 문구에 조건과 수치를 함께 표시한다', () => {
     expect(ammoStats('execution')).toContain(`남은 체력이 ${ammo.execution.threshold}% 이하`);
-    expect(ammoStats('residual')).toContain(`폭발치 ${ammo.residual.consumption * 100}% 소모`);
+    expect(ammoStats('residual')).toContain(`폭발치 37.5% 소모`);
     expect(ammoStats('finisher')).toContain('탄창의 마지막 탄일 때');
     expect(ammoStats('pursuit_round')).toContain('직전 탄의 계열이 다를 때');
     expect(ammoStats('convergence_round')).toContain('이번 턴 같은 표적');
@@ -64,17 +64,17 @@ describe('탄약 능력치', () => {
   });
 
   it('장착 상태에 따라 탄약의 능력치와 설명을 갱신한다', () => {
-    const setup = new AttachmentEffects({ grip: 'ergonomicGrip', barrel: 'matchBarrel', rail: 'laserSight' });
-    expect(ammoStats('follow_up', false, setup)).toContain('보정 직접 피해 중 65% 추가');
+    const setup = new AttachmentEffects({ magazine: 'lightweightMagazine', barrel: 'matchBarrel', rail: 'laserSight' });
+    expect(ammoStats('vulnerability', false, setup)).toContain('취약 상태가 3턴 동안 지속');
     expect(ammoStats('follow_up')).toContain('보정 직접 피해 중 50% 추가');
     expect(ammoStats('vulnerability', false, setup)).toContain('받는 피해 +35%');
-    expect(ammoStats('wedge_round', false, setup)).toContain('1타 3 · 2타 9');
+    expect(ammoStats('split_round', false, setup)).toContain('1타 4 · 2타 4 · 3타 4');
     const heavy = new AttachmentEffects({ barrel: 'heavyBarrel', magazine: 'extendedMagazine' });
-    expect(ammoStats('wedge_round', false, heavy)).toContain('1타 1 · 2타 10');
-    expect(ammoStats('pursuit_round', false, heavy)).toContain('1타 8');
+    expect(ammoStats('split_round', false, heavy)).toContain('1타 5 · 2타 3 · 3타 3');
+    expect(ammoStats('standard', false, heavy)).toContain('1타 12');
 
     const infrared = new AttachmentEffects({ rail: 'infraredAimingModule' });
-    expect(ammoStats('residual', false, infrared)).toContain('폭발치 5% 소모');
+    expect(ammoStats('residual', false, infrared)).toContain('폭발치 17.5% 소모');
     expect(ammoStats('standard', false, infrared)).toContain('폭발치 30% 소모');
 
     const module = new AttachmentEffects({ rail: 'laserLightModule' });
@@ -82,15 +82,15 @@ describe('탄약 능력치', () => {
   });
 
   it('장전한 탄의 설명에 해석된 타격, 지원 효과, 계승과 복제 수치를 표시한다', () => {
-    const loadout = { grip: 'ergonomicGrip', muzzle: 'muzzleBrake', optic: 'reflexSight' } as const;
+    const loadout = { muzzle: 'muzzleBrake', optic: 'reflexSight' } as const;
     const effects = new AttachmentEffects(loadout);
     const frames = [...resolveVolley(startEncounter(defaultScenario),
       ['reinforced', 'overheat_round', 'follow_up', 'copy'], loadout)];
     const shots = frames.flatMap(frame => frame.kind === 'shot' ? [frame.shot] : []);
-    expect(ammoStats('follow_up', true, effects, { shot: shots[1] })).toContain('65% 추가 · 이번 추가 피해 +13');
+    expect(ammoStats('follow_up', true, effects, { shot: shots[1] })).toContain('50% 추가 · 이번 추가 피해 +10');
     const copied = ammoStats('copy', true, effects, { shot: shots[2] });
     expect(copied).toContain('후속탄 복제');
-    expect(copied).toContain('복제한 추가 피해 +13');
+    expect(copied).toContain('복제한 추가 피해 +10');
     expect(copied).toContain('>+5</b>');
     expect(ammoStats('follow_up', true, effects, { shot: shots[1] })).toContain('>+10</b>');
   });

@@ -1,4 +1,4 @@
-import { ammo, type SupportRound } from './ammoCatalog';
+import { knownAmmo as ammo, type SupportRound } from './ammoCatalog';
 
 export interface SupportActivation {
   index: number;
@@ -15,7 +15,7 @@ export class SupportEffects {
   readonly pending = new Map<SupportRound, SupportActivation>();
   attacks = 0;
   prepared = 0;
-  constructor(public bank: number) {}
+  constructor(public bank: number, private readonly retainFailedTypes = false) {}
 
   activate(round: SupportRound, index: number, heat: number): SupportActivation {
     const cost = round === 'heat_charge_round' ? Math.min(20, Math.floor(heat / 2)) : 0;
@@ -27,7 +27,7 @@ export class SupportEffects {
       : previous && previous.value >= value ? '중복 · 추가 효과 없음' : '';
     const activation = { index, round, value, heatBefore: heat, heatAfter: heat - (reason ? 0 : cost),
       applied: !reason, note: reason || ((round === 'bank_round' || round === 'heat_charge_round') ? '+' + value : ammo[round].summary) };
-    this.activated.add(round);
+    if (this.retainFailedTypes || !reason) this.activated.add(round);
     if (!reason) {
       this.pending.set(round, activation);
       if (round === 'bank_round') this.prepared = value;

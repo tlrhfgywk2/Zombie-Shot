@@ -1,6 +1,6 @@
 import { MUTATION_TUNING } from './mutations';
 import { AttachmentEffects, type Activation } from './attachmentEffects';
-import { EXPLOSION_BALANCE } from './combatBalance';
+import { EXPLOSION_BALANCE, explosionConsumptionPercent } from './combatBalance';
 import type { Round } from './rules';
 
 export type CombatPhase = 'planning' | 'firing' | 'approach' | 'victory' | 'defeat';
@@ -14,6 +14,7 @@ export interface DamageTarget {
   explosionStack: number;
   shotsThisTurn: number;
   directHitsThisTurn: number;
+  hasDirectHit?: boolean;
   previousQualifyingHit: { finalDamage: number; ownTransferBps: number } | null;
   qualifyingHitCount: number;
   vulnerable: { percent: number; remaining: number } | null;
@@ -100,7 +101,10 @@ interface ExplosionPayload {
   stack: number;
   adjacentStack?: number;
   consumption?: number;
+  consumptionMultiplier?: number;
 }
+
+type ImpactRules = 'current' | 'v11' | 'pre-detonation-fix';
 
 export interface ExplosionEvent {
   origin: number;
@@ -113,7 +117,7 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   directDamage: readonly (number | ((target: T) => DamagePower))[], transferBps = 0, payload?: ExplosionPayload,
   effects?: AttachmentEffects, log: Activation[] = [], affectedIndices?: readonly number[],
   hitLanes: readonly number[] = [], firstTransfer = transferBps, shareWith?: (formation: readonly T[], target: T) => T | undefined,
-  legacyDetonation = false) {
+  rule: ImpactRules = 'current') {
   const formation = [...start];
   const target = formation[origin];
   const hits: DamageInstance[] = [];
@@ -124,7 +128,7 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   }
 
   const area = affectedIndices ?? formation.flatMap((enemy, lane) =>
-    enemy.hp > 0 && Math.abs(lane - origin) <= EXPLOSION_BALANCE.radius ? [lane] : []);
+    enemy.hp > 0 && Math.abs(lane - origin) <= EXPLOSION_BALANCE.diagnosticLaneRadius ? [lane] : []);
   const power = target.explosionStack;
   for (const [index, value] of directDamage.entries()) {
     const lane = hitLanes[index] ?? origin;
@@ -141,12 +145,13 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
       result.hit.shared = { lane: shareLane, ...allocation };
     }
     hits.push({ ...result.hit, directIndex: index, lane });
-    formation[lane] = { ...result.state, directHitsThisTurn: enemy.directHitsThisTurn + 1 };
+    formation[lane] = { ...result.state, directHitsThisTurn: enemy.directHitsThisTurn + 1,
+      ...(rule === 'current' && { hasDirectHit: true }) };
   }
 
   let remainingAtOrigin = power;
-  // 직접 타격 기록은 보호막과 분담으로 체력 피해가 없더라도 양의 보정 피해를 뜻한다.
-  if (power > 0 && (legacyDetonation || hits.some(hit => hit.lane === origin))) {
+  // 개편 전 일부 원장은 양의 직접 피해가 있어야 기폭했다.
+  if (power > 0 && (rule !== 'v11' || hits.some(hit => hit.lane === origin))) {
     explosion = { origin, power, hits: [] };
     for (const lane of area) {
       const result = resolveDamage(formation[lane]!, 'explosion', power);
@@ -154,9 +159,11 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
       explosion.hits.push({ lane, hit: result.hit });
       formation[lane] = result.state;
     }
-    const baseConsumption = (payload?.consumption ?? EXPLOSION_BALANCE.consumption) * 100;
+    const baseConsumption = explosionConsumptionPercent(payload);
     const consumption = effects?.adjust('explosionConsumptionPercent', baseConsumption, log, { max: 100 }) ?? baseConsumption;
-    remainingAtOrigin = Math.floor(power * (100 - consumption) / 100);
+    remainingAtOrigin = rule === 'current'
+      ? Number(BigInt(power) * BigInt(10_000 - Math.round(consumption * 100)) / 10_000n)
+      : Math.floor(power * (100 - consumption) / 100);
   }
   for (const lane of area) {
     const enemy = formation[lane]!;

@@ -3,7 +3,7 @@ import fixture from './fixtures/v4-shop-pack.json';
 import { classicRounds, expandedRounds, usableSupport } from './ammoGeneration';
 import { createRun, enterNode, finishFight, leaveNode, readRun, takeOffer } from './legacy/branching/campaign';
 import { nodeOffers, type RunOffer } from './legacy/branching/economy';
-import { ammo, classicAmmo, isRound, isSupport } from '../prototype/ammoCatalog';
+import { v11Ammo as ammo, classicAmmo, isRound, isSupport } from '../prototype/ammoCatalog';
 
 const restore = (data: unknown) => readRun({ getItem: () => JSON.stringify(data) });
 const rounds = (offers: RunOffer[]) => offers.flatMap((o) => (o.effect.kind === 'ammo' ? [o.effect.round] : []));

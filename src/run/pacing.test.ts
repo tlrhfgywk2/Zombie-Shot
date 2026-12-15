@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACHMENT_DEFINITIONS as gear, ATTACHMENT_ORDER } from '../data/attachmentDefinitions';
+import { v11Attachment, V11_ATTACHMENT_ORDER as ATTACHMENT_ORDER } from '../data/attachmentDefinitions';
 import { activateFork, createRun, currentNode, enterNode, finishFight, leaveNode, readRun,
   routeChoices, selectMaterials, stockSize, takeOffer, useMap, useMysteriousInjector, useRope, type RunState } from './legacy/branching/campaign';
 import { generateRoute, RUN_TUNING as T, type EventId, type NodeKind } from './legacy/branching/content';
@@ -55,7 +55,7 @@ describe('v6 보급과 진료', () => {
     const fight = restore(take(nest, 'enter-nest'))!;
     const won = finishFight(fight, fight.currentId!, result(fight.hp));
     expect(won.credits - fight.credits).toBe(2);
-    expect(gear[won.ownedAttachments.at(-1)!].rarity).toBe('advanced');
+    expect(v11Attachment(won.ownedAttachments.at(-1)!).rarity).toBe('advanced');
     expect(restore(won)).toEqual(won);
     const passage = all('passage')[0]!;
     expect(take(passage, 'secure-passage')).toMatchObject({
@@ -151,7 +151,7 @@ describe('v6 이벤트와 소모품', () => {
     expect(recovered.seenEvents.indexOf('survivor')).toBeLessThan(recovered.seenEvents.indexOf('recoveredSurvivor'));
     const received = restore(take(recovered, 'gift'))!;
     expect(received.credits).toBe(recovered.credits);
-    expect(gear[received.ownedAttachments.at(-1)!].rarity).toBe('common');
+    expect(v11Attachment(received.ownedAttachments.at(-1)!).rarity).toBe('common');
     expect(availableEvents(received)).not.toContain('recoveredSurvivor');
     expect(leave(recovered).ownedAttachments).toEqual(recovered.ownedAttachments);
     const saturated = { ...recovered, seenEvents: recovered.seenEvents.filter(id => id !== 'recoveredSurvivor'),
@@ -184,14 +184,14 @@ describe('v6 이벤트와 소모품', () => {
     const sizes = { common: 0, advanced: 0 };
     for (let i = 0; i < 10000; i++) {
       const reward = searchResult('vehicle', '차량-' + i, vehicle);
-      const rarity = gear[reward.item!].rarity;
+      const rarity = v11Attachment(reward.item!).rarity;
       if (rarity === 'common' || rarity === 'advanced') sizes[rarity]++;
     }
     expect(sizes.common + sizes.advanced).toBe(10000);
     expect(sizes.advanced / 10000).toBeCloseTo(T.vehicleRarity.advanced / 100, 2);
     for (const rarity of ['common', 'advanced'] as const) {
-      const saturated = { ...vehicle, ownedAttachments: ATTACHMENT_ORDER.filter(id => gear[id].rarity !== rarity) };
-      for (let i = 0; i < 20; i++) expect(gear[searchResult('vehicle', '대체-' + i, saturated).item!].rarity).toBe(rarity);
+      const saturated = { ...vehicle, ownedAttachments: ATTACHMENT_ORDER.filter(id => v11Attachment(id).rarity !== rarity) };
+      for (let i = 0; i < 20; i++) expect(v11Attachment(searchResult('vehicle', '대체-' + i, saturated).item!).rarity).toBe(rarity);
     }
     const saturated = { ...vehicle, ownedAttachments: [...ATTACHMENT_ORDER] };
     expect(take(saturated, 'search').ownedAttachments).toEqual(saturated.ownedAttachments);

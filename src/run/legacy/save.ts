@@ -25,7 +25,7 @@ function validOffer(o: RunOffer) {
   if (!o || !o.effect || !label(o.name) || typeof o.detail !== 'string' || !nonnegative(o.price) || !nonnegative(o.hpCost)) return false;
   const e = o.effect;
   if (e.kind === 'ammo') return isRound(e.round) && e.round !== 'standard' && o.id === e.round;
-  if (e.kind === 'attachment') return isAttachmentCompatible(e.item, 'p220') && o.id === e.item;
+  if (e.kind === 'attachment') return isAttachmentCompatible(e.item, 'p220', undefined, 'v11') && o.id === e.item;
   return ['heal', 'credits', 'capacity', 'map', 'scout'].includes(e.kind) && o.id === e.kind && nonnegative(e.amount) && e.amount > 0;
 }
 

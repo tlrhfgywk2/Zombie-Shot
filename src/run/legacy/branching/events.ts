@@ -1,6 +1,6 @@
-import { ATTACHMENT_DEFINITIONS } from '../../../data/attachmentDefinitions';
+import { v11Attachment } from '../../../data/attachmentDefinitions';
 import { seededRandom } from '../../../exploration/ExplorationRun';
-import { ammo } from '../../../prototype/rules';
+import { v11Ammo as ammo } from '../../../prototype/rules';
 import { combatCredits, LEGACY_EVENT_IDS, LEGACY_TUNING as L, RUN_TUNING as T, type EventId } from './content';
 import { afterRounds, ammoSample, attachmentOffer, capacity, healingItems, itemOffer, legacyHealing, offer, rarityItem, unavailable,
   type MaterialBag, type Materials, type RunOffer } from './economy';
@@ -46,7 +46,7 @@ const noGear = () => unavailable('부착물 확보', '받을 수 있는 호환 �
 export function exchangeOffer(bag: MaterialBag, materials: Materials, seed: string) {
   const input = materials.item;
   if (!input) return unavailable('부착물 교환', bag.ownedAttachments.length ? '반납할 부착물 선택' : '반납할 부착물 없음');
-  const item = rarityItem(bag, ATTACHMENT_DEFINITIONS[input].rarity, seed + ':exchange:' + input);
+  const item = rarityItem(bag, v11Attachment(input).rarity, seed + ':exchange:' + input);
   return item ? { ...attachmentOffer('exchange-' + input, item), itemCost: input } : noGear();
 }
 
@@ -136,7 +136,7 @@ export function eventOffers(id: EventId, seed: string, bag: MaterialBag, materia
     case 'nest': {
       const item = rarityItem(bag, 'advanced', seed);
       return [item ? offer('enter-nest', { kind: 'fight', item }, '소굴 진입',
-        '위험 교전 승리 시 ' + ATTACHMENT_DEFINITIONS[item].name + ' · 보급권 +' + combatCredits(version, true) + '장') : noGear()];
+        '위험 교전 승리 시 ' + v11Attachment(item).name + ' · 보급권 +' + combatCredits(version, true) + '장') : noGear()];
     }
     case 'passage': return [{ ...itemOffer('map'), id: 'secure-passage', ropeCost: 1, extraCredits: T.passageCredits }];
     case 'medkit': return [legacyHealing(), itemOffer('injector')];

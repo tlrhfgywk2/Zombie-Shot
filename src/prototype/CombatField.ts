@@ -1,12 +1,13 @@
 import type { GamePresentation } from '../presentation/GamePresentation';
 import type { CombatController } from './CombatController';
 import { combatIcon } from './CombatIcons';
-import { heatDamageMultiplier } from './combatBalance';
+import { magazineMovementPercent } from './attachmentEffects';
+import { EXPLOSION_BALANCE, heatDamageMultiplier } from './combatBalance';
 import { MONSTERS, arenaNeighbors, distanceLabel } from './labArena';
 import { enemyIntent, enemyPrepared, type LabFrame } from './labEncounter';
 import { movement, runThreatForecast } from './labMonsters';
 import { html } from './labDom';
-import { ammo } from './rules';
+import { knownAmmo as ammo } from './rules';
 import { hasHeavyKick } from './visualRecoil';
 
 const format = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
@@ -49,19 +50,20 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   const restoredShields = new Map(last?.events.flatMap(event =>
     event.type === 'shieldRestore' ? [[event.enemyId, event.amount] as const] : []));
   const projected = preview.find(f => f.kind === 'turn')?.state;
+  const movementPercent = magazineMovementPercent(game.loadout);
   const forecasts = state.playerHp !== undefined && state.phase === 'planning'
-    ? runThreatForecast(state.arena, projected?.enemies ?? state.enemies) : undefined;
+    ? runThreatForecast(state.arena, projected?.enemies ?? state.enemies, movementPercent) : undefined;
   el('.lab-targets').innerHTML = state.enemies
     .filter((e) => e.hp > 0 || e.revivalPending)
     .map((e) => {
       const name = e.origin === 'division' ? '소형 잔존자' : MONSTERS[e.archetype].name;
       if (e.revivalPending) return `<button class="target-card" disabled><strong>${e.order} · ${name}</strong><span>↻ 부활 대기 · 체력 1${e.maxShield ? ' · 보호막 0' : ''}</span></button>`;
       const after = projected?.enemies.find(other => other.id === e.id) ?? e;
-      const step = movement(after);
+      const step = movement(after, undefined, movementPercent);
       const intent = after.hp <= 0 ? (after.revivalPending ? '↻ 부활 예정' : '처치 예상') :
         e.awaitingPlanning ? '분열 직후 · 대기' : enemyIntent(after) +
           (step && state.playerHp !== undefined ? ' ' + stepFormat.format(step) + ' m' : '');
-      const neighbors = state.playerHp === undefined ? [] : arenaNeighbors(state.enemies.filter(other => other.hp > 0), e, state.arena.neighborRadius);
+      const neighbors = state.playerHp === undefined ? [] : arenaNeighbors(state.enemies.filter(other => other.hp > 0), e, EXPLOSION_BALANCE.radiusMeters);
       const forecast = forecasts?.get(e.id);
       let warning = '';
       if (forecast) {

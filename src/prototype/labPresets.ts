@@ -31,8 +31,6 @@ export interface ScenarioPreset {
   buildId: string;
   alternatives: string[];
   difficulty: string;
-  calibration: string;
-  notes: string;
 }
 export interface LabSetup {
   version: 1;
@@ -55,45 +53,45 @@ function build(id: string, name: string, purpose: string, magazine: Round[], own
 }
 export const BUILDS: readonly BuildPreset[] = deepFreeze([
   build('B0', '표준 대조군', '표준탄 네 발의 기준 피해', ['standard', 'standard', 'standard', 'standard'], {}, []),
-  build('B1', '취약·후속 연쇄', '취약을 걸고 매개 피해와 후속 피해를 연결', ['vulnerability', 'reinforced', 'conduit_round', 'follow_up', 'finisher'],
+  build('B1', '취약·후속 연쇄', '취약을 걸고 충격 전이와 후속 피해를 연결', ['vulnerability', 'reinforced', 'conduit_round', 'follow_up', 'finisher'],
     { vulnerability: 4, reinforced: 4, conduit_round: 4, follow_up: 4, finisher: 4 },
-    ['extendedBarrel', 'muzzleBrake', 'extendedMagazine', 'pistolScope', 'laserLightModule', 'ergonomicGrip']),
-  build('B2', '상처·다단 집중', '상처를 입힌 뒤 반복 타격과 집속', ['serrated_round', 'split_round', 'conduit_round', 'split_round', 'convergence_round'],
+    ['extendedBarrel', 'muzzleBrake', 'extendedMagazine', 'pistolScope', 'laserLightModule']),
+  build('B2', '상처·다단 집중', '상처를 입힌 뒤 연타 증폭', ['serrated_round', 'split_round', 'conduit_round', 'split_round', 'convergence_round'],
     { serrated_round: 4, split_round: 8, conduit_round: 4, convergence_round: 4 },
-    ['matchBarrel', 'compensator', 'extendedMagazine', 'reflexSight', 'tacticalLight', 'rubberGrip']),
-  build('B3', '충격 전달', '연속 맥동 타격 뒤 집속 효과를 복제', ['conduit_round', 'pulse_round', 'pulse_round', 'convergence_round', 'copy'],
+    ['matchBarrel', 'compensator', 'extendedMagazine', 'reflexSight', 'tacticalLight']),
+  build('B3', '충격 전달', '연속 맥동 타격 뒤 연타 증폭 효과를 복제', ['conduit_round', 'pulse_round', 'pulse_round', 'convergence_round', 'copy'],
     { conduit_round: 6, pulse_round: 12, convergence_round: 6, copy: 6 },
     ['heavyBarrel', 'muzzleBrake', 'extendedMagazine', 'pistolScope', 'tacticalLight', 'texturedGrip']),
   build('B4', '반복 기폭', '폭발탄과 분열탄을 교차해 인접 적에게 피해', ['explosive', 'split_round', 'explosive', 'split_round', 'explosive'],
-    { explosive: 12, split_round: 8 }, ['matchBarrel', 'compensator', 'extendedMagazine', 'reflexSight', 'infraredAimingModule', 'rubberGrip']),
+    { explosive: 12, split_round: 8 }, ['matchBarrel', 'compensator', 'extendedMagazine', 'reflexSight', 'infraredAimingModule']),
   build('B5', '공간 확산', '이웃에 폭발 중첩을 퍼뜨리고 잔류탄으로 기폭', ['dispersal', 'highExplosive', 'dispersal', 'split_round', 'residual'],
-    { dispersal: 6, highExplosive: 3, split_round: 3, residual: 3 }, ['matchBarrel', 'compensator', 'extendedMagazine', 'reflexSight', 'infraredAimingModule', 'rubberGrip']),
+    { dispersal: 6, highExplosive: 3, split_round: 3, residual: 3 }, ['matchBarrel', 'compensator', 'extendedMagazine', 'reflexSight', 'infraredAimingModule']),
   build('B6', '압축 삼연발', '첫 탄과 끝 탄의 화력을 후속탄과 조합', ['reinforced', 'follow_up', 'finisher'],
-    { reinforced: 4, follow_up: 4, finisher: 4 }, ['extendedBarrel', 'linearCompensator', 'lightweightMagazine', 'adjustableIronSight', undefined, 'ergonomicGrip']),
-  build('B7', '지연 반향', '반향의 턴 종료 타격과 상처·매개·집속 결합', ['wounding_round', 'echo_round', 'conduit_round', 'echo_round', 'convergence_round'],
-    { wounding_round: 4, echo_round: 8, conduit_round: 4, convergence_round: 4 },
-    ['extendedBarrel', 'compensator', 'extendedMagazine', 'pistolScope', 'tacticalLight', 'rubberGrip']),
-  build('B8', '취약·처형', '고통탄과 후속타로 체력을 낮추고 처형', ['vulnerability', 'pain', 'follow_up', 'execution'],
-    { vulnerability: 4, pain: 4, follow_up: 4, execution: 4 }, ['extendedBarrel', 'linearCompensator', undefined, 'microRedDot', 'laserSight', 'slimGrip']),
+    { reinforced: 4, follow_up: 4, finisher: 4 }, ['extendedBarrel', 'linearCompensator', 'lightweightMagazine', 'openingSight', undefined]),
+  build('B7', '상처·연타 증폭', '톱니탄으로 상처를 쌓고 분열탄과 충격 전이를 연타 증폭에 연결', ['serrated_round', 'split_round', 'conduit_round', 'split_round', 'convergence_round'],
+    { serrated_round: 4, split_round: 8, conduit_round: 4, convergence_round: 4 },
+    ['matchBarrel', 'compensator', 'extendedMagazine', 'pistolScope', 'tacticalLight']),
+  build('B8', '취약·처형', '약점탄과 후속타로 체력을 낮추고 처형', ['vulnerability', 'pain', 'follow_up', 'execution'],
+    { vulnerability: 4, pain: 4, follow_up: 4, execution: 4 }, ['extendedBarrel', 'linearCompensator', undefined, 'microRedDot', 'laserSight']),
   build('B9', '대형 표적 지속전', '톱니탄 두 발의 상처를 다단 타격으로 누적', ['serrated_round', 'serrated_round', 'conduit_round', 'pulse_round', 'convergence_round'],
     { serrated_round: 20, conduit_round: 10, pulse_round: 10, convergence_round: 10 },
     ['matchBarrel', 'compensator', 'extendedMagazine', 'pistolScope', 'tacticalLight', 'texturedGrip']),
-  build('B10', '증폭과 전환', '상처 6을 12로 늘린 뒤 일부를 폭발치로 바꾼다.', ['amplify_round', 'serrated_round', 'transmute_round', 'split_round'],
+  build('B10', '중첩 증폭과 상처 전환', '상처 6을 12로 늘린 뒤 일부를 폭발치로 바꾼다.', ['amplify_round', 'serrated_round', 'transmute_round', 'split_round'],
     { amplify_round: 2, serrated_round: 2, transmute_round: 2, split_round: 2 }, []),
-  build('B11', '선도와 연동', '선도탄을 맨 앞에 두고 서로 다른 두 지원으로 연동탄을 강화한다.', ['lead_round', 'repeat_round', 'linked_round', 'standard'],
-    { lead_round: 2, repeat_round: 2, linked_round: 2 }, []),
-  build('B12', '열 소모와 보온', '발열을 두 배로 늘리고 열을 소비한 뒤 냉각을 막는다.', ['overheat_round', 'standard', 'vent_round', 'insulate_round'],
+  build('B11', '선도와 연동', '선도탄을 맨 앞에 두고 서로 다른 두 지원으로 연동탄을 강화한다.', ['lead_round', 'conduct_round', 'linked_round', 'standard'],
+    { lead_round: 2, conduct_round: 2, linked_round: 2 }, []),
+  build('B12', '열 소모와 축열', '발열을 두 배로 늘리고 열을 소비한 뒤 냉각을 막는다.', ['overheat_round', 'standard', 'vent_round', 'insulate_round'],
     { overheat_round: 2, vent_round: 2, insulate_round: 2 }, [], [['overheat_round', 'vent_round', 'standard', 'insulate_round']]),
-  build('B13', '열전환과 축적', '현재 열은 다음 타격에, 선행 공격 횟수는 다음 턴에 사용한다.', ['standard', 'heat_charge_round', 'reinforced', 'bank_round'],
-    { heat_charge_round: 2, reinforced: 2, bank_round: 2 }, []),
-  build('B14', '종결과 보존', '종결탄을 보존해 다음 탄창에서도 사용한다.', ['terminal_round', 'preserve_round', 'finisher', 'standard'],
-    { terminal_round: 1, preserve_round: 1, finisher: 1 }, [], [['standard', 'standard', 'standard', 'finisher']]),
-  build('B15', '상속과 인계', '상처를 남긴 표적을 유산탄으로 처치한 뒤 자동 전환된 표적을 공격한다.', ['serrated_round', 'reinforced', 'bequest_round', 'relay_round'],
-    { serrated_round: 2, reinforced: 2, bequest_round: 2, relay_round: 2 }, []),
-  build('B16', '인접 전도', '같은 배열을 밀집 전장과 산개 전장에서 비교한다.', ['standard', 'conduct_round', 'fork_round', 'standard'],
-    { conduct_round: 2, fork_round: 2 }, []),
-  build('B17', '공격 전용 비교', '지원 슬롯을 모두 공격에 사용한다.', ['standard', 'reinforced', 'fork_round', 'vent_round'],
-    { reinforced: 2, fork_round: 2, vent_round: 2 }, []),
+  build('B13', '과열과 방열', '발열을 쌓고 방열탄으로 열을 직접 피해로 바꾼다.', ['overheat_round', 'split_round', 'standard', 'vent_round'],
+    { overheat_round: 2, split_round: 2, vent_round: 2 }, ['lightweightBarrel', 'muzzleBrake']),
+  build('B14', '종결과 보존', '마지막에 장전한 종결탄을 보존해 다음 탄창에서도 사용한다.', ['standard', 'standard', 'preserve_round', 'finisher'],
+    { preserve_round: 1, finisher: 1 }, [], [['standard', 'standard', 'standard', 'finisher']]),
+  build('B15', '상처와 상태 전파', '상처를 남긴 표적을 상태 전파탄으로 처치한 뒤 인접 표적을 공격한다.', ['serrated_round', 'reinforced', 'bequest_round', 'follow_up'],
+    { serrated_round: 2, reinforced: 2, bequest_round: 2, follow_up: 2 }, []),
+  build('B16', '확산과 전도', '같은 배열을 밀집 전장과 산개 전장에서 비교한다.', ['dispersal', 'conduct_round', 'pulse_round', 'standard'],
+    { dispersal: 2, conduct_round: 2, pulse_round: 2 }, []),
+  build('B17', '공격 전용 비교', '지원 슬롯을 모두 공격에 사용한다.', ['standard', 'reinforced', 'split_round', 'vent_round'],
+    { reinforced: 2, split_round: 2, vent_round: 2 }, []),
 ]);
 function enemy(order: number, archetype: Archetype, hp: number, x: number, z: number, ownerId?: string): EnemySetup {
   return { id: 'e' + order, order, archetype, hp, position: { x, z }, ...(ownerId ? { ownerId } : {}) };
@@ -128,15 +126,14 @@ export const STAGES: readonly StagePreset[] = deepFreeze([
   stage('T12', '가득 찬 소환 자리', '네 자리가 찼을 때의 소환 시도와 어미 처치 후 남는 새끼를 확인한다.', [
     enemy(1, 'broodmother', 350, 0, 10), enemy(2, 'remnant', 35, -2, 10, 'e1'), enemy(3, 'remnant', 35, 2, 10, 'e1'), enemy(4, 'remnant', 35, 0.5, 12, 'e1')]),
 ]);
-function scenario(id: string, buildId: string, difficulty: string, actions: number, fired: number, alternatives: string[] = []): ScenarioPreset {
-  return { version: 1, id, stageId: id, buildId, alternatives, difficulty,
-    calibration: '기준 정책 승리', notes: actions + '탄창 · ' + fired + '발' };
+function scenario(id: string, buildId: string, difficulty: string, alternatives: string[] = []): ScenarioPreset {
+  return { version: 1, id, stageId: id, buildId, alternatives, difficulty };
 }
 export const SCENARIOS: readonly ScenarioPreset[] = deepFreeze([
-  scenario('T01', 'B0', '입문', 3, 11, ['B10', 'B11', 'B13', 'B14', 'B17']), scenario('T02', 'B6', '입문', 2, 6, ['B15']), scenario('T03', 'B6', '표준', 2, 5, ['B8']),
-  scenario('T04', 'B1', '표준', 3, 12), scenario('T05', 'B5', '표준', 2, 7, ['B16', 'B12', 'B15']), scenario('T06', 'B5', '배치 비교', 3, 15),
-  scenario('T07', 'B6', '표준', 2, 5), scenario('T08', 'B1', '압박', 3, 15, ['B2']), scenario('T09', 'B4', '압박', 3, 15),
-  scenario('T10', 'B3', '압박', 6, 28), scenario('T11', 'B9', '지속전 시험', 9, 44), scenario('T12', 'B2', '소환 시험', 4, 19, ['B7']),
+  scenario('T01', 'B0', '입문', ['B10', 'B11', 'B13', 'B14', 'B17']), scenario('T02', 'B6', '입문', ['B15']), scenario('T03', 'B6', '표준', ['B8']),
+  scenario('T04', 'B1', '표준'), scenario('T05', 'B5', '표준', ['B16', 'B12', 'B15']), scenario('T06', 'B5', '배치 비교'),
+  scenario('T07', 'B6', '표준'), scenario('T08', 'B1', '압박', ['B2']), scenario('T09', 'B4', '압박'),
+  scenario('T10', 'B3', '압박'), scenario('T11', 'B9', '지속전 시험'), scenario('T12', 'B2', '소환 시험', ['B7']),
 ]);
 
 // Compare the effective authored values. JSON property order, redundant zero stock and

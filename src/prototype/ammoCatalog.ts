@@ -31,7 +31,7 @@ function support(name: string, scope: '다음 탄' | '남은 탄' | '턴 종료'
   return { role: 'support', family: 'SUPPORT', base: 0, heat: 0, name, scope, summary, detail } as const;
 }
 
-export const supports = {
+export const v11Supports = {
   amplify_round: support('증폭탄', '다음 탄', '중첩 ×2', '고유 상처·폭발치 부여량을 두 배로 늘립니다. 인접 부여도 포함합니다.'),
   lead_round: support('선도탄', '남은 탄', '첫 타격 +6', '첫 발로 장전하면 뒤따르는 공격탄마다 첫 타격의 기본 피해가 6 증가합니다.'),
   repeat_round: support('반복탄', '다음 탄', '첫 타격 1회 추가', '첫 고유 타격의 기본값으로 주 표적을 한 번 더 타격합니다.'),
@@ -43,8 +43,8 @@ export const supports = {
   bank_round: support('축적탄', '다음 턴', '선행 공격당 +6', '앞서 활성화한 공격탄마다 다음 턴 첫 공격의 첫 타격에 +6, 최대 +18.'),
   conduct_round: support('전도탄', '다음 탄', '모든 타격 전이 50%', '다음 공격의 모든 직접 타격에 고유 충격 전이율 최소 50%를 적용합니다.'),
 };
-export type SupportRound = keyof typeof supports;
-export const ammo = {
+export type SupportRound = keyof typeof v11Supports;
+export const v11Ammo = {
   ...classicAmmo,
   vent_round: { role: 'attack', name: '방열탄', family: 'HEALTH', base: 8, heat: 0, detail: '열을 최대 20 소모해 첫 타격에 더하고 남은 열로 피해를 계산합니다.' },
   bequest_round: { role: 'attack', name: '유산탄', family: 'HEALTH', base: 10, heat: 3, detail: '가장 가까운 다른 적에게 상처와 기폭 후 폭발치의 절반을 내림해 복사합니다. 표적 처치 시 전부 넘깁니다.' },
@@ -52,22 +52,66 @@ export const ammo = {
   transmute_round: { role: 'attack', name: '전환탄', family: 'HEALTH', base: 6, heat: 4, detail: '상처를 최대 4 소모합니다. 기폭 후 표적이 생존하면 소모량의 세 배를 폭발치로 부여합니다.' },
   fork_round: { role: 'attack', name: '분기탄', family: 'HEALTH', base: 8, heat: 4, detail: '주 표적과 가장 가까운 인접 적에게 각각 기본 피해 8을 줍니다.' },
   linked_round: { role: 'attack', name: '연동탄', family: 'HEALTH', base: 6, heat: 4, detail: '앞서 활성화한 지원탄 종류마다 기본 피해 6의 타격을 최대 두 번 추가합니다.' },
-  ...supports,
+  ...v11Supports,
 } as const;
 // 개편 전 v11 입력 재생용. 순서와 고유 식별자는 공유하고 판정 수치만 고정한다.
 export const previousAmmo = {
-  ...ammo,
-  wounding_round: { ...ammo.wounding_round, base: 5 },
-  explosive: { ...ammo.explosive, base: 5, heat: 5, stack: 4 },
-  dispersal: { ...ammo.dispersal, base: 3, stack: 2, adjacentStack: 2 },
-  relay_round: { ...ammo.relay_round, base: 6 },
-  fork_round: { ...ammo.fork_round, base: 6 },
+  ...v11Ammo,
+  wounding_round: { ...v11Ammo.wounding_round, base: 5 },
+  explosive: { ...v11Ammo.explosive, base: 5, heat: 5, stack: 4 },
+  dispersal: { ...v11Ammo.dispersal, base: 3, stack: 2, adjacentStack: 2 },
+  relay_round: { ...v11Ammo.relay_round, base: 6 },
+  fork_round: { ...v11Ammo.fork_round, base: 6 },
 } as const;
-export type Round = keyof typeof ammo;
-export function isRound(value: unknown): value is Round {
+// v11 원장 전용 ID는 현재 탄약 목록에 포함하지 않는다.
+export const RETIRED_ROUNDS = [
+  'pursuit_round', 'echo_round', 'wedge_round', 'relay_round', 'fork_round',
+  'repeat_round', 'terminal_round', 'heat_charge_round', 'bank_round',
+] as const;
+export type Round = keyof typeof v11Ammo;
+export type CurrentRound = Exclude<Round, (typeof RETIRED_ROUNDS)[number]>;
+export const ammo = {
+  standard: v11Ammo.standard,
+  reinforced: v11Ammo.reinforced,
+  split_round: v11Ammo.split_round,
+  follow_up: v11Ammo.follow_up,
+  finisher: v11Ammo.finisher,
+  execution: v11Ammo.execution,
+  resonance: v11Ammo.resonance,
+  mixed: v11Ammo.mixed,
+  vulnerability: v11Ammo.vulnerability,
+  pain: { ...v11Ammo.pain, name: '약점탄' },
+  wounding_round: v11Ammo.wounding_round,
+  serrated_round: v11Ammo.serrated_round,
+  conduit_round: { ...v11Ammo.conduit_round, name: '충격 매개탄' },
+  pulse_round: v11Ammo.pulse_round,
+  convergence_round: { ...v11Ammo.convergence_round, name: '연타 증폭탄' },
+  explosive: v11Ammo.explosive,
+  highExplosive: v11Ammo.highExplosive,
+  stickyCharge: v11Ammo.stickyCharge,
+  dispersal: v11Ammo.dispersal,
+  residual: { role: 'attack', name: '잔류탄', family: 'EXPLOSION', base: 8, heat: 5, stack: 0, consumptionMultiplier: 0.75 },
+  copy: v11Ammo.copy,
+  vent_round: v11Ammo.vent_round,
+  bequest_round: { ...v11Ammo.bequest_round, name: '상태 전파탄', detail: '3 m 이내의 가장 가까운 생존 감염체에게 상처와 기폭 후 폭발치의 절반을 각각 내림해 복사합니다. 중심 처치 시 전부 전달합니다.' },
+  transmute_round: { ...v11Ammo.transmute_round, name: '상처 전환탄' },
+  linked_round: { ...v11Ammo.linked_round, detail: '효과 발동에 성공한 서로 다른 지원탄마다 기본 피해 6의 타격을 최대 두 번 추가합니다.' },
+  amplify_round: { ...v11Ammo.amplify_round, name: '중첩 증폭탄' },
+  lead_round: v11Ammo.lead_round,
+  overheat_round: v11Ammo.overheat_round,
+  insulate_round: { ...v11Ammo.insulate_round, name: '축열탄' },
+  preserve_round: v11Ammo.preserve_round,
+  conduct_round: v11Ammo.conduct_round,
+} as const satisfies Record<CurrentRound, { role: string; name: string; family: AmmoFamily | 'SUPPORT'; base: number; heat: number } & Record<string, string | number>>;
+
+export const knownAmmo = { ...v11Ammo, ...ammo };
+export function isRound(value: unknown): value is CurrentRound {
   return typeof value === 'string' && Object.hasOwn(ammo, value);
+}
+export function isKnownRound(value: unknown): value is Round {
+  return typeof value === 'string' && Object.hasOwn(v11Ammo, value);
 }
 export function isClassicRound(value: unknown): value is keyof typeof classicAmmo {
   return typeof value === 'string' && Object.hasOwn(classicAmmo, value);
 }
-export function isSupport(round: Round): round is SupportRound { return ammo[round].role === 'support'; }
+export function isSupport(round: Round): round is SupportRound { return v11Ammo[round].role === 'support'; }

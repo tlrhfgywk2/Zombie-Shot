@@ -1,5 +1,5 @@
 import { ENEMY_BEHAVIORS, DISRUPTION_BALANCE } from '../data/enemyBehaviorDefinitions';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_SLOT_ORDER, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, ATTACHMENT_SLOT_ORDER, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import type { WeaponId } from '../data/weaponDefinitions';
 import { getEnabledAttachmentIds } from './AttachmentLoadout';
 import type { BehaviorArchetype, BehaviorOffensiveAction, BehaviorPhase, EnemyActionType, EnemyBehaviorState, EnemyState, PlayerCombatState } from './types';
