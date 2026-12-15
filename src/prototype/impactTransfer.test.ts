@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as balance from './combatBalance';
-import { labTestSetup } from './labTestSetup';
-import { CombatController } from './CombatController';
-import { ammo, defaultScenario, resolveDamage, resolveVolley, startEncounter } from './rules';
+import { v11Ammo as ammo, defaultScenario, resolveDamage, resolveVolley, startEncounter } from './rules';
 import type { DamageInstance, Encounter, Frame, Round } from './rules';
 
 const C = 'conduit_round', P = 'pulse_round', Wg = 'wedge_round', Cv = 'convergence_round';
@@ -21,7 +19,7 @@ function nextHitOrShot(state: Encounter, step: Step) {
     const ref = resolveDamage(state, 'playerEffect', step === 'R' ? 10 : 40, step === 'R' ? 2000 : 0)!;
     return { state: ref.state, hits: [ref.hit] };
   }
-  const frame = resolveVolley({ ...state, phase: 'planning' }, [step]).next().value;
+  const frame = resolveVolley({ ...state, phase: 'planning' }, [step], {}, step === Wg ? 'v11' : 'current').next().value;
   if (!frame || frame.kind !== 'shot') throw new Error('발사 결과가 없습니다.');
   return { state: frame.state, hits: frame.shot.hits };
 }
@@ -126,7 +124,7 @@ describe('반향, 처치, 발사 경계', () => {
     [2, ['echo_round', 'serrated_round', C], [7, 5, 14, 18], 4],
     [5, ['echo_round', 'echo_round', C], [10, 10, 13, 15, 10], 2],
   ])('상처 %i, %j의 반향을 모두 처리한 뒤 한 번 정리한다', (wound, rounds, expected, remaining) => {
-    const frames = [...resolveVolley(target(wound), rounds)];
+    const frames = [...resolveVolley(target(wound), rounds, {}, 'v11')];
     expect(frames.flatMap(events).map(h => h.damage)).toEqual(expected);
     expect(frames.filter(f => f.kind === 'echo').map(f => f.state.qualifyingHitCount))
       .toEqual(expected.slice(rounds.length).map((_, i) => rounds.length + i + 1));
@@ -137,7 +135,7 @@ describe('반향, 처치, 발사 경계', () => {
   });
 
   it('대기 중인 반향은 집속탄에 포함되지 않고 복제한 조건 보너스는 보존된다', () => {
-    const frames = [...resolveVolley(target(), ['echo_round', Cv, 'copy', C])];
+    const frames = [...resolveVolley(target(), ['echo_round', Cv, 'copy', C], {}, 'v11')];
     expect(frames.flatMap(events).map(h => h.damage)).toEqual([5, 6, 6, 6, 7]);
   });
 
@@ -145,7 +143,7 @@ describe('반향, 처치, 발사 경계', () => {
     const opening = [...resolveVolley({ ...target(), hp: 3 }, [P])];
     expect(opening.flatMap(events).map(h => [h.damage, h.removed])).toEqual([[4, 3]]);
     expect(opening[0]?.state).toMatchObject(noHistory);
-    const frames = [...resolveVolley({ ...target(), hp: 8 }, ['echo_round', P, C])];
+    const frames = [...resolveVolley({ ...target(), hp: 8 }, ['echo_round', P, C], {}, 'v11')];
     expect(frames.map(f => f.kind)).toEqual(['shot', 'shot', 'turn', 'victory']);
     expect(frames.flatMap(events).map(h => [h.damage, h.removed])).toEqual([[5, 5], [5, 3]]);
     expect(frames[1]?.state).toMatchObject({ ...noHistory, hp: 0 });
@@ -154,21 +152,14 @@ describe('반향, 처치, 발사 경계', () => {
     expect(resolveDamage(dead, 'echo', 5)).toBeUndefined();
   });
 
-  it.each([C, P, Wg, Cv] as const)('%s 한 칸은 한 번 발사·발열하고 추격탄은 원래 계열을 비교한다', round => {
-    vi.useFakeTimers();
-    const changed = vi.fn();
-    const magazine: Round[] = [round, 'pursuit_round', 'pursuit_round', Cv];
-    const controller = new CombatController(labTestSetup({ ownedAmmo: { [round]: 2, pursuit_round: 2, convergence_round: 2 } }), changed);
-    magazine.forEach((r, i) => controller.edit(i, r));
-    expect(controller.fire()).toBe(true);
-    expect(controller.fire()).toBe(false);
-    vi.runAllTimers();
-    expect(controller.shots.map(s => s.index)).toEqual([0, 1, 2, 3]);
-    expect(changed.mock.calls.filter(([kind]) => kind === 'shot')).toHaveLength(4);
-    expect(controller.shots[0]).toMatchObject({ round, heatBefore: 0, heatAfter: ammo[round].heat });
-    expect(controller.shots.map(s => s.hits.length)).toEqual([
+  it.each([C, P, Wg, Cv] as const)('v11 %s 한 칸의 발열과 추격탄 계열 조건을 재생한다', round => {
+    const frames = [...resolveVolley(target(), [round, 'pursuit_round', 'pursuit_round', Cv], {}, 'v11')];
+    const shots = frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []);
+    expect(shots.map(s => s.index)).toEqual([0, 1, 2, 3]);
+    expect(shots[0]).toMatchObject({ round, heatBefore: 0, heatAfter: ammo[round].heat });
+    expect(shots.map(s => s.hits.length)).toEqual([
       round === P || round === Wg ? 2 : 1, round === C || round === P ? 2 : 1, 1, 1,
     ]);
-    expect(controller.state).toMatchObject({ enemies: [noHistory], turns: 1 });
+    expect(frames.at(-1)!.state).toMatchObject({ ...noHistory, turns: 1 });
   });
 });

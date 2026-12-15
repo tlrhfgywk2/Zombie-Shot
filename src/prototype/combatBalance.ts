@@ -1,11 +1,13 @@
 export const WEAPON_HEAT_BALANCE = {
   initial: 0,
   damageMultiplierPerPoint: 0.01,
-  turnCoolingRate: 0.5,
+  turnCoolingBps: 5000,
+  woundLossBps: 5000,
 };
 
 export const EXPLOSION_BALANCE = {
-  radius: 1,
+  diagnosticLaneRadius: 1,
+  radiusMeters: 3,
   consumption: 0.5,
 } as const;
 
@@ -15,4 +17,8 @@ export function heatDamagePercent(heat: number): number {
 
 export function heatDamageMultiplier(heat: number): number {
   return heatDamagePercent(heat) / 100;
+}
+
+export function explosionConsumptionPercent(payload?: { consumption?: number; consumptionMultiplier?: number }): number {
+  return ((payload?.consumption ?? EXPLOSION_BALANCE.consumption) * (payload?.consumptionMultiplier ?? 1)) * 100;
 }

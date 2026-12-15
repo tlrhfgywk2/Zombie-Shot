@@ -3,7 +3,7 @@ import { createRunAmmoBuild, type GameMode } from '../data/gameModes';
 import { Magazine } from '../combat/Magazine';
 import { AttachmentLoadout, createPlayerCombatState, getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AmmoType, AttachmentSlot, PlayerCombatState, ShotResult } from '../combat/types';
-import { ATTACHMENT_DEFINITIONS, type AttachmentId } from '../data/attachmentDefinitions';
+import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, type AttachmentId } from '../data/attachmentDefinitions';
 import { AMMO_BUILD_BALANCE, AMMO_ORDER, countAllocations, createAmmoBuild, createStageStock, rewardAmount, type AmmoBuild, type AmmoStock, type SpecialAmmoType } from '../data/ammoDefinitions';
 
 export class Player {

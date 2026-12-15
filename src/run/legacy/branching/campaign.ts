@@ -1,5 +1,5 @@
 import type { AttachmentSlot } from '../../../combat/types';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../../../data/attachmentDefinitions';
+import { v11Attachment, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible as checkAttachment, type AttachmentId } from '../../../data/attachmentDefinitions';
 import { seededRandom } from '../../../exploration/ExplorationRun';
 import type { DeathCause } from '../../../prototype/labMonsters';
 import type { StagePreset } from '../../../prototype/labPresets';
@@ -169,7 +169,7 @@ const onward = (run: RunState) => activateFork({ ...run, phase: 'route', current
   offers: [], purchased: [], materials: freshMaterials(), materialBag: null, pending: null });
 
 function grantAttachment(run: Inventory, item: AttachmentId) {
-  const slot = ATTACHMENT_DEFINITIONS[item].slot;
+  const slot = v11Attachment(item).slot;
   return { ownedAttachments: [...run.ownedAttachments, item],
     attachments: run.attachments[slot] ? run.attachments : { ...run.attachments, [slot]: item } };
 }
@@ -202,7 +202,7 @@ export function selectMaterials(run: RunState, nodeId: string, materials: Materi
       !afterRounds(run.ownedAmmo, materials.rounds)) return run;
   } else if (kind === 'attachment') {
     if (materials.rounds.length || (materials.item !== null && (!run.ownedAttachments.includes(materials.item) ||
-      !isAttachmentCompatible(materials.item, 'p220')))) return run;
+      !checkAttachment(materials.item, 'p220', undefined, 'v11')))) return run;
   } else return run;
   const normalized = { rounds: [...materials.rounds].sort(), item: materials.item };
   if (JSON.stringify(normalized) === JSON.stringify(run.materials)) return run;
@@ -274,7 +274,7 @@ export function takeOffer(run: RunState, nodeId: string, offerId: string, discar
   });
   if (o.itemCost) {
     next.ownedAttachments = next.ownedAttachments.filter(id => id !== o.itemCost);
-    const slot = ATTACHMENT_DEFINITIONS[o.itemCost].slot;
+    const slot = v11Attachment(o.itemCost).slot;
     if (next.attachments[slot] === o.itemCost) {
       next.attachments = { ...next.attachments };
       delete next.attachments[slot];
@@ -321,7 +321,7 @@ export function setEquipment(run: RunState, expectedRevision: number, slot: Atta
   const attachments = { ...run.attachments };
   if (item === null) delete attachments[slot];
   else {
-    if (!run.ownedAttachments.includes(item) || !isAttachmentCompatible(item, 'p220', slot)) return run;
+    if (!run.ownedAttachments.includes(item) || !checkAttachment(item, 'p220', slot, 'v11')) return run;
     attachments[slot] = item;
   }
   return record(run, { type: 'equipment', slot, item }, { attachments });

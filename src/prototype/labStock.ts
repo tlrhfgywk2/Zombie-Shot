@@ -1,11 +1,12 @@
-import { isRound, type Round } from './rules';
+import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isRound, isKnownRound, type Round } from './rules';
 
 /** Sparse per-type inventory. Standard rounds have no finite stock entry. */
 export type AmmoStock = Partial<Record<Round, number>>;
 type Slots = readonly (Round | null)[];
 
-export function restoreStock(owned: AmmoStock): AmmoStock {
-  if (!Object.entries(owned).every(([round, count]) => isRound(round) && round !== 'standard' && Number.isSafeInteger(count) && count >= 0)) {
+export function restoreStock(owned: AmmoStock, era: BalanceEra = 'current'): AmmoStock {
+  if (!Object.entries(owned).every(([round, count]) => (era === 'current' ? isRound(round) : isKnownRound(round)) && round !== 'standard' && Number.isSafeInteger(count) && count >= 0)) {
     throw new RangeError('특수탄 보유량은 0 이상의 정수여야 합니다.');
   }
   return { ...owned };
@@ -19,17 +20,17 @@ export function availableAmmo(stock: AmmoStock, round: Round, reserved: Slots = 
 }
 
 /** The leftmost visible reservations take precedence after a capacity or stock change. */
-export function normalizeReservations(stock: AmmoStock, slots: Slots, capacity: number): (Round | null)[] {
+export function normalizeReservations(stock: AmmoStock, slots: Slots, capacity: number, era: BalanceEra = 'current'): (Round | null)[] {
   const visible: (Round | null)[] = [];
   for (let index = 0; index < capacity; index++) {
     const round = slots[index];
-    visible.push(isRound(round) && availableAmmo(stock, round, visible) > 0 ? round : null);
+    visible.push((era === 'current' ? isRound : isKnownRound)(round) && availableAmmo(stock, round, visible) > 0 ? round : null);
   }
   return visible;
 }
 
-export function canReserve(stock: AmmoStock, slots: Slots): boolean {
-  const legal = normalizeReservations(stock, slots, slots.length);
+export function canReserve(stock: AmmoStock, slots: Slots, era: BalanceEra = 'current'): boolean {
+  const legal = normalizeReservations(stock, slots, slots.length, era);
   return slots.every((slot, index) => legal[index] === slot);
 }
 

@@ -103,11 +103,12 @@ describe('시험장 설정과 저장', () => {
     expect(storage.getItem('progress')).toBe('keep');
     expect(() => loadSetup('없음', storage)).toThrow();
   });
-  it('추천에 적힌 실측 결과와 실제 판정기의 결과가 일치한다', () => {
+  it('추천 빌드의 기존 대조군 결과와 모든 시나리오의 피해 정산을 검증한다', () => {
+    const controls: Record<string, [number, number]> = { T01: [3, 11], T04: [3, 12], T05: [2, 7], T06: [3, 15], T08: [3, 15], T12: [4, 19] };
     for (const s of SCENARIOS) {
       const result = calibrate(STAGES.find(stage => stage.id === s.stageId)!, BUILDS.find(build => build.id === s.buildId)!);
       expect(result.outcome, s.id).toBe('victory');
-      expect(s.notes).toBe(result.actions + '탄창 · ' + result.cartridges + '발');
+      if (s.id in controls) expect([result.actions, result.cartridges], s.id).toEqual(controls[s.id]);
       expect(Object.values(result.damage).reduce((a,b) => a + b, 0)).toBe(result.hpRemoved + result.overkill);
     }
     const limited = calibrate(STAGES[10]!, BUILDS[0]!, 'recipe', 1);

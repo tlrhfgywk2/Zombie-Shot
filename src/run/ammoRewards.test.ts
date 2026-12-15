@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seededRandom } from '../exploration/ExplorationRun';
 import type { Round } from '../prototype/ammoCatalog';
-import { expandedRounds } from './ammoGeneration';
+import { currentRounds } from './ammoGeneration';
 import { ammoReward, drawReward, rewardPool } from './ammoRewards';
 import { synergyScores } from './ammoSynergy';
 import { createRun } from './campaign';
@@ -16,10 +16,10 @@ describe('현행 작전의 탄약 보상', () => {
   it('활용할 수 있는 지원탄, 이미 가진 탄을 포함하고 표준탄과 미장착 장비는 배제한다', () => {
     const empty = { ownedAmmo: {}, attachments: {}, ownedAttachments: bag.ownedAttachments };
     const pool = rewardPool(empty);
-    expect(pool.map(o => o.round)).toEqual(expandedRounds.filter(r => r !== 'amplify_round' && r !== 'preserve_round'));
+    expect(pool.map(o => o.round)).toEqual(currentRounds.filter(r => r !== 'amplify_round' && r !== 'preserve_round'));
     expect(pool.every(o => o.score === 0)).toBe(true);
     expect(synergyScores({ ...empty, ownedAmmo: { standard: Infinity } }).size).toBe(0);
-    expect(rewardPool(bag).map(o => o.round)).toEqual(expandedRounds);
+    expect(rewardPool(bag).map(o => o.round)).toEqual(currentRounds);
     expect(synergyScores({ ...bag, ownedAmmo: { serrated_round: 10, reinforced: 2 } })).toEqual(synergyScores(bag));
     const same = () => seededRandom('무관');
     expect(drawReward(pool, 'normal', same())).toEqual(drawReward(pool, 'danger', same()));
@@ -27,12 +27,12 @@ describe('현행 작전의 탄약 보상', () => {
 
   it('상처·전이·발열·계승·폭발과 장착 조건을 서로 다른 계열 사이에도 적용한다', () => {
     const cases: [Round, Round[]][] = [
-      ['serrated_round', ['split_round','amplify_round','echo_round','transmute_round']],
-      ['reinforced', ['follow_up','copy','repeat_round']],
+      ['serrated_round', ['split_round','amplify_round','transmute_round']],
+      ['reinforced', ['follow_up','copy']],
       ['highExplosive', ['dispersal','residual','amplify_round']],
       ['vulnerability', ['pain','reinforced','conduct_round']],
       ['conduit_round', ['conduct_round','pulse_round','split_round']],
-      ['overheat_round', ['heat_charge_round','vent_round','insulate_round']],
+      ['overheat_round', ['vent_round','insulate_round']],
       ['lead_round', ['reinforced','linked_round']],
     ];
     for (const [round, targets] of cases) {
@@ -40,12 +40,12 @@ describe('현행 작전의 탄약 보상', () => {
       for (const target of targets) expect(scores.get(target)).toBeGreaterThanOrEqual(.5);
     }
     const scores = synergyScores({ ownedAmmo: {}, attachments: {
-      barrel: 'heavyBarrel', magazine: 'extendedMagazine', grip: 'ergonomicGrip', rail: 'infraredAimingModule',
+      barrel: 'heavyBarrel', magazine: 'extendedMagazine', rail: 'infraredAimingModule',
     } });
-    for (const r of ['reinforced','terminal_round','mixed','resonance','lead_round','copy','relay_round','follow_up','residual','stickyCharge'] as const)
+    for (const r of ['reinforced','mixed','resonance','lead_round','residual','stickyCharge'] as const)
       expect(scores.get(r)).toBeGreaterThanOrEqual(.8);
     expect(scores.has('split_round')).toBe(false);
-    expect(synergyScores({ ownedAmmo: {}, attachments: { grip: 'slimGrip' } }).get('amplify_round')).toBeGreaterThan(0);
+    expect(synergyScores({ ownedAmmo: {}, attachments: { magazine: 'lightweightMagazine' } }).get('vulnerability')).toBe(.5);
   });
 
   it('일반·위험 모두 독립 시드로 세 후보를 섞으며 보스는 제외한다', () => {

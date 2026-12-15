@@ -1,6 +1,6 @@
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
-import { ATTACHMENT_DEFINITIONS as items, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
+import { KNOWN_ATTACHMENTS as items, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
 import { canManageAttachments, type RunState } from './campaign';
 
 export function mountEquipment(host: HTMLElement, apply: (revision: number, slot: AttachmentSlot, item: AttachmentId | null) => void) {

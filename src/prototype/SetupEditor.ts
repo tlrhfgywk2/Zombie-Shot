@@ -14,10 +14,10 @@ import { html, downloadJson } from './labDom';
 import { BUILDS, type BuildPreset, type LabSetup } from './labPresets';
 import { listSavedSetups, loadSetup, parseSetup, saveSetup, serializeSetup, validateSetup } from './labStorage';
 import { MagazinePlan } from './MagazinePlan';
-import { ammo, isRound, type Round } from './rules';
+import { ammo as activeAmmo, knownAmmo as ammo, isRound, type Round } from './rules';
 import { availableAmmo } from './labStock';
 
-const rounds = Object.keys(ammo).filter(isRound);
+const rounds = Object.keys(activeAmmo).filter(isRound);
 export function customSetup(): LabSetup {
   return {
     version: 1,

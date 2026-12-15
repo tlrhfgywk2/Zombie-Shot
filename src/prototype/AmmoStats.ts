@@ -1,8 +1,8 @@
 import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
 import { html } from './labDom';
 import { AttachmentEffects, highestDirectHit } from './attachmentEffects';
-import { EXPLOSION_BALANCE, heatDamageMultiplier } from './combatBalance';
-import { ammo, type DamageInstance, type Round, type Shot } from './rules';
+import { explosionConsumptionPercent, heatDamageMultiplier } from './combatBalance';
+import { knownAmmo as ammo, type DamageInstance, type Round, type Shot } from './rules';
 
 export function ammoStat(icon: CombatIcon, value: string | number, description?: string) {
   const label = combatIconLabel(icon);
@@ -71,9 +71,9 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     stats.push(ammoStat('spread', '+' + stack, `인접한 적에게 폭발치 +${stack}`));
   }
   if (d.role === 'attack' && (round !== 'copy' || shot?.source)) {
-    const base = ('consumption' in d ? d.consumption : EXPLOSION_BALANCE.consumption) * 100;
+    const base = explosionConsumptionPercent('consumptionMultiplier' in d ? d : undefined);
     const consumption = effects.adjust('explosionConsumptionPercent', base, [], { max: 100 });
-    if ('consumption' in d || consumption !== base) stats.push(ammoStat('consumption', number(consumption) + '%',
+    if ('consumptionMultiplier' in d || consumption !== base) stats.push(ammoStat('consumption', number(consumption) + '%',
       `기폭할 때 표적의 폭발치 ${number(consumption)}% 소모`));
   }
   if ('wound' in d) {
@@ -97,8 +97,9 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     `${hit.directIndex! + 1}타 전이율 ${number(hit.appliedTransferBps / 100)}% · 전이 피해 +${hit.impactBonus}`).join(' · ')));
   if ('turns' in d) {
     const vulnerability = shot ? shot.appliedVulnerability : effects.adjust('vulnerabilityPercent', d.percent, []);
+    const turns = shot?.vulnerabilityTurns ?? effects.adjust('vulnerabilityTurns', d.turns, []);
     stats.push(ammoStat('vulnerability', `+${vulnerability}%`, `취약 상태인 표적이 받는 피해 +${vulnerability}%`),
-      ammoStat('turns', `${d.turns}턴`, `취약 상태가 ${d.turns}턴 동안 지속`));
+      ammoStat('turns', `${turns}턴`, `취약 상태가 ${turns}턴 동안 지속 · 기존 폭발치 기폭 가능`));
   }
   if ('previousRatio' in d) {
     const ratio = effects.adjust('inheritancePercent', d.previousRatio * 100, []);

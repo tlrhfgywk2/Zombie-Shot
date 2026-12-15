@@ -1,11 +1,11 @@
-import { ATTACHMENT_DEFINITIONS, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { v11Attachment, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
 import type { StagePreset } from '../prototype/labPresets';
 import type { AmmoStock } from '../prototype/labStock';
 import { createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, removeOwnedAmmo, routeChoices, useMap, setEquipment, stockSize, takeOffer,
   type RunOffer, type RunState } from '../run/legacy/branching/campaign';
 import { RUN_ENCOUNTERS } from '../run/legacy/branching/content';
-import { isRound, type Round } from '../prototype/rules';
+import { isKnownRound as isRound, type Round } from '../prototype/rules';
 import { ammoPreference, equipmentPreference, favoredRound, policyMagazine, policyNames, policyTarget, type Policy } from './DemoPolicies';
 
 export { policyNames };
@@ -14,7 +14,7 @@ export const heldOutSeeds = Array.from({ length: 12 }, (_, i) => 'quarry-' + (70
 export type EconomyPolicy = 'keep' | 'surplus' | 'liquidate' | 'discard';
 
 export function measureFight(stage: StagePreset, stock: AmmoStock, attachments: LoadoutSnapshot, hp: number, policy: Policy) {
-  let state = startLabEncounter(stage, stock, undefined, hp);
+  let state = startLabEncounter(stage, stock, undefined, hp, [], 'v11');
   let animationMs = 0;
   let standardOnly = 0;
   let outOfSpecials = 0;
@@ -36,7 +36,7 @@ export function measureFight(stage: StagePreset, stock: AmmoStock, attachments: 
     if (!Object.values(state.remainingAmmo).some(n => n && n > 0)) outOfSpecials++;
     let cartridges = 0;
     let hadTransfer = false;
-    for (const frame of resolveLabVolley(state, rounds, attachments)) {
+    for (const frame of resolveLabVolley(state, rounds, attachments, 'v11')) {
       state = frame.state;
       animationMs += frameDelayMs(frame);
       maxLiving = Math.max(maxLiving, state.enemies.filter(enemy => enemy.hp > 0).length);
@@ -91,7 +91,7 @@ function scoreOffer(run: RunState, offer: RunOffer, policy: Policy) {
   switch (effect.kind) {
     case 'ammo': return ammoPreference(policy, effect.round, run.ownedAmmo);
     case 'attachment': {
-      const current = run.attachments[ATTACHMENT_DEFINITIONS[effect.item].slot];
+      const current = run.attachments[v11Attachment(effect.item).slot];
       return equipmentPreference(policy, effect.item) - (current ? equipmentPreference(policy, current) : 0);
     }
     case 'heal': return Math.min(missingHp, effect.amount) * 3;
@@ -223,7 +223,7 @@ export function measureRun(seed: string, policy: Policy, revision: string, econo
         }
         if (offer.effect.kind === 'attachment') {
           const item = offer.effect.item;
-          run = setEquipment(run, run.revision, ATTACHMENT_DEFINITIONS[item].slot, item);
+          run = setEquipment(run, run.revision, v11Attachment(item).slot, item);
           firstAttachmentDepth ??= run.depth;
           if (wasShop) ledger.attachmentsBought++;
           else ledger.attachmentsAwarded++;

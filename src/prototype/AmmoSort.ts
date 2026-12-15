@@ -1,4 +1,4 @@
-import { ammo, isRound } from './rules';
+import { knownAmmo as ammo, isRound } from './rules';
 import type { Round } from './rules';
 
 // 문서의 탄종과 수록 순서. 전투 판정에 쓰는 계열과는 독립적이다.

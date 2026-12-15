@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter, type LabStats } from '../prototype/labEncounter';
 import type { AmmoStock } from '../prototype/labStock';
-import type { Round } from '../prototype/rules';
+import { isRound, type Round } from '../prototype/rules';
 import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
 import { acknowledgeResults, advanceRun, canManageAttachments, createRun, currentEncounter, enterEncounter, finishFight,
   removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState, type VolleyInput } from './campaign';
 import { ammoOptions } from './economy';
 import { introductions, middle, singles } from './encounters';
-import { readRun } from './save';
+import { readRun, readV11Record, V11_SAVE_KEY, RUN_SAVE_KEY, writeRun } from './save';
 import { damageReport } from './CombatResults';
 import { kit, summaryScreen } from './RunScreens';
 import pending from './fixtures/v11-seven-pending.json';
@@ -28,7 +28,8 @@ function accounting(stats: LabStats) {
 function fire(magazine: Round[], gear: LoadoutSnapshot = {}, stage = singles[0]!) {
   const owned: AmmoStock = {};
   for (const r of magazine) if (r !== 'standard') owned[r] = (owned[r] ?? 0) + 1;
-  const frames = [...resolveLabVolley(startLabEncounter(stage, owned, undefined, 100), magazine, gear)];
+  const era = magazine.every(isRound) ? 'current' : 'v11';
+  const frames = [...resolveLabVolley(startLabEncounter(stage, owned, undefined, 100, [], era), magazine, gear, era)];
   const { stats } = frames.at(-1)!.state;
   accounting(stats);
   return stats;
@@ -51,7 +52,7 @@ describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
   });
 
   it('장비 보정과 상속량 자체를 별도 피해로 더하지 않는다', () => {
-    expect(fire(['standard'], { barrel:'extendedBarrel' }).damage.direct).toBe(10);
+    expect(fire(['standard'], { barrel:'extendedBarrel' }).damage.direct).toBe(11);
     expect(fire(['serrated_round','bequest_round','standard'],{},introductions[0]!).damage)
       .toEqual({ ...empty,direct:23,wound:12 });
   });
@@ -88,14 +89,14 @@ describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
     accounting(end.stats);
   });
 
-  it('보존탄으로 사용한 강화탄과 미발사 예약을 재고 소모에서 구분하고 사라진 표적의 반향을 제외한다', () => {
+  it('보존한 강화탄과 미발사 예약을 재고 소모에서 구분하고 이미 죽은 중심에는 기폭 피해를 주지 않는다', () => {
     const active = enter(createRun('예약'));
     currentEncounter(active).stage = { ...singles[0]!, enemies:[{...singles[0]!.enemies[0]!, hp:27}] };
-    active.ownedAmmo = { preserve_round:1, reinforced:2, echo_round:1 };
+    active.ownedAmmo = { preserve_round:1, reinforced:2, stickyCharge:1 };
     const settled = finishFight(active,'encounter-1',[{ targetId:'e1',
-      magazine:['echo_round','preserve_round','reinforced','reinforced'] }], active.revision);
-    expect(settled.log.at(-1)).toMatchObject({ result:{ shots:3,hits:2,details:{ damage:{ ...empty,direct:32 },
-      hpRemoved:27,overkill:5,consumedSpecial:2,usedAmmo:{echo_round:1,preserve_round:1,reinforced:1} } } });
+      magazine:['stickyCharge','preserve_round','reinforced','reinforced'] }], active.revision);
+    expect(settled.log.at(-1)).toMatchObject({ result:{ shots:3,hits:2,details:{ damage:{ ...empty,direct:28 },
+      hpRemoved:27,overkill:1,consumedSpecial:2,usedAmmo:{stickyCharge:1,preserve_round:1,reinforced:1} } } });
     expect(summaryScreen(settled)).toContain('특수탄 사용 3발 · 소모 2발');
   });
 });
@@ -106,7 +107,7 @@ function finish(active: RunState, lose = false) {
   expect(s.stats.damage).toEqual(empty);
   const volleys: VolleyInput[] = [];
   while (s.phase === 'planning') {
-    const targetId = decisionTarget(s);
+    const targetId = decisionTarget(s, 'P2', active.attachments);
     s = selectStartingTarget(s,targetId);
     const magazine: Round[] = lose ? ['standard'] : decisionMagazine(s,active.attachments,'P5');
     volleys.push({ targetId,magazine });
@@ -181,18 +182,18 @@ describe('결과 확인, 원장 복구와 12전 경제', () => {
     expect(restore(run)).toBeNull();
   });
 
-  it('caf75fd의 6전 보상 교환 중 저장을 보존하고 7전 보스의 새 결과를 검증한다', () => {
-    const run = restore(pending)!;
-    expect(run).toEqual({ ...pending,scheduleGeneration:'linear-7',resultsSince:pending.revision,detonationSince:pending.revision });
-    expect(restore(run)).toEqual(run);
-    const shop = takeOffer(run,run.pending!.offerId,run.revision,['reinforced']);
-    const boss = next(shop);
-    expect(currentEncounter(boss).kind).toBe('boss');
-    expect(boss.depth).toBe(7);
-    const end = finish(enter(boss));
-    expect(end.phase).toBe('victory');
-    expect(restore(end)).toEqual(end);
-    expect(summaryScreen(end)).toContain('총 피해량');
+  it('폐기된 탄약을 가진 실제 v11 보상 교환은 원본과 정산을 보존한다', () => {
+    const raw = JSON.stringify(pending);
+    const data = new Map([[V11_SAVE_KEY, raw]]);
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, value: string) => { data.set(k, value); } };
+    expect(readV11Record(raw)?.log).toEqual(pending.log);
+    expect(readRun(storage, true)).toBeNull();
+    expect(data.get(V11_SAVE_KEY)).toBe(raw);
+    expect(data.has(RUN_SAVE_KEY)).toBe(false);
+    const next = createRun('새 판본');
+    expect(writeRun(next, storage)).toBe(true);
+    expect(readRun(storage)).toEqual(next);
+    expect(data.get(V11_SAVE_KEY)).toBe(raw);
   });
 
   it('사망 직전까지의 피해와 사인을 유지하고 보급·보상을 지급하지 않는다', () => {

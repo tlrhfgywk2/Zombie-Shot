@@ -1,7 +1,8 @@
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
 import type { AttachmentId } from '../data/attachmentDefinitions';
-import { ammo, isSupport, type Round } from '../prototype/ammoCatalog';
-import { expandedRounds } from './ammoGeneration';
+import { v11Ammo as ammo, isRound, isSupport, type Round } from '../prototype/ammoCatalog';
+import { expandedRounds, roundsForEra } from './ammoGeneration';
 import type { CarriedGear } from './inventory';
 
 type Group = readonly Round[];
@@ -74,23 +75,25 @@ for (const [left, right, score] of links) {
   }
 }
 
-export function synergyScores({ ownedAmmo, attachments }: Pick<CarriedGear, 'ownedAmmo' | 'attachments'>) {
+export function synergyScores({ ownedAmmo, attachments }: Pick<CarriedGear, 'ownedAmmo' | 'attachments'>, era: BalanceEra = 'current') {
   const scores = new Map<Round, number>();
   function boost(r: Round, value: number) {
+    if (era === 'current' && !isRound(r)) return;
     scores.set(r, Math.max(scores.get(r) ?? 0, Math.min(1, value)));
   }
-  const owned = expandedRounds.filter(r => (ownedAmmo[r] ?? 0) > 0);
+  const owned = roundsForEra(era).filter(r => (ownedAmmo[r] ?? 0) > 0);
   for (const r of owned) {
     pairs.get(r)?.forEach((score, other) => boost(other, score));
     if (ownedAmmo[r]! >= 2) boost('resonance', .5);
   }
   if (owned.length >= 2) boost('mixed', .5);
-  for (const id of getEnabledAttachmentIds(attachments)) {
+  for (const id of getEnabledAttachmentIds(attachments, undefined, 'p220', era)) {
     const rule = equipment[id];
     if (rule) for (const r of rule[0]) boost(r, rule[1]);
     if (id === 'texturedGrip' || id === 'rubberGrip' || id === 'extraPowerSpringMagazine') {
       for (const r of owned) if (ammo[r].base > 0 && ownedAmmo[r] === 1) boost(r, .8);
     }
+    if (era === 'current' && id === 'lightweightMagazine') boost('vulnerability', .5);
     if (id === 'laserLightModule' && ownedAmmo.vulnerability) for (const r of multi) boost(r, .8);
   }
   if (wound.some(r => ownedAmmo[r])) {

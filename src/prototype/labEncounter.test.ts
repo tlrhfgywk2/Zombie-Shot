@@ -1,9 +1,10 @@
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ARENA, type Archetype, type EnemySetup } from './labArena';
 import { runThreatForecast } from './labMonsters';
 import { enemyThreat, enemyIntent, enemyPrepared, frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from './labEncounter';
 import { canReserve, normalizeReservations, restoreStock, type AmmoStock } from './labStock';
-import { resolveVolley, startEncounter, type Round } from './rules';
+import { resolveVolley, startEncounter, isRound, type Round } from './rules';
 import { BUILDS } from './labPresets';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import type { StagePreset } from './labPresets';
@@ -13,11 +14,11 @@ function enemy(order: number, hp: number, archetype: Archetype = 'remnant', extr
 }
 function start(enemies: EnemySetup[], stock: AmmoStock = {}, targetId?: string, playerHp?: number) {
   const stage: StagePreset = { version: 1, id: 'test', name: '검증', purpose: '', seed: 0, arena: { ...DEFAULT_ARENA }, enemies };
-  return startLabEncounter(stage, stock, targetId, playerHp);
+  return startLabEncounter(stage, stock, targetId, playerHp, [], Object.keys(stock).every(isRound) ? 'current' : 'v11');
 }
 const standard: Round[] = Array<Round>(4).fill('standard');
-function fire(state: LabEncounter, slots: Round[] = standard, loadout: LoadoutSnapshot = {}) {
-  const frames = [...resolveLabVolley(state, slots, loadout)];
+function fire(state: LabEncounter, slots: Round[] = standard, loadout: LoadoutSnapshot = {}, era: BalanceEra = slots.every(isRound) ? 'current' : 'v11') {
+  const frames = [...resolveLabVolley(state, slots, loadout, era)];
   const shots = frames.filter(f => f.kind === 'shot');
   const actions = frames.filter(f => f.kind === 'approach');
   return { frames, shots, actions, events: frames.flatMap(f => f.events), end: frames.at(-1)?.state ?? state };
@@ -82,9 +83,10 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
     const result = fire(state, ['wounding_round', 'follow_up', 'copy', 'convergence_round'], { optic: 'pistolScope' });
     expect(result.shots.map(f => [f.targetId, f.shot.heatBefore, f.shot.percent]))
       .toEqual([['e0', 0, 25], ['e1', 5, 0], ['e1', 10, 0], ['e1', 10, 0]]);
-    expect(result.shots[1]!.shot).toMatchObject({ bonus: 5.5, hits: [{ woundDamage: 0, impactBonus: 0 }] });
-    expect(result.shots[2]!.shot).toMatchObject({ bonus: 5.5, source: 'follow_up' });
-    expect(result.shots[3]!.shot).toMatchObject({ bonus: 4, activations: [{ id: 'pistolScope' }] });
+    expect(result.shots[1]!.shot).toMatchObject({ bonus: 7.5, hits: [{ woundDamage: 0, impactBonus: 0 }] });
+    expect(result.shots[2]!.shot).toMatchObject({ bonus: 7.5, source: 'follow_up' });
+    expect(result.shots[3]!.shot).toMatchObject({ bonus: 4, activations: [] });
+    expect(result.shots[0]!.shot.activations).toMatchObject([{ id: 'pistolScope' }]);
     expect(result.shots[1]!.shot.activations).toEqual([]);
     expect(result.end.enemies[1]!.explosionStack).toBe(0);
     expect(result.end.weaponHeat).toBe(7.5);
@@ -97,11 +99,11 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
     expect(result.frames.filter(f => f.kind === 'echo').map(f => [f.targetId, f.echo.shotIndex])).toEqual([['e1', 2], ['e1', 3]]);
   });
 
-  it('자동 전환 시 조준경은 새 표적의 세 번째 발부터, 제동기는 탄창의 2·4번째 발에 적용한다', () => {
+  it('v11 자동 전환 시 조준경과 제동기의 구 발사 조건을 재생한다', () => {
     const state = start([enemy(0, 1), enemy(1, 500)]);
     const result = fire(state, Array<Round>(5).fill('standard'), {
       magazine: 'extendedMagazine', optic: 'pistolScope', muzzle: 'muzzleBrake',
-    });
+    }, 'v11');
     expect(result.shots.map(f => f.shot.directBases[0]!.adjusted)).toEqual([7, 7, 7, 10, 10]);
     expect(result.shots.map(f => f.shot.heatAfter - f.shot.heatBefore)).toEqual([14, 19, 14, 19, 14]);
     expect(result.end.stats.activations).toMatchObject({ pistolScope: 2, muzzleBrake: 2 });

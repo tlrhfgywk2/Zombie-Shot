@@ -1,5 +1,6 @@
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { describe, expect, it } from 'vitest';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, ATTACHMENT_RARITIES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
+import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, ATTACHMENT_RARITIES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
@@ -12,7 +13,7 @@ import { acknowledgeResults, advanceRun, cancelExchange, createRun, currentEncou
 import { ammoOptions, offerPreview, rerollCost, shopOffers } from './economy';
 import { eligibleRunAttachment, stockSize } from './inventory';
 import { entryScreen, offersScreen, settlementScreen, summaryScreen } from './RunScreens';
-import { hasLegacyRun, readRun, RUN_SAVE_KEY, PREVIOUS_AMMO_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, writeRun } from './save';
+import { hasLegacyRun, readRun, readV11Record, RUN_SAVE_KEY, PREVIOUS_AMMO_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, writeRun } from './save';
 import legacy from './fixtures/v5-baggage-shop.json';
 import preUpdateRun from './fixtures/v11-attachments.json';
 import preAuditRun from './fixtures/v11-content.json';
@@ -24,21 +25,23 @@ const enter = (s: RunState, count = 0) => enterEncounter(s, currentEncounter(s).
 const buy = (s: RunState, offer = s.offers[0]!) => takeOffer(s, offer.id, s.revision);
 const catalyst = (s: RunState) => buy(s, s.offers[3]!);
 
-function fight(run: RunState, opening?: VolleyInput['magazine']) {
+function fight(run: RunState, opening?: VolleyInput['magazine'], era: BalanceEra = 'current') {
   const { id, stage, appliedMutationIds } = currentEncounter(run);
-  let state = startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, appliedMutationIds);
+  let state = startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, appliedMutationIds, era);
   const inputs: VolleyInput[] = [];
   while (state.phase === 'planning' && inputs.length < 40) {
-    const targetId = decisionTarget(state);
+    const targetId = decisionTarget(state, 'P2', era === 'current' ? run.attachments : {});
     state = selectStartingTarget(state, targetId);
     const magazine = inputs.length === 0 && opening ? opening : decisionMagazine(state, run.attachments, 'P5');
     inputs.push({ targetId, magazine });
-    state = [...resolveLabVolley(state, magazine, run.attachments, 'current', run.revision < run.detonationSince)].at(-1)!.state;
+    state = [...resolveLabVolley(state, magazine, run.attachments, era, run.revision < run.detonationSince)].at(-1)!.state;
   }
-  return finishFight(run, id, inputs, run.revision);
+  return finishFight(run, id, inputs, run.revision, era);
 }
 const confirm = (s: RunState) => acknowledgeResults(s, s.revision);
 const win = (s: RunState) => confirm(fight(enter(s)));
+const v11Bytes = (run: RunState) => JSON.stringify({ ...run, version: 11, ammoRevisionSince: undefined });
+const verifyV11 = (run: RunState) => readV11Record(v11Bytes(run));
 
 describe('선형 작전 진입과 정산', () => {
   it('새 작전은 보급권·촉진제·변이 한도가 모두 0이고 진입 전에는 규칙이 없다', () => {
@@ -93,10 +96,16 @@ describe('선형 작전 진입과 정산', () => {
   });
 
   it.each([['동굴-11', false], ['동굴-27', true]] as const)('%s 일곱 조우를 실전 입력으로 재생하고 보스까지 한 번씩 정산한다', (seed, boosted) => {
+    const era = boosted ? 'v11' : 'current';
+    const verify = (r: RunState) => boosted
+      ? expect(verifyV11(r)).toEqual({ ...r, ammoRevisionSince: r.revision })
+      : expect(restore(r)).toEqual(r);
+    const next = (r: RunState) => advanceRun(r, r.revision, era);
+    const purchase = (r: RunState, offer: RunState['offers'][number]) => takeOffer(r, offer.id, r.revision, [], era);
     let run = createRun(seed, 'LOCAL', seed, 'linear-7');
     for (let depth = 1; depth <= 7; depth++) {
       expect(run).toMatchObject({ phase: 'entry', depth, catalysts: boosted ? depth - 1 : 0 });
-      expect(restore(run)).toEqual(run);
+      verify(run);
       const n = mutationLimit(run);
       const max = enter(run, n);
       const ids = currentEncounter(max).appliedMutationIds!;
@@ -106,29 +115,29 @@ describe('선형 작전 진입과 정산', () => {
         expect(currentEncounter(ready).appliedMutationIds).toEqual(ids.slice(0, i));
       }
       for (const bad of [-1, 0.5, n + 1, NaN]) expect(enter(run, bad)).toBe(run);
-      expect(restore(max)).toEqual(max);
-      const reward = fight(max);
+      verify(max);
+      const reward = fight(max, undefined, era);
       const base = depth === 7 ? 4 : depth === 6 ? 3 : 2;
       expect(reward.credits).toBe(max.credits + base + n);
       const last = reward.log.at(-1)!;
       if (last.type !== 'fight') throw Error('정산 누락');
       expect(last.settlement).toEqual({ baseVictoryCredits: base, mutationBonus: n, totalCredits: base + n });
       expect(last.result.damageTaken).toBe(max.hp - reward.hp);
-      expect(finishFight(reward, last.encounterId, last.volleys, max.revision)).toBe(reward);
-      expect(finishFight(max, last.encounterId, last.volleys.slice(0, -1), max.revision)).toBe(max);
-      expect(finishFight(max, '다른 조우', last.volleys, max.revision)).toBe(max);
-      expect(restore(reward)).toEqual(reward);
+      expect(finishFight(reward, last.encounterId, last.volleys, max.revision, era)).toBe(reward);
+      expect(finishFight(max, last.encounterId, last.volleys.slice(0, -1), max.revision, era)).toBe(max);
+      expect(finishFight(max, '다른 조우', last.volleys, max.revision, era)).toBe(max);
+      verify(reward);
       run = confirm(reward);
       if (depth === 7) break;
-      run = advance(run);
+      run = next(run);
       expect(run).toMatchObject({ phase: 'shop', depth, purchased: [], rerolls: 0 });
       expect(run.offers.map(o => o.effect.kind)).toEqual(['ammo', 'ammo', 'attachment', 'catalyst']);
       if (boosted) {
         if (depth === 1) run = removeOwnedAmmo(run, run.revision, 'sell', 'reinforced', 1);
-        run = catalyst(run);
-        for (const offer of [run.offers[2]!, run.offers[0]!, run.offers[1]!]) run = buy(run, offer);
+        run = purchase(run, run.offers[3]!);
+        for (const offer of [run.offers[2]!, run.offers[0]!, run.offers[1]!]) run = purchase(run, offer);
       }
-      run = advance(run);
+      run = next(run);
     }
     expect(run).toMatchObject({ phase: 'victory', encounters: 7, offers: [] });
     expect(advance(run)).toBe(run);
@@ -156,23 +165,31 @@ describe('선형 작전 진입과 정산', () => {
     expect(readRun({ getItem: () => obsolete })).toBeNull();
   });
 
-  it('기존 취약탄 기폭이 담긴 정산은 복원하고 진행 중이던 조우는 새 규칙으로 정산한다', () => {
-    const reward = win(createRun('기폭-18'));
-    const shop = buy(reward, ammoOptions(reward).find(offer => offer.id.endsWith('/vulnerability'))!);
-    const armed = buy(shop, shop.offers.find(offer => offer.id.endsWith('/dispersal'))!);
+  it('PR 126 전후의 취약탄 정산을 보존하고 진행 중이던 조우에는 개편 기폭을 적용한다', () => {
+    const reward = confirm(fight(enter(createRun('기폭-18')), undefined, 'v11'));
+    const take = (run: RunState, id: string) => takeOffer(run, id, run.revision, [], 'v11');
+    const shop = take(reward, ammoOptions(reward, 'v11').find(offer => offer.id.endsWith('/vulnerability'))!.id);
+    const armed = take(shop, shop.offers.find(offer => offer.id.endsWith('/dispersal'))!.id);
     const ready = enter(advance(armed));
     const opening = ['dispersal', 'vulnerability'] satisfies VolleyInput['magazine'];
-    const oldSave = (run: RunState) => readRun({ getItem: () => JSON.stringify({ ...run, detonationSince: undefined }) });
+    const restricted = fight(ready, opening, 'v11');
+    expect(restricted.phase).toBe('results');
+    const restored = readRun({ getItem: () => v11Bytes(restricted) })!;
+    expect(restored.log).toEqual(restricted.log);
+    expect(restored.ammoRevisionSince).toBe(restricted.revision);
 
-    const previous = fight({ ...ready, detonationSince: ready.revision + 1 }, opening);
-    expect(previous.phase).toBe('results');
-    expect(oldSave(previous)).toEqual({ ...previous, detonationSince: previous.revision });
+    const prior = fight({ ...ready, detonationSince: ready.revision + 1 }, opening, 'v11');
+    const previousRaw = JSON.stringify({ ...prior, version: 11, ammoRevisionSince: undefined, detonationSince: undefined });
+    const previous = readV11Record(previousRaw)!;
+    expect(previous.log).toEqual(prior.log);
+    expect(previous.detonationSince).toBe(prior.revision);
+    expect(previous.log.at(-1)).not.toEqual(restricted.log.at(-1));
 
-    const resumed = oldSave(ready)!;
-    expect(resumed.detonationSince).toBe(ready.revision);
+    const resumed = readRun({ getItem: () => v11Bytes(ready) })!;
+    expect(resumed.ammoRevisionSince).toBe(ready.revision);
     const current = fight(resumed, opening);
     expect(current.phase).toBe('results');
-    expect(current.log.at(-1)).not.toEqual(previous.log.at(-1));
+    expect(current.log.at(-1)).not.toEqual(restricted.log.at(-1));
     expect(restore(current)).toEqual(current);
   });
 
@@ -224,10 +241,10 @@ describe('진열과 안전 지점 거래', () => {
     expect([0, 1, 2, 3, 4].map(rerollCost)).toEqual([0, 2, 3, 4, 5]);
   });
 
-  it('22종의 슬롯·등급 분포를 검증하고 공용 보상이 빈 등급을 건너뛴다', () => {
+  it('20종의 슬롯·등급 분포를 검증하고 공용 보상이 빈 등급을 건너뛴다', () => {
     const pool = ATTACHMENT_ORDER.map(id => ATTACHMENT_DEFINITIONS[id]);
-    expect(ATTACHMENT_RARITIES.map(rarity => pool.filter(item => item.rarity === rarity).length)).toEqual([9, 12, 1, 0]);
-    expect(ATTACHMENT_SLOT_ORDER.map(slot => pool.filter(item => item.slot === slot).length)).toEqual([3, 3, 4, 4, 4, 4]);
+    expect(ATTACHMENT_RARITIES.map(rarity => pool.filter(item => item.rarity === rarity).length)).toEqual([8, 10, 2, 0]);
+    expect(ATTACHMENT_SLOT_ORDER.map(slot => pool.filter(item => item.slot === slot).length)).toEqual([4, 3, 4, 4, 4, 1]);
     const rolls = (rarityRoll: number) => [rarityRoll, 0];
     for (const [value, rarity] of [[0, 'common'], [.7, 'advanced'], [.99, 'rare']] as const) {
       const values = rolls(value);
@@ -243,7 +260,7 @@ describe('진열과 안전 지점 거래', () => {
   });
 
   it('카탈로그 등급으로 가격과 라벨을 정하고 두 확장 탄창 모두 한 칸을 더한다', () => {
-    for (const [seed, rarity, price] of [['부착물-상점-0', 'common', 3], ['부착물-상점-17', 'advanced', 4], ['부착물-상점-5', 'rare', 5]] as const) {
+    for (const [seed, rarity, price] of [['부착물-상점-0', 'common', 3], ['부착물-상점-17', 'advanced', 4], ['부착물-상점-95', 'rare', 5]] as const) {
       const shop = advance(win(createRun(seed)));
       const offer = shop.offers[2]!;
       expect(offer.price).toBe(price);
@@ -264,13 +281,15 @@ describe('진열과 안전 지점 거래', () => {
 
   it('이전 빌드의 장비 전투와 구매를 검증해 복원하고 다음 거래·전투에 새 효과를 사용한다', () => {
     const restored = readRun({ getItem: () => JSON.stringify(preUpdateRun) })!;
-    expect(restored).toEqual({ ...preUpdateRun, resultsSince: preUpdateRun.revision, detonationSince: preUpdateRun.revision, scheduleGeneration: 'linear-7', attachmentBalanceRevision: preUpdateRun.revision, contentBalanceRevision: preUpdateRun.revision,
+    expect(restored).toEqual({ ...preUpdateRun, version: 12, ammoRevisionSince: 21,
+      offers: preUpdateRun.offers.map(o => o.effect.item === 'pistolScope' ? { ...o, detail: '매 턴 최초 직접 타격 피해 +3' } : o), resultsSince: preUpdateRun.revision, detonationSince: preUpdateRun.revision, scheduleGeneration: 'linear-7', attachmentBalanceRevision: preUpdateRun.revision, contentBalanceRevision: preUpdateRun.revision,
       progression: { since: preUpdateRun.revision, reward: [], duplications: 0 } });
     expect(restored.attachments).toEqual({ barrel: 'extendedBarrel', magazine: 'extendedMagazine' });
     const { stage } = currentEncounter(restored);
     const state = startLabEncounter(stage, restored.ownedAmmo);
     const first = [...resolveLabVolley(state, ['standard'], restored.attachments)].find(frame => frame.kind === 'shot');
-    expect(first).toMatchObject({ shot: { directBases: [{ original: 8, adjusted: 9 }] } });
+    expect(first).toMatchObject({ shot: { directBases: [{ original: 8, adjusted: 11 }] } });
+    expect(offersScreen(restored)).not.toContain('분기탄');
     const updated = rerollShop(restored, restored.revision);
     expect(updated.offers).toEqual(shopOffers(updated.seed, currentEncounter(updated).id, 1, restored));
     expect(restore(updated)).toEqual(updated);
@@ -283,7 +302,8 @@ describe('진열과 안전 지점 거래', () => {
   it('58c1a07의 폭발탄과 선형 보정기 전투를 구 규칙으로 검증하고 경계 이후에만 새 수치를 적용한다', () => {
     const saved = (data: object) => readRun({ getItem: () => JSON.stringify(data) });
     const restored = saved(preAuditRun)!;
-    expect(restored).toEqual({ ...preAuditRun, resultsSince: preAuditRun.revision, detonationSince: preAuditRun.revision, scheduleGeneration: 'linear-7', contentBalanceRevision: preAuditRun.revision,
+    expect(restored).toEqual({ ...preAuditRun, version: 12, ammoRevisionSince: 17,
+      offers: preAuditRun.offers.map(o => o.effect.item === 'texturedGrip' ? { ...o, name: '연사 그립', detail: '직전에 실제 발사한 탄과 탄종이 같으면 첫 타격 피해 +1' } : o), resultsSince: preAuditRun.revision, detonationSince: preAuditRun.revision, scheduleGeneration: 'linear-7', contentBalanceRevision: preAuditRun.revision,
       progression: { since: preAuditRun.revision, reward: [], duplications: 0 } });
     expect(restored.attachments.muzzle).toBe('linearCompensator');
     expect(restored.ownedAmmo.explosive).toBe(1);
@@ -468,7 +488,7 @@ describe('조우 탄약 선택과 상점 복제', () => {
     expect(takeOffer(r,'1/reward/standard',r.revision)).toBe(r);
     expect(takeOffer(r,o.id,r.revision - 1)).toBe(r);
     const got = buy(r,o);
-    expect(got).toMatchObject({ phase:'shop', credits:2, progression:{ reward:[] }, ownedAmmo:{ reinforced:2, relay_round:1 } });
+    expect(got).toMatchObject({ phase:'shop', credits:2, progression:{ reward:[] }, ownedAmmo:{ reinforced:2, residual:1 } });
     expect(restore(got)).toEqual(got);
     expect(buy(got,o)).toBe(got);
     expect(buy(got,option(r,1))).toBe(got);
@@ -567,7 +587,7 @@ describe('조우 탄약 선택과 상점 복제', () => {
       return done;
     }
     const shop = exchange(danger,option(danger));
-    expect(shop).toMatchObject({ phase:'shop', credits:3, ownedAmmo:{ mixed:2 } });
+    expect(shop).toMatchObject({ phase:'shop', credits:3, ownedAmmo:{ reinforced:1, conduct_round:1 } });
     const support = ammoOptions(shop).find(o => o.id.endsWith('/conduct_round'))!;
     const done = exchange(shop,support);
     expect(done).toMatchObject({ credits:0, ownedAmmo:{ conduct_round:2 }, progression:{ duplications:1 } });
@@ -579,7 +599,8 @@ describe('조우 탄약 선택과 상점 복제', () => {
 
   it('a51b51d의 유료 교체 뒤 판매·구매 기록을 보존하고 다음 정산부터만 탄약을 제시한다', () => {
     const old = readRun({ getItem: () => JSON.stringify(paidShop) })!;
-    expect(old).toEqual({ ...paidShop, resultsSince: paidShop.revision, detonationSince: paidShop.revision, scheduleGeneration: 'linear-7', progression:{ since:paidShop.revision, reward:[], duplications:0 } });
+    expect(old).toEqual({ ...paidShop, version: 12, ammoRevisionSince: 6,
+      offers: paidShop.offers.map(o => o.effect.item === 'microRedDot' ? { ...o, name: '레드닷', detail: '남은 체력이 50% 이하인 표적에 타격마다 피해 +1' } : o.effect.round === 'bequest_round' ? { ...o, name: '상태 전파탄' } : o), resultsSince: paidShop.revision, detonationSince: paidShop.revision, scheduleGeneration: 'linear-7', progression:{ since:paidShop.revision, reward:[], duplications:0 } });
     expect(old).toMatchObject({ credits:0, rerolls:1, ownedAmmo:{ reinforced:1, finisher:1 } });
     expect(reroll(old)).toBe(old);
     expect(restore(old)).toEqual(old);
@@ -594,13 +615,13 @@ describe('조우 탄약 선택과 상점 복제', () => {
     const legacy = createRun('이전정산', 'LOCAL', '이전정산', 'linear-7');
     legacy.resultsSince = 2;
     delete legacy.progression;
-    const settled = win(legacy);
-    const oldSave = (run: RunState) => readRun({ getItem: () => JSON.stringify(run, (key, value) =>
-      ['scheduleGeneration', 'resultsSince', 'detonationSince'].includes(key) ? undefined : value) })!;
+    const settled = confirm(fight(enter(legacy), undefined, 'v11'));
+    const oldSave = (run: RunState) => readRun({ getItem: () => JSON.stringify({ ...run, version: 11 }, (key, value) =>
+      ['scheduleGeneration', 'resultsSince', 'detonationSince', 'ammoRevisionSince'].includes(key) ? undefined : value) })!;
     const migrated = oldSave(settled);
     expect(ammoOptions(migrated)).toEqual([]);
     expect(restore(advance(migrated))).toEqual(advance(migrated));
-    const untouched = oldSave(advance(settled));
+    const untouched = oldSave(advanceRun(settled, settled.revision, 'v11'));
     expect(reroll(untouched).credits).toBe(untouched.credits);
     expect(restore(reroll(untouched))).toEqual(reroll(untouched));
   });

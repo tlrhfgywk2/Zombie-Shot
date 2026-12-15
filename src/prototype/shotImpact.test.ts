@@ -10,7 +10,7 @@ const enemy = (explosionStack = 0, wound = 0, hp = 100): Encounter => ({
 const stacks = (formation: Encounter[]) => formation.map(e => e.explosionStack);
 const health = (formation: Encounter[]) => formation.map(e => e.hp);
 const fire = (start: Encounter, ...rounds: Round[]) => {
-  const frames = [...resolveVolley(start, rounds)];
+  const frames = [...resolveVolley(start, rounds, {}, rounds.includes('echo_round') ? 'v11' : 'current')];
   return { shots: frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []), end: frames.at(-1)!.state, frames };
 };
 
@@ -37,8 +37,8 @@ describe('폭발 탄약의 장전과 발사', () => {
   it('단일 표적과 잔류탄의 한 발 한정 소모율', () => {
     expect(fire(enemy(8), 'standard').shots[0]).toMatchObject({ damage: 16, explosion: { power: 8 } });
     const result = fire(enemy(12), 'residual', 'standard');
-    expect(result.shots.map(s => s.explosion?.power)).toEqual([12, 9]);
-    expect(result.frames.slice(0, 2).map(f => f.state.explosionStack)).toEqual([9, 4]);
+    expect(result.shots.map(s => s.explosion?.power)).toEqual([12, 7]);
+    expect(result.frames.slice(0, 2).map(f => f.state.explosionStack)).toEqual([7, 3]);
     expect(result.shots[0]?.hits[0]?.damage).toBe(8);
     expect(fire(enemy(1), 'residual').end.explosionStack).toBe(0);
   });
@@ -51,13 +51,12 @@ describe('폭발 탄약의 장전과 발사', () => {
     expect(fire(enemy(8), 'copy').shots[0]?.explosion).toBeNull();
   });
 
-  it('취약탄과 그 복제는 폭발치를 보존하며 다음 접착폭약탄이 기폭한다', () => {
-    const result = fire(enemy(8, 0, 4), 'vulnerability', 'copy', 'stickyCharge');
-    for (const shot of result.shots.slice(0, 2)) {
-      expect(shot).toMatchObject({ hits: [], damage: 0, after: 4, applied: true, explosion: null });
-    }
-    expect(result.frames.slice(0, 2).map(f => f.state.explosionStack)).toEqual([8, 8]);
-    expect(result.shots[2]).toMatchObject({ hits: [{ modifiedDamage: 1 }], explosion: { power: 8 } });
+  it('취약탄과 그 복제는 직접 타격 없이 기폭한 뒤 취약을 부여한다', () => {
+    const result = fire(enemy(8, 0, 30), 'vulnerability', 'copy', 'stickyCharge');
+    expect(result.shots[0]).toMatchObject({ hits: [], damage: 8, after: 22, applied: true, explosion: { power: 8 } });
+    expect(result.shots[1]).toMatchObject({ hits: [], damage: 5, after: 17, applied: true, explosion: { power: 4 } });
+    expect(result.frames.slice(0, 2).map(f => f.state.explosionStack)).toEqual([4, 2]);
+    expect(result.shots[2]).toMatchObject({ hits: [{ modifiedDamage: 1 }], explosion: { power: 2 } });
   });
 
   it('취약이 폭발·상처·전이를 증폭하고 폭발의 피해는 전이 이력을 보존한다', () => {
@@ -92,7 +91,7 @@ describe('폭발 탄약의 장전과 발사', () => {
 
   it('복제한 폭발 탄약은 원본 효과를 쓰고 실제 발사한 탄의 열과 반동을 낸다', () => {
     const result = fire(enemy(12), 'residual', 'copy', 'explosive', 'copy');
-    expect(result.frames.slice(0, 4).map(f => f.state.explosionStack)).toEqual([9, 6, 6, 6]);
+    expect(result.frames.slice(0, 4).map(f => f.state.explosionStack)).toEqual([7, 4, 5, 5]);
     expect(result.shots.map(s => visualRecoil(s.round))).toEqual([1, 0, 1, 0]);
     expect(result.shots.map(s => s.heatAfter)).toEqual([5, 5, 14, 14]);
   });
@@ -107,12 +106,13 @@ describe('폭발 탄약의 장전과 발사', () => {
 });
 
 describe('고정 차선과 사격 시작 시점의 폭발 범위', () => {
-  it('직접 피해 0은 범위 피해 없이 폭발치를 쌓고, 보호막이 흡수한 피해 1은 기폭한다', () => {
+  it('직접 피해가 0이거나 보호막에 흡수돼도 기폭한다', () => {
     const start = [enemy(), { ...enemy(8), shield: 10 }, enemy()];
     const zero = resolveShotImpact(start, 1, 'stickyCharge', [0], 0, ammo.stickyCharge);
-    expect(zero.explosion).toBeNull();
-    expect(health(zero.formation)).toEqual([100, 100, 100]);
-    expect(stacks(zero.formation)).toEqual([0, 16, 0]);
+    expect(zero.explosion?.power).toBe(8);
+    expect(zero.hits).toEqual([]);
+    expect(health(zero.formation)).toEqual([92, 100, 92]);
+    expect(stacks(zero.formation)).toEqual([0, 12, 0]);
     const one = resolveShotImpact(start, 1, 'stickyCharge', [1], 0, ammo.stickyCharge);
     expect(one.hits[0]).toMatchObject({ modifiedDamage: 1, absorbed: 1, removed: 0 });
     expect(one.explosion?.power).toBe(8);

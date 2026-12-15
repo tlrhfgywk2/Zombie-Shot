@@ -4,14 +4,14 @@ import { ATTACHMENT_DEFINITIONS as catalog, ATTACHMENT_ORDER, type AttachmentId,
 import { AttachmentEffects, highestDirectHit } from './attachmentEffects';
 import { labTestSetup } from './labTestSetup';
 import { CombatController } from './CombatController';
-import { ammo, defaultScenario, resolveVolley, startEncounter, type Encounter, type Round } from './rules';
+import { v11Ammo as ammo, defaultScenario, resolveVolley, startEncounter, type Encounter, type Round } from './rules';
 import { hasHeavyKick, visualRecoil } from './visualRecoil';
 
 const target = (options: Partial<Encounter> = {}) => ({
   ...startEncounter({ maxHp: 1000, distance: 12, approach: 1 }), ...options,
 });
 function fire(rounds: Round[], equipment: LoadoutSnapshot = {}, start = target()) {
-  const frames = [...resolveVolley(start, rounds, equipment)];
+  const frames = [...resolveVolley(start, rounds, equipment, 'v11')];
   const shots = frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []);
   return {
     shots, frames, end: frames.at(-1)!.state,
@@ -20,7 +20,7 @@ function fire(rounds: Round[], equipment: LoadoutSnapshot = {}, start = target()
   };
 }
 
-describe('총열 · 탄창 · 손잡이', () => {
+describe('v11 총열 · 탄창 · 손잡이', () => {
   it.each([
     [[10], [12], [11], [13]],
     [[20], [22], [21], [25]],
@@ -34,7 +34,7 @@ describe('총열 · 탄창 · 손잡이', () => {
     const highestHit = highestDirectHit(original);
     const barrels = ['extendedBarrel', 'matchBarrel', 'heavyBarrel'] as const;
     expect(barrels.map(barrel => {
-      const effects = new AttachmentEffects({ barrel });
+      const effects = new AttachmentEffects({ barrel }, 'v11');
       return original.map((base, hit) => effects.direct(base, { hit, hits: original.length, originalBase: base, highestHit }));
     })).toEqual([extended, match, heavy]);
   });
@@ -112,7 +112,7 @@ describe('총열 · 탄창 · 손잡이', () => {
   });
 });
 
-describe('열 · 표적 · 전술 레일', () => {
+describe('v11 열 · 표적 · 전술 레일', () => {
   it('보정기는 정상 냉각량을 최대 7만큼 줄이고 냉각으로 열을 생성하지 않는다', () => {
     expect(fire([], {}, target({ weaponHeat: 6 })).end.weaponHeat).toBe(3);
     for (const [initial, remaining] of [[20, 17], [6, 6], [1, 1], [0, 0]]) {
@@ -181,7 +181,7 @@ describe('열 · 표적 · 전술 레일', () => {
   });
 });
 
-describe('복합 장비와 회귀', () => {
+describe('v11 복합 장비와 회귀', () => {
   it('A · 취약 → 강화 → 매개 → 후속 → 종결', () => {
     const loadout: LoadoutSnapshot = { barrel: 'extendedBarrel', muzzle: 'muzzleBrake', magazine: 'extendedMagazine',
       optic: 'pistolScope', rail: 'laserLightModule', grip: 'ergonomicGrip' };
@@ -246,9 +246,9 @@ describe('복합 장비와 회귀', () => {
 
 describe('시험장 편집과 실제 발사', () => {
   afterEach(() => vi.useRealTimers());
-  it('22종은 한 슬롯씩 무료 교체·해제할 수 있다', () => {
+  it('20종은 한 슬롯씩 무료 교체·해제할 수 있다', () => {
     const c = new CombatController(labTestSetup(), () => {});
-    expect(ATTACHMENT_ORDER).toHaveLength(22);
+    expect(ATTACHMENT_ORDER).toHaveLength(20);
     for (const id of ATTACHMENT_ORDER) {
       const def = catalog[id];
       expect(c.equip(def.slot, id)).toBe(true);
@@ -264,8 +264,8 @@ describe('시험장 편집과 실제 발사', () => {
     const stock = { reinforced: 2 };
     const c = new CombatController(labTestSetup({ ownedAmmo: stock }), () => {});
     const sequence: [AttachmentId | undefined, number, number][] = [
-      [undefined, 4, 0], ['extendedMagazine', 5, -1], ['enhancedExtendedMagazine', 5, 0],
-      ['lightweightMagazine', 3, 10], [undefined, 4, 0], ['extendedMagazine', 5, -1], [undefined, 4, 0],
+      [undefined, 4, 0], ['extendedMagazine', 5, 0], ['enhancedExtendedMagazine', 5, 0],
+      ['lightweightMagazine', 3, 0], [undefined, 4, 0], ['extendedMagazine', 5, 0], [undefined, 4, 0],
     ];
     for (const [id, capacity, firstHit] of sequence) {
       expect(c.equip('magazine', id)).toBe(true);
@@ -298,11 +298,11 @@ describe('시험장 편집과 실제 발사', () => {
     c.clearMagazine();
     expect(c.slots).toEqual(Array(5).fill(null));
   });
-  it('미리보기는 상태를 소비하지 않고 발사·반향·냉각과 일치하며 장비 변경은 해결 중 잠긴다', () => {
+  it('미리보기는 상태를 소비하지 않고 발사·기폭·냉각과 일치하며 장비 변경은 해결 중 잠긴다', () => {
     vi.useFakeTimers();
-    const setup = labTestSetup({ ownedAmmo: { split_round: 2, copy: 2, vulnerability: 2, echo_round: 2 },
+    const setup = labTestSetup({ ownedAmmo: { split_round: 2, copy: 2, vulnerability: 2, explosive: 2 },
       attachments: { muzzle: 'linearCompensator', optic: 'reflexSight', barrel: 'matchBarrel' },
-      magazine: ['split_round', 'copy', 'vulnerability', 'echo_round'] });
+      magazine: ['split_round', 'copy', 'vulnerability', 'explosive'] });
     const c = new CombatController(setup, () => {});
     const first = c.preview();
     expect(c.preview()).toEqual(first);
@@ -311,10 +311,10 @@ describe('시험장 편집과 실제 발사', () => {
     expect(c.clearAttachments()).toBe(false);
     vi.runAllTimers();
     expect(c.shots).toEqual(first.flatMap(f => f.kind === 'shot' ? [f.shot] : []));
-    expect(c.echoes).toEqual(first.flatMap(f => f.kind === 'echo' ? [f.echo] : []));
+    expect(c.frames).toEqual(first);
     expect(c.state).toEqual(first.at(-1)?.state);
     c.equip('barrel', 'heavyBarrel');
-    expect(c.preview()[0]).toMatchObject({ shot: { directBases: [{adjusted: 8}, {adjusted: 3}, {adjusted: 3}] } });
+    expect(c.preview()[0]).toMatchObject({ shot: { directBases: [{adjusted: 5}, {adjusted: 3}, {adjusted: 3}] } });
     c.equip('barrel', 'matchBarrel'); c.reset();
     expect(c.preview()).toEqual(first);
   });

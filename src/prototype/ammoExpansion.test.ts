@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ammo, isRound, isSupport, supports, type Round } from './ammoCatalog';
+import { ammo as currentAmmo, v11Ammo as ammo, isKnownRound as isRound, isSupport, v11Supports as supports, type Round } from './ammoCatalog';
 import { startLabEncounter, resolveLabVolley, type LabEncounter } from './labEncounter';
 import { CombatController } from './CombatController';
 import { labTestSetup } from './labTestSetup';
@@ -20,10 +20,10 @@ function encounter(hp = 500, adjacent = false) {
     ] as const) {
       stage.enemies.push({ ...stage.enemies[0]!, hp: 500, order: i, id: 'e' + i, position: { x, z: 8 } });
     }
-  return startLabEncounter(stage, stock);
+  return startLabEncounter(stage, stock, undefined, undefined, [], 'v11');
 }
 function fire(rounds: Round[], state = encounter(), gear: LoadoutSnapshot = {}) {
-  const frames = [...resolveLabVolley(state, rounds, gear)];
+  const frames = [...resolveLabVolley(state, rounds, gear, 'v11')];
   const shots = frames.flatMap((f) => (f.kind === 'shot' ? [f.shot] : []));
   return {
     frames,
@@ -36,7 +36,7 @@ function fire(rounds: Round[], state = encounter(), gear: LoadoutSnapshot = {}) 
 const bases = (rounds: Round[], state?: LabEncounter, gear?: LoadoutSnapshot) =>
   fire(rounds, state, gear).shots.map((s) => s.directBases.map((d) => d.adjusted));
 
-describe('신규 탄약 판정', () => {
+describe('v11 탄약 판정과 현행 장전 예약', () => {
   it('지원탄 열 종류는 적 타격과 기폭을 호출하지 않고 유한 재고와 턴을 소비한다', () => {
     expect(Object.keys(ammo)).toHaveLength(40);
     for (const round of Object.keys(supports).filter(isRound)) {
@@ -257,7 +257,8 @@ describe('신규 탄약 판정', () => {
     try {
       const attachments: LoadoutSnapshot =
         capacity === 3 ? { magazine: 'lightweightMagazine' } : capacity === 5 ? { magazine: 'extendedMagazine' } : {};
-      const setup = labTestSetup({ ownedAmmo: stock, attachments, magazine: Array(capacity).fill('standard') });
+      const ownedAmmo = Object.fromEntries(Object.keys(currentAmmo).filter(r => r !== 'standard').map(r => [r, 4]));
+      const setup = labTestSetup({ ownedAmmo, attachments, magazine: Array(capacity).fill('standard') });
       const game = new CombatController(setup, () => {});
       game.clearMagazine();
       game.edit(1, 'lead_round');

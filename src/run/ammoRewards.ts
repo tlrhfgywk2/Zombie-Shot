@@ -1,14 +1,15 @@
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { isSupport, type Round } from '../prototype/ammoCatalog';
-import { expandedRounds, usableSupport } from './ammoGeneration';
+import { roundsForEra, usableSupport } from './ammoGeneration';
 import { synergyScores } from './ammoSynergy';
 import { RUN_TUNING, type RunEncounter } from './content';
 import type { CarriedGear } from './inventory';
 import { shuffle } from './random';
 
-export function rewardPool(bag: CarriedGear) {
-  const scores = synergyScores(bag);
-  return expandedRounds.filter(r => !isSupport(r) || usableSupport(r, bag.ownedAmmo))
+export function rewardPool(bag: CarriedGear, era: BalanceEra = 'current') {
+  const scores = synergyScores(bag, era);
+  return roundsForEra(era).filter(r => !isSupport(r) || usableSupport(r, bag.ownedAmmo, false, era))
     .map(round => ({ round, score: scores.get(round) ?? 0 }));
 }
 
@@ -23,9 +24,9 @@ export function drawReward(pool: ReturnType<typeof rewardPool>, kind: 'normal' |
   return [first, second, left.at(index)!.round];
 }
 
-export function ammoReward(seed: string, encounter: RunEncounter, bag: CarriedGear): Round[] {
+export function ammoReward(seed: string, encounter: RunEncounter, bag: CarriedGear, era: BalanceEra = 'current'): Round[] {
   if (encounter.kind === 'boss') return [];
   const key = seed + ':ammo-reward:' + encounter.id;
-  const rounds = drawReward(rewardPool(bag), encounter.kind, seededRandom(key));
+  const rounds = drawReward(rewardPool(bag, era), encounter.kind, seededRandom(key));
   return shuffle(rounds, seededRandom(key + ':display'));
 }

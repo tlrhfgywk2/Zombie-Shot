@@ -6,12 +6,12 @@ import legacyShop from './fixtures/legacy-shop.json';
 import oldReward from './fixtures/v1-reward.json';
 import oldShop from './fixtures/v3-shop.json';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
+import { V11_ATTACHMENTS as ATTACHMENT_DEFINITIONS, V11_ATTACHMENT_ORDER as ATTACHMENT_ORDER, v11Attachment, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { startLabEncounter } from '../prototype/labEncounter';
 import { validStage } from '../prototype/labStorage';
 import { availableAmmo, restoreStock, spendRound } from '../prototype/labStock';
-import { ammo, isRound } from '../prototype/rules';
+import { v11Ammo as ammo, isKnownRound as isRound } from '../prototype/rules';
 import { ammoRemovalPreview, createRun, currentNode, enterNode, finishFight, leaveNode, offerPreview, readRun, removeOwnedAmmo, routeChoices, useMap, useRope, setEquipment,
   stockSize, takeOffer, writeRun, type RunOffer, type RunState } from './legacy/branching/campaign';
 import { RUN_ENCOUNTERS, RUN_TUNING } from './legacy/branching/content';
@@ -178,7 +178,7 @@ describe('영구 보유량과 한 번만 커밋되는 거래', () => {
       const item = slot === 'magazine' ? 'lightweightMagazine' : ATTACHMENT_ORDER.find(id => id !== old && ATTACHMENT_DEFINITIONS[id].slot === slot)!;
       const offer: RunOffer = { id: item, name: ATTACHMENT_DEFINITIONS[item].name, price: 0, hpCost: 0, detail: '', effect: { kind: 'attachment', item } };
       const before = { ...run, offers: [offer] };
-      expect(offerPreview(before, offer).detail).toContain(ATTACHMENT_DEFINITIONS[old!].name);
+      expect(offerPreview(before, offer).detail).toContain(v11Attachment(old!).name);
       if (slot === 'magazine') expect(offerPreview(before, offer).detail).toContain('5 → 3칸');
       run = takeOffer(before, before.currentId!, item);
       expect(run.attachments).toEqual(before.attachments);
@@ -212,7 +212,7 @@ describe('영구 보유량과 한 번만 커밋되는 거래', () => {
     for (let i = 0; i < 12000; i++) {
       const item = rollRunAttachment(bag, random)!;
       counts.set(item, (counts.get(item) ?? 0) + 1);
-      if (ATTACHMENT_DEFINITIONS[item].rarity === 'common') common++;
+      if (v11Attachment(item).rarity === 'common') common++;
     }
     expect(common / 12000).toBeGreaterThan(.63);
     expect(common / 12000).toBeLessThan(.67);

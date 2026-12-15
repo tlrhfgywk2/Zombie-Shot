@@ -1,5 +1,5 @@
 import type { AttachmentSlot } from '../../combat/types';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../../data/attachmentDefinitions';
+import { v11Attachment, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible as checkAttachment, type AttachmentId } from '../../data/attachmentDefinitions';
 import type { DeathCause } from '../../prototype/labMonsters';
 import { type Round } from '../../prototype/rules';
 import { KIND_NAMES, RUN_TUNING as T, type RunNode } from './content';
@@ -173,8 +173,8 @@ function applyOffer(run: RunState, nodeId: string, offerId: string, discard: Rou
       break;
     }
     case 'attachment': {
-      const slot = ATTACHMENT_DEFINITIONS[effect.item].slot;
-      if (!isAttachmentCompatible(effect.item, 'p220', slot)) return run;
+      const slot = v11Attachment(effect.item).slot;
+      if (!checkAttachment(effect.item, 'p220', slot, 'v11')) return run;
       if (!run.ownedAttachments.includes(effect.item)) next.ownedAttachments = [...run.ownedAttachments, effect.item];
       if (legacy) record.replaced = run.attachments[slot];
       if (legacy || !run.attachments[slot]) next.attachments = { ...run.attachments, [slot]: effect.item };
@@ -212,7 +212,7 @@ export function setEquipment(run: RunState, expectedRevision: number, slot: Atta
   const attachments = { ...run.attachments };
   if (item === null) delete attachments[slot];
   else {
-    if (!run.ownedAttachments.includes(item) || !isAttachmentCompatible(item, 'p220', slot)) return run;
+    if (!run.ownedAttachments.includes(item) || !checkAttachment(item, 'p220', slot, 'v11')) return run;
     attachments[slot] = item;
   }
   const record: RunRecord = { type: 'equipment', depth: run.depth, slot, item, atRevision: expectedRevision };

@@ -1,4 +1,4 @@
-import { ATTACHMENT_DEFINITIONS as catalog, ATTACHMENT_ORDER, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
+import { KNOWN_ATTACHMENTS as catalog, ATTACHMENT_ORDER, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import type { AttachmentId } from '../data/attachmentDefinitions';
 import type { CombatController } from './CombatController';
 

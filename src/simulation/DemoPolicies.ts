@@ -42,7 +42,7 @@ export function equipmentPreference(policy: Policy, id: AttachmentId) {
 
 /** 한 번의 장전에서 같은 탄약을 초과 예약하지 않는다. 실제 피해 예측을 다시 구현하지 않는다. */
 export function policyMagazine(policy: Policy, stock: AmmoStock, attachments: LoadoutSnapshot) {
-  const capacity = getMagazineCapacity(attachments);
+  const capacity = getMagazineCapacity(attachments, undefined, 'p220', 'v11');
   const rounds: Round[] = [];
   const add = (favorites: Round[]) => {
     const choice = favorites.find(round => availableAmmo(stock, round, rounds) > 0);
