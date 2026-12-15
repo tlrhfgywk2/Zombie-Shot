@@ -1,5 +1,3 @@
-import { magazineMovementPercent } from '../prototype/attachmentEffects';
-import { EXPLOSION_BALANCE } from '../prototype/combatBalance';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { arenaNeighbors } from '../prototype/labArena';
@@ -14,7 +12,7 @@ export const policyNames = {
 export type Policy = keyof typeof policyNames;
 
 const wound: Round[] = ['serrated_round', 'wounding_round'];
-const multi: Round[] = ['split_round', 'pulse_round', 'linked_round'];
+const multi: Round[] = ['split_round', 'pulse_round', 'wedge_round', 'echo_round'];
 const transfer: Round[] = ['conduit_round', 'pulse_round'];
 const payload: Round[] = ['highExplosive', 'stickyCharge', 'explosive', 'dispersal'];
 const direct: Round[] = ['reinforced', 'mixed', 'resonance', 'finisher', 'pain'];
@@ -29,7 +27,7 @@ const rewardFavorites: Record<Policy, Round[]> = {
 const equipmentFavorites: Record<Policy, AttachmentId[]> = {
   direct: ['extendedMagazine', 'extendedBarrel', 'texturedGrip', 'reflexSight'],
   wound: ['extendedMagazine', 'matchBarrel', 'heavyBarrel', 'reflexSight'],
-  transfer: ['extendedMagazine', 'tacticalLight', 'laserLightModule', 'extendedBarrel'],
+  transfer: ['extendedMagazine', 'tacticalLight', 'ergonomicGrip', 'extendedBarrel'],
   blast: ['extendedMagazine', 'infraredAimingModule', 'extendedBarrel', 'reflexSight'],
 };
 export function ammoPreference(policy: Policy, round: Round, stock: AmmoStock) {
@@ -44,7 +42,7 @@ export function equipmentPreference(policy: Policy, id: AttachmentId) {
 
 /** 한 번의 장전에서 같은 탄약을 초과 예약하지 않는다. 실제 피해 예측을 다시 구현하지 않는다. */
 export function policyMagazine(policy: Policy, stock: AmmoStock, attachments: LoadoutSnapshot) {
-  const capacity = getMagazineCapacity(attachments);
+  const capacity = getMagazineCapacity(attachments, undefined, 'p220', 'v11');
   const rounds: Round[] = [];
   const add = (favorites: Round[]) => {
     const choice = favorites.find(round => availableAmmo(stock, round, rounds) > 0);
@@ -73,14 +71,13 @@ export function policyMagazine(policy: Policy, stock: AmmoStock, attachments: Lo
 }
 
 /** 현재 배치의 공개 정보만 읽는다. 단순 정책은 기본 조준 순서를 그대로 사용한다. */
-export function policyTarget(policy: Policy, state: LabEncounter, loadout: LoadoutSnapshot = {}) {
+export function policyTarget(policy: Policy, state: LabEncounter) {
   if (policy === 'direct') return state.targetId;
   const living = state.enemies.filter(enemy => enemy.hp > 0);
-  const movementPercent = magazineMovementPercent(loadout);
   const rank = (enemy: typeof living[number]) => {
-    const adjacent = arenaNeighbors(living, enemy, EXPLOSION_BALANCE.radiusMeters).length;
+    const adjacent = arenaNeighbors(living, enemy, state.arena.neighborRadius).length;
     const distance = Math.hypot(enemy.position.x, enemy.position.z);
-    if (enemyThreat(enemy, undefined, movementPercent)?.kind === 'contact') return 100 - enemy.hp / 10000;
+    if (enemyThreat(enemy)?.kind === 'contact') return 100 - enemy.hp / 10000;
     if (enemy.archetype !== 'artillery' && enemy.bossPhase !== 2 && distance <= 3.3) return 20 - distance;
     if (enemy.archetype === 'burstSac' && adjacent) return 10 + adjacent;
     if (enemy.archetype === 'artillery') return 9;

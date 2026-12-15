@@ -19,7 +19,7 @@ export function playFight(g, run, opening, priorities = []) {
   let closest = Infinity;
   while (state.phase === 'planning') {
     assert.ok(volleys.length < 40, encounter.stage.id + ' 전투 시간 초과');
-    const targetId = state.enemies.find(e => e.hp && e.id === priorities[state.turns])?.id ?? g.decisionTarget(state);
+    const targetId = state.enemies.find(e => e.hp && e.id === priorities[state.turns])?.id ?? g.decisionTarget(state, 'P2', run.attachments);
     const start = g.selectStartingTarget(state, targetId);
     const magazine = opening?.[state.turns] ?? g.decisionMagazine(start, run.attachments, 'P5');
     const frames = [...g.resolveLabVolley(start, magazine, run.attachments)];
@@ -41,9 +41,9 @@ export function playFight(g, run, opening, priorities = []) {
   return { volleys, actions, closest, stats: state.stats, turns: state.turns, hp: state.playerHp, cause: state.deathCause, shots: state.stats.cartridges };
 }
 
-const favorites = ['echo_round', 'repeat_round', 'heat_charge_round', 'highExplosive', 'wounding_round',
+const favorites = ['convergence_round', 'conduct_round', 'vent_round', 'highExplosive', 'wounding_round',
   'serrated_round', 'split_round', 'reinforced', 'finisher', 'conduit_round', 'explosive', 'follow_up'];
-const gear = ['extendedBarrel', 'extendedMagazine', 'texturedGrip', 'reflexSight', 'matchBarrel', 'adjustableIronSight'];
+const gear = ['extendedBarrel', 'extendedMagazine', 'texturedGrip', 'reflexSight', 'matchBarrel', 'openingSight'];
 function gearScore(id) { return gear.includes(id) ? 80 - gear.indexOf(id) : 6; }
 function choice(g, run, saveForGear) {
   const value = (o) => {
@@ -100,7 +100,7 @@ export function samples(g) {
     ['division', 'hiveMind'], ['hiveMind', 'frenzy', 'acceleration']];
   const plans = {
     '직접': ['reinforced', 'follow_up', 'reinforced', 'finisher'],
-    '누적': ['serrated_round', 'split_round', 'echo_round', 'pulse_round'],
+    '누적': ['serrated_round', 'split_round', 'convergence_round', 'pulse_round'],
     '지원': ['overheat_round', 'standard', 'standard', 'standard'],
   };
   const rows = [];
@@ -111,7 +111,7 @@ export function samples(g) {
       for (const [build, first] of Object.entries(plans)) {
         const late = ['furnace', 'extraction-gate'].includes(id);
         const opening = [first];
-        if (build === '지원') opening.push(['heat_charge_round', 'reinforced', 'follow_up', 'standard']);
+        if (build === '지원') opening.push(['reinforced', 'vent_round', 'follow_up', 'standard']);
         const ownedAmmo = late ? { reinforced: 1, follow_up: 1 } : {};
         for (const r of opening.flat()) if (r !== 'standard') ownedAmmo[r] = (ownedAmmo[r] ?? 0) + 1;
         const bag = { schedule: [{ stage, appliedMutationIds }], depth: 1, hp: 100, ownedAmmo,
