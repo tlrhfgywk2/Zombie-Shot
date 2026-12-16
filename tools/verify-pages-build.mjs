@@ -29,7 +29,9 @@ async function verifyMutationEntry(page) {
   await loc('.run-content[data-phase="planning"] [data-fire]:enabled').waitFor();
   await click('[data-fire]');
   await loc('main[data-run-phase="results"]').waitFor();
-  assert.equal(await loc('[data-channel]').count(), 6);
+  // 새 작전에서는 보류한 반향·충격을 제외하고 사망 파열은 계속 표시한다.
+  assert.deepEqual(await loc('[data-channel]').evaluateAll(rows => rows.map(row => row.dataset.channel)),
+    ['direct', 'wound', 'explosion', 'burst']);
   assert.ok(Number(await loc('[data-stat="total"]').innerText()) > 0);
   assert.ok(await manage.isEnabled());
   await click('[data-results]');
