@@ -5,6 +5,12 @@ const infoSelector = '[data-ammo-info]';
 const holdTime = 520;
 const moveThreshold = 8;
 
+export interface Inspection {
+  lines: string[];
+  clear: () => void;
+}
+export const ammoInspectors = new WeakMap<HTMLElement, (button: HTMLElement) => Inspection | undefined>();
+
 export function mountAmmoTooltips(root: HTMLElement) {
   const tip = document.createElement('div');
   tip.id = 'ammo-stat-tooltip';
@@ -12,6 +18,7 @@ export function mountAmmoTooltips(root: HTMLElement) {
   tip.setAttribute('role', 'tooltip');
   tip.hidden = true;
   let anchor: HTMLElement | undefined;
+  let inspection: Inspection | undefined;
   let previousDescription: string | null = null;
   let origin: 'mouse' | 'keyboard' | 'touch' | undefined;
   let hoverTimer: number | undefined;
@@ -27,6 +34,8 @@ export function mountAmmoTooltips(root: HTMLElement) {
 
   function hide() {
     clearHover();
+    inspection?.clear();
+    inspection = undefined;
     if (anchor) {
       if (previousDescription === null) anchor.removeAttribute('aria-describedby');
       else anchor.setAttribute('aria-describedby', previousDescription);
@@ -67,6 +76,9 @@ export function mountAmmoTooltips(root: HTMLElement) {
   function show(target: HTMLElement, input: NonNullable<typeof origin>) {
     if (target === anchor && input === origin) return;
     hide();
+    if (!target.isConnected) return;
+    const button = target.closest<HTMLElement>(infoSelector);
+    if (button) inspection = ammoInspectors.get(button)?.(button);
     const source = target.querySelector<HTMLTemplateElement>('[data-ammo-details]')?.content ?? target;
     const stats = target.matches(statSelector) ? [target] : Array.from(source.querySelectorAll<HTMLElement>(statSelector));
     const lines = stats.map(stat => {
@@ -76,7 +88,17 @@ export function mountAmmoTooltips(root: HTMLElement) {
       line.append(value.trim());
       return line;
     });
-    if (!lines.length) return;
+    if (inspection) {
+      const extra = inspection.lines.map(text => {
+        const line = document.createElement('span');
+        line.className = 'grip-detail';
+        line.innerHTML = combatIcon('grip');
+        line.append(text);
+        return line;
+      });
+      lines.unshift(...extra);
+    }
+    if (!lines.length) { hide(); return; }
     (target.closest('dialog[open]') ?? root).append(tip);
     tip.replaceChildren(...lines);
     tip.hidden = false;
@@ -93,7 +115,7 @@ export function mountAmmoTooltips(root: HTMLElement) {
   function targetAt(target: EventTarget | null, individual = false) {
     if (!(target instanceof Element) || tip.contains(target) || target.closest('input, textarea, select')) return null;
     const info = target.closest<HTMLElement>(infoSelector);
-    if (info?.querySelector('[data-ammo-details]')) return info;
+    if (info && (ammoInspectors.has(info) || info.querySelector('[data-ammo-details]'))) return info;
     return target.closest<HTMLElement>(individual ? `${statSelector}, ${infoSelector}` : infoSelector)
       ?? target.closest<HTMLElement>(statSelector);
   }
@@ -107,9 +129,23 @@ export function mountAmmoTooltips(root: HTMLElement) {
   function mouseHover(event: PointerEvent) {
     return event.pointerType === 'mouse' && performance.now() - lastTouch > 700 && origin !== 'touch';
   }
+  root.addEventListener('ammo-redraw', event => {
+    if (event.target instanceof HTMLElement && anchor && event.target.contains(anchor)) hide();
+    clearHover();
+  }, { signal });
+  window.addEventListener('blur', hide, { signal });
   tip.addEventListener('click', hide, { signal });
+  // 키보드로 장전 칸을 다시 그리면 정지한 포인터 아래에서도 pointerover가 올 수 있다.
+  // 실제 마우스 이동 전에는 키보드 설명을 유지한다.
+  root.addEventListener('pointermove', event => {
+    if (!mouseHover(event) || origin !== 'keyboard' || (!event.movementX && !event.movementY)) return;
+    const target = targetAt(event.target, true);
+    if (tip.contains(event.target as Node)) return;
+    hide();
+    if (target) hoverTimer = window.setTimeout(() => show(target, 'mouse'), 180);
+  }, { signal });
   root.addEventListener('pointerover', event => {
-    if (!mouseHover(event)) return;
+    if (!mouseHover(event) || origin === 'keyboard') return;
     if (tip.contains(event.target as Node)) {
       clearHover();
       return;

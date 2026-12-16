@@ -46,7 +46,7 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
 
 // Interactive cards provide their own focus target. Static rows get one stop for the entire stat group.
 export function ammoStats(round: Round, insideButton = false, effects = new AttachmentEffects(),
-  context?: { shot?: Shot; labels?: string[]; supportDetail?: string; resourceDetail?: string; echo?: DamageInstance }) {
+  context?: { shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; echo?: DamageInstance }) {
   const shot = context?.shot;
   const d = ammo[shot?.source ?? round];
   const stats: string[] = [];
@@ -120,6 +120,7 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   if ('pursuitDamage' in d) stats.push(ammoStat('pursuit', '+' + d.pursuitDamage, `직전 탄의 계열이 다를 때 추가 타격 +${d.pursuitDamage}`));
   if ('echoDamage' in d) stats.push(ammoStat('echo', '+' + d.echoDamage, `표적이 살아 있으면 턴 종료 시 추가 타격 +${d.echoDamage}`));
   if (shot?.bonus && !('previousRatio' in d)) stats.push(ammoStat('damage', '', `탄 고유 조건으로 기본 피해 +${number(shot.bonus)}`));
+  for (const text of context?.modifiers ?? []) stats.push(ammoStat('damage', '', text));
   if (context?.resourceDetail) stats.push(ammoStat('support', '', context.resourceDetail));
   if (shot?.hits.length) stats.push(ammoStat('damage', '', `직접 타격 피해 · ${shot.hits.map(hit => `${hit.directIndex! + 1}타 ${hit.damage}`).join(' · ')}`));
   if (shot?.explosion?.hits.length) stats.push(ammoStat('explosive', '', `기폭 피해 · ${shot.explosion.hits.map(({ hit }) => hit.damage).join(' / ')}`));

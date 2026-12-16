@@ -112,3 +112,62 @@
 .combat-lab .lab-slots button:disabled {opacity:1}
 .combat-lab .lab-choices button:disabled {opacity:.7}
 @media(max-width:760px){.run-head .run-tools {max-width:45%}}
+
+/* 장전 칸의 윗줄은 순번과 손잡이, 아랫선은 지원 대상에 사용한다. */
+.planner-head [data-grip-name]:not([hidden]) {
+  display:inline-flex; align-items:center; gap:4px; color:#edc993; font-weight:650;
+  padding:2px 4px; border-radius:4px; font-size:var(--combat-value-size);
+}
+.planner-head [data-grip-name].inspecting { background:#493a25; color:#ffe0ac; box-shadow:0 0 0 1px #dfbd84; }
+.lab-slots button { position:relative; grid-template-columns:minmax(0,1fr); container-type:inline-size; }
+.lab-slots button:focus-visible, [data-grip-name]:focus-visible { outline:2px solid #fff; outline-offset:2px; z-index:1; }
+.lab-slots button[data-grip-bonus] { box-shadow:inset 0 2px #eebd78; }
+.lab-slots button>small { display:flex; align-items:center; gap:3px; }
+.lab-slots .slot-recipient { display:flex; color:#89ddd4; }
+.lab-slots button>span.slot-value { font-size:var(--combat-value-size); min-height:1.25em; }
+.lab-slots .slot-value .ammo-stat { min-width:0; white-space:normal; }
+.lab-slots [data-trial] .round-mark { opacity:1; }
+.lab-slots [data-trial] small>span { visibility:hidden; }
+.lab-slots [data-trial][aria-pressed=true] { border-style:dashed; }
+.lab-slots .slot-value .ammo-stat b { min-width:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.lab-slots [data-unfired] .slot-value { color:#c9cfc6; word-break:keep-all; }
+.grip-badge, .grip-cue, .lab-slots [data-change]::after, .lab-slots [data-link="duplicate"]::after {
+  position:absolute; top:5px; right:5px; display:inline-flex; align-items:center; gap:1px;
+  border-radius:4px; padding:1px 3px; font-size:var(--combat-value-size); line-height:1.1;
+  font-weight:750; font-style:normal; background:#463926; color:#ffda9f; pointer-events:none;
+}
+.grip-badge .combat-icon { width:16px; height:16px; }
+.grip-cue { display:none; background:transparent; border:1px dashed #d9b982; }
+.lab-slots [data-link="possible"] .grip-cue { display:flex; }
+.lab-slots [data-link="receiver"] .grip-badge { background:#ffda9f; color:#382813; }
+.lab-slots [data-link="source"] { background:#433827; box-shadow:inset 0 0 0 2px #eebd78; }
+.lab-slots [data-link="source"] .round-mark { box-shadow:0 0 0 2px #433827,0 0 0 3px #eebd78; }
+.lab-slots [data-link="duplicate"], .lab-slots [data-change="loss"] { background:#432d29; box-shadow:inset 0 0 0 1px #ef9985; }
+.lab-slots [data-link="duplicate"]::after, .lab-slots [data-change="loss"]::after { content:'중복'; background:#58342d; color:#ffc0ae; }
+.lab-slots [data-change="loss"]:not([data-link="duplicate"])::after { content:'해제'; }
+.lab-slots [data-change="gain"] { box-shadow:inset 0 0 0 2px #f6c787; }
+.lab-slots [data-change="gain"]::after { content:'획득'; background:#ffda9f; color:#382813; }
+.lab-slots [data-change] :is(.grip-badge,.grip-cue) { visibility:hidden; }
+.ammo-stat-tooltip { max-height:calc(100dvh - 16px); overflow:auto; overscroll-behavior:contain; }
+.ammo-stat-tooltip .grip-detail { color:#ffda9f; font-weight:650; }
+@media (min-width:761px) {
+  .ammo-stat-tooltip { font-size:var(--combat-value-size); max-width:min(340px,calc(100vw - 16px)); }
+}
+@media (max-width:760px) {
+  .planner-head { flex-wrap:wrap; gap:4px; }
+  .planner-head [data-grip-name]:not([hidden]) { font-size:.88rem; }
+  .grip-badge,.grip-cue,.lab-slots [data-change]::after,.lab-slots [data-link="duplicate"]::after {
+    top:3px; right:3px; font-size:.85rem; padding:1px 2px;
+  }
+  .lab-slots .grip-badge .combat-icon { width:14px; height:14px; }
+  .lab-slots .slot-recipient { position:absolute; top:22px; right:5px; }
+  .lab-slots button>span.slot-value { font-size:.82rem; }
+}
+@container (width < 86px) {
+  .slot-value [data-ammo-stat="damage"] .combat-icon { display:none; }
+  .slot-recipient { position:absolute; top:22px; right:5px; }
+}
+@container (width < 67px) {
+  .slot-value .combat-icon { display:none; }
+  .slot-value b { letter-spacing:-.035em; }
+}

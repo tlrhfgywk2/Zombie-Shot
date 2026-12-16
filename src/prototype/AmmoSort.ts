@@ -1,20 +1,16 @@
-import { knownAmmo as ammo, isRound } from './rules';
-import type { Round } from './rules';
+import { ammo, isRound, type CurrentRound as Round } from './ammoCatalog';
 
 // 문서의 탄종과 수록 순서. 전투 판정에 쓰는 계열과는 독립적이다.
 const categories = {
   standard: '일반 피해', reinforced: '일반 피해',
-  split_round: '다회 피해', pursuit_round: '다회 피해', echo_round: '다회 피해', wedge_round: '다회 피해',
+  split_round: '다회 피해',
   follow_up: '추가 피해', finisher: '추가 피해', execution: '추가 피해', resonance: '추가 피해', mixed: '추가 피해',
   vulnerability: '취약', pain: '취약',
   wounding_round: '상처 피해', serrated_round: '상처 피해',
-  conduit_round: '충격 피해', pulse_round: '충격 피해', convergence_round: '충격 피해',
-  explosive: '폭발 피해', highExplosive: '폭발 피해', stickyCharge: '폭발 피해', dispersal: '폭발 피해', residual: '폭발 피해',
-  copy: '미분류',
-  vent_round: '열 소모', bequest_round: '상태 상속', relay_round: '추가 피해', transmute_round: '상처 전환',
-  fork_round: '다회 피해', linked_round: '다회 피해',
-  amplify_round: '지원', lead_round: '지원', repeat_round: '지원', overheat_round: '지원', terminal_round: '지원',
-  insulate_round: '지원', heat_charge_round: '지원', preserve_round: '지원', bank_round: '지원', conduct_round: '지원',
+  explosive: '폭발 피해', highExplosive: '폭발 피해', dispersal: '폭발 피해', residual: '폭발 피해',
+  copy: '복제',
+  vent_round: '열 소모', transmute_round: '상처 전환',
+  amplify_round: '지원', lead_round: '지원', overheat_round: '지원', insulate_round: '지원', preserve_round: '지원',
 } satisfies Record<Round, string>;
 
 const sortLabels = { category: '탄종별', base: '피해량', heat: '발열' } as const;
