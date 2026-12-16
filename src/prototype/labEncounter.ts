@@ -61,17 +61,8 @@ export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 function applyPlanningEffects(state: LabEncounter, loadout: LoadoutSnapshot, era: BalanceEra) {
   if (era !== 'current' || !loadout.rail) return;
   const effects = new AttachmentEffects(loadout, era);
-  const log: Activation[] = [];
-  const opening = state.turns === 0 ? effects.adjust('openingVulnerability', 0, log) : 0;
-  const focused = effects.adjust('turnVulnerability', 0, log);
-  if (!opening && !focused) return;
-  const living = state.enemies.filter(e => e.hp > 0);
-  // 기본 표적 순서로 정렬된 목록에서 거리가 같은 첫 개체를 유지한다.
-  const distance = (e: LabEnemy) => Math.hypot(e.position.x, e.position.z);
-  const recipients = focused && living.length
-    ? [living.reduce((a, b) => distance(a) <= distance(b) ? a : b)] : living;
-  for (const enemy of recipients) enemy.vulnerable = effects.vulnerability(enemy.vulnerable, opening || focused, log);
-  if (recipients.length) recordActivations(state.stats, log);
+  recordActivations(state.stats, effects.applyPlanningVulnerability(state.enemies, state.turns,
+    enemy => Math.hypot(enemy.position.x, enemy.position.z)));
 }
 
 export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number,

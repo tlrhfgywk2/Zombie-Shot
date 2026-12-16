@@ -103,6 +103,7 @@ export type Frame = Event & { state: Encounter };
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
   legacyDetonation = false) {
+  if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
   const revised = era === 'current' || era === 'v12';
   const historical = era === 'original' || era === 'expanded';
   const ammo = revised ? knownAmmo : historical ? previousAmmo : v11Ammo;
@@ -318,6 +319,16 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
   if (start.phase !== 'planning' || !locked.every(r => isRoundForEra(r, era))) return;
   let state: Encounter = { ...start, phase: 'firing' };
   const magazine = magazineResolution(locked, loadout, start.bank, era);
+  // 단일 표적 진단은 첫 탄창을 받을 때 장비가 정해진다. 게시한 프레임과 원본은 건드리지 않는다.
+  const equipment = new AttachmentEffects(loadout, era);
+  function prepare(target: Encounter) {
+    const adjacent = target.adjacentTarget;
+    equipment.applyPlanningVulnerability(adjacent ? [target, adjacent] : [target], target.turns, enemy => enemy.distance);
+  }
+  if (era === 'current' && !start.turns && loadout.rail) {
+    if (state.adjacentTarget) state.adjacentTarget = { ...state.adjacentTarget };
+    prepare(state);
+  }
   const echoes: { shotIndex: number; power: number; heat: number }[] = [];
   for (const [index, round] of locked.entries()) {
     if (state.hp <= 0) break;
@@ -357,5 +368,8 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     yield { kind: 'defeat', state: { ...state, phase: 'defeat', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial } };
     return;
   }
-  yield { kind: 'cleanup', state: { ...tickVulnerability(state), phase: 'planning' } };
+  state = { ...tickVulnerability(state), phase: 'planning' };
+  if (era === 'current' && state.adjacentTarget) state.adjacentTarget = tickVulnerability(magazine.endTurn(state.adjacentTarget));
+  if (era === 'current' && loadout.rail) prepare(state);
+  yield { kind: 'cleanup', state };
 }

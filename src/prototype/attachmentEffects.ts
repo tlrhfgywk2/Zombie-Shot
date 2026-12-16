@@ -109,6 +109,19 @@ export class AttachmentEffects {
     return { percent: Math.max(previous.percent, percent), remaining: Math.max(previous.remaining, remaining) };
   }
 
+  // 준비 단계에 새로 만든 전투 상태에만 적용한다. 동률이면 기본 표적 순서를 유지한다.
+  applyPlanningVulnerability<T extends DamageTarget>(targets: T[], turns: number, distance: (target: T) => number) {
+    const log: Activation[] = [];
+    const opening = turns === 0 ? this.adjust('openingVulnerability', 0, log) : 0;
+    const focused = this.adjust('turnVulnerability', 0, log);
+    if (!opening && !focused) return [];
+    const living = targets.filter(e => e.hp > 0);
+    if (!living.length) return [];
+    const recipients = focused ? [living.reduce((a, b) => distance(a) <= distance(b) ? a : b)] : living;
+    for (const enemy of recipients) enemy.vulnerable = this.vulnerability(enemy.vulnerable, opening || focused, log);
+    return log;
+  }
+
   stackGrant(target: DamageTarget, intrinsic: number, lane: number, log: Activation[]) {
     if (target.hp <= 0 || intrinsic <= 0) return 0;
     return target.vulnerable ? this.adjust('vulnerableStacks', intrinsic, log, { lane }) : intrinsic;

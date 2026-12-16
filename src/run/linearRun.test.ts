@@ -10,7 +10,7 @@ import { middle, late, crossfire, cluster, danger } from './encounters';
 import { generateEncounters, mutationOrder } from './content';
 import { acknowledgeResults, advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, mutationLimit,
   removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type VolleyInput, type RunState } from './campaign';
-import { ammoOptions, offerPreview, rerollCost, shopOffers } from './economy';
+import { ammoOptions, isCurrentOffer, offerPreview, rerollCost, shopOffers } from './economy';
 import { eligibleRunAttachment, stockSize } from './inventory';
 import { entryScreen, offersScreen, settlementScreen, summaryScreen } from './RunScreens';
 import { hasLegacyRun, readRun, readV11Record, RUN_SAVE_KEY, PREVIOUS_AMMO_SAVE_KEY, BRANCHING_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, writeRun } from './save';
@@ -382,6 +382,31 @@ describe('진열과 안전 지점 거래', () => {
     const replaced = rerollShop(next, next.revision);
     expect(replaced.credits).toBe(next.credits);
     expect(replaced.offers.map(o => o.id)).not.toEqual(again.offers.map(o => o.id));
+  });
+
+  it('v12의 교환 대기 보상을 두 번 복원하고 새 규칙으로 한 번만 확정한다', () => {
+    let run = createRun('교환 이관 0');
+    for (let i = 0; i < 5; i++) {
+      run = confirm(fight(enter(run), undefined, 'v12'));
+      const reward = ammoOptions(run, 'v12').find(o => isCurrentOffer(o))!;
+      run = takeOffer(run, reward.id, run.revision, [], 'v12');
+      const paid = run.offers.find(o => o.effect.kind === 'ammo' && isCurrentOffer(o))!;
+      run = takeOffer(run, paid.id, run.revision, [], 'v12');
+      run = advanceRun(run, run.revision, 'v12');
+    }
+    expect(stockSize(run.ownedAmmo)).toBe(run.capacity);
+    run = confirm(fight(enter(run), undefined, 'v12'));
+    const reward = ammoOptions(run, 'v12').find(o => isCurrentOffer(o))!;
+    run = takeOffer(run, reward.id, run.revision, [], 'v12');
+    const raw = JSON.stringify({ ...run, version: 12, placementSince: undefined });
+    const resumed = restore(readRun({ getItem: () => raw })!)!;
+    expect(resumed.pending?.offerId).toBe(reward.id);
+    expect(resumed.ownedAmmo).toEqual(run.ownedAmmo);
+    const done = takeOffer(resumed, reward.id, resumed.revision, ['reinforced']);
+    expect(done.phase).toBe('shop');
+    expect(done.pending).toBeNull();
+    expect(restore(done)).toEqual(done);
+    expect(takeOffer(done, reward.id, done.revision)).toBe(done);
   });
 
   it('가득 찬 가방에서 교환 예약·취소·확정 중 촉진제 잠금과 재고를 보존한다', () => {

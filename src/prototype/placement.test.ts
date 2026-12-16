@@ -3,6 +3,7 @@ import { type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefin
 import { currentRounds } from '../run/ammoGeneration';
 import { CombatController } from './CombatController';
 import { type LabFrame, resolveLabVolley, startLabEncounter } from './labEncounter';
+import { resolveVolley, startEncounter } from './rules';
 import { labTestSetup } from './labTestSetup';
 import { duplicateCells, placementBonuses, placementMatches } from './placement';
 import { DEFERRED_ROUNDS, isRound, type Round } from './ammoCatalog';
@@ -136,6 +137,16 @@ describe('전술 레일의 부여·갱신·감쇠 순서', () => {
       const applied = opening ? state : volley(['vulnerability'], gear, state)[0]!.state;
       expect(applied.enemies[0]!.vulnerable).toEqual({ percent, remaining: turns + Number(!!magazine) });
     }
+  });
+
+  it('단일 표적 진단도 개전과 턴 전환 때 같은 취약 규칙을 사용한다', () => {
+    const original = startEncounter({ maxHp: 100, distance: 5, approach: 1, adjacentHp: 60 });
+    const all = [...resolveVolley(original, ['standard'], { rail: 'tacticalFlashlight' })];
+    expect(original.adjacentTarget?.vulnerable).toBeNull();
+    expect(all[0]?.state).toMatchObject({ hp: 90, adjacentTarget: { vulnerable: { remaining: 1 } } });
+    expect(all.at(-1)?.state).toMatchObject({ vulnerable: null, adjacentTarget: { vulnerable: null } });
+    const focused = [...resolveVolley(original, ['standard'], { rail: 'focusedFlashlight' })];
+    expect(focused.at(-1)?.state).toMatchObject({ vulnerable: { remaining: 1 }, adjacentTarget: { vulnerable: null } });
   });
 
   it('취약 비율과 남은 턴을 독립적으로 비교하고 마지막 턴에도 상처를 유지한다', () => {
