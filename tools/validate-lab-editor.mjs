@@ -147,10 +147,10 @@ try {
     assert.deepEqual(await loc('[data-slot]').evaluateAll(slots => slots.map(s => s.dataset.roundId)), ['reinforced', 'finisher', 'follow_up']);
     await press('[data-nav="editor"]');
     const edge = structuredClone(setup);
-    edge.stage.name = '초기 체력과 최대 체력이 다른 장거리 접착폭약탄 실험';
+    edge.stage.name = '초기 체력과 최대 체력이 다른 장거리 상처 전환탄 실험';
     edge.stage.enemies = [{...edge.stage.enemies[0], hp: 12345678, initialHp: 1}];
-    edge.build.magazine[4] = 'stickyCharge';
-    edge.build.ownedAmmo.stickyCharge = 1;
+    edge.build.magazine[4] = 'transmute_round';
+    edge.build.ownedAmmo.transmute_round = 1;
     await loc('[data-import]').setInputFiles({name: 'edge.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(edge))});
     await page.waitForFunction(() => document.querySelector('.editor-message')?.textContent.includes('가져왔습니다'));
     await press('[data-start-custom]');
