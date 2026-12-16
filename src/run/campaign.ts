@@ -42,6 +42,7 @@ export interface RunState extends Inventory {
   resultsSince: number;
   detonationSince: number;
   ammoRevisionSince: number;
+  placementSince: number;
   seed: string;
   instanceId: string;
   buildId: string;
@@ -64,7 +65,7 @@ export interface RunState extends Inventory {
 export const currentEncounter = (run: RunState) => run.schedule[run.depth - 1]!;
 
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, scheduleGeneration: ScheduleGeneration = 'linear-12'): RunState {
-  return { version: RUN_VERSION, generation: RUN_GENERATION, scheduleGeneration, resultsSince: 0, detonationSince: 0, ammoRevisionSince: 0,
+  return { version: RUN_VERSION, generation: RUN_GENERATION, scheduleGeneration, resultsSince: 0, detonationSince: 0, ammoRevisionSince: 0, placementSince: 0,
     seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
     progression: { since: 0, reward: [], duplications: 0 },
     revision: 0, phase: 'entry', depth: 1,
@@ -98,7 +99,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   const encounter = currentEncounter(run);
   if (revision !== run.revision || run.phase !== 'combat' || encounterId !== encounter.id ||
       !encounter.appliedMutationIds || !Array.isArray(inputs)) return run;
-  let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, era);
+  let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, era, run.attachments);
   const legacyDetonation = revision < run.detonationSince;
   const volleys: VolleyInput[] = [];
   for (const { targetId, magazine } of inputs) {
@@ -192,7 +193,7 @@ export function takeOffer(run: RunState, offerId: string, revision: number, disc
     const slot = attachmentDefinition(effect.item, era)!.slot;
     if (!next.attachments[slot]) next.attachments = { ...next.attachments, [slot]: effect.item };
   }
-  if (type === 'claimReward') return openShop(next, era === 'current' ? 'current' : 'v11');
+  if (type === 'claimReward') return openShop(next, era === 'current' || era === 'v12' ? era : 'v11');
   if (type === 'duplicate' && run.progression) {
     next.progression = { ...run.progression, duplications: run.progression.duplications + 1 };
   }

@@ -6,7 +6,7 @@ import type { Round } from './rules';
 
 export type CalibratePolicy = 'recipe' | 'free-summon-slot';
 export function calibrate(stage: StagePreset, build: BuildPreset, policy: CalibratePolicy = 'recipe', actionLimit = 40) {
-  let state = startLabEncounter(stage, build.ownedAmmo);
+  let state = startLabEncounter(stage, build.ownedAmmo, undefined, undefined, [], 'current', build.attachments);
   const startingTarget = state.targetId;
   const standard = Array<Round>(getMagazineCapacity(build.attachments)).fill('standard');
   let actions = 0, fallbackActions = 0, firstFallbackAction: number | null = null, skippedSummons = 0;

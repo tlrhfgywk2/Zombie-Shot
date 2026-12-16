@@ -1,6 +1,6 @@
 import type { AttachmentId, AttachmentModifier, AttachmentRarity } from './attachmentDefinitions';
 
-export type BalanceEra = 'original' | 'expanded' | 'v11' | 'current';
+export type BalanceEra = 'original' | 'expanded' | 'v11' | 'v12' | 'current';
 
 // 업데이트 전에 확정된 전투와 진열을 저장 기록에서 재생할 때 사용한다.
 export const PREVIOUS_ATTACHMENT_WEIGHTS: Record<AttachmentRarity, number> = { common: 65, advanced: 35, rare: 0, epic: 0 };

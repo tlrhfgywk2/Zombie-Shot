@@ -168,7 +168,7 @@ describe('중단·후퇴·치명 공격의 공정성', () => {
 });
 
 describe('장착물 교란과 복원', () => {
-  const loadout: LoadoutSnapshot = { muzzle: 'compensator', magazine: 'extendedMagazine', rail: 'tacticalLight' };
+  const loadout: LoadoutSnapshot = { muzzle: 'compensator', magazine: 'extendedMagazine', rail: 'tacticalFlashlight' };
   it('최초 예고부터 실제 장착물과 1턴 지속시간을 알려 주며 준비 뒤에만 발동한다', () => {
     const enemy = createEnemyState('disruptor');
     expect(behaviorView(enemy, loadout)?.detail).toBe('총구 봉쇄 1턴');

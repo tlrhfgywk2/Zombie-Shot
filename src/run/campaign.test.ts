@@ -143,7 +143,7 @@ describe('영구 보유량과 한 번만 커밋되는 거래', () => {
     expect(claimed.hp).toBe(91);
     expect(stockSize(claimed.ownedAmmo)).toBe(stockSize(run.ownedAmmo) + 1);
     expect(takeOffer(claimed, run.currentId!, selected.id)).toBe(claimed);
-    expect(restoreStock(claimed.ownedAmmo).reinforced).toBe(2);
+    expect(restoreStock(claimed.ownedAmmo, 'v11').reinforced).toBe(2);
   });
 
   it('휴대 한도가 찬 상품은 한 발을 고른 뒤에만 거래하며 다시 누르거나 잔액 부족이면 결제되지 않는다', () => {

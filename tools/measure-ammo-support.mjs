@@ -9,14 +9,13 @@ try {
     '공격 네 발': ['reinforced', 'split_round', 'standard', 'vent_round'],
     '선도 먼저': ['lead_round', 'reinforced', 'standard', 'vent_round'],
     '선도 나중': ['reinforced', 'lead_round', 'standard', 'vent_round'],
-    '지원 둘': ['lead_round', 'repeat_round', 'standard', 'vent_round'],
-    '지원 셋': ['lead_round', 'repeat_round', 'overheat_round', 'linked_round'],
-    '중계 인계': ['serrated_round', 'reinforced', 'bequest_round', 'relay_round'],
-    '후속 인계': ['serrated_round', 'reinforced', 'bequest_round', 'follow_up'],
-    '고유 중첩 증폭': ['amplify_round', 'serrated_round', 'transmute_round', 'fork_round'],
-    '특수탄 보존': ['terminal_round', 'preserve_round', 'finisher', 'standard'],
-    '충격과 열전환': ['standard', 'heat_charge_round', 'conduct_round', 'fork_round'],
-    '보온 축적': ['standard', 'insulate_round', 'reinforced', 'bank_round'],
+    '지원 둘': ['lead_round', 'overheat_round', 'standard', 'vent_round'],
+    '지원 셋': ['lead_round', 'preserve_round', 'overheat_round', 'reinforced'],
+    '상처 전환': ['serrated_round', 'reinforced', 'transmute_round', 'residual'],
+    '후속 계승': ['serrated_round', 'reinforced', 'follow_up', 'copy'],
+    '고유 중첩 증폭': ['amplify_round', 'serrated_round', 'transmute_round', 'split_round'],
+    '특수탄 보존': ['standard', 'standard', 'preserve_round', 'finisher'],
+    '축열과 방열': ['standard', 'insulate_round', 'vent_round', 'reinforced'],
   };
   const results = [];
   for (const stageId of ['T01', 'T02', 'T05', 'T06', 'T07', 'T08', 'T10']) {

@@ -80,7 +80,7 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
     const state = start([enemy(0, 7, 'remnant', { initialVulnerability: 25 }), enemy(1, 250)],
       { wounding_round: 1, follow_up: 1, copy: 1, convergence_round: 1 });
     state.enemies[0]!.wound = 2;
-    const result = fire(state, ['wounding_round', 'follow_up', 'copy', 'convergence_round'], { optic: 'pistolScope' });
+    const result = fire(state, ['wounding_round', 'follow_up', 'copy', 'convergence_round'], { optic: 'pistolScope' }, 'v12');
     expect(result.shots.map(f => [f.targetId, f.shot.heatBefore, f.shot.percent]))
       .toEqual([['e0', 0, 25], ['e1', 5, 0], ['e1', 10, 0], ['e1', 10, 0]]);
     expect(result.shots[1]!.shot).toMatchObject({ bonus: 7.5, hits: [{ woundDamage: 0, impactBonus: 0 }] });
@@ -345,32 +345,32 @@ describe('연쇄 사망과 적 행동', () => {
 
 describe('유한 재고와 독립 스냅샷', () => {
   it('다섯 발 전부 쓸 수 있고 종료 즉시 정확한 보유량으로 복원한다', () => {
-    const owned = { conduit_round: 5, reinforced: 1 };
+    const owned = { follow_up: 5, reinforced: 1 };
     const target = enemy(0, 180, 'remnant', { position: { x: 0, z: 3 } });
     const state = start([target], owned);
-    const plan: Round[] = Array<Round>(4).fill('conduit_round');
+    const plan: Round[] = Array<Round>(4).fill('follow_up');
     const before = structuredClone(state);
     const one = fire(state, plan);
     expect(fire(state, plan).frames).toEqual(one.frames);
     expect(state).toEqual(before);
-    expect(one.end.remainingAmmo.conduit_round).toBe(1);
+    expect(one.end.remainingAmmo.follow_up).toBe(1);
     expect(fire(one.end, plan).frames).toEqual([]);
-    const two = fire(one.end, ['conduit_round', 'standard', 'standard', 'standard']);
-    expect(two.end.remainingAmmo.conduit_round).toBe(0);
+    const two = fire(one.end, ['follow_up', 'standard', 'standard', 'standard']);
+    expect(two.end.remainingAmmo.follow_up).toBe(0);
     const three = fire(two.end);
-    expect(three.end).toMatchObject({ phase: 'defeat', stats: { usedAmmo: { conduit_round: 5 } }, remainingAmmo: owned, finalStock: { conduit_round: 0 } });
+    expect(three.end).toMatchObject({ phase: 'defeat', stats: { usedAmmo: { follow_up: 5 } }, remainingAmmo: owned, finalStock: { follow_up: 0 } });
     expect(restoreStock(restoreStock(three.end.ownedAmmo))).toEqual(owned);
   });
   it('실제 한 발만 차감하고 뒤 미발사 탄약과 숨겨진 슬롯 예약을 해제한다', () => {
-    const own = { split_round: 1, conduit_round: 5 };
-    const slots: Round[] = ['split_round', 'conduit_round', 'conduit_round', 'conduit_round'];
+    const own = { split_round: 1, follow_up: 5 };
+    const slots: Round[] = ['split_round', 'follow_up', 'follow_up', 'follow_up'];
     const plan = start([enemy(0, 1)], own);
     const result = fire(plan, slots);
     expect(result.shots[0]!.shot.hits).toHaveLength(1);
-    expect(result.end).toMatchObject({ stats: { cartridges: 1, usedAmmo: { split_round: 1 } }, finalStock: { split_round: 0, conduit_round: 5 }, remainingAmmo: own });
-    expect(canReserve({ conduit_round: 1 }, ['conduit_round', null, 'conduit_round'])).toBe(false);
-    expect(normalizeReservations({ conduit_round: 1 }, slots, 3)).toEqual([null, 'conduit_round', null]);
-    expect(normalizeReservations({ conduit_round: 1 }, slots, 5)).toEqual([null, 'conduit_round', null, null, null]);
+    expect(result.end).toMatchObject({ stats: { cartridges: 1, usedAmmo: { split_round: 1 } }, finalStock: { split_round: 0, follow_up: 5 }, remainingAmmo: own });
+    expect(canReserve({ follow_up: 1 }, ['follow_up', null, 'follow_up'])).toBe(false);
+    expect(normalizeReservations({ follow_up: 1 }, slots, 3)).toEqual([null, 'follow_up', null]);
+    expect(normalizeReservations({ follow_up: 1 }, slots, 5)).toEqual([null, 'follow_up', null, null, null]);
     expect(fire(plan, slots, { magazine: 'lightweightMagazine' }).frames).toEqual([]);
   });
 });

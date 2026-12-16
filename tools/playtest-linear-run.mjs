@@ -13,7 +13,7 @@ export async function loadGame(server) {
 
 export function playFight(g, run, opening, priorities = []) {
   const encounter = g.currentEncounter(run);
-  let state = g.startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds);
+  let state = g.startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, 'current', run.attachments);
   const volleys = [];
   let actions = 0;
   let closest = Infinity;
@@ -41,8 +41,8 @@ export function playFight(g, run, opening, priorities = []) {
   return { volleys, actions, closest, stats: state.stats, turns: state.turns, hp: state.playerHp, cause: state.deathCause, shots: state.stats.cartridges };
 }
 
-const favorites = ['convergence_round', 'conduct_round', 'vent_round', 'highExplosive', 'wounding_round',
-  'serrated_round', 'split_round', 'reinforced', 'finisher', 'conduit_round', 'explosive', 'follow_up'];
+const favorites = ['vent_round', 'highExplosive', 'wounding_round',
+  'serrated_round', 'split_round', 'reinforced', 'finisher', 'explosive', 'follow_up'];
 const gear = ['extendedBarrel', 'extendedMagazine', 'texturedGrip', 'reflexSight', 'matchBarrel', 'openingSight'];
 function gearScore(id) { return gear.includes(id) ? 80 - gear.indexOf(id) : 6; }
 function choice(g, run, saveForGear) {
@@ -100,7 +100,7 @@ export function samples(g) {
     ['division', 'hiveMind'], ['hiveMind', 'frenzy', 'acceleration']];
   const plans = {
     '직접': ['reinforced', 'follow_up', 'reinforced', 'finisher'],
-    '누적': ['serrated_round', 'split_round', 'convergence_round', 'pulse_round'],
+    '누적': ['serrated_round', 'split_round', 'wounding_round', 'split_round'],
     '지원': ['overheat_round', 'standard', 'standard', 'standard'],
   };
   const rows = [];

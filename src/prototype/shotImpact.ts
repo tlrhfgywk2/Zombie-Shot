@@ -102,6 +102,7 @@ interface ExplosionPayload {
   adjacentStack?: number;
   consumption?: number;
   consumptionMultiplier?: number;
+  vulnerabilityFactor?: number;
 }
 
 type ImpactRules = 'current' | 'v11' | 'pre-detonation-fix';
@@ -121,10 +122,11 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   const formation = [...start];
   const target = formation[origin];
   const hits: DamageInstance[] = [];
+  const stackGrants: { lane: number; amount: number }[] = [];
   let attemptedHits = 0;
   let explosion: ExplosionEvent | null = null;
   if (!round || !target || target.hp <= 0 || target.phase === 'victory' || target.phase === 'defeat') {
-    return { formation, hits, attemptedHits, explosion, remainingAtOrigin: 0 };
+    return { formation, hits, attemptedHits, explosion, stackGrants, remainingAtOrigin: 0 };
   }
 
   const area = affectedIndices ?? formation.flatMap((enemy, lane) =>
@@ -154,7 +156,10 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   if (power > 0 && (rule !== 'v11' || hits.some(hit => hit.lane === origin))) {
     explosion = { origin, power, hits: [] };
     for (const lane of area) {
-      const result = resolveDamage(formation[lane]!, 'explosion', power);
+      const enemy = formation[lane]!;
+      const result = resolveDamage(enemy, 'explosion', payload?.vulnerabilityFactor
+        ? { base: power, heatPercent: 100, vulnerabilityPercent: (enemy.vulnerable?.percent ?? 0) * payload.vulnerabilityFactor }
+        : power);
       if (!result) continue;
       explosion.hits.push({ lane, hit: result.hit });
       formation[lane] = result.state;
@@ -170,8 +175,10 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     if (!enemy.hp) continue;
     const remaining = lane === origin ? remainingAtOrigin : enemy.explosionStack;
     const addition = lane === origin ? payload?.stack : payload?.adjacentStack;
-    const explosionStack = remaining + (addition ?? 0);
+    const amount = effects?.stackGrant(enemy, addition ?? 0, lane, log) ?? addition ?? 0;
+    if (amount) stackGrants.push({ lane, amount });
+    const explosionStack = remaining + amount;
     if (explosionStack !== enemy.explosionStack) formation[lane] = { ...enemy, explosionStack };
   }
-  return { formation, hits, attemptedHits, explosion, remainingAtOrigin };
+  return { formation, hits, attemptedHits, explosion, stackGrants, remainingAtOrigin };
 }

@@ -3,7 +3,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, isAttachmentCompatible, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { WEAPON_ORDER } from '../data/weaponDefinitions';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';
-import { currentRounds } from '../run/ammoGeneration';
+import { currentRounds, roundsForEra } from '../run/ammoGeneration';
 import { rewardPool } from '../run/ammoRewards';
 import { eligibleRunAttachment } from '../run/inventory';
 import { ammo, isRound, type Round } from './ammoCatalog';
@@ -17,8 +17,12 @@ import { resolveDamage } from './shotImpact';
 const owned = Object.fromEntries(currentRounds.map(round => [round, 5]));
 const stage = () => labTestSetup({ hp: 500, distance: 8 }).stage;
 const start = () => startLabEncounter(stage(), owned);
-function volley(rounds: Round[], gear: LoadoutSnapshot = {}, state = start()) {
-  const frames = [...resolveLabVolley(state, rounds, gear)];
+function v12Volley(rounds: Round[], gear: LoadoutSnapshot = {}, state = start()) {
+  const stock = Object.fromEntries(roundsForEra('v12').map(round => [round, 5]));
+  return volley(rounds, gear, { ...state, ownedAmmo: stock, remainingAmmo: stock }, 'v12');
+}
+function volley(rounds: Round[], gear: LoadoutSnapshot = {}, state = start(), era: 'current' | 'v12' = 'current') {
+  const frames = [...resolveLabVolley(state, rounds, gear, era)];
   const attacks = frames.flatMap(f => f.kind === 'shot' ? [f] : []);
   return { frames, attacks, shots: attacks.map(f => f.shot), end: frames.at(-1)!.state };
 }
@@ -40,30 +44,23 @@ describe('현행 탄약·부착물 목록', () => {
       ['pain', '약점탄', 10, 1, 7, 'attack'],
       ['wounding_round', '절개탄', 9, 1, 5, 'attack'],
       ['serrated_round', '톱니탄', 3, 1, 5, 'attack'],
-      ['conduit_round', '충격 매개탄', 4, 1, 5, 'attack'],
-      ['pulse_round', '맥동탄', 4, 2, 5, 'attack'],
-      ['convergence_round', '연타 증폭탄', 4, 1, 5, 'attack'],
       ['explosive', '폭발탄', 10, 1, 9, 'attack'],
       ['highExplosive', '고폭탄', 6, 1, 5, 'attack'],
-      ['stickyCharge', '접착폭약탄', 1, 1, 5, 'attack'],
       ['dispersal', '확산탄', 5, 1, 5, 'attack'],
       ['residual', '잔류탄', 8, 1, 5, 'attack'],
       ['copy', '복제탄', 0, 0, 0, 'attack'],
       ['vent_round', '방열탄', 8, 1, 0, 'attack'],
-      ['bequest_round', '상태 전파탄', 10, 1, 3, 'attack'],
       ['transmute_round', '상처 전환탄', 6, 1, 4, 'attack'],
-      ['linked_round', '연동탄', 6, 1, 4, 'attack'],
       ['amplify_round', '중첩 증폭탄', 0, 0, 0, 'support'],
       ['lead_round', '선도탄', 0, 0, 0, 'support'],
       ['overheat_round', '과열탄', 0, 0, 0, 'support'],
       ['insulate_round', '축열탄', 0, 0, 0, 'support'],
       ['preserve_round', '보존탄', 0, 0, 0, 'support'],
-      ['conduct_round', '전도탄', 0, 0, 0, 'support'],
     ]);
     expect(new Set(rewardPool({ ownedAmmo: owned, ownedAttachments: [], attachments: {} }).map(r => r.round)))
       .toEqual(new Set(Object.keys(ammo).filter(r => r !== 'standard')));
     expect(['pursuit_round', 'echo_round', 'wedge_round', 'relay_round', 'fork_round', 'repeat_round', 'terminal_round',
-      'heat_charge_round', 'bank_round', 'target_link_round'].some(isRound)).toBe(false);
+      'heat_charge_round', 'bank_round', 'conduit_round', 'pulse_round', 'convergence_round', 'bequest_round', 'linked_round', 'conduct_round', 'stickyCharge', 'target_link_round'].some(isRound)).toBe(false);
   });
 
   it('부착물 ID, 영문명, 슬롯, 등급, 획득과 무기 호환을 고정한다', () => {
@@ -86,11 +83,20 @@ describe('현행 탄약·부착물 목록', () => {
       ['openingSight', '선제 조준기', 'Opening Sight', 'optic', 'common'],
       ['microRedDot', '레드닷', 'Red Dot', 'optic', 'advanced'],
       ['pistolScope', '저배율 권총 조준경', 'Low-Power Pistol Scope', 'optic', 'advanced'],
-      ['laserSight', '레이저 사이트', 'Laser Sight', 'rail', 'common'],
-      ['tacticalLight', '전이 증폭 모듈', 'Transfer Amplification Module', 'rail', 'common'],
-      ['laserLightModule', '약점 전도 모듈', 'Weakness Conduction Module', 'rail', 'advanced'],
-      ['infraredAimingModule', '기폭 제어 모듈', 'Detonation Control Module', 'rail', 'advanced'],
+      ['laserSight', '1mW 레이저 사이트', '1mW Laser Sight', 'rail', 'common'],
+      ['tacticalFlashlight', '전술 손전등', 'Tactical Flashlight', 'rail', 'common'],
+      ['highPowerLaserSight', '5mW 레이저 사이트', '5mW Laser Sight', 'rail', 'advanced'],
+      ['highIntensityFlashlight', '고광량 손전등', 'High-Intensity Flashlight', 'rail', 'advanced'],
+      ['uvFlashlight', '자외선 손전등', 'UV Flashlight', 'rail', 'advanced'],
+      ['irFlashlight', '적외선 손전등', 'IR Flashlight', 'rail', 'advanced'],
+      ['focusedFlashlight', '집광 손전등', 'Focused Flashlight', 'rail', 'rare'],
       ['texturedGrip', '연사 그립', 'Consecutive-Fire Grip', 'grip', 'common'],
+      ['secondRoundGrip', '고무 그립', 'Rubber Grip', 'grip', 'common'],
+      ['lastRoundGrip', '인체공학 그립', 'Ergonomic Grip', 'grip', 'common'],
+      ['lightweightGrip', '경량 그립', 'Lightweight Grip', 'grip', 'advanced'],
+      ['heavyGrip', '중량 그립', 'Heavy Grip', 'grip', 'advanced'],
+      ['tacticalGrip', '전술 그립', 'Tactical Grip', 'grip', 'advanced'],
+      ['customGrip', '맞춤형 그립', 'Custom Grip', 'grip', 'rare'],
     ]);
     for (const id of ATTACHMENT_ORDER) {
       const { slot } = ATTACHMENT_DEFINITIONS[id];
@@ -98,7 +104,7 @@ describe('현행 탄약·부착물 목록', () => {
       expect(generateAttachmentReward(ATTACHMENT_ORDER.filter(other => other !== id), 'p220', () => 0)).toBe(id);
       for (const weapon of WEAPON_ORDER) expect(isAttachmentCompatible(id, weapon, slot)).toBe(weapon !== 'm500' || slot !== 'magazine');
     }
-    for (const id of ['ergonomicGrip', 'rubberGrip', 'slimGrip', 'adjustableIronSight', 'extraPowerSpringMagazine'] as const)
+    for (const id of ['tacticalLight', 'laserLightModule', 'infraredAimingModule', 'ergonomicGrip', 'rubberGrip', 'slimGrip', 'adjustableIronSight', 'extraPowerSpringMagazine'] as const)
       expect(isAttachmentCompatible(id, 'p220')).toBe(false);
   });
 });
@@ -130,13 +136,13 @@ describe('장전 순서와 사격 이력', () => {
   });
 
   it('지원 활성화 성공, 수혜, 소모를 독립적으로 추적한다', () => {
-    expect(bases(volley(['standard', 'lead_round', 'linked_round']))).toEqual([[8], [6]]);
-    expect(bases(volley(['amplify_round', 'standard', 'linked_round']))).toEqual([[8], [6, 6]]);
-    const lead = volley(['lead_round', 'conduct_round', 'linked_round']);
+    expect(bases(v12Volley(['standard', 'lead_round', 'linked_round']))).toEqual([[8], [6]]);
+    expect(bases(v12Volley(['amplify_round', 'standard', 'linked_round']))).toEqual([[8], [6, 6]]);
+    const lead = v12Volley(['lead_round', 'conduct_round', 'linked_round']);
     expect(bases(lead)).toEqual([[12, 6, 6]]);
     expect(lead.shots[0]!.hits.map(h => h.ownTransferBps)).toEqual([5000, 5000, 5000]);
-    expect(bases(volley(['amplify_round', 'amplify_round', 'linked_round']))).toEqual([[6, 6]]);
-    expect(bases(volley(['lead_round', 'conduct_round', 'overheat_round', 'linked_round']))).toEqual([[12, 6, 6]]);
+    expect(bases(v12Volley(['amplify_round', 'amplify_round', 'linked_round']))).toEqual([[6, 6]]);
+    expect(bases(v12Volley(['lead_round', 'conduct_round', 'overheat_round', 'linked_round']))).toEqual([[12, 6, 6]]);
     expect(bases(volley(['preserve_round', 'standard', 'reinforced']))).toEqual([[8], [16]]);
     const useless = volley(['preserve_round', 'copy', 'reinforced']);
     expect(useless.shots.map(s => s.preserved)).toEqual([false, false]);
@@ -158,7 +164,7 @@ describe('장전 순서와 사격 이력', () => {
     expect(kill.end.finalStock).toMatchObject({ preserve_round: 5, reinforced: 5, finisher: 4 });
     expect(kill.end.weaponHeat).toBe(0);
     expect(bases(volley(['resonance', 'lead_round', 'lead_round', 'standard']))[0]).toEqual([14]);
-    expect(bases(volley(['mixed', 'lead_round', 'conduct_round', 'standard']))[0]).toEqual([16]);
+    expect(bases(volley(['mixed', 'lead_round', 'overheat_round', 'standard']))[0]).toEqual([16]);
     expect(bases(volley(['standard', 'finisher']))).toEqual([[8], [16]]);
   });
 
@@ -210,18 +216,18 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
   ] as const)('폭발치 40에서 %s 및 부착물 %j의 잔량은 %i다', (round, gear, remaining) => {
     const s = start();
     s.enemies[0]!.explosionStack = 40;
-    expect(volley([round], gear, s).end.enemies[0]!.explosionStack).toBe(remaining);
+    expect(('rail' in gear ? v12Volley : volley)([round], gear, s).end.enemies[0]!.explosionStack).toBe(remaining);
   });
 
   it('상태 전파는 가까운 생존 표적 한 명에게 중심의 상처와 기폭 잔여량을 전달한다', () => {
     const s = splash();
     s.enemies[0]!.wound = 7;
-    const survivor = volley(['bequest_round'], {}, s);
+    const survivor = v12Volley(['bequest_round'], {}, s);
     expect(survivor.shots[0]!.inheritance).toEqual({ lane: 1, wound: 3, explosionStack: 2 });
     s.enemies[0]!.hp = 1;
-    expect(volley(['bequest_round'], {}, s).shots[0]!.inheritance).toEqual({ lane: 1, wound: 7, explosionStack: 5 });
+    expect(v12Volley(['bequest_round'], {}, s).shots[0]!.inheritance).toEqual({ lane: 1, wound: 7, explosionStack: 5 });
     s.enemies[1]!.hp = 1;
-    expect(volley(['bequest_round'], {}, s).shots[0]!.inheritance).toBeUndefined();
+    expect(v12Volley(['bequest_round'], {}, s).shots[0]!.inheritance).toBeUndefined();
   });
 
   it('즉시 자원 소모와 기폭 뒤 새 상태의 순서를 지킨다', () => {
@@ -242,18 +248,18 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
 
   it('유효 타격 수와 전이 이력은 대상별이며 레일은 고유율에 포함되지 않는다', () => {
     const s = splash();
-    const multi = volley(['split_round', 'convergence_round'], {}, s);
+    const multi = v12Volley(['split_round', 'convergence_round'], {}, s);
     expect(multi.shots[0]!.explosion?.hits).toHaveLength(2);
     expect(multi.shots[1]!.bonus).toBe(6);
-    const pulse = volley(['pulse_round', 'standard', 'standard'], { rail: 'tacticalLight' }, s);
+    const pulse = v12Volley(['pulse_round', 'standard', 'standard'], { rail: 'tacticalLight' }, s);
     expect(pulse.shots.flatMap(r => r.hits).map(h => [h.ownTransferBps, h.appliedTransferBps]))
       .toEqual([[2000, 0], [2000, 3000], [0, 3000], [0, 0]]);
     expect(pulse.end.enemies.map(e => e.previousQualifyingHit)).toEqual([null, null, null]);
     const target = { ...s.enemies[1]!, vulnerable: { percent: 25, remaining: 2 } };
     const first = resolveDamage(target, 'standard', 8)!;
-    const second = resolveDamage(first.state, 'standard', 8, 0, new AttachmentEffects({ rail: 'laserLightModule' }))!;
+    const second = resolveDamage(first.state, 'standard', 8, 0, new AttachmentEffects({ rail: 'laserLightModule' }, 'v12'))!;
     expect(second.hit).toMatchObject({ ownTransferBps: 0, appliedTransferBps: 2000, impactBonus: 3, damage: 13 });
-    expect(resolveDamage(target, 'standard', 8, 0, new AttachmentEffects({ rail: 'laserLightModule' }))!.hit.impactBonus).toBe(0);
+    expect(resolveDamage(target, 'standard', 8, 0, new AttachmentEffects({ rail: 'laserLightModule' }, 'v12'))!.hit.impactBonus).toBe(0);
   });
 
   it('총열의 단일·다단 범위, 중량 총열 동률, 연사 그립의 실제 탄종을 구분한다', () => {
@@ -262,8 +268,8 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     expect(bases(volley(['standard', 'split_round'], { barrel: 'matchBarrel' }))).toEqual([[9], [4, 4, 4]]);
     expect(bases(volley(['split_round', 'vulnerability'], { barrel: 'heavyBarrel' }))).toEqual([[5, 3, 3], []]);
     expect(highestDirectHit([2, 8, 8])).toBe(1);
-    expect(bases(volley(['lead_round', 'linked_round'], { barrel: 'heavyBarrel' }))).toEqual([[18, 6]]);
-    expect(bases(volley(['reinforced', 'copy', 'copy', 'reinforced'], { grip: 'texturedGrip' }))).toEqual([[16], [16], [17], [16]]);
+    expect(bases(v12Volley(['lead_round', 'linked_round'], { barrel: 'heavyBarrel' }))).toEqual([[18, 6]]);
+    expect(bases(volley(['reinforced', 'copy', 'copy', 'reinforced'], { grip: 'texturedGrip' }))).toEqual([[16], [16], [18], [16]]);
   });
 
   it('조준 장치가 만나는 턴·교전·체력 경계가 서로 다르다', () => {

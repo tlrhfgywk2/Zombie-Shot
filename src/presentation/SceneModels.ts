@@ -237,11 +237,11 @@ export const createAttachmentModel = (id: AttachmentId): THREE.Group => {
     box(0.1, 0.09, 0.07, -0.05, 0.085, 0.18);
   } else if (item.slot === 'rail') {
     box(advanced ? 0.44 : 0.32, advanced ? 0.23 : 0.14, advanced ? 0.31 : 0.22, 0, -0.02, 0);
-    if (id !== 'tacticalLight') {
+    if (id !== 'tacticalLight' && !id.endsWith('Flashlight')) {
       const laser = mesh(new THREE.CircleGeometry(0.035, 12), new THREE.MeshBasicMaterial({ color: 0xf2504a }));
       laser.rotation.y = Math.PI / 2; laser.position.set(advanced ? 0.225 : 0.165, -0.04, advanced ? 0.09 : 0); root.add(laser);
     }
-    if (id !== 'laserSight') {
+    if (id !== 'laserSight' && id !== 'highPowerLaserSight') {
       const lamp = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.09, 12), metal);
       lamp.rotation.z = Math.PI / 2; lamp.position.set(0.23, -0.02, -0.055); root.add(lamp);
       const lens = mesh(new THREE.CircleGeometry(0.059, 12), new THREE.MeshBasicMaterial({ color: 0xe9eccb }));

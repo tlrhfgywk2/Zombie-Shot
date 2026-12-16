@@ -9,26 +9,17 @@ const patterns = {
   execution: 'reinforced reinforced standard *', vulnerability: '* pain reinforced follow_up',
   pain: 'vulnerability * follow_up standard', resonance: 'standard standard * standard',
   mixed: 'standard reinforced * finisher', copy: 'standard reinforced * follow_up',
-  wounding_round: '* split_round pulse_round echo_round', serrated_round: '* split_round pulse_round echo_round',
-  split_round: 'serrated_round * convergence_round standard', pursuit_round: 'serrated_round * pulse_round standard',
-  echo_round: '* serrated_round pulse_round standard', conduit_round: 'reinforced * pulse_round standard',
-  pulse_round: 'reinforced * conduit_round standard', wedge_round: 'serrated_round * convergence_round standard',
-  convergence_round: 'split_round pulse_round * standard', explosive: '* highExplosive residual standard',
-  highExplosive: '* highExplosive residual standard', stickyCharge: '* highExplosive residual standard',
-  dispersal: '* highExplosive residual standard', residual: 'stickyCharge * standard standard',
-  vent_round: 'standard standard * follow_up', bequest_round: 'serrated_round stickyCharge * split_round',
-  relay_round: 'reinforced reinforced * standard', transmute_round: 'serrated_round * residual split_round',
-  fork_round: 'wounding_round * highExplosive standard', linked_round: 'lead_round repeat_round * standard',
-  amplify_round: '* serrated_round split_round pulse_round', lead_round: '* reinforced split_round standard',
-  repeat_round: '* reinforced follow_up standard', overheat_round: '* standard standard vent_round',
-  terminal_round: '* finisher follow_up reinforced', insulate_round: 'standard standard * reinforced',
-  heat_charge_round: 'standard * reinforced follow_up', preserve_round: '* reinforced follow_up standard',
-  bank_round: 'standard reinforced standard *', conduct_round: 'reinforced * pulse_round standard',
+  wounding_round: '* split_round copy follow_up', serrated_round: '* split_round copy follow_up',
+  split_round: 'serrated_round * copy standard', explosive: '* highExplosive residual standard',
+  highExplosive: '* highExplosive residual standard', dispersal: '* highExplosive residual standard',
+  residual: 'highExplosive * standard standard', vent_round: 'standard standard * follow_up',
+  transmute_round: 'serrated_round * residual split_round', amplify_round: '* serrated_round split_round copy',
+  lead_round: '* reinforced split_round standard', overheat_round: '* standard standard vent_round',
+  insulate_round: 'standard standard * reinforced', preserve_round: '* reinforced follow_up standard',
 };
 const alternative = {
-  amplify_round: 'serrated_round', lead_round: 'mixed', repeat_round: 'reinforced', overheat_round: 'vent_round',
-  terminal_round: 'finisher', insulate_round: 'resonance', heat_charge_round: 'vent_round',
-  preserve_round: 'reinforced', bank_round: 'finisher', conduct_round: 'conduit_round',
+  amplify_round: 'serrated_round', lead_round: 'mixed', overheat_round: 'vent_round',
+  insulate_round: 'resonance', preserve_round: 'reinforced',
 };
 function fit(list, size) {
   const result = [...list];
@@ -46,7 +37,7 @@ function* permutations(row) {
 }
 
 function opening(g, stage, gear, row, heat, ids, stock, targetId) {
-  const s = g.startLabEncounter({ ...stage, initialHeat: heat }, stock, targetId, 100, ids);
+  const s = g.startLabEncounter({ ...stage, initialHeat: heat }, stock, targetId, 100, ids, 'current', gear);
   const play = resolve(g, s, gear, row);
   return { play, s };
 }
@@ -97,12 +88,10 @@ export function controls(g, { index }) {
         const variants = { item: row, standard: fill('standard'), moved, plain, empty: plain.map(() => 'standard') };
         if (support) {
           variants.attack = fill(alternative[id]);
-          variants.support = fill(id === 'repeat_round' ? 'heat_charge_round' : 'repeat_round');
-          variants.linked = [...row];
-          variants.linked[slot === row.length - 1 ? 0 : row.length - 1] = 'linked_round';
+          variants.support = fill(id === 'overheat_round' ? 'insulate_round' : 'overheat_round');
           variants.second = [...row];
-          variants.second[(slot + 1) % row.length] = id === 'amplify_round' ? 'stickyCharge'
-            : id === 'conduct_round' ? 'split_round' : id === 'overheat_round' ? 'standard' : 'mixed';
+          variants.second[(slot + 1) % row.length] = id === 'amplify_round' ? 'highExplosive'
+            : id === 'overheat_round' ? 'standard' : 'mixed';
         }
         for (const [key, rounds] of Object.entries(variants)) {
           const stats = finish(g, stage, gear, rounds, heat, []);
@@ -112,7 +101,7 @@ export function controls(g, { index }) {
     }
     // 특수 공격탄 재고가 1발일 때 보존의 실제 재사용 가치.
     for (const partner of ['reinforced','serrated_round','highExplosive','vent_round','vulnerability','split_round']) {
-      for (const first of ['preserve_round','standard','repeat_round']) {
+      for (const first of ['preserve_round','standard','lead_round']) {
         const row = [first,partner,'standard','standard'];
         record('reserve',partner,first,heat,{},finish(g,stage,{},row,heat,[]));
       }

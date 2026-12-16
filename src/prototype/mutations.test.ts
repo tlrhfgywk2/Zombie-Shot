@@ -14,9 +14,9 @@ function stage(enemies: EnemySetup[]): StagePreset {
   return { version: 1, id: 'test', name: '변이', purpose: '', seed: 0, arena: { ...DEFAULT_ARENA }, enemies };
 }
 const stock = { reinforced: 8, vulnerability: 2, wounding_round: 1, insulate_round: 1,
-  explosive: 1, conduit_round: 1, split_round: 1, follow_up: 1 };
+  explosive: 1, split_round: 1, follow_up: 1 };
 const start = (enemies: EnemySetup[], ids: MutationId[], hp = 100, legacy = false) =>
-  startLabEncounter(stage(enemies), legacy ? { ...stock, echo_round: 2 } : stock, undefined, hp, ids, legacy ? 'v11' : 'current');
+  startLabEncounter(stage(enemies), legacy ? { ...stock, echo_round: 2, conduit_round: 1 } : stock, undefined, hp, ids, legacy ? 'v11' : 'current');
 const fire = (state: LabEncounter, rounds: Round[] = ['standard']) => {
   const frames = [...resolveLabVolley(state, rounds, {}, rounds.includes('echo_round') ? 'v11' : 'current')];
   return { frames, end: frames.at(-1)!.state, first: frames[0]!.state, events: frames.flatMap(f => f.events) };
@@ -199,7 +199,7 @@ describe('자리 예약과 행동 예고', () => {
       const setup: LabSetup = { version: 1, stage: stage([unit(1, 100), unit(2, 100)]),
         build: { id: 'test', name: '시험', purpose: '', version: 1, weapon: 'p220', magazine: [], ownedAmmo: stock, attachments: {} } };
       const game = new CombatController(setup, () => {}, 100, ['carapace', 'lowTemperature']);
-      game.loadRecipe(['conduit_round', 'split_round', 'standard']);
+      game.loadRecipe(['wounding_round', 'split_round', 'standard']);
       const entry = structuredClone(game.state);
       const preview = game.preview();
       expect(game.preview()).toEqual(preview);

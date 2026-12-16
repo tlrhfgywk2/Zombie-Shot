@@ -28,7 +28,7 @@ export class CombatController {
     private readonly entryHp?: number, private readonly mutations: readonly MutationId[] = []) {
     if (!validateSetup(setup, entryHp !== undefined) || !setup.stage.enemies.length) throw new Error('시작 배치를 확인하세요.');
     this.starting = structuredClone(setup);
-    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mutations);
+    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mutations, 'current', setup.build.attachments);
     this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo);
   }
 
@@ -61,13 +61,21 @@ export class CombatController {
     return ok;
   }
 
+  private changedEquipment() {
+    // 첫 발사 전 시험장에서는 원래 배치에서 다시 계산해 장착을 번갈아도 개전 효과가 누적되지 않는다.
+    if (!this.state.hasFired) {
+      this.state = startLabEncounter(this.starting.stage, this.starting.build.ownedAmmo, this.state.targetId,
+        this.entryHp, this.mutations, 'current', this.loadout);
+    }
+    return this.edited(true, true);
+  }
   equip(slot: AttachmentSlot, id?: AttachmentId) {
-    return this.state.phase === 'planning' && this.edited(this.plan.equip(slot, id, this.state.remainingAmmo), true);
+    return this.state.phase === 'planning' && this.plan.equip(slot, id, this.state.remainingAmmo) && this.changedEquipment();
   }
   clearAttachments() {
     if (this.state.phase !== 'planning') return false;
     this.plan.setLoadout({}, this.state.remainingAmmo);
-    return this.edited(true, true);
+    return this.changedEquipment();
   }
   edit(index: number, round: Round | null) {
     return this.state.phase === 'planning' && this.edited(this.plan.edit(index, round, this.state.remainingAmmo));
@@ -93,6 +101,13 @@ export class CombatController {
     this.state = next;
     this.onChange();
     return true;
+  }
+
+  previewEdit(index: number, round: Round | null) {
+    if (this.state.phase !== 'planning') return;
+    const slots = this.plan.candidate(index, round, this.state.remainingAmmo);
+    if (!slots) return;
+    return { slots, frames: [...resolveLabVolley(this.state, slots.filter(isRound), this.loadout)] };
   }
 
   preview() {
@@ -136,7 +151,7 @@ export class CombatController {
     if (!validateSetup(setup, this.entryHp !== undefined) || !setup.stage.enemies.length) return false;
     this.cancel();
     this.starting = structuredClone(setup);
-    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mutations);
+    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mutations, 'current', setup.build.attachments);
     this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo);
     this.frames = [];
     this.history = [];

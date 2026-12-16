@@ -81,7 +81,7 @@ function compareGrowth(g, start, end, slots, gear, starting, active) {
 
 function measureFight(g, node, run, policy, starting) {
   const gear = run.attachments;
-  let state = g.startLabEncounter(node.stage, run.ownedAmmo, undefined, run.hp);
+  let state = g.startLabEncounter(node.stage, run.ownedAmmo, undefined, run.hp, [], 'current', gear);
   let changes = 0, damageActions = 0, summons = 0, firstBenefit = null, killedBy = null;
   const actions = {};
   while (state.phase === 'planning') {

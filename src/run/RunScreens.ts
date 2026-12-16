@@ -177,7 +177,7 @@ export function offersScreen(run: RunState, shopTab: ShopTab = 'buy', selection?
       ${Object.entries({ buy: '구매', sell: '판매', duplicate: '탄약 복제' }).map(([tab, name]) =>
         `<button data-shop-tab="${tab}" aria-pressed="${shopTab === tab}" ${run.pending && shopTab !== tab ? 'disabled' : ''}>${name}</button>`).join('')}</div>
       <span>휴대 탄약 <b>${stockSize(run.ownedAmmo)} / ${run.capacity}발</b></span></div>
-    ${shopTab === 'duplicate' ? duplicationPanel(run, selection) : shopTab === 'sell' ? saleList(run) : `<div class="offer-grid shop-offers">${run.offers.filter(isCurrentOffer).map(o => offerCard(run, o)).join('')}</div>`}
+    ${shopTab === 'duplicate' ? duplicationPanel(run, selection) : shopTab === 'sell' ? saleList(run) : `<div class="offer-grid shop-offers">${run.offers.filter(o => isCurrentOffer(o)).map(o => offerCard(run, o)).join('')}</div>`}
     <div class="trade-navigation">
       ${shopTab === 'buy' ? `<button data-reroll ${run.credits < price || run.pending ? 'disabled' : ''}>진열 교체 · ${price ? `보급권 ${price}장` : '무료'}</button>` : ''}
       ${shopTab === 'duplicate' && !run.pending ? `<button data-close-duplicate>${duplicationUsed(run) ? '구매로 돌아가기' : '취소'}</button>` : ''}

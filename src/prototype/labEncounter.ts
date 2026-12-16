@@ -7,8 +7,8 @@ import type { StagePreset } from './labPresets';
 import { act, beginPlanning, enemyThreat, hasOpposition, initialEnemies, settleDeaths, type DeathCause, type DivisionSpawn, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
 import { canReserve, restoreStock, spendRound, type AmmoStock } from './labStock';
 import type { SupportActivation } from './supportEffects';
-import { isSupport, endTargetTurn, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type Round, type Shot } from './rules';
-import type { Activation } from './attachmentEffects';
+import { isSupport, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type Round, type Shot } from './rules';
+import { AttachmentEffects, type Activation } from './attachmentEffects';
 import { mutationCooling, nearestLiving, type MutationId } from './mutations';
 import type { CombatPhase, DamageInstance } from './shotImpact';
 
@@ -57,11 +57,29 @@ type LabStep = { kind: 'support'; support: SupportActivation } | { kind: 'shot';
   | { kind: 'victory' | 'defeat' | 'cleanup' };
 export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 
-export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number, mutations: readonly MutationId[] = [], era: BalanceEra = 'current'): LabEncounter {
+// 준비 단계 진입 시에만 호출한다. 대상 선택과 탄창 미리보기는 이 상태를 읽기만 한다.
+function applyPlanningEffects(state: LabEncounter, loadout: LoadoutSnapshot, era: BalanceEra) {
+  if (era !== 'current' || !loadout.rail) return;
+  const effects = new AttachmentEffects(loadout, era);
+  const log: Activation[] = [];
+  const opening = state.turns === 0 ? effects.adjust('openingVulnerability', 0, log) : 0;
+  const focused = effects.adjust('turnVulnerability', 0, log);
+  if (!opening && !focused) return;
+  const living = state.enemies.filter(e => e.hp > 0);
+  // 기본 표적 순서로 정렬된 목록에서 거리가 같은 첫 개체를 유지한다.
+  const distance = (e: LabEnemy) => Math.hypot(e.position.x, e.position.z);
+  const recipients = focused && living.length
+    ? [living.reduce((a, b) => distance(a) <= distance(b) ? a : b)] : living;
+  for (const enemy of recipients) enemy.vulnerable = effects.vulnerability(enemy.vulnerable, opening || focused, log);
+  if (recipients.length) recordActivations(state.stats, log);
+}
+
+export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number,
+  mutations: readonly MutationId[] = [], era: BalanceEra = 'current', loadout: LoadoutSnapshot = {}): LabEncounter {
   if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
   if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0)) throw new RangeError('진입 체력이 올바르지 않습니다.');
   const enemies = initialEnemies(stage.enemies, playerHp !== undefined, mutations);
-  return {
+  const state: LabEncounter = {
     arena: { ...stage.arena }, enemies, playerHp, mutations, divisionQueue: [],
     targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',
     weaponHeat: stage.initialHeat ?? 0, hasFired: false, turns: 0, phase: 'planning',
@@ -69,6 +87,8 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
     stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0,
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0 }, activations: {} },
   };
+  applyPlanningEffects(state, loadout, era);
+  return state;
 }
 
 export function selectStartingTarget(state: LabEncounter, id: string): LabEncounter {
@@ -89,7 +109,7 @@ type Magazine = ReturnType<typeof magazineResolution>;
 function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, era: BalanceEra) {
   const target = state.enemies.find(e => e.id === state.targetId)!;
   const origin = state.enemies.indexOf(target);
-  const revised = era === 'current';
+  const revised = era === 'current' || era === 'v12';
   const radius = revised ? EXPLOSION_BALANCE.radiusMeters : state.arena.neighborRadius;
   const neighbors = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, radius);
   const affected = state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : []);
@@ -208,7 +228,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   delete state.effects;
   state.turns++;
   state.weaponHeat -= cooling;
-  state.enemies = state.enemies.map(e => endTargetTurn(e, magazine.woundLossBps));
+  state.enemies = state.enemies.map(magazine.endTurn);
   recordActivations(state.stats, activations);
   yield frame({ kind: 'turn', cooling, activations });
 
@@ -245,6 +265,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   const events = beginPlanning(state);
   recordEvents(state.stats, events);
   retarget(state);
+  applyPlanningEffects(state, loadout, era);
   state.phase = 'planning';
   yield frame({ kind: 'cleanup' }, events);
 }

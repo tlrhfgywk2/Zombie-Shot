@@ -188,7 +188,7 @@ export function simulate(g, { seed, policy, goal, variant }) {
     run = g.enterEncounter(run, id, mutations, run.revision);
     const owned = goal === 'standard' ? {} : run.ownedAmmo;
     const gear = run.attachments;
-    let s = g.startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, g.currentEncounter(run).appliedMutationIds);
+    let s = g.startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, g.currentEncounter(run).appliedMutationIds, 'current', gear);
     const m = { mutations, peakHeat: 0, stock: g.stockSize(run.ownedAmmo), gear: Object.keys(gear).length, credits: run.credits };
     if (variant) {
       m.inventory = run.ownedAmmo;

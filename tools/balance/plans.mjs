@@ -3,21 +3,21 @@ export const builds = {
   standard: ['standard standard standard standard standard', 'texturedGrip'],
   general: ['standard reinforced follow_up finisher standard', 'extendedBarrel'],
   heavy: ['standard reinforced follow_up copy execution', 'heavyBarrel'],
-  multi: ['wounding_round split_round wedge_round convergence_round split_round', 'matchBarrel'],
+  multi: ['wounding_round split_round copy follow_up split_round', 'matchBarrel'],
   vulnerable: ['vulnerability pain reinforced follow_up execution', 'laserSight'],
-  wound: ['amplify_round serrated_round split_round echo_round pulse_round', 'matchBarrel'],
-  impact: ['reinforced conduit_round pulse_round split_round convergence_round', 'tacticalLight'],
-  blast: ['stickyCharge highExplosive residual dispersal explosive', 'infraredAimingModule'],
+  wound: ['amplify_round serrated_round split_round copy split_round', 'matchBarrel'],
+  position: ['reinforced standard split_round copy finisher', 'secondRoundGrip'],
+  blast: ['vulnerability highExplosive residual dispersal explosive', 'irFlashlight'],
   hot: ['overheat_round standard standard vent_round reinforced', 'muzzleBrake'],
   retain: ['standard standard reinforced insulate_round standard', 'compensator'],
-  spend: ['standard standard heat_charge_round reinforced vent_round', 'linearCompensator'],
+  spend: ['standard standard overheat_round reinforced vent_round', 'linearCompensator'],
   repeat: ['standard resonance resonance standard standard', 'texturedGrip'],
-  mixed: ['standard reinforced mixed finisher execution', 'rubberGrip'],
-  edge: ['reinforced standard finisher reinforced standard', 'extraPowerSpringMagazine'],
-  support: ['lead_round repeat_round linked_round reinforced finisher', 'slimGrip'],
-  cross: ['serrated_round transmute_round explosive split_round residual', 'infraredAimingModule'],
-  transfer: ['vulnerability reinforced conduit_round pulse_round split_round', 'laserLightModule'],
-  inherit: ['reinforced follow_up copy relay_round execution', 'ergonomicGrip'],
+  mixed: ['standard reinforced mixed finisher execution', 'customGrip'],
+  edge: ['reinforced standard finisher reinforced standard', 'lastRoundGrip'],
+  support: ['lead_round split_round preserve_round reinforced finisher', 'tacticalGrip'],
+  cross: ['serrated_round transmute_round explosive split_round residual', 'tacticalFlashlight'],
+  focused: ['pain reinforced follow_up copy split_round', 'focusedFlashlight'],
+  inherit: ['reinforced follow_up copy standard execution', 'heavyGrip'],
   adaptive: ['', ''],
 };
 export const policies = ['random', 'immediate', 'threat', 'synergy', 'resource', 'adaptive', 'search'];
@@ -129,7 +129,7 @@ export function choose(g, s, gear, policy, rng) {
 // 이미 본 전장의 입구에서 현재 보유 조합을 재평가한다. 미래 조우·상점은 조회하지 않는다.
 export function appraisal(g, run, gear, owned, policy, seed) {
   const stage = g.currentEncounter(run).stage;
-  const s = g.startLabEncounter(stage, owned, undefined, run.maxHp, g.currentEncounter(run).appliedMutationIds);
+  const s = g.startLabEncounter(stage, owned, undefined, run.maxHp, g.currentEncounter(run).appliedMutationIds, 'current', gear);
   const size = g.getMagazineCapacity(gear);
   const rows = magazines(owned, size, 12, g.seededRandom(seed));
   const scores = rows.map(row => {

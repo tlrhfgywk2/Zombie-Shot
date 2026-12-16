@@ -2,11 +2,12 @@ import { acknowledgeResults, advanceRun, cancelExchange, createRun, enterEncount
 import { ammoOptions, isCurrentOffer } from './economy';
 import { RUN_GENERATION, RUN_VERSION } from './content';
 import { EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
-import { ATTACHMENT_DEFINITIONS, v11Attachment, isCurrentAttachment } from '../data/attachmentDefinitions';
+import { attachmentDefinition, v11Attachment } from '../data/attachmentDefinitions';
 
-import { ammo, isRound } from '../prototype/ammoCatalog';
+import { knownAmmo, isRoundForEra } from '../prototype/ammoCatalog';
 
 export const RUN_SAVE_KEY = `zombie-shot.extraction.linear.v${RUN_VERSION}`;
+export const V12_SAVE_KEY = 'zombie-shot.extraction.linear.v12';
 export const V11_SAVE_KEY = 'zombie-shot.extraction.linear.v11';
 export const PREVIOUS_AMMO_SAVE_KEY = 'zombie-shot.extraction.linear.v10';
 export const PREVIOUS_MUTATION_SAVE_KEY = 'zombie-shot.extraction.linear.v9';
@@ -55,47 +56,51 @@ function migrateProgression(run: RunState): RunState {
 }
 
 /** 현재 재고와 미결 진열이 모두 유효할 때만 새 판정으로 이어 간다. 확정된 원장은 그대로 둔다. */
-function upgradeAmmoRevision(run: RunState): RunState | null {
+function upgradeAmmoRevision(run: RunState, era: 'v12' | 'current'): RunState | null {
   if (run.phase === 'death' || run.phase === 'victory') return run;
-  if (Object.entries(run.ownedAmmo).some(([id, count]) => count > 0 && !isRound(id))
-      || Object.values(run.attachments).some(id => !isCurrentAttachment(id))
-      || run.ownedAttachments.some(id => !isCurrentAttachment(id))) return null;
-  if (run.pending && ![...run.offers, ...ammoOptions(run)].some(o => o.id === run.pending?.offerId && isCurrentOffer(o))) return null;
-  const offers = [];
-  for (const offer of run.offers) {
+  if (Object.entries(run.ownedAmmo).some(([id, count]) => count > 0 && !isRoundForEra(id, era))
+      || [...Object.values(run.attachments), ...run.ownedAttachments].some(id => !attachmentDefinition(id, era))) return null;
+  if (run.pending && ![...run.offers, ...ammoOptions(run, era)].some(o =>
+    o.id === run.pending?.offerId && isCurrentOffer(o, era))) return null;
+  const offers = run.offers.map(offer => {
     const effect = offer.effect;
-    if (effect.kind === 'ammo') {
-      offers.push(isRound(effect.round) ? { ...offer, name: ammo[effect.round].name } : offer);
-    } else if (effect.kind === 'attachment') {
-      if (isCurrentAttachment(effect.item)) {
-        const item = ATTACHMENT_DEFINITIONS[effect.item];
-        offers.push({ ...offer, name: item.name, detail: item.summary });
-      } else offers.push(offer);
-    } else offers.push(offer);
-  }
-  const ownedAmmo = Object.fromEntries(Object.entries(run.ownedAmmo).filter(([id]) => isRound(id)));
+    if (effect.kind === 'ammo' && isRoundForEra(effect.round, era)) {
+      return { ...offer, name: knownAmmo[effect.round].name };
+    }
+    if (effect.kind === 'attachment') {
+      const item = attachmentDefinition(effect.item, era);
+      if (item) return { ...offer, name: item.name, detail: item.summary };
+    }
+    return offer;
+  });
+  const ownedAmmo = Object.fromEntries(Object.entries(run.ownedAmmo).filter(([id]) => isRoundForEra(id, era)));
   return { ...run, offers, ownedAmmo };
 }
 
 /** 확정 진입·종료된 전투·거래만 재생한다. 진행 중인 전투는 확정된 조우 입구부터 재개한다. */
 export function readRun(storage: Reader = localStorage, includeFinished = false): RunState | null {
   try {
-    return replaySavedRun(storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V11_SAVE_KEY), includeFinished, true);
+    return replaySavedRun(storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V12_SAVE_KEY) ?? storage.getItem(V11_SAVE_KEY), includeFinished, true);
   } catch { return null; }
 }
 
 /** 이어하기와 별개로 이전 판본의 확정 원장을 검증한다. */
 export function readV11Record(raw: string): Readonly<RunState> | null {
-  return replaySavedRun(raw, true, false);
+  return replaySavedRun(raw, true, 11);
 }
 
-function replaySavedRun(raw: string | null, includeFinished: boolean, continueRun: boolean): RunState | null {
+export function readV12Record(raw: string): Readonly<RunState> | null {
+  return replaySavedRun(raw, true, 12);
+}
+
+function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true | 11 | 12): RunState | null {
   try {
     if (!raw) return null;
     const data = JSON.parse(raw);
     const v11 = data?.version === 11;
-    if (!continueRun && !v11) return null;
-    if ((!v11 && data?.version !== RUN_VERSION) || data.generation !== RUN_GENERATION || typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
+    const v12 = data?.version === 12;
+    if (mode !== true && data?.version !== mode) return null;
+    if ((!v11 && !v12 && data?.version !== RUN_VERSION) || data.generation !== RUN_GENERATION || typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
         !Number.isFinite(data.activeMs) || data.activeMs < 0 || !Array.isArray(data.log) || data.log.length !== data.revision ||
         (!includeFinished && ['death', 'victory'].includes(data.phase))) return null;
     const balanceRevision = data.attachmentBalanceRevision;
@@ -122,6 +127,9 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, continueRu
     const ammoRevisionSince = v11 ? data.revision : data.ammoRevisionSince;
     if (!Number.isSafeInteger(ammoRevisionSince) || ammoRevisionSince < detonationSince || ammoRevisionSince > data.revision) return null;
     run.ammoRevisionSince = ammoRevisionSince;
+    const placementSince = v11 || v12 ? data.revision : data.placementSince;
+    if (!Number.isSafeInteger(placementSince) || placementSince < ammoRevisionSince || placementSince > data.revision) return null;
+    run.placementSince = placementSince;
     if (since !== 0) delete run.progression;
     if (content !== 0) delete run.contentBalanceRevision;
     if (balanceRevision !== 0) delete run.attachmentBalanceRevision;
@@ -129,30 +137,31 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, continueRu
       if (balanceRevision === state.revision && balanceRevision > 0) state = migrate(state, 'expanded');
       if (content === state.revision && content > 0) state = migrate(state, 'v11');
       if (since === state.revision && since > 0) state = migrateProgression(state);
+      if (!v11 && ammoRevisionSince > 0 && ammoRevisionSince === state.revision) {
+        const upgraded = upgradeAmmoRevision(state, 'v12');
+        if (!upgraded) return null;
+        state = upgraded;
+      }
+      if (!v11 && !v12 && placementSince > 0 && placementSince === state.revision) return upgradeAmmoRevision(state, 'current');
       return state;
     }
-    for (const action of data.log) {
-      run = crossBoundary(run);
-      if (!v11 && ammoRevisionSince > 0 && ammoRevisionSince === run.revision) {
-        const upgraded = upgradeAmmoRevision(run);
-        if (!upgraded) return null;
-        run = upgraded;
-      }
+    // 경계 직전까지는 당시의 진열 순서·피해·정산을 사용한다. 마지막 경계도 정확히 한 번 지난다.
+    for (let i = 0; i <= data.log.length; i++) {
+      const migrated = crossBoundary(run);
+      if (!migrated) return null;
+      run = migrated;
+      if (i === data.log.length) break;
       const era = run.attachmentBalanceRevision === undefined ? 'original'
-        : run.contentBalanceRevision === undefined ? 'expanded' : v11 || run.revision < ammoRevisionSince ? 'v11' : 'current';
-      const next = replay(run, action, era);
+        : run.contentBalanceRevision === undefined ? 'expanded' : i < ammoRevisionSince ? 'v11'
+        : i < placementSince ? 'v12' : 'current';
+      const next = replay(run, data.log[i], era);
       if (next === run) return null;
       run = next;
     }
-    run = crossBoundary(run);
-    if (!v11 && ammoRevisionSince > 0 && ammoRevisionSince === run.revision) {
-      const upgraded = upgradeAmmoRevision(run);
-      if (!upgraded) return null;
-      run = upgraded;
-    }
     run.activeMs = data.activeMs;
     for (const k of Object.keys(run) as (keyof RunState)[]) {
-      if (v11 && (k === 'version' || k === 'ammoRevisionSince')) continue;
+      if ((v11 || v12) && (k === 'version' || k === 'placementSince')) continue;
+      if (v11 && k === 'ammoRevisionSince') continue;
       if (legacy && (k === 'scheduleGeneration' || k === 'resultsSince')) continue;
       if (k === 'detonationSince' && data.detonationSince === undefined) continue;
       if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;
@@ -160,7 +169,13 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, continueRu
     if (balanceRevision === undefined) run = migrate(run, 'expanded');
     if (content === undefined) run = migrate(run, 'v11');
     if (since === undefined) run = migrateProgression(run);
-    return v11 && continueRun ? upgradeAmmoRevision(run) : run;
+    if (mode !== true) return run;
+    if (v11) {
+      const upgraded = upgradeAmmoRevision(run, 'v12');
+      if (!upgraded) return null;
+      run = upgraded;
+    }
+    return v11 || v12 ? upgradeAmmoRevision(run, 'current') : run;
   } catch { return null; }
 }
 

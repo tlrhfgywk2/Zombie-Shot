@@ -1,3 +1,4 @@
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 import type { AmmoFamily } from '../combat/types';
 
 export const classicAmmo = {
@@ -64,13 +65,18 @@ export const previousAmmo = {
   fork_round: { ...v11Ammo.fork_round, base: 6 },
 } as const;
 // v11 원장 전용 ID는 현재 탄약 목록에 포함하지 않는다.
-export const RETIRED_ROUNDS = [
+const retiredBeforeV12 = [
   'pursuit_round', 'echo_round', 'wedge_round', 'relay_round', 'fork_round',
   'repeat_round', 'terminal_round', 'heat_charge_round', 'bank_round',
 ] as const;
 export type Round = keyof typeof v11Ammo;
-export type CurrentRound = Exclude<Round, (typeof RETIRED_ROUNDS)[number]>;
-export const ammo = {
+export const DEFERRED_ROUNDS = [
+  'stickyCharge', 'bequest_round', 'linked_round', 'conduit_round', 'pulse_round', 'convergence_round', 'conduct_round',
+] as const;
+export const RETIRED_ROUNDS = [...retiredBeforeV12, ...DEFERRED_ROUNDS] as const;
+type V12Round = Exclude<Round, (typeof retiredBeforeV12)[number]>;
+export type CurrentRound = Exclude<V12Round, (typeof DEFERRED_ROUNDS)[number]>;
+export const v12Ammo = {
   standard: v11Ammo.standard,
   reinforced: v11Ammo.reinforced,
   split_round: v11Ammo.split_round,
@@ -102,9 +108,15 @@ export const ammo = {
   insulate_round: { ...v11Ammo.insulate_round, name: '축열탄' },
   preserve_round: v11Ammo.preserve_round,
   conduct_round: v11Ammo.conduct_round,
-} as const satisfies Record<CurrentRound, { role: string; name: string; family: AmmoFamily | 'SUPPORT'; base: number; heat: number } & Record<string, string | number>>;
+} as const satisfies Record<V12Round, { role: string; name: string; family: AmmoFamily | 'SUPPORT'; base: number; heat: number } & Record<string, string | number>>;
 
-export const knownAmmo = { ...v11Ammo, ...ammo };
+export const ammo = Object.fromEntries(Object.entries(v12Ammo).filter(([id]) =>
+  !DEFERRED_ROUNDS.some(round => round === id))) as Pick<typeof v12Ammo, CurrentRound>;
+export const knownAmmo = { ...v11Ammo, ...v12Ammo };
+export function isRoundForEra(value: unknown, era: BalanceEra): value is Round {
+  if (era === 'current') return isRound(value);
+  return isKnownRound(value) && (era !== 'v12' || Object.hasOwn(v12Ammo, value));
+}
 export function isRound(value: unknown): value is CurrentRound {
   return typeof value === 'string' && Object.hasOwn(ammo, value);
 }

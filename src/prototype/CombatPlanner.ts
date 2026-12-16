@@ -78,6 +78,7 @@ const eventNames: Record<Activation['kind'], string> = {
   coolingRateBps: '냉각률',
   woundLossRateBps: '상처 감소율',
   movementPercent: '이동 거리',
+  openingVulnerability: '시작 취약', turnVulnerability: '매 턴 취약', preventWoundDecay: '상처 유지', vulnerableStacks: '폭발치',
   vulnerabilityTurns: '취약 지속시간',
   vulnerabilityPercent: '취약 증폭률',
   transferBps: '전이율',
@@ -304,12 +305,10 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const shotIndex = (planning ? cells : game.committedCells).indexOf(i);
         const frame = resolved.find(f => (f.kind === 'shot' ? f.shot.index : f.support.index) === shotIndex);
         const shot = frame?.kind === 'shot' && frame.shot.round === r ? frame.shot : undefined;
-        const amplified = shot?.supportUses.some(use => use.useful && resolved.some(f =>
-          f.kind === 'support' && f.support.index === use.index && f.support.round === 'amplify_round'));
         const echo = echoes.find(f => f.kind === 'echo' && f.echo.shotIndex === shotIndex);
         const supportDetail = (planning ? forecasts : records).get(shotIndex)?.text;
         const detail = r ? ammoStats(r, true, effects, {
-          shot, amplified, supportDetail, echo: echo?.kind === 'echo' ? echo.echo.hit : undefined,
+          shot, labels: frame?.state.enemies.map(e => targetName(e.id)), supportDetail, echo: echo?.kind === 'echo' ? echo.echo.hit : undefined,
           resourceDetail: shot && frame ? resourceNote(shot, frame.state.enemies.map(enemy => targetName(enemy.id))) : undefined,
         }) : '';
         const unfired = r !== null && (
