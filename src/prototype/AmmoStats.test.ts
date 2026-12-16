@@ -73,11 +73,11 @@ describe('탄약 능력치', () => {
     expect(ammoStats('split_round', false, heavy)).toContain('1타 5 · 2타 3 · 3타 3');
     expect(ammoStats('standard', false, heavy)).toContain('1타 12');
 
-    const infrared = new AttachmentEffects({ rail: 'infraredAimingModule' });
+    const infrared = new AttachmentEffects({ rail: 'infraredAimingModule' }, 'v12');
     expect(ammoStats('residual', false, infrared)).toContain('폭발치 17.5% 소모');
     expect(ammoStats('standard', false, infrared)).toContain('폭발치 30% 소모');
 
-    const module = new AttachmentEffects({ rail: 'laserLightModule' });
+    const module = new AttachmentEffects({ rail: 'laserLightModule' }, 'v12');
     expect(ammoStats('conduit_round', false, module)).toContain('취약한 표적에게는 60%');
   });
 

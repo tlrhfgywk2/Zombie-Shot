@@ -43,11 +43,15 @@ export class MagazinePlan {
     return true;
   }
 
-  edit(index: number, round: Round | null, stock: AmmoStock) {
-    if (!Number.isInteger(index) || index < 0 || index >= this.slots.length || (round !== null && !isRound(round)))
-      return false;
+  candidate(index: number, round: Round | null, stock: AmmoStock) {
+    if (!Number.isInteger(index) || index < 0 || index >= this.slots.length || (round !== null && !isRound(round))) return;
     const next = this.slots.map((r, i) => (i === index ? round : r));
-    if (!canReserve(stock, next)) return false;
+    return canReserve(stock, next) ? next : undefined;
+  }
+
+  edit(index: number, round: Round | null, stock: AmmoStock) {
+    const next = this.candidate(index, round, stock);
+    if (!next) return false;
     this.slots = Object.freeze(next);
     return true;
   }

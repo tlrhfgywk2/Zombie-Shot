@@ -20,7 +20,7 @@ try {
     const seed = '화면-' + i;
     const run = g.createRun(seed);
     const offers = g.shopOffers(seed, g.currentEncounter(run).id, 0, run);
-    if (offers.some(o => o.effect.round === 'terminal_round') && offers[2].name.length >= 5) {
+    if (offers.some(o => o.effect.round === 'amplify_round') && offers[2].name.length >= 5) {
       shop = playRun(g,seed).entries[0].shop;
       break;
     }
@@ -44,15 +44,30 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       console.log(width, name);
     };
+    const inspect = async slot => {
+      if (width === 390) {
+        await slot.scrollIntoViewIfNeeded();
+        const box = await slot.boundingBox();
+        const session = await page.context().newCDPSession(page);
+        await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+12,y:box.y+12}]});
+        await loc('#ammo-stat-tooltip:visible').waitFor();
+        await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await session.detach();
+      } else await slot.hover();
+      await loc('#ammo-stat-tooltip:visible').waitFor();
+    };
+    const badges = () => loc('[data-grip-bonus]').evaluateAll(items => items.map(e => Number(e.dataset.slot)));
     for (const [name, hp, magazine, attachments] of [
-      ['full',800,['terminal_round','finisher','conduct_round','split_round','stickyCharge'],
-        { magazine:'enhancedExtendedMagazine', rail:'laserLightModule', muzzle:'muzzleBrake',grip:'slimGrip' }],
-      ['short',800,['reinforced','follow_up','copy'],{magazine:'lightweightMagazine', muzzle:'linearCompensator',grip:'ergonomicGrip'}],
-      ['unused',8,['preserve_round','reinforced','overheat_round','heat_charge_round','stickyCharge'],{magazine:'extendedMagazine'}],
+      ['gap',800,['standard','reinforced','split_round','standard'],{grip:'secondRoundGrip'}],
+      ['distinct',800,['lead_round','standard','split_round','reinforced'],{grip:'customGrip'}],
+      ['full',800,['lead_round','split_round','amplify_round','transmute_round','dispersal'],
+        { magazine:'enhancedExtendedMagazine', rail:'highIntensityFlashlight', muzzle:'muzzleBrake',grip:'tacticalGrip' }],
+      ['short',800,['reinforced','follow_up','copy'],{magazine:'lightweightMagazine', muzzle:'linearCompensator',grip:'lastRoundGrip'}],
+      ['unused',8,['preserve_round','reinforced','overheat_round','insulate_round','highExplosive'],{magazine:'extendedMagazine'}],
     ]) {
       await page.goto(url+'?lab=1');
       await click('[data-nav="editor"]');
-      const setup = labTestSetup({ hp, ownedAmmo:Object.fromEntries(magazine.map(r=>[r,12])), magazine, attachments });
+      const setup = labTestSetup({ hp, ownedAmmo:Object.fromEntries(magazine.filter(r=>r!=='standard').map(r=>[r,12])), magazine, attachments });
       await loc('[data-import]').setInputFiles({name:'setup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(setup))});
       await loc('.editor-message').filter({hasText:'가져왔습니다'}).waitFor();
       await click('[data-start-custom]');
@@ -63,18 +78,56 @@ try {
         assert.ok(Math.max(...y)-Math.min(...y)<=1,'슬롯 정렬 '+part);
       }
       await capture(name,'.lab-slots');
-      if (name==='full') {
-        const slot = loc('[data-slot="0"]');
-        if (width===390) {
-          const box = await slot.boundingBox();
-          const session = await page.context().newCDPSession(page);
-          await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+12,y:box.y+12}]});
-          await loc('#ammo-stat-tooltip:visible').waitFor();
-          await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-        } else await slot.hover();
+      if (name==='gap') {
+        for (const i of [3,1]) {
+          await click('[data-slot="'+i+'"]');
+          await click('[data-clear]');
+        }
+        assert.deepEqual(await badges(),[2]);
+        await inspect(loc('[data-slot="2"]'));
+        assert.match(await loc('#ammo-stat-tooltip').innerText(),/3번 칸 · 두 번째 발[\s\S]*1타 8 · 2타 3 · 3타 3/);
+        await capture('second');
+        await page.keyboard.press('Escape');
+        const round = '.lab-choices [data-round="reinforced"]';
+        await inspect(loc(round));
+        assert.match(await loc('#ammo-stat-tooltip').innerText(),/2번 칸 획득 · 3번 칸 해제/);
+        assert.equal(await loc('[data-slot="1"]').getAttribute('data-round-id'),'');
+        await capture('candidate');
+        await page.keyboard.press('Escape');
+        assert.equal(await loc('[data-trial],[data-link],[data-change]').count(),0);
+        await click(round);
+        assert.deepEqual(await badges(),[1]);
+        await capture('moved','.lab-slots');
+        await click('[data-slot="1"]');
+        await click('[data-clear]');
+        assert.deepEqual(await badges(),[2]);
+      } else if (name==='distinct') {
+        assert.deepEqual(await badges(),[1,2,3]);
+        await click('[data-slot="3"]');
+        await click('.lab-choices [data-round="standard"]');
+        await inspect(loc('[data-slot="2"]'));
+        assert.deepEqual(await badges(),[]);
+        assert.equal(await loc('[data-link="duplicate"]').count(),2);
+        await capture('blocked');
+        await page.keyboard.press('Escape');
+        await click('[data-slot="3"]');
+        await click('.lab-choices [data-round="reinforced"]');
+        assert.deepEqual(await badges(),[1,2,3]);
+      } else if (name==='full') {
+        assert.deepEqual(await badges(),[1,3]);
+        await inspect(loc('[data-slot="1"]'));
         await loc('#ammo-stat-tooltip:visible').filter({hasText:'첫 타격 +5'}).waitFor();
         await capture('tooltip');
         await page.keyboard.press('Escape');
+        if (width === 1440) {
+          await loc('[data-slot="1"]').focus();
+          await page.keyboard.press('Tab');
+          await page.keyboard.press('Enter');
+          await capture('focus');
+          assert.ok(await loc('[data-slot="2"]:focus').count());
+          assert.match(await loc('#ammo-stat-tooltip:visible').innerText(),/3번 칸 · 세 번째 발/);
+          await page.keyboard.press('Escape');
+        }
         await click('details:has(.lab-loadout-grid) > summary');
         await capture('gear','.lab-loadout-grid');
       } else if (name==='short') {

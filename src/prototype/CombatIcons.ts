@@ -5,6 +5,7 @@ const cartridges = '<path d="M3 20V9l2-5 2 5v11Zm7 0V9l2-5 2 5v11Zm7 0V9l2-5 2 5
 const explosionColor = 'explosion';
 
 const icons = {
+  grip: ['손잡이', '<path d="M5 3h14v4h-3l-3 13H5L8 7H5zM8 7h8m-8 4 6-2m-7 6 6-2m-7 6 6-2"/>'],
   shield: ['보호막', '<path d="m12 2 8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5Z"/>'],
   mutation: ['변이', '<path d="M5 2c0 11 14 9 14 20M19 2C19 13 5 11 5 22M6 5h12M9 9h6M9 15h6M6 19h12"/>'],
   support: ['지원', '<path d="M3 12h14m-5-5 5 5-5 5M20 4v16"/>'],

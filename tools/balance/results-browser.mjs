@@ -48,7 +48,7 @@ try {
     const channels = await q('[data-channel]').evaluateAll(els => els.map(e => [
       e.dataset.channel, Number(e.querySelector('b').textContent.replaceAll(',','')),
       e.querySelector('.damage-share').textContent, parseFloat(e.querySelector('i i').style.width)]));
-    assert.deepEqual(channels.map(c => c[0]),Object.keys(stats.damage));
+    assert.deepEqual(channels.map(c => c[0]),Object.keys(stats.damage).filter(k => !['echo','impact'].includes(k) || stats.damage[k]));
     for (const [key,n,share,width] of channels) {
       assert.equal(n,stats.damage[key]);
       const ratio = total ? 100*n/total : 0;
@@ -77,7 +77,7 @@ try {
         Number(document.querySelector('[data-turns]').textContent) === n,i+1,{polling:100});
     }
   }
-  const seed = '결과-1';
+  const seed = '결과-2';
   await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/Zombie-Shot/?seed='+encodeURIComponent(seed));
   await click('[data-new]');
   await phase('entry');
@@ -134,8 +134,8 @@ try {
     if (d===6) await resume('reward');
     assert.deepEqual((await saved()).progression,run.progression);
     assert.equal((await saved()).revision,run.revision);
-    const score = o => +!run.ownedAmmo[o.effect.round] + 3*['echo_round','wounding_round','conduit_round','serrated_round',
-      'highExplosive','explosive','pulse_round','dispersal'].includes(o.effect.round);
+    const score = o => +!run.ownedAmmo[o.effect.round] + 3*['transmute_round','wounding_round','amplify_round','serrated_round',
+      'highExplosive','explosive','split_round','dispersal'].includes(o.effect.round);
     const best = g.ammoOptions(run).sort((a,b)=>score(b)-score(a))[0];
     await click(d<11 ? '[data-offer="'+best.id+'"]' : '[data-advance]');
     await phase('shop');
@@ -171,16 +171,16 @@ try {
   await page.reload();
   await phase('death');
   const old = await readFile('src/run/fixtures/v11-seven-pending.json','utf8');
-  await page.evaluate(([k,v]) => localStorage.setItem(k,v),[g.RUN_SAVE_KEY,old]);
-  await resume('reward');
-  await q('[data-exchange]').selectOption('reinforced');
-  await click('[data-offer="6/reward/mixed"]');
-  await phase('shop');
-  await click('[data-advance]');
-  await phase('entry');
-  assert.equal((await saved()).schedule.length,7);
-  assert.match(await q('.entry-screen').innerText(),/보스 교전/);
-  console.log('구 저장 교환 복원 및 7전 보스 확인');
+  await page.evaluate(([current,key,raw]) => {
+    localStorage.removeItem(current);
+    localStorage.setItem(key,raw);
+  },[g.RUN_SAVE_KEY,g.V11_SAVE_KEY,old]);
+  await page.reload();
+  await q('.save-alert').filter({ hasText:'기존 기록은 보관됩니다' }).waitFor();
+  assert.equal(await page.evaluate(k => localStorage.getItem(k),g.V11_SAVE_KEY),old);
+  assert.equal(await saved(),null);
+  assert.equal(g.readV11Record(old).schedule.length,7);
+  console.log('보류 탄약이 있는 7전 교환 원장 보존 확인');
   // 실제 정산 비교가 끝난 뒤에만 표시 한계를 별도로 시험한다. 저장소에는 쓰지 않는다.
   const { summaryScreen } = await server.ssrLoadModule('/src/run/RunScreens.ts');
   for (const viewport of [desktop,portrait]) {
@@ -196,7 +196,9 @@ try {
       await q('.run-content').evaluate((e,html) => { e.innerHTML = html; },summaryScreen(fixture,viewport===portrait));
       await q('main').evaluate(e => { e.scrollTop = 0; });
       await capture('edge-'+n);
-      assert.equal(await q('[data-channel="echo"] .damage-share').textContent(),n ? '<0.1%' : '0%');
+      const echo = q('[data-channel="echo"] .damage-share');
+      if (n) assert.equal(await echo.textContent(),'<0.1%');
+      else assert.equal(await echo.count(),0);
       await q('.outcome [data-new]').scrollIntoViewIfNeeded();
       assert.ok(await q('.outcome [data-new]').isEnabled());
     }

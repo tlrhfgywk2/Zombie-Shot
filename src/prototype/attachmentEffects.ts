@@ -2,7 +2,8 @@ import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
 import { attachmentDefinition } from '../data/attachmentDefinitions';
 import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AttachmentId, AttachmentModifier, HitCondition, LoadoutSnapshot } from '../data/attachmentDefinitions';
-import type { Round } from './rules';
+import { ammo, type Round } from './ammoCatalog';
+import { placementMatches, placementReasons, type Placement } from './placement';
 import type { DamageTarget } from './shotImpact';
 
 export interface Activation {
@@ -11,6 +12,7 @@ export interface Activation {
   before: number;
   after: number;
   hit?: number;
+  lane?: number;
 }
 
 interface HitShape {
@@ -86,8 +88,8 @@ export class AttachmentEffects {
         bonus = Math.ceil(context.originalBase * mod.value / 100);
       } else if (mod.kind === 'baseDamage') {
         if (mod.condition === 'matchingEnds' && this.era === 'v11' && 'magazine' in context && context.magazine.length < 2) continue;
-        const applies = mod.condition === 'consecutive' && this.era === 'current' && 'magazine' in context
-          ? first(context) && context.previousRound === context.magazine[context.slot]
+        const applies = (this.era === 'current' || this.era === 'v12') && Object.hasOwn(placementReasons, mod.condition) && 'magazine' in context
+          ? first(context) && placementMatches(mod.condition as Placement, context.slot, context.magazine.length, context.previousRound, context.magazine)
           : hitConditions[mod.condition]?.(context)
           ?? ('target' in context && conditions[mod.condition]?.(context, mod.threshold ?? 0));
         if (!applies) continue;
@@ -100,20 +102,45 @@ export class AttachmentEffects {
     return power;
   }
 
+  vulnerability(previous: DamageTarget['vulnerable'], turns: number, log: Activation[] = []) {
+    const percent = this.adjust('vulnerabilityPercent', ammo.vulnerability.percent, log);
+    const remaining = this.adjust('vulnerabilityTurns', turns, log);
+    if (this.era !== 'current' || !previous) return { percent, remaining };
+    return { percent: Math.max(previous.percent, percent), remaining: Math.max(previous.remaining, remaining) };
+  }
+
+  // 준비 단계에 새로 만든 전투 상태에만 적용한다. 동률이면 기본 표적 순서를 유지한다.
+  applyPlanningVulnerability<T extends DamageTarget>(targets: T[], turns: number, distance: (target: T) => number) {
+    const log: Activation[] = [];
+    const opening = turns === 0 ? this.adjust('openingVulnerability', 0, log) : 0;
+    const focused = this.adjust('turnVulnerability', 0, log);
+    if (!opening && !focused) return [];
+    const living = targets.filter(e => e.hp > 0);
+    if (!living.length) return [];
+    const recipients = focused ? [living.reduce((a, b) => distance(a) <= distance(b) ? a : b)] : living;
+    for (const enemy of recipients) enemy.vulnerable = this.vulnerability(enemy.vulnerable, opening || focused, log);
+    return log;
+  }
+
+  stackGrant(target: DamageTarget, intrinsic: number, lane: number, log: Activation[]) {
+    if (target.hp <= 0 || intrinsic <= 0) return 0;
+    return target.vulnerable ? this.adjust('vulnerableStacks', intrinsic, log, { lane }) : intrinsic;
+  }
+
   transferRate(base: number, vulnerable: boolean, log: Activation[], hit?: number) {
     if (!base && (this.era === 'original' || this.era === 'expanded')) return 0;
     const rate = base ? this.adjust('transferBps', base, log, { hit }) : 0;
     return vulnerable ? this.adjust('vulnerableTransferBps', rate, log, { hit }) : rate;
   }
 
-  adjust(kind: ScalarHook, base: number, log: Activation[], options: { shot?: number; hit?: number; max?: number } = {}) {
+  adjust(kind: ScalarHook, base: number, log: Activation[], options: { shot?: number; hit?: number; lane?: number; max?: number } = {}) {
     let result = base;
     for (const { id, mod } of this.modifiers) {
       if (mod.kind !== kind) continue;
       if (mod.kind === 'heatOnShot' && !mod.positions.includes(options.shot ?? 0)) continue;
       if (mod.kind === 'heatOnAttack' && (options.shot ?? 0) < mod.from) continue;
       const after = Math.max(0, Math.min(options.max ?? Infinity, result + mod.value));
-      if (after !== result) log.push({ id, kind, before: result, after, hit: options.hit });
+      if (after !== result) log.push({ id, kind, before: result, after, hit: options.hit, lane: options.lane });
       result = after;
     }
     return result;

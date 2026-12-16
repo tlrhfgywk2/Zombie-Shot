@@ -1,7 +1,7 @@
 import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
 import type { AttachmentId } from '../data/attachmentDefinitions';
-import { v11Ammo as ammo, isRound, isSupport, type Round } from '../prototype/ammoCatalog';
+import { v11Ammo as ammo, isRoundForEra, isSupport, type Round } from '../prototype/ammoCatalog';
 import { expandedRounds, roundsForEra } from './ammoGeneration';
 import type { CarriedGear } from './inventory';
 
@@ -55,6 +55,11 @@ const equipment: Partial<Record<AttachmentId, [Group, number]>> = {
   extendedMagazine: [longMagazine, .85], enhancedExtendedMagazine: [longMagazine, .85],
   muzzleBrake: [spend, .7], linearCompensator: [spend, .8], compensator: [spend, .65],
   lightweightMagazine: [spend, .5],
+  highPowerLaserSight: [['vulnerability'], 1],
+  tacticalFlashlight: [['pain'], 1], highIntensityFlashlight: [['pain'], 1], focusedFlashlight: [['pain'], 1],
+  uvFlashlight: [[...wound, 'vulnerability'], 1],
+  irFlashlight: [[...charge, 'transmute_round', 'vulnerability'], 1],
+  tacticalGrip: [support, .85], customGrip: [['mixed'], .8],
   laserSight: [['vulnerability'], 1], tacticalLight: [transfer, 1],
   laserLightModule: [['vulnerability'], 1],
   infraredAimingModule: [[...charge, 'residual'], 1],
@@ -78,7 +83,7 @@ for (const [left, right, score] of links) {
 export function synergyScores({ ownedAmmo, attachments }: Pick<CarriedGear, 'ownedAmmo' | 'attachments'>, era: BalanceEra = 'current') {
   const scores = new Map<Round, number>();
   function boost(r: Round, value: number) {
-    if (era === 'current' && !isRound(r)) return;
+    if (!isRoundForEra(r, era)) return;
     scores.set(r, Math.max(scores.get(r) ?? 0, Math.min(1, value)));
   }
   const owned = roundsForEra(era).filter(r => (ownedAmmo[r] ?? 0) > 0);
@@ -93,7 +98,7 @@ export function synergyScores({ ownedAmmo, attachments }: Pick<CarriedGear, 'own
     if (id === 'texturedGrip' || id === 'rubberGrip' || id === 'extraPowerSpringMagazine') {
       for (const r of owned) if (ammo[r].base > 0 && ownedAmmo[r] === 1) boost(r, .8);
     }
-    if (era === 'current' && id === 'lightweightMagazine') boost('vulnerability', .5);
+    if ((era === 'current' || era === 'v12') && id === 'lightweightMagazine') boost('vulnerability', .5);
     if (id === 'laserLightModule' && ownedAmmo.vulnerability) for (const r of multi) boost(r, .8);
   }
   if (wound.some(r => ownedAmmo[r])) {

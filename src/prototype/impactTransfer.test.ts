@@ -19,7 +19,7 @@ function nextHitOrShot(state: Encounter, step: Step) {
     const ref = resolveDamage(state, 'playerEffect', step === 'R' ? 10 : 40, step === 'R' ? 2000 : 0)!;
     return { state: ref.state, hits: [ref.hit] };
   }
-  const frame = resolveVolley({ ...state, phase: 'planning' }, [step], {}, step === Wg ? 'v11' : 'current').next().value;
+  const frame = resolveVolley({ ...state, phase: 'planning' }, [step], {}, step === Wg ? 'v11' : 'v12').next().value;
   if (!frame || frame.kind !== 'shot') throw new Error('발사 결과가 없습니다.');
   return { state: frame.state, hits: frame.shot.hits };
 }
@@ -55,7 +55,7 @@ describe('충격 연결과 표적별 타격 수', () => {
   });
 
   it('한 탄창에서 매 타격은 고유 전이율을 기록한다', () => {
-    const frames = [...resolveVolley(target(), ['reinforced', C, P, 'standard'])];
+    const frames = [...resolveVolley(target(), ['reinforced', C, P, 'standard'], {}, 'v12')];
     expect(frames.flatMap(events).map(hit => [hit.damage, hit.ownTransferBps])).toEqual([
       [16, 0], [10, 4000], [8, 2000], [5, 2000], [9, 0],
     ]);
@@ -63,7 +63,7 @@ describe('충격 연결과 표적별 타격 수', () => {
   });
 
   it('맥동탄을 복제해도 타격마다 20%이고 다음 매개탄과는 40%로 연결한다', () => {
-    const frames = [...resolveVolley(target(5), [P, 'copy', C])];
+    const frames = [...resolveVolley(target(5), [P, 'copy', C], {}, 'v12')];
     expect(frames.flatMap(events).map(h => [h.impactBonus, h.ownTransferBps])).toEqual([
       [0, 2000], [1, 2000], [2, 2000], [2, 2000], [4, 4000],
     ]);
@@ -108,7 +108,7 @@ describe('충격 연결과 표적별 타격 수', () => {
     const reference = resolveDamage(first.state, 'playerEffect', 15, 2000)!;
     const last = nextHitOrShot(reference.state, 'standard');
     expect([first.hits[0]?.damage, reference.hit.damage, last.hits[0]?.damage]).toEqual([24, 29, 20]);
-    const frames = [...resolveVolley(target(), ['wounding_round', 'serrated_round', P])];
+    const frames = [...resolveVolley(target(), ['wounding_round', 'serrated_round', P], {}, 'v12')];
     expect(frames.flatMap(events).map(h => h.damage)).toEqual([9, 6, 14, 15]);
     expect(frames[2]?.state).toMatchObject({ wound: 9, qualifyingHitCount: 4 });
   });
@@ -140,7 +140,7 @@ describe('반향, 처치, 발사 경계', () => {
   });
 
   it('치명타는 잔여 체력과 관계없이 계산하고 표적의 타격 기록과 반향을 폐기한다', () => {
-    const opening = [...resolveVolley({ ...target(), hp: 3 }, [P])];
+    const opening = [...resolveVolley({ ...target(), hp: 3 }, [P], {}, 'v12')];
     expect(opening.flatMap(events).map(h => [h.damage, h.removed])).toEqual([[4, 3]]);
     expect(opening[0]?.state).toMatchObject(noHistory);
     const frames = [...resolveVolley({ ...target(), hp: 8 }, ['echo_round', P, C], {}, 'v11')];

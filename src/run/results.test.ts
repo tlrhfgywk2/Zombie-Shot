@@ -92,11 +92,11 @@ describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
   it('보존한 강화탄과 미발사 예약을 재고 소모에서 구분하고 이미 죽은 중심에는 기폭 피해를 주지 않는다', () => {
     const active = enter(createRun('예약'));
     currentEncounter(active).stage = { ...singles[0]!, enemies:[{...singles[0]!.enemies[0]!, hp:27}] };
-    active.ownedAmmo = { preserve_round:1, reinforced:2, stickyCharge:1 };
+    active.ownedAmmo = { preserve_round:1, reinforced:2, highExplosive:1 };
     const settled = finishFight(active,'encounter-1',[{ targetId:'e1',
-      magazine:['stickyCharge','preserve_round','reinforced','reinforced'] }], active.revision);
-    expect(settled.log.at(-1)).toMatchObject({ result:{ shots:3,hits:2,details:{ damage:{ ...empty,direct:28 },
-      hpRemoved:27,overkill:1,consumedSpecial:2,usedAmmo:{stickyCharge:1,preserve_round:1,reinforced:1} } } });
+      magazine:['highExplosive','preserve_round','reinforced','reinforced'] }], active.revision);
+    expect(settled.log.at(-1)).toMatchObject({ result:{ shots:3,hits:2,details:{ damage:{ ...empty,direct:33 },
+      hpRemoved:27,overkill:6,consumedSpecial:2,usedAmmo:{highExplosive:1,preserve_round:1,reinforced:1} } } });
     expect(summaryScreen(settled)).toContain('특수탄 사용 3발 · 소모 2발');
   });
 });
@@ -222,7 +222,8 @@ describe('결과 확인, 원장 복구와 12전 경제', () => {
     expect(damageReport(result)).not.toContain('총 피해량');
     const report = (damage: LabStats['damage']) => damageReport({ ...result, details:{
       damage,hpRemoved:damage.direct+damage.echo,absorbed:0,overkill:0,kills:0,usedAmmo:{},consumedSpecial:0 } });
-    expect(report(empty).match(/>0%/g)).toHaveLength(6);
+    expect(report(empty).match(/>0%/g)).toHaveLength(4);
+    expect(report(empty)).not.toMatch(/반향|충격/);
     expect(report(empty)).not.toMatch(/Infinity|NaN|width:-/);
     expect(report({...empty,direct:1})).toContain('100%');
     const large = report({...empty,direct:999999999,echo:1});

@@ -59,14 +59,14 @@ describe('실험실의 실제 발사와 새 시험', () => {
   });
 
   it('숨긴 탄은 예약에서 풀리고 펼칠 때 재검증하며, 장비 변경은 열과 재고를 유지한다', () => {
-    const initial: Round[] = ['standard', 'standard', 'standard', 'standard', 'conduit_round'];
-    const c = new CombatController(labTestSetup({ magazine: initial, ownedAmmo: { conduit_round: 1 },
+    const initial: Round[] = ['standard', 'standard', 'standard', 'standard', 'wounding_round'];
+    const c = new CombatController(labTestSetup({ magazine: initial, ownedAmmo: { wounding_round: 1 },
       attachments: { magazine: 'extendedMagazine' } }), () => {});
     c.equip('magazine', 'lightweightMagazine');
-    expect(c.edit(0, 'conduit_round')).toBe(true);
-    expect(c.edit(1, 'conduit_round')).toBe(false);
+    expect(c.edit(0, 'wounding_round')).toBe(true);
+    expect(c.edit(1, 'wounding_round')).toBe(false);
     c.equip('magazine', 'extendedMagazine');
-    expect(c.slots).toEqual(['conduit_round', 'standard', 'standard', 'standard', null]);
+    expect(c.slots).toEqual(['wounding_round', 'standard', 'standard', 'standard', null]);
     expect(c.canFire).toBe(true);
     c.edit(4, 'standard');
     expect(c.fire()).toBe(true);
@@ -76,15 +76,15 @@ describe('실험실의 실제 발사와 새 시험', () => {
     expect(c.slots[0]).toBeNull();
     expect(c.loadRecipe(initial)).toBe(false);
     c.equip('barrel', 'extendedBarrel');
-    expect(c.state.remainingAmmo.conduit_round).toBe(0);
+    expect(c.state.remainingAmmo.wounding_round).toBe(0);
     expect(c.state.weaponHeat).toBe(heat);
     const build = c.currentBuild()!;
-    expect(build).toMatchObject({ ownedAmmo: { conduit_round: 1 }, attachments: { barrel: 'extendedBarrel' } });
-    expect(build.magazine).toEqual(['conduit_round', 'standard', 'standard', 'standard', 'standard']);
+    expect(build).toMatchObject({ ownedAmmo: { wounding_round: 1 }, attachments: { barrel: 'extendedBarrel' } });
+    expect(build.magazine).toEqual(['wounding_round', 'standard', 'standard', 'standard', 'standard']);
 
     const nextStage = recommended('T12').stage;
     expect(c.reset({ version: 1, stage: nextStage, build })).toBe(true);
-    expect(c.state.remainingAmmo).toEqual({ conduit_round: 1 });
+    expect(c.state.remainingAmmo).toEqual({ wounding_round: 1 });
     expect(c.state.weaponHeat).toBe(0);
     expect(c.state.enemies.map(e => e.maxHp)).toEqual(nextStage.enemies.map(e => e.hp));
     expect(c.slots).toEqual(build.magazine);

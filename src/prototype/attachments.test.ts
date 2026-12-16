@@ -246,9 +246,9 @@ describe('v11 복합 장비와 회귀', () => {
 
 describe('시험장 편집과 실제 발사', () => {
   afterEach(() => vi.useRealTimers());
-  it('20종은 한 슬롯씩 무료 교체·해제할 수 있다', () => {
+  it('29종은 한 슬롯씩 무료 교체·해제할 수 있다', () => {
     const c = new CombatController(labTestSetup(), () => {});
-    expect(ATTACHMENT_ORDER).toHaveLength(20);
+    expect(ATTACHMENT_ORDER).toHaveLength(29);
     for (const id of ATTACHMENT_ORDER) {
       const def = catalog[id];
       expect(c.equip(def.slot, id)).toBe(true);

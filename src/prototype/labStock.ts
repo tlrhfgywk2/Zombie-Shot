@@ -1,12 +1,12 @@
 import type { BalanceEra } from '../data/previousAttachmentBalance';
-import { isRound, isKnownRound, type Round } from './rules';
+import { isRoundForEra, type Round } from './rules';
 
 /** Sparse per-type inventory. Standard rounds have no finite stock entry. */
 export type AmmoStock = Partial<Record<Round, number>>;
 type Slots = readonly (Round | null)[];
 
 export function restoreStock(owned: AmmoStock, era: BalanceEra = 'current'): AmmoStock {
-  if (!Object.entries(owned).every(([round, count]) => (era === 'current' ? isRound(round) : isKnownRound(round)) && round !== 'standard' && Number.isSafeInteger(count) && count >= 0)) {
+  if (!Object.entries(owned).every(([round, count]) => isRoundForEra(round, era) && round !== 'standard' && Number.isSafeInteger(count) && count >= 0)) {
     throw new RangeError('특수탄 보유량은 0 이상의 정수여야 합니다.');
   }
   return { ...owned };
@@ -24,7 +24,7 @@ export function normalizeReservations(stock: AmmoStock, slots: Slots, capacity: 
   const visible: (Round | null)[] = [];
   for (let index = 0; index < capacity; index++) {
     const round = slots[index];
-    visible.push((era === 'current' ? isRound : isKnownRound)(round) && availableAmmo(stock, round, visible) > 0 ? round : null);
+    visible.push(isRoundForEra(round, era) && availableAmmo(stock, round, visible) > 0 ? round : null);
   }
   return visible;
 }

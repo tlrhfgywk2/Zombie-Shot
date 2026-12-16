@@ -1,5 +1,5 @@
 import type { BalanceEra } from '../data/previousAttachmentBalance';
-import { ATTACHMENT_ORDER, V11_ATTACHMENT_ORDER, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { attachmentOrder, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import { v11Ammo as ammo, isSupport, isKnownRound, type Round } from '../prototype/rules';
 import type { AmmoStock } from '../prototype/labStock';
@@ -25,8 +25,14 @@ function hasMultiHit(owned: AmmoStock) {
 }
 export function supportsAttachment(stock: AmmoStock, id: AttachmentId, era: BalanceEra = 'current') {
   if (era === 'current') {
-    if (id === 'laserLightModule') return !!stock.vulnerability;
+    const wound = !!(stock.wounding_round || stock.serrated_round);
+    if (id === 'highPowerLaserSight') return !!stock.vulnerability;
+    if (id === 'uvFlashlight') return !!stock.vulnerability && wound;
+    if (id === 'irFlashlight') return !!stock.vulnerability &&
+      !!(stock.explosive || stock.highExplosive || stock.dispersal || (stock.transmute_round && wound));
+    if (id === 'tacticalGrip') return roundsForEra(era).some(r => isSupport(r) && stock[r]);
   }
+  if (era === 'v12' && id === 'laserLightModule') return !!stock.vulnerability;
   if (era === 'v11') {
     if (id === 'slimGrip') return !!(stock.vulnerability || stock.wounding_round || stock.serrated_round ||
       stock.explosive || stock.highExplosive || stock.stickyCharge || stock.dispersal || expandedRounds.some(r => isSupport(r) && stock[r]));
@@ -41,7 +47,7 @@ export function eligibleRunAttachment(bag: CarriedGear, id: AttachmentId, era: B
     && !bag.ownedAttachments.includes(id) && supportsAttachment(bag.ownedAmmo, id, era);
 }
 export function rollRunAttachment(bag: CarriedGear, random: () => number, shown: AttachmentId[] = [], era: BalanceEra = 'current') {
-  const order = era === 'current' ? ATTACHMENT_ORDER : V11_ATTACHMENT_ORDER;
+  const order = attachmentOrder(era);
   const excluded = order.filter(id => shown.includes(id) || !eligibleRunAttachment(bag, id, era));
   return generateAttachmentReward(excluded, 'p220', random, undefined, era === 'original', era);
 }

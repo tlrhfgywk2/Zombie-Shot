@@ -1,6 +1,6 @@
 import { visualRecoil } from './visualRecoil';
 import { describe, expect, it } from 'vitest';
-import { ammo, defaultScenario, lockMagazine, resolveDamage, resolveVolley, startEncounter } from './rules';
+import { v12Ammo as ammo, defaultScenario, lockMagazine, resolveDamage, resolveVolley, startEncounter } from './rules';
 import type { Encounter, Round } from './rules';
 import { resolveShotImpact } from './shotImpact';
 
@@ -10,7 +10,7 @@ const enemy = (explosionStack = 0, wound = 0, hp = 100): Encounter => ({
 const stacks = (formation: Encounter[]) => formation.map(e => e.explosionStack);
 const health = (formation: Encounter[]) => formation.map(e => e.hp);
 const fire = (start: Encounter, ...rounds: Round[]) => {
-  const frames = [...resolveVolley(start, rounds, {}, rounds.includes('echo_round') ? 'v11' : 'current')];
+  const frames = [...resolveVolley(start, rounds, {}, rounds.includes('echo_round') ? 'v11' : rounds.includes('stickyCharge') ? 'v12' : 'current')];
   return { shots: frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []), end: frames.at(-1)!.state, frames };
 };
 
@@ -19,7 +19,7 @@ describe('폭발 탄약의 장전과 발사', () => {
     ['explosive', 10, 3, 1], ['highExplosive', 6, 6, 3], ['stickyCharge', 1, 8, 1],
     ['dispersal', 5, 3, 1], ['residual', 8, 0, 1],
   ] as const)('%s 한 칸이 한 발의 피해, 반동, 열만 만든다', (round, damage, stack, recoil) => {
-    expect(lockMagazine([round], 1)).toEqual([round]);
+    expect(lockMagazine([round], 1, round === 'stickyCharge' ? 'v12' : 'current')).toEqual([round]);
     expect(visualRecoil(round)).toBe(recoil);
     const result = fire(enemy(), round);
     expect(result.shots).toHaveLength(1);

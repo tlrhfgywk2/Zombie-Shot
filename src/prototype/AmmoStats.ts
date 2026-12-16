@@ -46,7 +46,7 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
 
 // Interactive cards provide their own focus target. Static rows get one stop for the entire stat group.
 export function ammoStats(round: Round, insideButton = false, effects = new AttachmentEffects(),
-  context?: { shot?: Shot; amplified?: boolean; supportDetail?: string; resourceDetail?: string; echo?: DamageInstance }) {
+  context?: { shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; echo?: DamageInstance }) {
   const shot = context?.shot;
   const d = ammo[shot?.source ?? round];
   const stats: string[] = [];
@@ -61,14 +61,18 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   }
   if (round === 'copy') stats.push(shot?.source
     ? ammoStat('copy', '', `${ammo[shot.source].name} 복제`) : copy());
-  const stackMultiplier = context?.amplified ? 2 : 1;
-  if ('stack' in d && d.stack) {
-    const stack = d.stack * stackMultiplier;
-    stats.push(ammoStat('explosive', '+' + stack, `생존한 표적에 폭발치 +${stack}`));
-  }
-  if ('adjacentStack' in d) {
-    const stack = d.adjacentStack * stackMultiplier;
-    stats.push(ammoStat('spread', '+' + stack, `인접한 적에게 폭발치 +${stack}`));
+  if (shot) {
+    for (const { lane, amount } of shot.stackGrants) {
+      const bonus = shot.activations.find(a => a.kind === 'vulnerableStacks' && a.lane === lane);
+      const source = bonus ? ' · 적외선 손전등 +' + (bonus.after - bonus.before) + ' 포함' : '';
+      stats.push(ammoStat('explosive', '+' + amount, (context?.labels?.[lane] ?? '표적') + ' 폭발치 +' + amount + source));
+    }
+    if (shot.stackGrants.length === 0 && 'stack' in d && d.stack) stats.push(ammoStat('explosive', '', '폭발치 부여 대상 없음'));
+    const heater = shot.activations.find(a => a.kind === 'heatOnAttack');
+    if (heater) stats.push(ammoStat('heat', '', '연속 가열기 · 추가 열 +' + (heater.after - heater.before) + ' 포함'));
+  } else {
+    if ('stack' in d && d.stack) stats.push(ammoStat('explosive', '+' + d.stack, '생존한 표적에 폭발치 +' + d.stack));
+    if ('adjacentStack' in d) stats.push(ammoStat('spread', '+' + d.adjacentStack, '인접한 적에게 폭발치 +' + d.adjacentStack));
   }
   if (d.role === 'attack' && (round !== 'copy' || shot?.source)) {
     const base = explosionConsumptionPercent('consumptionMultiplier' in d ? d : undefined);
@@ -116,6 +120,7 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   if ('pursuitDamage' in d) stats.push(ammoStat('pursuit', '+' + d.pursuitDamage, `직전 탄의 계열이 다를 때 추가 타격 +${d.pursuitDamage}`));
   if ('echoDamage' in d) stats.push(ammoStat('echo', '+' + d.echoDamage, `표적이 살아 있으면 턴 종료 시 추가 타격 +${d.echoDamage}`));
   if (shot?.bonus && !('previousRatio' in d)) stats.push(ammoStat('damage', '', `탄 고유 조건으로 기본 피해 +${number(shot.bonus)}`));
+  for (const text of context?.modifiers ?? []) stats.push(ammoStat('damage', '', text));
   if (context?.resourceDetail) stats.push(ammoStat('support', '', context.resourceDetail));
   if (shot?.hits.length) stats.push(ammoStat('damage', '', `직접 타격 피해 · ${shot.hits.map(hit => `${hit.directIndex! + 1}타 ${hit.damage}`).join(' · ')}`));
   if (shot?.explosion?.hits.length) stats.push(ammoStat('explosive', '', `기폭 피해 · ${shot.explosion.hits.map(({ hit }) => hit.damage).join(' / ')}`));

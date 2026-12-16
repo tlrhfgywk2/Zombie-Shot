@@ -1,4 +1,4 @@
-import { attachmentDefinition, ATTACHMENT_ORDER, V11_ATTACHMENT_ORDER, ATTACHMENT_RARITIES, ATTACHMENT_REWARD_WEIGHTS, isAttachmentCompatible, type AttachmentId, type AttachmentRarity, type WeaponId } from '../data/attachmentDefinitions';
+import { attachmentDefinition, attachmentOrder, ATTACHMENT_RARITIES, ATTACHMENT_REWARD_WEIGHTS, isAttachmentCompatible, type AttachmentId, type AttachmentRarity, type WeaponId } from '../data/attachmentDefinitions';
 import { PREVIOUS_ATTACHMENT_WEIGHTS, type BalanceEra } from '../data/previousAttachmentBalance';
 
 /** 미소유 호환 후보가 있는 등급에서만 가중치로 추첨한다. */
@@ -8,7 +8,7 @@ export function generateAttachmentReward(
   usePreviousAttachments = false,
   era: BalanceEra = usePreviousAttachments ? 'original' : 'current',
 ): AttachmentId | undefined {
-  const order = era === 'current' ? ATTACHMENT_ORDER : V11_ATTACHMENT_ORDER;
+  const order = attachmentOrder(era);
   const pool = order.filter(id => !owned.includes(id) && isAttachmentCompatible(id, weapon, undefined, era)
     && (!usePreviousAttachments || id !== 'enhancedExtendedMagazine'));
   if (!pool.length) return undefined;

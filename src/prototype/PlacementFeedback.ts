@@ -1,0 +1,150 @@
+import { ammoInspectors, type Inspection } from './AmmoTooltips';
+import { ammoDamage } from './AmmoStats';
+import type { AttachmentEffects } from './attachmentEffects';
+import { combatIcon } from './CombatIcons';
+import type { CombatController } from './CombatController';
+import type { LabFrame } from './labEncounter';
+import { knownAmmo as ammo, isRound, isSupport } from './ammoCatalog';
+import { duplicateCells, gripRule, placementBonuses, placementMatches, placementReasons } from './placement';
+
+const ordinal = (index: number) => ['첫', '두 번째', '세 번째', '네 번째', '다섯 번째'][index] + ' 발';
+const cellName = (cell: number) => (cell + 1) + '번 칸';
+const position = (cell: number, index: number) => cellName(cell) + ' · ' + ordinal(index);
+
+export function placementFeedback(root: HTMLElement, game: CombatController, selected: number,
+  frames: readonly LabFrame[], cells: readonly number[], effects: AttachmentEffects) {
+  const rule = gripRule(game.loadout.grip);
+  const bonuses = placementBonuses(frames, cells, rule?.id);
+  const planning = game.state.phase === 'planning';
+  const header = root.querySelector<HTMLElement>('[data-grip-name]')!;
+  const compact = game.slots.filter(isRound);
+  const count = frames.filter(f => f.kind === 'shot' || f.kind === 'support').length;
+  const reason = rule && placementReasons[rule.condition];
+  header.hidden = !rule;
+  header.innerHTML = rule ? combatIcon('grip') + rule.name : '';
+
+  function possible(cell: number) {
+    if (!rule || !planning || game.slots[cell]) return false;
+    const index = cells.filter(i => i < cell).length;
+    if (index >= count && (count < cells.length || frames.some(f => f.kind === 'shot' && !f.state.enemies.some(e => e.hp)))) return false;
+    return placementMatches(rule.condition, index, cells.length + 1, compact[index - 1]);
+  }
+
+  function badge(cell: number) {
+    const bonus = bonuses.get(cell);
+    if (!bonus || !rule) return '';
+    return `<em class="grip-badge">${combatIcon('grip')}<span class="sr-only">${rule.name} · ${reason} · 첫 타격 </span>+${bonus}</em>`;
+  }
+
+  function bind(cards: HTMLElement[]) {
+    const buttons = [...root.querySelectorAll<HTMLElement>('[data-slot]')];
+    const controls = [...buttons, ...cards, header];
+    const editing = root.querySelector<HTMLElement>('[data-selected]')!;
+    const mark = (index: number, value: string) => {
+      const button = buttons[index];
+      if (button) button.dataset.link = value;
+    };
+
+    function inspect(button: HTMLElement): Inspection | undefined {
+      if (!rule) return;
+      const round = button.dataset.round;
+      const candidate = isRound(round) && planning && !button.matches(':disabled') ? game.previewEdit(selected, round) : undefined;
+      if (round && !candidate) return;
+      const cell = candidate ? selected : Number(button.dataset.slot);
+      const slots = candidate?.slots ?? game.slots;
+      const order = candidate ? slots.flatMap((r, i) => r ? [i] : []) : cells;
+      const index = order.indexOf(cell);
+      const shown = candidate ? placementBonuses(candidate.frames, order, rule.id) : bonuses;
+      const conflicts = rule.condition === 'distinct' ? duplicateCells(slots) : [];
+      const linked = rule.condition === 'afterSupport' || rule.condition === 'consecutive';
+      const lines: string[] = [];
+      const restore: (() => void)[] = [];
+      const label = candidate ? ammo[candidate.slots[cell]!].name + ' 배치 시 · ' : '';
+      const skipped = candidate ? !candidate.frames.some(f =>
+        (f.kind === 'shot' && f.shot.index === index) || (f.kind === 'support' && f.support.index === index))
+        : button.hasAttribute('data-unfired');
+
+      if (index >= 0) lines.push(label + position(cell, index) + (skipped ? ' · 미발사 예상' : ''));
+      if (conflicts.length) {
+        const names = [...new Set(conflicts.map(i => ammo[slots[i]!].name))];
+        lines.push(rule.name + ' · ' + names.join('·') + ' 중복');
+        conflicts.forEach(i => mark(i, 'duplicate'));
+      } else if (button === header) {
+        lines.push(rule.name + ' · ' + reason + ' · 첫 타격 +' + rule.value);
+        shown.forEach((_, i) => mark(i, 'receiver'));
+      } else if (index < 0) {
+        if (!possible(cell)) return;
+        const insertion = cells.filter(i => i < cell).length;
+        lines.push(position(cell, insertion) + ' · ' + rule.name + ' · 타격 시 적용 가능');
+        mark(cell, 'possible');
+        if (linked) mark(cells[insertion - 1]!, 'source');
+      } else if (shown.has(cell)) {
+        lines.push(rule.name + ' · ' + reason + ' · 첫 타격 +' + shown.get(cell));
+        mark(cell, 'receiver');
+        if (linked) mark(order[index - 1]!, 'source');
+        if (rule.condition === 'distinct') shown.forEach((_, i) => mark(i, 'receiver'));
+      } else if (!skipped && !isSupport(slots[cell]!)) {
+        const shot = (candidate?.frames ?? frames).find(f => f.kind === 'shot' && f.shot.index === index);
+        lines.push(rule.name + ' · ' + (shot?.kind === 'shot' && !shot.shot.hits.length ? '직접 타격 없음' : reason + ' 조건 불충족'));
+      }
+      const next = order[index + 1];
+      if (linked && index >= 0 && next !== undefined && shown.has(next)) {
+        lines.push(rule.name + ' · ' + cellName(next) + ' 첫 타격 +' + shown.get(next));
+        mark(next, 'receiver');
+        if (!shown.has(cell)) mark(cell, 'source');
+      }
+      if (candidate) {
+        editing.textContent = cellName(cell) + ' 미리보기';
+        const changes: string[] = [];
+        buttons.forEach((slot, i) => {
+          const id = slots[i];
+          if (!id) return;
+          const ordinal = order.indexOf(i);
+          const frame = candidate.frames.find(f => (f.kind === 'shot' && f.shot.index === ordinal)
+            || (f.kind === 'support' && f.support.index === ordinal));
+          const value = slot.querySelector<HTMLElement>('.slot-value')!;
+          const title = slot.querySelector<HTMLElement>(':scope > b')!;
+          const previous = { value: value.innerHTML, title: title.textContent, family: slot.dataset.family!,
+            unfired: slot.hasAttribute('data-unfired'), recipient: slot.hasAttribute('data-recipient') };
+          restore.push(() => {
+            value.innerHTML = previous.value;
+            title.textContent = previous.title;
+            slot.dataset.family = previous.family;
+            slot.toggleAttribute('data-unfired', previous.unfired);
+            slot.toggleAttribute('data-recipient', previous.recipient);
+            delete slot.dataset.trial;
+          });
+          slot.dataset.trial = id;
+          slot.dataset.family = ammo[id].family;
+          title.textContent = ammo[id].name;
+          slot.toggleAttribute('data-recipient', false);
+          slot.toggleAttribute('data-unfired', !frame);
+          value.innerHTML = frame ? ammoDamage(id, effects, frame.kind === 'shot' ? frame.shot : undefined) : '미발사 예상';
+          if (bonuses.has(i) === shown.has(i)) return;
+          const gain = shown.has(i);
+          slot.dataset.change = gain ? 'gain' : 'loss';
+          changes.push(cellName(i) + (gain ? ' 획득' : ' 해제'));
+        });
+        if (changes.length) lines.push((shown.has(cell) ? '' : rule.name + ' · 첫 타격 +' + rule.value + ' · ') + changes.join(' · '));
+      }
+      if (!lines.length) return;
+      header.classList.add('inspecting');
+      return { lines, clear() {
+        header.classList.remove('inspecting');
+        if (candidate) editing.textContent = cellName(selected) + ' 편집';
+        for (const undo of restore) undo();
+        for (const slot of buttons) {
+          delete slot.dataset.link;
+          delete slot.dataset.change;
+        }
+      } };
+    }
+
+    for (const control of controls) {
+      if (rule && planning) ammoInspectors.set(control, inspect);
+      else ammoInspectors.delete(control);
+    }
+  }
+
+  return { badge, possible, bind };
+}

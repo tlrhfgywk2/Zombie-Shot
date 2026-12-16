@@ -13,7 +13,7 @@ import { SupportEffects, type SupportActivation } from './supportEffects';
 export const P220 = { name: 'P220', capacity: WEAPON_DEFINITIONS.p220.baseMagazineCapacity } as const;
 
 export * from './ammoCatalog';
-import { ammo as activeAmmo, knownAmmo, previousAmmo, v11Ammo, isKnownRound, isRound, isSupport, type Round, type SupportRound } from './ammoCatalog';
+import { ammo as activeAmmo, knownAmmo, previousAmmo, v11Ammo, isRoundForEra, isSupport, type Round, type SupportRound } from './ammoCatalog';
 export interface Scenario {
   maxHp: number;
   distance: number;
@@ -85,6 +85,7 @@ export interface Shot extends ShotEffect {
   spentHeat: number;
   convertedWound: number;
   convertedStack: number;
+  stackGrants: { lane: number; amount: number }[];
   inheritance?: { lane: number; wound: number; explosionStack: number };
   directBases: { original: number; adjusted: number }[];
 }
@@ -93,7 +94,7 @@ export interface EchoHit { shotIndex: number; hit: DamageInstance; activations: 
 
 export function lockMagazine(slots: readonly (Round | null)[], capacity: number, era: BalanceEra = 'current'): readonly Round[] | null {
   const copy = Array.from(slots);
-  return capacity > 0 && copy.length === capacity && copy.every(era === 'current' ? isRound : isKnownRound) ? Object.freeze(copy) : null;
+  return capacity > 0 && copy.length === capacity && copy.every(r => isRoundForEra(r, era)) ? Object.freeze(copy) : null;
 }
 
 type Event = { kind: 'support'; support: SupportActivation } | { kind: 'shot'; shot: Shot } | { kind: 'echo'; echo: EchoHit } | { kind: 'turn'; cooling: number; activations: Activation[] } | { kind: 'approach' | 'cleanup' | 'victory' | 'defeat' };
@@ -102,7 +103,8 @@ export type Frame = Event & { state: Encounter };
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
   legacyDetonation = false) {
-  const revised = era === 'current';
+  if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
+  const revised = era === 'current' || era === 'v12';
   const historical = era === 'original' || era === 'expanded';
   const ammo = revised ? knownAmmo : historical ? previousAmmo : v11Ammo;
   const counts = new Map<Round, number>();
@@ -216,7 +218,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       return { base: adjusted, vulnerabilityPercent, heatPercent: heatDamagePercent(heatBefore) };
     });
     const payload = definition && 'stack' in definition ? { ...definition, stack: definition.stack * amplified,
-      adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified } : undefined;
+      adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified }
+      : era === 'current' && source === 'pain' ? { stack: 0, vulnerabilityFactor: ammo.pain.bonusFactor } : undefined;
     const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices, lanes,
       conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith, revised ? 'current' : legacyDetonation ? 'pre-detonation-fix' : 'v11');
     state = impact.formation[origin]!;
@@ -227,13 +230,12 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const after = state.hp;
     const applied = source === 'vulnerability' && after > 0;
     const woundApplied = after > 0 && definition && 'wound' in definition ? definition.wound * amplified : 0;
-    const appliedVulnerability = applied ? equipment.adjust('vulnerabilityPercent', ammo.vulnerability.percent, activations) : 0;
-    const stackApplied = (!!payload?.stack && after > 0) || (!!payload?.adjacentStack
-      && impact.formation.some((e, i) => e.hp > 0 && i !== origin && (affectedIndices?.includes(i) ?? Math.abs(i - origin) === 1)));
+    const vulnerable = applied ? equipment.vulnerability(state.vulnerable, ammo.vulnerability.turns, activations) : state.vulnerable;
+    const appliedVulnerability = applied ? vulnerable!.percent : 0;
+    const vulnerabilityTurns = applied ? vulnerable!.remaining : 0;
+    const stackApplied = impact.stackGrants.length > 0;
     setupBefore = historical ? applied && !hits.length && !explosion?.hits.length
       : applied || woundApplied > 0 || (after > 0 && converted > 0) || stackApplied;
-    const vulnerabilityTurns = applied ? equipment.adjust('vulnerabilityTurns', ammo.vulnerability.turns, activations) : 0;
-    const vulnerable = applied ? { percent: appliedVulnerability, remaining: vulnerabilityTurns } : state.vulnerable;
     const intrinsicHeat = ammo[round].heat * (pending.has('overheat_round') ? 2 : 1);
     const heatAfter = heatBefore + (revised
       ? equipment.adjust('heatOnAttack', intrinsicHeat, activations, { shot: support.attacks + 1 })
@@ -243,7 +245,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     previousOrigin = origin;
     previousFamily = ammo[round].family;
     const echoPower = after > 0 && definition && 'echoDamage' in definition ? definition.echoDamage : undefined;
-    const convertedStack = after > 0 ? converted * (historical ? 2 : 3) * (revised ? amplified : 1) : 0;
+    const convertedStack = equipment.stackGrant(state, converted * (historical ? 2 : 3) * (revised ? amplified : 1), origin, activations);
+    if (convertedStack) impact.stackGrants.push({ lane: origin, amount: convertedStack });
     impact.formation[origin] = { ...state, shotsThisTurn: state.shotsThisTurn + 1, wound: state.wound + woundApplied, explosionStack: state.explosionStack + convertedStack, vulnerable };
     const removed = before === Infinity ? 0 : before - after;
     const applicable: Record<SupportRound, boolean> = {
@@ -257,7 +260,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const bankUsed = support.bank;
     support.consumeAttack();
     const shot: Shot = {
-      index, round, supportUses, preserved, bankUsed, spentHeat: vent, convertedWound: converted, convertedStack, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
+      index, round, stackGrants: impact.stackGrants, supportUses, preserved, bankUsed, spentHeat: vent, convertedWound: converted, convertedStack, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
       hits, woundApplied, source, bonus, explosion, appliedVulnerability, ...(revised && { vulnerabilityTurns }), activations, directBases,
     };
     // 사망 처리로 지워지기 전의 상처와 이번 기폭에서 소모하고 남은 양만 복사한다.
@@ -293,7 +296,11 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   }
   const woundLossBps = equipment.adjust('woundLossRateBps', WEAPON_HEAT_BALANCE.woundLossBps, []);
   const movementPercent = equipment.adjust('movementPercent', 100, []);
-  return { fire, echo, cool, activate, support, inherit, woundLossBps, movementPercent };
+  const preserveWound = equipment.adjust('preventWoundDecay', 0, []) > 0;
+  function endTurn<T extends DamageTarget>(target: T) {
+    return endTargetTurn(target, target.vulnerable && preserveWound ? 0 : woundLossBps);
+  }
+  return { fire, echo, cool, activate, support, inherit, endTurn, woundLossBps, movementPercent };
 }
 
 export function endTargetTurn<T extends DamageTarget>(target: T, woundLossBps = WEAPON_HEAT_BALANCE.woundLossBps): T {
@@ -309,9 +316,19 @@ export function tickVulnerability<T extends DamageTarget>(target: T): T {
 
 /** Original single-target diagnostic adapter, including its passive adjacent dummy. */
 export function* resolveVolley(start: Encounter, locked: readonly Round[], loadout: LoadoutSnapshot = {}, era: BalanceEra = 'current'): Generator<Frame, void> {
-  if (start.phase !== 'planning' || !locked.every(era === 'current' ? isRound : isKnownRound)) return;
+  if (start.phase !== 'planning' || !locked.every(r => isRoundForEra(r, era))) return;
   let state: Encounter = { ...start, phase: 'firing' };
   const magazine = magazineResolution(locked, loadout, start.bank, era);
+  // 단일 표적 진단은 첫 탄창을 받을 때 장비가 정해진다. 게시한 프레임과 원본은 건드리지 않는다.
+  const equipment = new AttachmentEffects(loadout, era);
+  function prepare(target: Encounter) {
+    const adjacent = target.adjacentTarget;
+    equipment.applyPlanningVulnerability(adjacent ? [target, adjacent] : [target], target.turns, enemy => enemy.distance);
+  }
+  if (era === 'current' && !start.turns && loadout.rail) {
+    if (state.adjacentTarget) state.adjacentTarget = { ...state.adjacentTarget };
+    prepare(state);
+  }
   const echoes: { shotIndex: number; power: number; heat: number }[] = [];
   for (const [index, round] of locked.entries()) {
     if (state.hp <= 0) break;
@@ -339,7 +356,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     yield { kind: 'echo', state, echo: { shotIndex, hit: result.hit, activations: result.activations } };
   }
   const { cooling, activations } = magazine.cool(state.weaponHeat);
-  state = { ...endTargetTurn(state, magazine.woundLossBps), bank: magazine.support.prepared, turns: state.turns + 1, weaponHeat: state.weaponHeat - cooling };
+  state = { ...magazine.endTurn(state), bank: magazine.support.prepared, turns: state.turns + 1, weaponHeat: state.weaponHeat - cooling };
   yield { kind: 'turn', state, cooling, activations };
   if (!state.hp) {
     yield { kind: 'victory', state: { ...state, phase: 'victory', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial } };
@@ -351,5 +368,8 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     yield { kind: 'defeat', state: { ...state, phase: 'defeat', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial } };
     return;
   }
-  yield { kind: 'cleanup', state: { ...tickVulnerability(state), phase: 'planning' } };
+  state = { ...tickVulnerability(state), phase: 'planning' };
+  if (era === 'current' && state.adjacentTarget) state.adjacentTarget = tickVulnerability(magazine.endTurn(state.adjacentTarget));
+  if (era === 'current' && loadout.rail) prepare(state);
+  yield { kind: 'cleanup', state };
 }

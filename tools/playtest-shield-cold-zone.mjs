@@ -8,15 +8,15 @@ const variants = [
 ];
 const builds = {
   '직접': { opening: [['reinforced', 'follow_up', 'reinforced', 'finisher']] },
-  '다단': { opening: [['split_round', 'split_round', 'pulse_round', 'follow_up']], gear: { barrel: 'matchBarrel' } },
-  '상처': { opening: [['serrated_round', 'echo_round', 'split_round', 'standard']] },
+  '다단': { opening: [['split_round', 'split_round', 'copy', 'follow_up']], gear: { barrel: 'matchBarrel' } },
+  '상처': { opening: [['serrated_round', 'wounding_round', 'split_round', 'standard']] },
   '취약': { opening: [['vulnerability', 'reinforced', 'standard', 'finisher']] },
-  '폭발': { opening: [['stickyCharge', 'highExplosive', 'dispersal', 'standard']] },
-  '전이': { opening: [['standard', 'conduit_round', 'pulse_round', 'standard']], gear: { rail: 'tacticalLight' } },
+  '폭발': { opening: [['explosive', 'highExplosive', 'dispersal', 'standard']] },
+  '인접 폭발치': { opening: [['vulnerability', 'amplify_round', 'dispersal', 'standard']], gear: { rail: 'irFlashlight' } },
   '열': { opening: [['overheat_round', 'standard', 'standard', 'standard'],
-    ['heat_charge_round', 'reinforced', 'follow_up', 'standard']] },
-  '지원·다중 턴': { opening: [['wounding_round', 'vulnerability', 'standard', 'bank_round'],
-    ['repeat_round', 'reinforced', 'follow_up', 'standard']] },
+    ['vent_round', 'reinforced', 'follow_up', 'standard']] },
+  '지원·다중 턴': { opening: [['wounding_round', 'vulnerability', 'standard', 'insulate_round'],
+    ['preserve_round', 'reinforced', 'follow_up', 'standard']] },
 };
 const server = await createServer({ logLevel: 'error', server: { hmr: false } });
 try {

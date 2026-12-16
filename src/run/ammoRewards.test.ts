@@ -25,24 +25,23 @@ describe('현행 작전의 탄약 보상', () => {
     expect(drawReward(pool, 'normal', same())).toEqual(drawReward(pool, 'danger', same()));
   });
 
-  it('상처·전이·발열·계승·폭발과 장착 조건을 서로 다른 계열 사이에도 적용한다', () => {
+  it('상처·취약·발열·계승·폭발과 장착 조건을 서로 다른 계열 사이에도 적용한다', () => {
     const cases: [Round, Round[]][] = [
       ['serrated_round', ['split_round','amplify_round','transmute_round']],
       ['reinforced', ['follow_up','copy']],
       ['highExplosive', ['dispersal','residual','amplify_round']],
-      ['vulnerability', ['pain','reinforced','conduct_round']],
-      ['conduit_round', ['conduct_round','pulse_round','split_round']],
+      ['vulnerability', ['pain','reinforced','execution']],
       ['overheat_round', ['vent_round','insulate_round']],
-      ['lead_round', ['reinforced','linked_round']],
+      ['lead_round', ['reinforced','follow_up']],
     ];
     for (const [round, targets] of cases) {
       const scores = synergyScores({ ownedAmmo: { [round]: 1 }, attachments: {} });
       for (const target of targets) expect(scores.get(target)).toBeGreaterThanOrEqual(.5);
     }
     const scores = synergyScores({ ownedAmmo: {}, attachments: {
-      barrel: 'heavyBarrel', magazine: 'extendedMagazine', rail: 'infraredAimingModule',
+      barrel: 'heavyBarrel', magazine: 'extendedMagazine', rail: 'irFlashlight',
     } });
-    for (const r of ['reinforced','mixed','resonance','lead_round','residual','stickyCharge'] as const)
+    for (const r of ['reinforced','mixed','resonance','lead_round','dispersal','transmute_round'] as const)
       expect(scores.get(r)).toBeGreaterThanOrEqual(.8);
     expect(scores.has('split_round')).toBe(false);
     expect(synergyScores({ ownedAmmo: {}, attachments: { magazine: 'lightweightMagazine' } }).get('vulnerability')).toBe(.5);
