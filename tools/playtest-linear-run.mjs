@@ -55,7 +55,7 @@ function choice(g, run, saveForGear) {
     return (favorites.includes(e.round) ? 25 - favorites.indexOf(e.round) : 5) - (run.ownedAmmo[e.round] ?? 0) * 3;
   };
   return run.offers.filter(o => {
-    const p = g.offerPreview(run, o);
+    const p = g.offerPreview(run, o, g.runEra(run));
     if (p.disabled || p.overflow) return false;
     if (saveForGear && run.credits < 4 && run.ownedAttachments.length === 0 && run.depth < 6) return false;
     return saveForGear ? value(o) > 0 : value(o) > 12;
@@ -87,7 +87,7 @@ export function playRun(g, seed, { count = 0, saveForGear = false, stockUp = fal
     if (purchase) run = g.takeOffer(run, purchase.id, run.revision);
     if (stockUp) {
       for (const offer of [run.offers[2], run.offers[0], run.offers[1]]) {
-        if (!g.offerPreview(run, offer).overflow) run = g.takeOffer(run, offer.id, run.revision);
+        if (!g.offerPreview(run, offer, g.runEra(run)).overflow) run = g.takeOffer(run, offer.id, run.revision);
       }
     }
     run = g.advanceRun(run, run.revision);

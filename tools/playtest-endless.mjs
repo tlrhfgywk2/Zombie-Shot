@@ -42,7 +42,7 @@ export function playStep(game, entry) {
 }
 
 async function measure() {
-  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
   try {
     const game = await loadGame(server);
     const seed = process.argv[2] ?? '무한-46';

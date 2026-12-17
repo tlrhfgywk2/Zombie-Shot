@@ -24,12 +24,12 @@ function hasMultiHit(owned: AmmoStock) {
     Object.entries(owned).some(([r, n]) => n && isKnownRound(r) && !isSupport(r) && ammo[r].family !== 'HEALTH')));
 }
 export function supportsAttachment(stock: AmmoStock, id: AttachmentId, era: BalanceEra = 'current') {
-  if (era === 'current' && id === 'matchBarrel') return hasMultiHit(stock);
+  if (era === 'current' && id === 'matchBarrel') return !!stock.split_round;
   if (era === 'current' || era === 'v13') {
     const wound = !!(stock.wounding_round || stock.serrated_round);
     if (id === 'highPowerLaserSight') return !!stock.vulnerability;
-    if (id === 'uvFlashlight') return !!stock.vulnerability && wound;
-    if (id === 'irFlashlight') return !!stock.vulnerability &&
+    if (era === 'v13' && id === 'uvFlashlight') return !!stock.vulnerability && wound;
+    if (era === 'v13' && id === 'irFlashlight') return !!stock.vulnerability &&
       !!(stock.explosive || stock.highExplosive || stock.dispersal || (stock.transmute_round && wound));
     if (id === 'tacticalGrip') return roundsForEra(era).some(r => isSupport(r) && stock[r]);
   }

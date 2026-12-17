@@ -202,10 +202,16 @@ export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem
       if (raw && !readRun(storage, true)) storage.setItem(RUN_SAVE_KEY + '.recovery', raw);
     }
     const raw = serializeRun(run);
-    if (run.generation === RUN_GENERATION && run.depth > bestPosition(storage)) {
-      storage.setItem(BEST_KEY, String(run.depth));
+    const previous = bestPosition(storage);
+    const advancing = run.generation === RUN_GENERATION && run.depth > previous;
+    if (advancing) storage.setItem(BEST_KEY, String(run.depth));
+    try {
+      storage.setItem(RUN_SAVE_KEY, raw);
+    } catch {
+      // 저장 한도가 차면 확정되지 않은 다음 조우도 최고 기록에서 제외한다.
+      if (advancing) storage.setItem(BEST_KEY, String(previous));
+      return false;
     }
-    storage.setItem(RUN_SAVE_KEY, raw);
     return true;
   } catch { return false; }
 }

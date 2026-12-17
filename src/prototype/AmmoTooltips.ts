@@ -59,8 +59,12 @@ export function mountAmmoTooltips(root: HTMLElement) {
     }
     const { offsetWidth: width, offsetHeight: height } = tip;
     const inset = 8;
-    const below = rect.bottom + inset;
-    const above = rect.top - height - inset;
+    const slots = anchor.closest('.lab-slots');
+    const group = slots?.getBoundingClientRect() ?? rect;
+    const controls = slots?.parentElement?.querySelector('.lab-recipes')?.getBoundingClientRect();
+    const afterControls = (controls?.bottom ?? group.bottom) + inset;
+    const below = afterControls + height <= window.innerHeight ? afterControls : group.bottom + inset;
+    const above = group.top - height - inset;
     const top = below + height <= window.innerHeight || above < inset ? below : above;
     tip.style.top = `${Math.max(inset, Math.min(top, window.innerHeight - height - inset))}px`;
     tip.style.left = `${Math.max(inset, Math.min(rect.left, window.innerWidth - width - inset))}px`;

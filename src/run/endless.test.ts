@@ -11,7 +11,8 @@ import { acknowledgeResults, advanceRun, combatLoadout, createRun, currentEncoun
 import { ammoOptions, combatCredits, shopOffers } from './economy';
 import { boss, singles } from './encounters';
 import { chooseStage, floorAt, generateFloor, positionAt, positionLabel } from './content';
-import { bestPosition, readRun, RUN_SAVE_KEY, writeRun } from './save';
+import { bestPosition, readRun, RUN_SAVE_KEY, V13_SAVE_KEY, writeRun } from './save';
+import { eligibleRunAttachment } from './inventory';
 import { offersScreen, summaryScreen } from './RunScreens';
 
 const newRun = () => createRun('무한-46', 'LOCAL', '작전-검증');
@@ -107,6 +108,11 @@ describe('무한 층 생성', () => {
 
   it('모든 현행 장비가 실제 상점에 나오고 보유품과 퇴역 장비는 나오지 않는다', () => {
     const bag = { ...newRun(), ownedAmmo: Object.fromEntries(currentRounds.map(id => [id, 1])) };
+    expect(eligibleRunAttachment(newRun(), 'matchBarrel')).toBe(false);
+    expect(eligibleRunAttachment({ ...newRun(), ownedAmmo: { fork_round: 1 } }, 'matchBarrel')).toBe(false);
+    expect(eligibleRunAttachment({ ...newRun(), ownedAmmo: { split_round: 1 } }, 'matchBarrel')).toBe(true);
+    for (const retired of ['uvFlashlight', 'irFlashlight', 'enhancedExtendedMagazine'] as const)
+      expect(eligibleRunAttachment(bag, retired)).toBe(false);
     const seen = new Set<string>();
     for (let i = 0; i < 2000; i++) {
       const offer = shopOffers('획득', 'encounter-1', i, bag)[2]!;
@@ -251,6 +257,35 @@ describe('상점과 층 전환의 원장', () => {
     }
   });
 
+  it('v13 기존 진열에서 개량형 확장 탄창을 구매한 뒤 매 턴 5발을 유지하고 원문을 보존한다', () => {
+    const active = enter(createRun('보존-14', 'LOCAL', '이전', 'linear-12'));
+    const result = finishFight(active, 'encounter-1', [
+      { targetId: 'e1', magazine: ['reinforced', 'reinforced', 'standard', 'standard'] },
+      { targetId: 'e1', magazine: ['standard', 'standard', 'standard', 'standard'] },
+    ], active.revision);
+    const post = confirm(result);
+    const shop = takeOffer(post, '1/reward/wounding_round', post.revision);
+    const store = storage();
+    const raw = JSON.stringify(shop);
+    store.setItem(V13_SAVE_KEY, raw);
+    let restored = readRun(store)!;
+    expect(restored.offers[2]).toMatchObject({ name: '개량형 확장 탄창', price: 5 });
+    expect(offersScreen(restored)).toContain('개량형 확장 탄창');
+    expect(offersScreen(restored)).not.toContain('부착물 강화');
+    restored = removeOwnedAmmo(restored, restored.revision, 'sell', 'reinforced', 2);
+    restored = removeOwnedAmmo(restored, restored.revision, 'sell', 'wounding_round', 1);
+    const equipped = gear(restored);
+    expect(equipped.attachments.magazine).toBe('enhancedExtendedMagazine');
+    expect(improve(equipped, 'enhancedExtendedMagazine')).toBe(equipped);
+    const next = enter(step(equipped));
+    const volleys = Array.from({ length: 3 }, () => ({ targetId: 'e1', magazine: Array(5).fill('standard') }));
+    const won = finishFight(next, 'encounter-2', volleys, next.revision);
+    expect(won).toMatchObject({ phase: 'results', hp: 100, version: 13, scheduleGeneration: 'linear-12' });
+    expect(writeRun(won, store)).toBe(true);
+    expect(readRun(store)).toEqual(won);
+    expect(store.getItem(V13_SAVE_KEY)).toBe(raw);
+  });
+
   it('긴 원장을 구간별로 저장하고 중간 손상이나 쓰기 실패 시 유효한 저장을 보존한다', () => {
     let run = shopping(reward(confirm(play(enter(newRun())))));
     for (let i = 0; i < 520; i++) run = setEquipment(run, run.revision, 'barrel', i % 2 ? 'lightweightBarrel' : null);
@@ -264,5 +299,12 @@ describe('상점과 층 전환의 원장', () => {
     expect(readRun({ getItem: () => JSON.stringify(data) })).toBeNull();
     expect(writeRun(step(run), { ...store, setItem() { throw Error(); } })).toBe(false);
     expect(store.getItem(RUN_SAVE_KEY)).toBe(raw);
+    const full = { ...store, setItem(key: string, value: string) {
+      if (key === RUN_SAVE_KEY) throw Error('공간 부족');
+      store.setItem(key, value);
+    } };
+    expect(writeRun(step(run), full)).toBe(false);
+    expect(bestPosition(store)).toBe(run.depth);
+    expect(readRun(store)).toEqual(run);
   });
 });
