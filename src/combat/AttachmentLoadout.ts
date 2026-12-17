@@ -10,10 +10,10 @@ export const getEnabledAttachmentIds = (loadout: LoadoutSnapshot, playerState: P
   return id && isAttachmentCompatible(id, weapon, slot, era) && !playerState.disabledSlots[slot] ? [id] : [];
 });
 
-export const getMagazineCapacity = (loadout: LoadoutSnapshot, playerState: PlayerCombatState = createPlayerCombatState(), weapon: WeaponId = 'p220', era: BalanceEra = 'current'): number => {
+export const getMagazineCapacity = (loadout: LoadoutSnapshot, playerState: PlayerCombatState = createPlayerCombatState(), weapon: WeaponId = 'p220', era: BalanceEra = 'current', turns = 0): number => {
   const definition = WEAPON_DEFINITIONS[weapon];
   const modifiers = getEnabledAttachmentIds(loadout, playerState, weapon, era).flatMap(id => attachmentDefinition(id, era)!.modifiers);
-  const capacity = modifiers.reduce((current, mod) => mod.kind === 'capacity' ? current + mod.value : current,
+  const capacity = modifiers.reduce((current, mod) => mod.kind === 'capacity' || (mod.kind === 'openingCapacity' && turns === 0) ? current + mod.value : current,
     definition.baseMagazineCapacity);
   return Math.max(1, Math.min(definition.maximumMagazineCapacity, capacity));
 };

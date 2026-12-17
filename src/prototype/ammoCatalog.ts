@@ -114,7 +114,7 @@ export const ammo = Object.fromEntries(Object.entries(v12Ammo).filter(([id]) =>
   !DEFERRED_ROUNDS.some(round => round === id))) as Pick<typeof v12Ammo, CurrentRound>;
 export const knownAmmo = { ...v11Ammo, ...v12Ammo };
 export function isRoundForEra(value: unknown, era: BalanceEra): value is Round {
-  if (era === 'current') return isRound(value);
+  if ((era === 'current' || era === 'v13')) return isRound(value);
   return isKnownRound(value) && (era !== 'v12' || Object.hasOwn(v12Ammo, value));
 }
 export function isRound(value: unknown): value is CurrentRound {

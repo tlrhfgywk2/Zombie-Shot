@@ -1,4 +1,5 @@
-import { attachmentDefinition, type AttachmentId } from '../data/attachmentDefinitions';
+import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { equipmentName, resolvedAttachment, type AttachmentId, type AttachmentLevels } from '../data/attachmentDefinitions';
 import type { LabFrame } from './labEncounter';
 import { isSupport, type Round } from './ammoCatalog';
 
@@ -8,11 +9,11 @@ export const placementReasons = {
 };
 export type Placement = keyof typeof placementReasons;
 
-export function gripRule(id?: AttachmentId) {
-  const item = id && attachmentDefinition(id);
+export function gripRule(id?: AttachmentId, levels?: AttachmentLevels, era: BalanceEra = 'current') {
+  const item = id && resolvedAttachment(id, levels, era);
   const mod = item?.modifiers[0];
   if (item?.slot !== 'grip' || mod?.kind !== 'baseDamage' || !Object.hasOwn(placementReasons, mod.condition)) return;
-  return { id, name: item.name, condition: mod.condition as Placement, value: mod.value };
+  return { id, name: equipmentName(item.id, levels, era), condition: mod.condition as Placement, value: mod.value };
 }
 
 // slot은 빈 칸을 뺀 0 기반 순번이다. 빈 칸을 살필 때는 탄종을 추정하지 않는다.

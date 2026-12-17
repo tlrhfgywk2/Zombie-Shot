@@ -219,7 +219,7 @@ export const createAttachmentModel = (id: AttachmentId): THREE.Group => {
       for (const side of [-1, 1]) box(0.075, 0.09, 0.012, x, 0.035, side * 0.17, port);
     }
   } else if (item.slot === 'magazine') {
-    const capacityChange = item.modifiers.find(mod => mod.kind === 'capacity')?.value ?? 0;
+    const capacityChange = item.modifiers.find(mod => mod.kind === 'capacity' || mod.kind === 'openingCapacity')?.value ?? 0;
     const extended = capacityChange > 0;
     const height = extended ? 0.32 : capacityChange < 0 ? 0.12 : 0.19;
     box(0.48, height, 0.38, 0, -height / 2, 0, extended ? metal : dark);

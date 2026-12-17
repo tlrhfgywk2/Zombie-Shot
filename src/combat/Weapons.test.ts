@@ -24,7 +24,7 @@ describe('권총 공통 계산과 용량', () => {
     expect(player.magazine.capacity).toBe(weapon.baseMagazineCapacity);
     player.magazine.setCapacity(100);
     expect(player.magazine.capacity).toBe(weapon.maximumMagazineCapacity);
-    for (const [magazine, bonus] of [['extendedMagazine', 1], ['enhancedExtendedMagazine', 1], ['lightweightMagazine', -1]] as const) {
+    for (const [magazine, bonus] of [['extendedMagazine', 1], ['openingExtendedMagazine', 2], ['lightweightMagazine', -1]] as const) {
       expect(getMagazineCapacity({ magazine }, undefined, id))
         .toBe(Math.min(weapon.maximumMagazineCapacity, weapon.baseMagazineCapacity + (id === 'm500' ? 0 : bonus)));
       expect(getMagazineCapacity({ magazine }, { ...createPlayerCombatState(), disabledSlots: { magazine: 1 } }, id))
@@ -40,7 +40,7 @@ describe('권총 공통 계산과 용량', () => {
         expect(getMagazineCapacity({ magazine: 'lightweightMagazine' })).toBe(capacity);
       }
       weapon.baseMagazineCapacity = weapon.maximumMagazineCapacity;
-      expect(getMagazineCapacity({ magazine: 'enhancedExtendedMagazine' })).toBe(weapon.maximumMagazineCapacity);
+      expect(getMagazineCapacity({ magazine: 'openingExtendedMagazine' })).toBe(weapon.maximumMagazineCapacity);
     } finally {
       weapon.baseMagazineCapacity = original;
     }
@@ -87,7 +87,7 @@ describe('M1911 같은 계열 연속 효과', () => {
   });
 });
 describe('M500 실린더', () => {
-  it.each(['extendedMagazine', 'enhancedExtendedMagazine', 'lightweightMagazine', 'extraPowerSpringMagazine'] as const)('%s는 장착·용량·보상·활성 효과 모든 경로에서 제외한다', magazine => {
+  it.each(['extendedMagazine', 'openingExtendedMagazine', 'lightweightMagazine', 'extraPowerSpringMagazine'] as const)('%s는 장착·용량·보상·활성 효과 모든 경로에서 제외한다', magazine => {
     const player = new Player(); player.selectWeapon('m500'); player.claimAttachment(magazine);
     player.equipAttachment(magazine);
     expect(player.loadout.getSnapshot()).toEqual({});

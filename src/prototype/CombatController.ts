@@ -1,5 +1,6 @@
 import type { AttachmentSlot } from '../combat/types';
-import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
+import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { canUpgrade, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { frameDelayMs, startLabEncounter, resolveLabVolley, selectStartingTarget, type LabFrame } from './labEncounter';
 import type { LabSetup, BuildPreset } from './labPresets';
 import type { MutationId } from './mutations';
@@ -25,11 +26,11 @@ export class CombatController {
   private timer?: ReturnType<typeof setTimeout>;
 
   constructor(setup: LabSetup, private readonly onChange: (kind?: LabFrame['kind'] | 'reset') => void,
-    private readonly entryHp?: number, private readonly mutations: readonly MutationId[] = []) {
-    if (!validateSetup(setup, entryHp !== undefined) || !setup.stage.enemies.length) throw new Error('시작 배치를 확인하세요.');
+    private readonly entryHp?: number, private readonly mutations: readonly MutationId[] = [], readonly era: BalanceEra = 'current') {
+    if (!validateSetup(setup, entryHp !== undefined, this.era) || !setup.stage.enemies.length) throw new Error('시작 배치를 확인하세요.');
     this.starting = structuredClone(setup);
-    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mutations, 'current', setup.build.attachments);
-    this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo);
+    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mutations, this.era, setup.build.attachments);
+    this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo, this.era);
   }
 
   get shots() { return this.frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []); }
@@ -65,12 +66,19 @@ export class CombatController {
     // 첫 발사 전 시험장에서는 원래 배치에서 다시 계산해 장착을 번갈아도 개전 효과가 누적되지 않는다.
     if (!this.state.hasFired) {
       this.state = startLabEncounter(this.starting.stage, this.starting.build.ownedAmmo, this.state.targetId,
-        this.entryHp, this.mutations, 'current', this.loadout);
+        this.entryHp, this.mutations, this.era, this.loadout);
     }
     return this.edited(true, true);
   }
   equip(slot: AttachmentSlot, id?: AttachmentId) {
     return this.state.phase === 'planning' && this.plan.equip(slot, id, this.state.remainingAmmo) && this.changedEquipment();
+  }
+  setLevel(id: AttachmentId, level: number) {
+    if (this.entryHp !== undefined || this.state.phase !== 'planning' || !canUpgrade(id)
+      || !Number.isSafeInteger(level) || level < 0) return false;
+    const levels = { ...this.loadout.levels, [id]: level };
+    this.plan.setLoadout({ ...this.loadout, levels }, this.state.remainingAmmo);
+    return this.changedEquipment();
   }
   clearAttachments() {
     if (this.state.phase !== 'planning') return false;
@@ -107,18 +115,18 @@ export class CombatController {
     if (this.state.phase !== 'planning') return;
     const slots = this.plan.candidate(index, round, this.state.remainingAmmo);
     if (!slots) return;
-    return { slots, frames: [...resolveLabVolley(this.state, slots.filter(isRound), this.loadout)] };
+    return { slots, frames: [...resolveLabVolley(this.state, slots.filter(isRound), this.loadout, this.era)] };
   }
 
   preview() {
     const locked = this.slots.filter(isRound);
-    return this.canFire ? [...resolveLabVolley(this.state, locked, this.loadout)] : [];
+    return this.canFire ? [...resolveLabVolley(this.state, locked, this.loadout, this.era)] : [];
   }
 
   fire() {
     const locked = this.slots.filter(isRound);
     if (!this.canFire) return false;
-    const volley = resolveLabVolley(this.state, locked, { ...this.loadout });
+    const volley = resolveLabVolley(this.state, locked, { ...this.loadout }, this.era);
     const action = { targetId:this.state.targetId, magazine:[...locked], attachments:{...this.loadout}, fired:[] as {targetId:string; round:Round; damage:number}[] };
     this.committedCells = this.slots.flatMap((r, i) => r ? [i] : []);
     this.history.push(action);
@@ -133,7 +141,7 @@ export class CombatController {
         this.frames.push(frame);
         if (frame.kind === 'shot') action.fired.push({targetId:frame.targetId, round:frame.shot.round, damage:frame.shot.damage});
         this.state = frame.state;
-        if (frame.kind === 'cleanup') this.plan.fit(this.state.remainingAmmo);
+        if (frame.kind === 'cleanup') this.plan.fit(this.state.remainingAmmo, this.state.turns);
         this.onChange(frame.kind);
         if (generation !== this.generation) return;
         const delay = frameDelayMs(frame);
@@ -148,11 +156,11 @@ export class CombatController {
   }
 
   reset(setup: LabSetup = this.starting) {
-    if (!validateSetup(setup, this.entryHp !== undefined) || !setup.stage.enemies.length) return false;
+    if (!validateSetup(setup, this.entryHp !== undefined, this.era) || !setup.stage.enemies.length) return false;
     this.cancel();
     this.starting = structuredClone(setup);
-    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mutations, 'current', setup.build.attachments);
-    this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo);
+    this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mutations, this.era, setup.build.attachments);
+    this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo, this.era);
     this.frames = [];
     this.history = [];
     this.committedCells = [];

@@ -1,6 +1,6 @@
 import type { BalanceEra } from '../data/previousAttachmentBalance';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
-import { AttachmentEffects, highestDirectHit, type Activation } from './attachmentEffects';
+import { AttachmentEffects, decayVulnerability, highestDirectHit, type Activation } from './attachmentEffects';
 import type { AmmoFamily } from '../combat/types';
 import { WEAPON_DEFINITIONS } from '../data/weaponDefinitions';
 import { heatDamagePercent, WEAPON_HEAT_BALANCE } from './combatBalance';
@@ -104,7 +104,7 @@ export type Frame = Event & { state: Encounter };
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
   legacyDetonation = false) {
   if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
-  const revised = era === 'current' || era === 'v12';
+  const revised = (era === 'current' || era === 'v13') || era === 'v12';
   const historical = era === 'original' || era === 'expanded';
   const ammo = revised ? knownAmmo : historical ? previousAmmo : v11Ammo;
   const counts = new Map<Round, number>();
@@ -219,7 +219,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     });
     const payload = definition && 'stack' in definition ? { ...definition, stack: definition.stack * amplified,
       adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified }
-      : era === 'current' && source === 'pain' ? { stack: 0, vulnerabilityFactor: ammo.pain.bonusFactor } : undefined;
+      : (era === 'current' || era === 'v13') && source === 'pain' ? { stack: 0, vulnerabilityFactor: ammo.pain.bonusFactor } : undefined;
     const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices, lanes,
       conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith, revised ? 'current' : legacyDetonation ? 'pre-detonation-fix' : 'v11');
     state = impact.formation[origin]!;
@@ -300,7 +300,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   function endTurn<T extends DamageTarget>(target: T) {
     return endTargetTurn(target, target.vulnerable && preserveWound ? 0 : woundLossBps);
   }
-  return { fire, echo, cool, activate, support, inherit, endTurn, woundLossBps, movementPercent };
+  const flash = (living: DamageTarget[], log: Activation[]) => equipment.applyDeathFlash(living, log);
+  return { fire, echo, cool, flash, activate, support, inherit, endTurn, woundLossBps, movementPercent };
 }
 
 export function endTargetTurn<T extends DamageTarget>(target: T, woundLossBps = WEAPON_HEAT_BALANCE.woundLossBps): T {
@@ -310,8 +311,7 @@ export function endTargetTurn<T extends DamageTarget>(target: T, woundLossBps = 
 }
 
 export function tickVulnerability<T extends DamageTarget>(target: T): T {
-  const status = target.vulnerable;
-  return { ...target, vulnerable: status && status.remaining > 1 ? { ...status, remaining: status.remaining - 1 } : null };
+  return { ...target, vulnerable: decayVulnerability(target.vulnerable) };
 }
 
 /** Original single-target diagnostic adapter, including its passive adjacent dummy. */
@@ -325,7 +325,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     const adjacent = target.adjacentTarget;
     equipment.applyPlanningVulnerability(adjacent ? [target, adjacent] : [target], target.turns, enemy => enemy.distance);
   }
-  if (era === 'current' && !start.turns && loadout.rail) {
+  if ((era === 'current' || era === 'v13') && !start.turns && loadout.rail) {
     if (state.adjacentTarget) state.adjacentTarget = { ...state.adjacentTarget };
     prepare(state);
   }
@@ -341,6 +341,11 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     const formation = state.adjacentTarget ? [state, state.adjacentTarget] : [state];
     const { formation: next, shot, echoPower, inheritance } = magazine.fire(formation, 0, index, state, undefined, state.adjacentTarget && state.adjacentTarget.hp > 0 ? 1 : undefined,
       undefined, target => target.distance <= target.approach * magazine.movementPercent / 100);
+    if (era === 'current' && loadout.rail === 'highIntensityFlashlight') {
+      const deaths = next.filter((enemy, lane) => !enemy.hp && formation[lane]!.hp).length;
+      const survivors = next.filter(e => e.hp > 0);
+      for (let i = 0; i < deaths; i++) magazine.flash(survivors, shot.activations);
+    }
     if (inheritance && next[1]?.hp) {
       next[1] = { ...next[1] };
       magazine.inherit(shot, 1, next[1], inheritance);
@@ -369,7 +374,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     return;
   }
   state = { ...tickVulnerability(state), phase: 'planning' };
-  if (era === 'current' && state.adjacentTarget) state.adjacentTarget = tickVulnerability(magazine.endTurn(state.adjacentTarget));
-  if (era === 'current' && loadout.rail) prepare(state);
+  if ((era === 'current' || era === 'v13') && state.adjacentTarget) state.adjacentTarget = tickVulnerability(magazine.endTurn(state.adjacentTarget));
+  if ((era === 'current' || era === 'v13') && loadout.rail) prepare(state);
   yield { kind: 'cleanup', state };
 }

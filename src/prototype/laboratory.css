@@ -171,3 +171,11 @@
   .slot-value .combat-icon { display:none; }
   .slot-value b { letter-spacing:-.035em; }
 }
+
+@container (width < 90px) {
+  .grip-badge .combat-icon { display:none; }
+}
+@media(max-width:760px) {
+  .lab-slots:has(button:nth-child(6)) { grid-auto-flow:row; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .lab-level:not([hidden]) { flex-wrap:wrap; }
+}

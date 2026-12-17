@@ -7,13 +7,13 @@ import type { LabFrame } from './labEncounter';
 import { knownAmmo as ammo, isRound, isSupport } from './ammoCatalog';
 import { duplicateCells, gripRule, placementBonuses, placementMatches, placementReasons } from './placement';
 
-const ordinal = (index: number) => ['첫', '두 번째', '세 번째', '네 번째', '다섯 번째'][index] + ' 발';
+const ordinal = (index: number) => ['첫', '두 번째', '세 번째', '네 번째', '다섯 번째', '여섯 번째'][index] + ' 발';
 const cellName = (cell: number) => (cell + 1) + '번 칸';
 const position = (cell: number, index: number) => cellName(cell) + ' · ' + ordinal(index);
 
 export function placementFeedback(root: HTMLElement, game: CombatController, selected: number,
   frames: readonly LabFrame[], cells: readonly number[], effects: AttachmentEffects) {
-  const rule = gripRule(game.loadout.grip);
+  const rule = gripRule(game.loadout.grip, game.loadout.levels, game.era);
   const bonuses = placementBonuses(frames, cells, rule?.id);
   const planning = game.state.phase === 'planning';
   const header = root.querySelector<HTMLElement>('[data-grip-name]')!;

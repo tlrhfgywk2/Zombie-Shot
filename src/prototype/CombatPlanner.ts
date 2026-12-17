@@ -71,7 +71,8 @@ function damageIndicator(hit: DamageInstance, label: string): string {
 
 const eventNames: Record<Activation['kind'], string> = {
   baseDamage: '기본 피해',
-  capacity: '탄창 용량',
+  capacity: '탄창 용량', openingCapacity: '첫 턴 용량', soloAttackPercent: '단일 공격탄',
+  openingFlashPercent: '교전 시작 취약', turnFlashPercent: '턴 시작 취약', deathFlashPercent: '사망 시 취약', reapplyPercent: '취약 재부여',
   cooling: '냉각량',
   openingHeat: '시작 열',
   heatOnShot: '발사 열',
@@ -219,7 +220,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
       game.state.phase !== 'planning'
     )
       return;
-    const slot = /^[1-5]$/.test(e.key) && root.querySelector<HTMLButtonElement>(`[data-slot="${Number(e.key) - 1}"]`);
+    const slot = /^[1-6]$/.test(e.key) && root.querySelector<HTMLButtonElement>(`[data-slot="${Number(e.key) - 1}"]`);
     if (slot) {
       e.preventDefault();
       selected = Number(slot.dataset.slot);
@@ -241,7 +242,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     selected = Math.min(selected, game.slots.length - 1);
     if (displayedLoadout !== game.loadout) {
       displayedLoadout = game.loadout;
-      effects = new AttachmentEffects(displayedLoadout);
+      effects = new AttachmentEffects(displayedLoadout, game.era);
       allCards.forEach(button => {
         button.querySelector('.ammo-stats-row')!.outerHTML = ammoStats(button.dataset.round as Round, true, effects);
       });

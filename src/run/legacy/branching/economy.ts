@@ -1,5 +1,5 @@
 import { getMagazineCapacity } from '../../../combat/AttachmentLoadout';
-import { v11Attachment, V11_ATTACHMENT_ORDER as ATTACHMENT_ORDER, isAttachmentCompatible as checkAttachment, type AttachmentId, type AttachmentRarity, type LoadoutSnapshot } from '../../../data/attachmentDefinitions';
+import { v11Attachment, V11_ATTACHMENT_ORDER as ATTACHMENT_ORDER, isAttachmentCompatible as checkAttachment, type AttachmentId, type AttachmentRarity, type AttachmentSlots } from '../../../data/attachmentDefinitions';
 import { seededRandom } from '../../../exploration/ExplorationRun';
 import type { AmmoStock } from '../../../prototype/labStock';
 import { v11Ammo as ammo, isKnownRound as isRound, type Round } from '../../../prototype/rules';
@@ -15,7 +15,7 @@ export interface Inventory {
   credits: number;
   capacity: number;
   ownedAmmo: AmmoStock;
-  attachments: LoadoutSnapshot;
+  attachments: AttachmentSlots;
   ownedAttachments: AttachmentId[];
   mapCharges: number;
   ropes: number;

@@ -25,7 +25,7 @@ describe('장전 순번과 실제 발사 이력', () => {
     ['texturedGrip', ['standard', 'standard', 'standard'], [[1, 2], [2, 2]]],
     ['texturedGrip', ['standard', 'lead_round', 'standard'], []],
     ['texturedGrip', ['reinforced', 'copy', 'copy'], [[2, 2]]],
-    ['secondRoundGrip', ['standard', 'split_round'], [[1, 4]]],
+    ['secondRoundGrip', ['standard', 'split_round'], [[1, 5]]],
     ['lastRoundGrip', ['standard', 'split_round'], [[1, 4]]],
     ['lastRoundGrip', ['standard', 'split_round', 'lead_round'], []],
     ['lightweightGrip', ['lead_round', 'split_round', 'standard', 'finisher'], [[2, 3]]],
@@ -55,11 +55,11 @@ describe('장전 순번과 실제 발사 이력', () => {
     game.edit(2, 'split_round');
     const before = structuredClone(game.state);
     const preview = game.preview();
-    expect(bonuses(preview, grip, [0, 2])).toEqual([[2, 4]]);
-    expect(bases(preview)).toEqual([[8], [7, 3, 3]]);
-    expect(shots(preview)[1]!.hits.map(h => h.damage)).toEqual([8, 3, 3]);
+    expect(bonuses(preview, grip, [0, 2])).toEqual([[2, 5]]);
+    expect(bases(preview)).toEqual([[8], [8, 3, 3]]);
+    expect(shots(preview)[1]!.hits.map(h => h.damage)).toEqual([9, 3, 3]);
     const candidate = game.previewEdit(1, 'reinforced')!;
-    expect(bonuses(candidate.frames, grip)).toEqual([[1, 4]]);
+    expect(bonuses(candidate.frames, grip)).toEqual([[1, 5]]);
     expect(game.preview()).toEqual(preview);
     expect(game.state).toEqual(before);
     game.edit(1, 'reinforced');
@@ -125,17 +125,16 @@ describe('장전 순번과 실제 발사 이력', () => {
 
 describe('전술 레일의 부여·갱신·감쇠 순서', () => {
   it.each([
-    ['laserSight', 35, 2], ['highPowerLaserSight', 45, 2],
+    ['laserSight', 35, 2], ['highPowerLaserSight', 25, 2],
     ['tacticalFlashlight', 25, 1], ['highIntensityFlashlight', 25, 2], ['focusedFlashlight', 25, 1],
-    ['uvFlashlight', 25, 2], ['irFlashlight', 25, 2],
   ] as const)('%s · 취약 %i%% %i턴 및 경량 탄창', (rail, percent, turns) => {
     for (const magazine of [undefined, 'lightweightMagazine'] as const) {
       const gear = { rail, magazine };
       const state = start(gear);
-      const opening = turns === 1 || rail === 'highIntensityFlashlight';
+      const opening = turns === 1;
       expect(!!state.enemies[0]!.vulnerable).toBe(opening);
       const applied = opening ? state : volley(['vulnerability'], gear, state)[0]!.state;
-      expect(applied.enemies[0]!.vulnerable).toEqual({ percent, remaining: turns + Number(!!magazine) });
+      expect(applied.enemies[0]!.vulnerable).toEqual({ percent, remaining: turns });
     }
   });
 
@@ -149,15 +148,16 @@ describe('전술 레일의 부여·갱신·감쇠 순서', () => {
     expect(focused.at(-1)?.state).toMatchObject({ vulnerable: { remaining: 1 }, adjacentTarget: { vulnerable: null } });
   });
 
-  it('취약 비율과 남은 턴을 독립적으로 비교하고 마지막 턴에도 상처를 유지한다', () => {
+  it('취약의 개별 만료와 이전 자외선 손전등의 상처 보존을 구분한다', () => {
     const state = start();
     state.enemies[0]!.vulnerable = { percent: 45, remaining: 1 };
     const result = volley(['vulnerability'], { magazine: 'lightweightMagazine' }, state);
-    expect(result[0]!.state.enemies[0]!.vulnerable).toEqual({ percent: 45, remaining: 3 });
+    expect(result[0]!.state.enemies[0]!.vulnerable).toMatchObject({ percent: 45, remaining: 1 });
+    expect(result.at(-1)!.state.enemies[0]!.vulnerable).toEqual({ percent: 25, remaining: 1 });
     const target = state.enemies[0]!;
     target.wound = 5;
     target.explosionStack = 10;
-    const frames = volley(['pain'], { rail: 'uvFlashlight' }, state);
+    const frames = [...resolveLabVolley(state, ['pain'], { rail: 'uvFlashlight' }, 'v13')];
     expect(shots(frames)[0]!.hits[0]).toMatchObject({ modifiedDamage: 19, woundDamage: 10 });
     expect(shots(frames)[0]!.explosion!.hits[0]!.hit).toMatchObject({ modifiedDamage: 19, woundDamage: 10 });
     expect(frames[0]!.state.enemies[0]!.vulnerable).toEqual(target.vulnerable);
@@ -183,6 +183,7 @@ describe('전술 레일의 부여·갱신·감쇠 순서', () => {
     const field = stage();
     field.enemies = [0, 2, -2, 4].map((x, i) => ({ ...field.enemies[0]!, order: i + 1, id: String(i),
       position: { x, z: 8 }, initialVulnerability: i === 2 ? 0 : 25 }));
+    const volley = (rounds: Round[], gear: LoadoutSnapshot, state: ReturnType<typeof start>) => [...resolveLabVolley(state, rounds, gear, 'v13')];
     const gear = { rail: 'irFlashlight' } as const;
     const state = start(gear, field);
     const spread = () => volley(['amplify_round', 'dispersal'], gear, state)[1]!.state;
@@ -198,9 +199,9 @@ describe('전술 레일의 부여·갱신·감쇠 순서', () => {
     expect(shots(volley(['transmute_round'], gear, state))[0]!.convertedStack).toBe(0);
   });
 
-  it('장비 전환과 반복 예측으로 개전 효과가 누적되지 않는다', () => {
+  it('이전 작전에서 장비 전환과 반복 예측으로 개전 효과가 누적되지 않는다', () => {
     vi.useFakeTimers();
-    const game = new CombatController(setup({ rail: 'highIntensityFlashlight' }), () => {});
+    const game = new CombatController(setup({ rail: 'highIntensityFlashlight' }), () => {}, undefined, [], 'v13');
     game.equip('magazine', 'lightweightMagazine');
     game.equip('rail', 'tacticalFlashlight');
     game.equip('rail', 'highIntensityFlashlight');

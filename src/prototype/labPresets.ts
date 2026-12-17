@@ -89,10 +89,10 @@ export const BUILDS: readonly BuildPreset[] = deepFreeze([
     { preserve_round: 1, finisher: 1 }, [], [['standard', 'standard', 'standard', 'finisher']]),
   build('B15', '상처와 취약', '상처 감소와 취약 지속시간 비교', ['serrated_round', 'reinforced', 'vulnerability', 'follow_up'],
     { serrated_round: 2, reinforced: 2, vulnerability: 2, follow_up: 2 },
-    [undefined, undefined, undefined, undefined, 'uvFlashlight']),
+    [undefined, undefined, undefined, undefined, 'tacticalFlashlight']),
   build('B16', '확산과 취약', '같은 배열을 밀집 전장과 산개 전장에서 비교한다.', ['vulnerability', 'dispersal', 'split_round', 'standard'],
     { dispersal: 2, vulnerability: 2, split_round: 2 },
-    [undefined, undefined, undefined, undefined, 'irFlashlight']),
+    [undefined, undefined, undefined, undefined, 'highIntensityFlashlight']),
   build('B17', '공격 전용 비교', '지원 슬롯을 모두 공격에 사용한다.', ['standard', 'reinforced', 'split_round', 'vent_round'],
     { reinforced: 2, split_round: 2, vent_round: 2 }, []),
 ]);
@@ -151,7 +151,7 @@ function fixtureSignature(stage: StagePreset, build: BuildPreset): string {
   });
   const quantities = Object.keys(ammo).filter(isRound).map(r => build.ownedAmmo[r] ?? 0);
   return JSON.stringify([stage.id, stage.seed, stage.initialHeat ?? 0, arena.halfWidth, arena.depth, arena.neighborRadius, enemies,
-    build.id, build.weapon, quantities, ATTACHMENT_SLOT_ORDER.map(slot => build.attachments[slot] ?? null), build.magazine, build.recipes ?? []]);
+    build.id, build.weapon, quantities, ATTACHMENT_SLOT_ORDER.map(slot => build.attachments[slot] ?? null), build.magazine, build.recipes ?? [], build.attachments.levels ?? {}]);
 }
 const recommendedSignatures = new Map(SCENARIOS.map(s => {
   const stage = STAGES.find(stage => stage.id === s.stageId)!;

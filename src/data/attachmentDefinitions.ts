@@ -17,14 +17,15 @@ export const ATTACHMENT_SLOT_NAMES: Record<AttachmentSlot, string> = {
 export type HitCondition = 'first' | 'every' | 'single' | 'afterFirst' | 'firstMulti' | 'lastMulti' | 'matchingEnds'
   | 'edge' | 'firstAgainst' | 'repeatedTarget' | 'lowHealth' | 'highHealth' | 'consecutive'
   | 'alternating' | 'afterStatus' | 'copy' | 'firstInEncounter' | 'firstInTurn' | 'threatening' | 'lowHealthEachHit'
-  | 'second' | 'last' | 'odd' | 'even' | 'afterSupport' | 'distinct';
+  | 'minimumBase' | 'multi' | 'second' | 'last' | 'odd' | 'even' | 'afterSupport' | 'distinct';
 
 export type AttachmentModifier =
   | { kind: 'baseDamage'; condition: HitCondition; value: number; threshold?: number }
   | { kind: 'highestBaseDamagePercent'; value: number }
   | { kind: 'heatOnShot'; positions: readonly number[]; value: number }
   | { kind: 'heatOnAttack'; from: number; value: number }
-  | { kind: 'capacity' | 'cooling' | 'openingHeat' | 'vulnerabilityPercent'
+  | { kind: 'capacity' | 'openingCapacity' | 'soloAttackPercent' | 'reapplyPercent'
+      | 'openingFlashPercent' | 'deathFlashPercent' | 'turnFlashPercent' | 'cooling' | 'openingHeat' | 'vulnerabilityPercent'
       | 'coolingRateBps' | 'woundLossRateBps' | 'movementPercent' | 'vulnerabilityTurns'
       | 'openingVulnerability' | 'turnVulnerability' | 'preventWoundDecay' | 'vulnerableStacks'
       | 'transferBps' | 'vulnerableTransferBps' | 'explosionConsumptionPercent' | 'inheritancePercent'; value: number };
@@ -130,7 +131,7 @@ export const V12_ATTACHMENTS = {
   texturedGrip: item('texturedGrip', 'Consecutive-Fire Grip', '연사 그립', 'grip', 'common', '직전에 실제 발사한 탄과 탄종이 같으면 첫 타격 피해 +1',
     { kind: 'baseDamage', condition: 'consecutive', value: 1 }),
 };
-export const ATTACHMENT_DEFINITIONS = {
+export const V13_ATTACHMENTS = {
   ...sharedAttachments,
   laserSight: item('laserSight', '1mW Laser Sight', '1mW 레이저 사이트', 'rail', 'common', '부여하는 취약 증폭률 +10%p',
     { kind: 'vulnerabilityPercent', value: 10 }),
@@ -161,23 +162,107 @@ export const ATTACHMENT_DEFINITIONS = {
   customGrip: item('customGrip', 'Custom Grip', '맞춤형 그립', 'grip', 'rare', '장전한 탄종이 모두 다르면 각 공격탄의 첫 타격 +4',
     { kind: 'baseDamage', condition: 'distinct', value: 4 }),
 };
+
+export type AttachmentLevels = Partial<Record<AttachmentId, number>>;
+
+// 변하는 수치와 고정 조건을 분리한다. 보열 보정기만 손실량에서 빼는 음수다.
+function scalable<I extends string, R extends AttachmentRarity>(source: { id: I; englishName: string; name: string; slot: AttachmentSlot; rarity: R },
+  modifier: AttachmentModifier, step: number, describe: (value: number) => string) {
+  const { id, englishName, name, slot, rarity } = source;
+  return { ...item(id, englishName, name, slot, rarity, describe(modifier.value), modifier), step, describe };
+}
+const prior = V13_ATTACHMENTS;
+export const ATTACHMENT_DEFINITIONS = {
+  lightweightBarrel: scalable(prior.lightweightBarrel, { kind: 'baseDamage', condition: 'single', value: 2 }, 1,
+    n => `단일 타격 피해 +${n}`),
+  extendedBarrel: scalable(prior.extendedBarrel, { kind: 'baseDamage', condition: 'minimumBase', threshold: 10, value: 4 }, 2,
+    n => `기본 피해 10 이상인 타격마다 피해 +${n}`),
+  matchBarrel: scalable(prior.matchBarrel, { kind: 'baseDamage', condition: 'multi', value: 2 }, 1,
+    n => `다단 타격마다 피해 +${n}`),
+  heavyBarrel: scalable(prior.heavyBarrel, { kind: 'soloAttackPercent', value: 100 }, 10,
+    n => `공격탄이 1발뿐이면 첫 타격 기본 피해 +${n}%`),
+  compensator: scalable(prior.compensator, { kind: 'cooling', value: -5 }, -3, n => `턴 종료 시 열 손실 ${-n} 감소`),
+  muzzleBrake: scalable(prior.muzzleBrake, { kind: 'heatOnAttack', from: 3, value: 5 }, 2,
+    n => `매 턴 세 번째 공격탄부터 사격 후 열 +${n}`),
+  linearCompensator: scalable(prior.linearCompensator, { kind: 'openingHeat', value: 18 }, 6, n => `교전 첫 발사 직전 열 +${n}`),
+  tacticalMagazine: item('tacticalMagazine', 'Tactical Magazine', '전술 탄창', 'magazine', 'common', '냉각률 35% · 적 이동 −10% · 강화 불가',
+    { kind: 'coolingRateBps', value: -1500 }, { kind: 'movementPercent', value: -10 }),
+  extendedMagazine: item('extendedMagazine', 'Extended Magazine', '확장 탄창', 'magazine', 'advanced', '용량 +1 · 냉각률 80% · 적 이동 +15% · 강화 불가',
+    { kind: 'capacity', value: 1 }, { kind: 'coolingRateBps', value: 3000 }, { kind: 'movementPercent', value: 15 }),
+  lightweightMagazine: item('lightweightMagazine', 'Lightweight Magazine', '경량 탄창', 'magazine', 'advanced', '용량 −1 · 냉각률 15% · 적 이동 −20% · 강화 불가',
+    { kind: 'capacity', value: -1 }, { kind: 'coolingRateBps', value: -3500 }, { kind: 'movementPercent', value: -20 }),
+  openingExtendedMagazine: item('openingExtendedMagazine', 'Opening Extended Magazine', '초동 확장 탄창', 'magazine', 'rare',
+    '교전 첫 턴만 용량 +2 · 냉각률 50% · 적 이동 기본 · 강화 불가', { kind: 'openingCapacity', value: 2 }),
+  reflexSight: scalable(prior.reflexSight, { kind: 'baseDamage', condition: 'firstInEncounter', value: 4 }, 3,
+    n => `교전 중 감염체별 최초 직접 타격 피해 +${n}`),
+  openingSight: scalable(prior.openingSight, { kind: 'baseDamage', condition: 'threatening', value: 1 }, 1,
+    n => `이번 턴 공격할 감염체에 타격마다 피해 +${n}`),
+  microRedDot: scalable(prior.microRedDot, { kind: 'baseDamage', condition: 'lowHealthEachHit', threshold: 50, value: 1 }, 1,
+    n => `체력 50% 이하 감염체에 타격마다 피해 +${n}`),
+  pistolScope: scalable(prior.pistolScope, { kind: 'baseDamage', condition: 'firstInTurn', value: 3 }, 2,
+    n => `매 턴 최초 직접 타격 피해 +${n}`),
+  laserSight: scalable(prior.laserSight, { kind: 'vulnerabilityPercent', value: 10 }, 5, n => `취약 증폭률 +${n}%p`),
+  tacticalFlashlight: scalable(prior.tacticalFlashlight, { kind: 'openingFlashPercent', value: 25 }, 8,
+    n => `교전 시작 시 모든 감염체에게 취약 ${n}% 1턴`),
+  highPowerLaserSight: scalable(prior.highPowerLaserSight, { kind: 'reapplyPercent', value: 10 }, 3,
+    n => `취약이 끝날 때까지 재부여마다 증폭률 +${n}%p`),
+  highIntensityFlashlight: scalable(prior.highIntensityFlashlight, { kind: 'deathFlashPercent', value: 25 }, 6,
+    n => `감염체 사망 시 다른 생존 감염체에게 취약 ${n}% 1턴`),
+  focusedFlashlight: scalable(prior.focusedFlashlight, { kind: 'turnFlashPercent', value: 25 }, 4,
+    n => `매 턴 가장 가까운 감염체에게 취약 ${n}% 1턴`),
+  texturedGrip: scalable(prior.texturedGrip, { kind: 'baseDamage', condition: 'consecutive', value: 2 }, 1,
+    n => `같은 탄종 연속 발사 시 첫 타격 +${n}`),
+  secondRoundGrip: scalable(prior.secondRoundGrip, { kind: 'baseDamage', condition: 'second', value: 5 }, 3,
+    n => `두 번째 탄약 첫 타격 +${n}`),
+  lastRoundGrip: scalable(prior.lastRoundGrip, { kind: 'baseDamage', condition: 'last', value: 4 }, 3,
+    n => `마지막 탄약 첫 타격 +${n}`),
+  lightweightGrip: scalable(prior.lightweightGrip, { kind: 'baseDamage', condition: 'odd', value: 3 }, 1,
+    n => `홀수 번째 탄약 첫 타격 +${n}`),
+  heavyGrip: scalable(prior.heavyGrip, { kind: 'baseDamage', condition: 'even', value: 3 }, 1,
+    n => `짝수 번째 탄약 첫 타격 +${n}`),
+  tacticalGrip: scalable(prior.tacticalGrip, { kind: 'baseDamage', condition: 'afterSupport', value: 5 }, 3,
+    n => `지원탄 바로 다음 탄약 첫 타격 +${n}`),
+  customGrip: scalable(prior.customGrip, { kind: 'baseDamage', condition: 'distinct', value: 4 }, 1,
+    n => `모두 다른 탄종이면 각 공격탄 첫 타격 +${n}`),
+};
+
+export function canUpgrade(id: unknown): id is CurrentAttachmentId {
+  return isCurrentAttachment(id) && 'step' in ATTACHMENT_DEFINITIONS[id];
+}
+
+export function resolvedAttachment(id: AttachmentId, levels?: AttachmentLevels, era: BalanceEra = 'current') {
+  if (era !== 'current' || !isCurrentAttachment(id)) return attachmentDefinition(id, era);
+  const base = ATTACHMENT_DEFINITIONS[id];
+  const level = levels?.[id] ?? 0;
+  if (!('step' in base) || !Number.isSafeInteger(level) || level <= 0) return base;
+  const mod = base.modifiers[0]!;
+  const value = mod.value + base.step * level;
+  return { ...base, modifiers: [{ ...mod, value }], summary: base.describe(value) };
+}
+
+export function equipmentName(id: AttachmentId, levels?: AttachmentLevels, era: BalanceEra = 'current') {
+  const name = attachmentDefinition(id, era)!.name;
+  return era === 'current' && canUpgrade(id) ? name + ' +' + (levels?.[id] ?? 0) : name;
+}
 export type CurrentAttachmentId = keyof typeof ATTACHMENT_DEFINITIONS;
 export type V11AttachmentId = keyof typeof V11_ATTACHMENTS;
-export type AttachmentId = CurrentAttachmentId | V11AttachmentId;
+export type AttachmentId = CurrentAttachmentId | keyof typeof V13_ATTACHMENTS | V11AttachmentId;
 export function v11Attachment(id: AttachmentId) {
   if (!Object.hasOwn(V11_ATTACHMENTS, id)) throw new RangeError('이전 장비 ID를 확인하세요.');
   return V11_ATTACHMENTS[id as V11AttachmentId];
 }
 export const ATTACHMENT_ORDER = Object.keys(ATTACHMENT_DEFINITIONS) as CurrentAttachmentId[];
 export const V11_ATTACHMENT_ORDER = Object.keys(V11_ATTACHMENTS) as (keyof typeof V11_ATTACHMENTS)[];
+const v13Order = Object.keys(V13_ATTACHMENTS) as (keyof typeof V13_ATTACHMENTS)[];
 const v12Order = Object.keys(V12_ATTACHMENTS) as (keyof typeof V12_ATTACHMENTS)[];
 export const attachmentOrder = (era: BalanceEra): readonly AttachmentId[] =>
-  era === 'current' ? ATTACHMENT_ORDER : era === 'v12' ? v12Order : V11_ATTACHMENT_ORDER;
-export const KNOWN_ATTACHMENTS = { ...V11_ATTACHMENTS, ...V12_ATTACHMENTS, ...ATTACHMENT_DEFINITIONS };
+  era === 'current' ? ATTACHMENT_ORDER : era === 'v13' ? v13Order : era === 'v12' ? v12Order : V11_ATTACHMENT_ORDER;
+export const KNOWN_ATTACHMENTS = { ...V11_ATTACHMENTS, ...V12_ATTACHMENTS, ...V13_ATTACHMENTS, ...ATTACHMENT_DEFINITIONS };
 export const isCurrentAttachment = (id: unknown): id is CurrentAttachmentId =>
   typeof id === 'string' && Object.hasOwn(ATTACHMENT_DEFINITIONS, id);
 export function attachmentDefinition(id: AttachmentId, era: BalanceEra = 'current') {
   if (era === 'current') return isCurrentAttachment(id) ? ATTACHMENT_DEFINITIONS[id] : undefined;
+  if (era === 'v13') return Object.hasOwn(V13_ATTACHMENTS, id) ? V13_ATTACHMENTS[id as keyof typeof V13_ATTACHMENTS] : undefined;
   if (era === 'v12') return Object.hasOwn(V12_ATTACHMENTS, id) ? V12_ATTACHMENTS[id as keyof typeof V12_ATTACHMENTS] : undefined;
   return Object.hasOwn(V11_ATTACHMENTS, id) ? V11_ATTACHMENTS[id as keyof typeof V11_ATTACHMENTS] : undefined;
 }
@@ -185,5 +270,6 @@ export const isAttachmentCompatible = (id: AttachmentId, weapon: WeaponId, slot?
   const entry = attachmentDefinition(id, era);
   return !!entry && entry.compatibleWeapons.includes(weapon) && (!slot || entry.slot === slot);
 };
-export type LoadoutSnapshot = Partial<Record<AttachmentSlot, AttachmentId>>;
+export type AttachmentSlots = Partial<Record<AttachmentSlot, AttachmentId>>;
+export type LoadoutSnapshot = AttachmentSlots & { levels?: AttachmentLevels };
 export const DEFAULT_LOADOUT: LoadoutSnapshot = {};

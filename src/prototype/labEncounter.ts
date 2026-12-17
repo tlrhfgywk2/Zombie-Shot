@@ -59,7 +59,7 @@ export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 
 // 준비 단계 진입 시에만 호출한다. 대상 선택과 탄창 미리보기는 이 상태를 읽기만 한다.
 function applyPlanningEffects(state: LabEncounter, loadout: LoadoutSnapshot, era: BalanceEra) {
-  if (era !== 'current' || !loadout.rail) return;
+  if ((era !== 'current' && era !== 'v13') || !loadout.rail) return;
   const effects = new AttachmentEffects(loadout, era);
   recordActivations(state.stats, effects.applyPlanningVulnerability(state.enemies, state.turns,
     enemy => Math.hypot(enemy.position.x, enemy.position.z)));
@@ -100,7 +100,7 @@ type Magazine = ReturnType<typeof magazineResolution>;
 function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, era: BalanceEra) {
   const target = state.enemies.find(e => e.id === state.targetId)!;
   const origin = state.enemies.indexOf(target);
-  const revised = era === 'current' || era === 'v12';
+  const revised = (era === 'current' || era === 'v13') || era === 'v12';
   const radius = revised ? EXPLOSION_BALANCE.radiusMeters : state.arena.neighborRadius;
   const neighbors = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, radius);
   const affected = state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : []);
@@ -109,7 +109,7 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
     state.mutations.includes('symbiosis') ? nearestLiving : undefined,
     enemy => !enemy.awaitingPlanning && !!enemyThreat(enemy, undefined, magazine.movementPercent));
   state.enemies = result.formation;
-  const events = settleDeaths(state);
+  const events = settleDeaths(state, living => magazine.flash(living, result.shot.activations));
   if (result.inheritance) {
     const eligible = revised ? state.enemies.filter(e => neighbors.some(neighbor => neighbor.id === e.id))
       : era === 'v11' ? state.enemies : arenaNeighbors(state.enemies, target, radius);
@@ -148,7 +148,7 @@ function recordEvents(stats: LabStats, events: readonly LabEvent[]) {
 export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], loadout: LoadoutSnapshot = {},
   era: BalanceEra = 'current', legacyDetonation = false): Generator<LabFrame, void> {
   if (start.phase !== 'planning') return;
-  if (slots.length > getMagazineCapacity(loadout, undefined, 'p220', era)) return;
+  if (slots.length > getMagazineCapacity(loadout, undefined, 'p220', era, start.turns)) return;
   const locked = lockMagazine(slots, slots.length, era);
   if (!locked || !canReserve(start.remainingAmmo, locked, era) || !start.enemies.some(e => e.hp > 0)) return;
   const state = structuredClone(start);
@@ -206,8 +206,8 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     Object.assign(target, result.state);
     const echo = { shotIndex: pending.shotIndex, hit: result.hit, activations: result.activations };
     recordHit(state.stats, result.hit);
+    const events = settleDeaths(state, living => magazine.flash(living, result.activations));
     recordActivations(state.stats, result.activations);
-    const events = settleDeaths(state);
     recordEvents(state.stats, events);
     retarget(state);
     yield frame({ kind: 'echo', echo, targetId: pending.targetId }, events);

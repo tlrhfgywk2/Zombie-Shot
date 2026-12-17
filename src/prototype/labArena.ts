@@ -36,6 +36,7 @@ export const MONSTERS = Object.freeze({
 });
 export type Archetype = keyof typeof MONSTERS;
 export interface EnemySetup {
+  floor?: number;
   id: string;
   order: number;
   archetype: Archetype;

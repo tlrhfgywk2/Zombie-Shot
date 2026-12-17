@@ -103,8 +103,8 @@ describe('시험장 설정과 저장', () => {
     expect(storage.getItem('progress')).toBe('keep');
     expect(() => loadSetup('없음', storage)).toThrow();
   });
-  it('추천 빌드의 기존 대조군 결과와 모든 시나리오의 피해 정산을 검증한다', () => {
-    const controls: Record<string, [number, number]> = { T01: [3, 11], T04: [3, 12], T05: [1, 5], T06: [3, 14], T08: [3, 14], T12: [4, 19] };
+  it('추천 빌드의 v0.03 대조군 결과와 모든 시나리오의 피해 정산을 검증한다', () => {
+    const controls: Record<string, [number, number]> = { T01: [3, 11], T04: [3, 13], T05: [2, 7], T06: [4, 16], T08: [4, 17], T12: [4, 19] };
     for (const s of SCENARIOS) {
       const result = calibrate(STAGES.find(stage => stage.id === s.stageId)!, BUILDS.find(build => build.id === s.buildId)!);
       expect(result.outcome, s.id).toBe('victory');

@@ -1,3 +1,4 @@
+import { floorHp } from './floorHealth';
 import { movementDistance, MUTATION_TUNING as T, onRealDeath, rangedDamage, regenerate, restoreShield, spawnVitals, type MutationId } from './mutations';
 import { ammo } from './rules';
 import { arenaNeighbors, contactDistance, enemyStats, MAX_LIVING, nearbyPosition, nextTargetOrder, spawnPosition, type Arena, type EnemySetup } from './labArena';
@@ -48,7 +49,7 @@ export function initialEnemies(specs: readonly EnemySetup[], run: boolean, mutat
 }
 
 // 대기 중 원본이 부활해 움직여도 분열 기준점은 첫 사망 위치로 유지한다.
-export type DivisionSpawn = Pick<LabEnemy, 'id' | 'position' | 'mutations'>;
+export type DivisionSpawn = Pick<LabEnemy, 'id' | 'position' | 'mutations' | 'floor'>;
 interface Battlefield {
   arena: Arena;
   enemies: LabEnemy[];
@@ -66,7 +67,7 @@ function drainDivision({ arena, enemies, divisionQueue }: Battlefield, events: L
   const occupied = enemies.filter(reserved);
   for (const parent of [...divisionQueue]) {
     if (occupied.length >= MAX_LIVING) break;
-    const spec: EnemySetup = { id: 'split-' + parent.id, order: 0, archetype: 'remnant', hp: T.childHp,
+    const spec: EnemySetup = { id: 'split-' + parent.id, order: 0, archetype: 'remnant', hp: floorHp(T.childHp, parent.floor), floor: parent.floor,
       position: parent.position, overrides: { approach: T.childStep } };
     while (enemies.some(e => e.id === spec.id)) spec.id += '-';
     const position = nearbyPosition(arena, occupied, spec, radius(parent));
@@ -87,7 +88,7 @@ function updateBossPhase(enemy: LabEnemy) {
 }
 
 /** 고정 표적 순서로 파열을 먼저 끝낸다. 한 묶음의 모든 사망은 같은 생존자 명단을 사용한다. */
-export function settleDeaths(field: Battlefield): LabEvent[] {
+export function settleDeaths(field: Battlefield, onDeath?: (living: LabEnemy[]) => void): LabEvent[] {
   const { enemies, divisionQueue } = field;
   const events: LabEvent[] = [];
   const deaths: LabEnemy[] = [];
@@ -111,7 +112,8 @@ export function settleDeaths(field: Battlefield): LabEvent[] {
   const living = enemies.filter(e => e.hp > 0);
   living.forEach(updateBossPhase);
   for (const dead of deaths) {
-    if (onRealDeath(dead, living)) divisionQueue.push({ id: dead.id, position: { ...dead.position }, mutations: dead.mutations });
+    onDeath?.(living);
+    if (onRealDeath(dead, living)) divisionQueue.push({ id: dead.id, floor: dead.floor, position: { ...dead.position }, mutations: dead.mutations });
   }
   drainDivision(field, events);
   return events;
@@ -221,8 +223,10 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
       break;
     case 'summon': {
       let serial = enemies.length + 1;
-      while (enemies.some(e => e.id === `spawn-${serial}`)) serial++;
-      const spawn: EnemySetup = { id: `spawn-${serial}`, order: 0, archetype: 'remnant', hp: stats.summonHp,
+      const prefix = enemy.floor ? 'spawn-' + enemy.id + '-' : 'spawn-';
+      while (enemies.some(e => e.id === prefix + serial)) serial++;
+      const spawn: EnemySetup = { id: prefix + serial, order: 0, archetype: 'remnant',
+        hp: floorHp(stats.summonHp, enemy.floor), floor: enemy.floor,
         position: enemy.position, ownerId: enemy.id };
       const position = spawnPosition(arena, enemies.filter(reserved), spawn, enemy.position);
       if (!position) {

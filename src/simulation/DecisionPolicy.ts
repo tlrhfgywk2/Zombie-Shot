@@ -1,3 +1,4 @@
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { magazineMovementPercent } from '../prototype/attachmentEffects';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
@@ -11,13 +12,13 @@ export const decisionPolicies = ['P0', 'P1', 'P2', 'P3', 'P4', 'P5'] as const;
 export type DecisionPolicy = typeof decisionPolicies[number];
 const byHealth = (a: { hp: number; order: number }, b: { hp: number; order: number }) => a.hp - b.hp || a.order - b.order;
 
-export function decisionTarget(state: LabEncounter, policy: DecisionPolicy = 'P2', loadout: LoadoutSnapshot = {}) {
+export function decisionTarget(state: LabEncounter, policy: DecisionPolicy = 'P2', loadout: LoadoutSnapshot = {}, era: BalanceEra = 'current') {
   const alive = state.enemies.filter(e => e.hp > 0);
   if (policy === 'P0') return state.targetId;
   if (policy === 'P1') return alive.find(e => e.archetype === 'pouncer')?.id
     ?? alive.find(e => e.archetype === 'burstSac')?.id ?? state.targetId;
   const ordered = [...alive].sort(byHealth);
-  const movementPercent = magazineMovementPercent(loadout);
+  const movementPercent = magazineMovementPercent(loadout, era);
   const immediate = ordered.find(e => {
     const threat = enemyThreat(e, undefined, movementPercent);
     return threat?.kind === 'contact' || (threat?.kind === 'ranged' && state.playerHp! <= threat.damage);
@@ -37,8 +38,8 @@ const wound: Round[] = ['serrated_round', 'wounding_round'];
 const multi: Round[] = ['split_round', 'pulse_round', 'echo_round', 'wedge_round'];
 const payload: Round[] = ['highExplosive', 'stickyCharge', 'explosive', 'dispersal'];
 const direct: Round[] = ['reinforced', 'execution', 'mixed', 'resonance'];
-export function decisionMagazine(state: LabEncounter, loadout: LoadoutSnapshot, policy: DecisionPolicy): Round[] {
-  const count = getMagazineCapacity(loadout);
+export function decisionMagazine(state: LabEncounter, loadout: LoadoutSnapshot, policy: DecisionPolicy, era: BalanceEra = 'current'): Round[] {
+  const count = getMagazineCapacity(loadout, undefined, 'p220', era, state.turns);
   const slots: Round[] = [];
   const add = (options: Round[]) => slots.push(options.find(r => availableAmmo(state.remainingAmmo, r, slots) > 0) ?? 'standard');
   if (policy !== 'P5') {

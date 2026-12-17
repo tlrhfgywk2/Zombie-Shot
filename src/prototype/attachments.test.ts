@@ -246,9 +246,9 @@ describe('v11 복합 장비와 회귀', () => {
 
 describe('시험장 편집과 실제 발사', () => {
   afterEach(() => vi.useRealTimers());
-  it('29종은 한 슬롯씩 무료 교체·해제할 수 있다', () => {
+  it('27종은 한 슬롯씩 무료 교체·해제할 수 있다', () => {
     const c = new CombatController(labTestSetup(), () => {});
-    expect(ATTACHMENT_ORDER).toHaveLength(29);
+    expect(ATTACHMENT_ORDER).toHaveLength(27);
     for (const id of ATTACHMENT_ORDER) {
       const def = catalog[id];
       expect(c.equip(def.slot, id)).toBe(true);
@@ -264,7 +264,7 @@ describe('시험장 편집과 실제 발사', () => {
     const stock = { reinforced: 2 };
     const c = new CombatController(labTestSetup({ ownedAmmo: stock }), () => {});
     const sequence: [AttachmentId | undefined, number, number][] = [
-      [undefined, 4, 0], ['extendedMagazine', 5, 0], ['enhancedExtendedMagazine', 5, 0],
+      [undefined, 4, 0], ['extendedMagazine', 5, 0], ['openingExtendedMagazine', 6, 0],
       ['lightweightMagazine', 3, 0], [undefined, 4, 0], ['extendedMagazine', 5, 0], [undefined, 4, 0],
     ];
     for (const [id, capacity, firstHit] of sequence) {
@@ -275,7 +275,7 @@ describe('시험장 편집과 실제 발사', () => {
       if (id === 'extendedMagazine' && c.slots[4] !== 'reinforced') {
         expect(c.edit(4, 'reinforced')).toBe(true);
       }
-      if (id === 'enhancedExtendedMagazine') expect(c.slots[4]).toBe('reinforced');
+      if (id === 'openingExtendedMagazine') expect(c.slots[4]).toBe('reinforced');
       expect(c.state.ownedAmmo).toEqual(stock);
       expect(c.state.remainingAmmo).toEqual(stock);
     }
@@ -314,7 +314,7 @@ describe('시험장 편집과 실제 발사', () => {
     expect(c.frames).toEqual(first);
     expect(c.state).toEqual(first.at(-1)?.state);
     c.equip('barrel', 'heavyBarrel');
-    expect(c.preview()[0]).toMatchObject({ shot: { directBases: [{adjusted: 5}, {adjusted: 3}, {adjusted: 3}] } });
+    expect(c.preview()[0]).toMatchObject({ shot: { directBases: [{adjusted: 3}, {adjusted: 3}, {adjusted: 3}] } });
     c.equip('barrel', 'matchBarrel'); c.reset();
     expect(c.preview()).toEqual(first);
   });

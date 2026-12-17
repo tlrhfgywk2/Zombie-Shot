@@ -166,9 +166,14 @@ export class GamePresentation {
     return this.destroyed;
   }
 
-  setAttachments(loadout: LoadoutSnapshot): void {
+  setLabRounds(count: number) {
+    this.magazineModel.witnessRounds.forEach((round, i) => { round.visible = i < count; });
+  }
+
+  setAttachments(loadout: LoadoutSnapshot, capacity?: number): void {
     for (const slot of Object.keys(this.pistolModel.attachmentSockets) as AttachmentSlot[]) {
-      const id = loadout[slot];
+      const id = slot === 'magazine' && loadout.magazine === 'openingExtendedMagazine' && capacity === 4
+        ? undefined : loadout[slot];
       const current = this.attachmentVisuals[slot];
       if (this.attachmentVisualIds[slot] !== id) {
         if (current) this.disposeObject(current);
@@ -251,6 +256,7 @@ export class GamePresentation {
   }
 
   resetLabScene(): void {
+    this.setLabRounds(0);
     this.getLabArena().reset();
     this.resetTestEffects();
     this.resetWeaponPose();
