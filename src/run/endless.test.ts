@@ -11,7 +11,7 @@ import { acknowledgeResults, advanceRun, combatLoadout, createRun, currentEncoun
 import { ammoOptions, combatCredits, shopOffers } from './economy';
 import { boss, singles } from './encounters';
 import { chooseStage, floorAt, generateFloor, positionAt, positionLabel } from './content';
-import { bestPosition, readRun, RUN_SAVE_KEY, V13_SAVE_KEY, writeRun } from './save';
+import { BEST_KEY, bestPosition, readRun, RUN_SAVE_KEY, V13_SAVE_KEY, writeRun } from './save';
 import { eligibleRunAttachment } from './inventory';
 import { offersScreen, summaryScreen } from './RunScreens';
 
@@ -284,6 +284,40 @@ describe('상점과 층 전환의 원장', () => {
     expect(writeRun(won, store)).toBe(true);
     expect(readRun(store)).toEqual(won);
     expect(store.getItem(V13_SAVE_KEY)).toBe(raw);
+  });
+
+  it('최고 도달만 저장할 수 없을 때도 작전을 확정하고 다음 시작에 기록을 복구한다', () => {
+    const run = step(shopping(reward(confirm(play(enter(newRun()))))));
+    const store = storage();
+    const limited = { ...store, setItem(key: string, value: string) {
+      if (key === BEST_KEY) throw Error('최고 기록 저장 공간 부족');
+      store.setItem(key, value);
+    } };
+    expect(writeRun(run, limited)).toBe(true);
+    expect(readRun(store)).toEqual(run);
+    expect(bestPosition(store)).toBe(0);
+    expect(writeRun(newRun(), store)).toBe(true);
+    expect(bestPosition(store)).toBe(2);
+  });
+
+  it('연속 저장 시 완료한 구간은 직렬화하지 않고 변경된 구간만 다시 검증한다', () => {
+    let run = shopping(reward(confirm(play(enter(newRun())))));
+    for (let i = 0; i < 520; i++) run = setEquipment(run, run.revision, 'barrel', i % 2 ? 'lightweightBarrel' : null);
+    const store = storage();
+    expect(writeRun(run, store)).toBe(true);
+    const next = step(run);
+    const stringify = vi.spyOn(JSON, 'stringify');
+    let blocks: number;
+    try {
+      writeRun(next, store);
+      blocks = stringify.mock.calls.filter(([arg]) => Array.isArray(arg) && arg.length === 256).length;
+    } finally { stringify.mockRestore(); }
+    expect(blocks).toBe(0);
+    expect(readRun(store)).toEqual(next);
+    const changed = { ...next, log: next.log.slice() };
+    changed.log[10] = { ...changed.log[10]!, atRevision: -1 };
+    expect(writeRun(changed, store)).toBe(true);
+    expect(readRun(store)).toBeNull();
   });
 
   it('긴 원장을 구간별로 저장하고 중간 손상이나 쓰기 실패 시 유효한 저장을 보존한다', () => {

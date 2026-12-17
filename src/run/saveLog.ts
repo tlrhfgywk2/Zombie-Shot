@@ -4,7 +4,14 @@ import { RUN_VERSION } from './content';
 
 type Log = RunState['log'];
 const blockSize = 256;
-const encoded = new WeakMap<Log[number], { raw: string; value: string }>();
+const encoded = new WeakMap<Log[number], { actions: Log; value: string }>();
+
+// 완료된 행동은 이후 거래와 공유한다. 중첩 탄창·정산까지 고정해야 참조로 캐시를 확인할 수 있다.
+function sealAction(value: unknown) {
+  if (!value || typeof value !== 'object') return;
+  for (const child of Object.values(value)) sealAction(child);
+  Object.freeze(value);
+}
 
 // 완료 구간만 압축한다. 기존 원장의 모든 필드를 보존하고 한 저장 키에 원자적으로 교체한다.
 export function serializeRun(run: RunState) {
@@ -14,11 +21,12 @@ export function serializeRun(run: RunState) {
   while (offset + blockSize <= run.log.length) {
     const end = offset + blockSize;
     const last = run.log[end - 1]!;
-    const raw = JSON.stringify(run.log.slice(offset, end));
     let block = encoded.get(last);
-    if (block?.raw !== raw) {
-      const bytes = zlibSync(strToU8(raw), { level: 3 });
-      block = { raw, value: btoa(strFromU8(bytes, true)) };
+    if (!block || !block.actions.every((action, i) => action === run.log[offset + i])) {
+      const actions = run.log.slice(offset, end);
+      actions.forEach(sealAction);
+      const bytes = zlibSync(strToU8(JSON.stringify(actions)), { level: 3 });
+      block = { actions, value: btoa(strFromU8(bytes, true)) };
       encoded.set(last, block);
     }
     blocksV1.push(block.value);

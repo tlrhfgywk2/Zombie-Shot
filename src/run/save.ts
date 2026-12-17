@@ -196,22 +196,21 @@ export function bestPosition(storage: Reader = localStorage) {
 }
 
 export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem'> = localStorage) {
+  let reached = run.generation === RUN_GENERATION ? run.depth : 0;
   try {
     if (run.revision === 0) {
       const raw = storage.getItem(RUN_SAVE_KEY);
-      if (raw && !readRun(storage, true)) storage.setItem(RUN_SAVE_KEY + '.recovery', raw);
+      if (raw) {
+        const prior = readRun(storage, true);
+        if (!prior) storage.setItem(RUN_SAVE_KEY + '.recovery', raw);
+        else if (prior.generation === RUN_GENERATION) reached = Math.max(reached, prior.depth);
+      }
     }
-    const raw = serializeRun(run);
-    const previous = bestPosition(storage);
-    const advancing = run.generation === RUN_GENERATION && run.depth > previous;
-    if (advancing) storage.setItem(BEST_KEY, String(run.depth));
-    try {
-      storage.setItem(RUN_SAVE_KEY, raw);
-    } catch {
-      // 저장 한도가 차면 확정되지 않은 다음 조우도 최고 기록에서 제외한다.
-      if (advancing) storage.setItem(BEST_KEY, String(previous));
-      return false;
-    }
-    return true;
+    storage.setItem(RUN_SAVE_KEY, serializeRun(run));
   } catch { return false; }
+  // 작전이 확정된 뒤에만 최고 기록을 갱신한다. 공간 부족 시 다음 저장이나 새 작전 시작 때 재시도한다.
+  try {
+    if (reached && reached > bestPosition(storage)) storage.setItem(BEST_KEY, String(reached));
+  } catch { /* 진행 중인 작전의 저장과 재개는 유지한다. */ }
+  return true;
 }
