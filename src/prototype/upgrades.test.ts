@@ -103,6 +103,8 @@ describe('부착물 강화 판정', () => {
       expect(game.history[0]!.attachments.levels?.heavyGrip).toBe(5);
       expect(game.slots).toHaveLength(4);
       expect(game.loadRecipe(rounds)).toBe(false);
+      expect(game.currentBuild()?.magazine).toEqual(rounds);
+      expect(validateSetup({ ...setup, build: game.currentBuild() })).toBe(true);
       game.equip('magazine');
       game.equip('magazine', 'openingExtendedMagazine');
       expect(game.slots).toHaveLength(4);
@@ -126,6 +128,15 @@ describe('부착물 강화 판정', () => {
     expect(volley(heavy, ['reinforced', 'copy'], start(heavy, 1)).bases).toEqual([[16]]);
     expect(volley(heavy, ['reinforced']).bases).toEqual([[40]]);
     expect(volley(gear('matchBarrel'), ['standard', 'split_round']).bases).toEqual([[8], [10, 10, 10]]);
+  });
+  it('선제 조준기는 타격 사이 성채수가 충격파 준비로 바뀌면 추가 피해를 멈춘다', () => {
+    const kit = gear('openingSight');
+    const state = start(kit, 100);
+    Object.assign(state.enemies[0]!, { archetype: 'colossus', hp: 55, bossPhase: 1, position: { x: 0, z: 0.5 } });
+    const result = volley(kit, ['split_round'], state);
+    expect(result.bases).toEqual([[9, 3, 3]]);
+    expect(result.end.enemies[0]!.bossPhase).toBe(2);
+    expect(result.end.playerHp).toBe(100);
   });
   it('실제 공격탄만 가열하고 열 손실량 이상 보존하지 않는다', () => {
     const hot = volley({ ...gear('muzzleBrake'), magazine: 'extendedMagazine' },

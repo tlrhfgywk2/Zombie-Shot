@@ -4,7 +4,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { arenaNeighbors, MAX_LIVING, type Arena } from './labArena';
 import type { StagePreset } from './labPresets';
-import { act, beginPlanning, enemyThreat, hasOpposition, initialEnemies, settleDeaths, type DeathCause, type DivisionSpawn, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
+import { act, beginPlanning, enemyThreat, entersSecondPhase, hasOpposition, initialEnemies, settleDeaths, type DeathCause, type DivisionSpawn, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
 import { canReserve, restoreStock, spendRound, type AmmoStock } from './labStock';
 import type { SupportActivation } from './supportEffects';
 import { isSupport, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type Round, type Shot } from './rules';
@@ -107,7 +107,8 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
   const secondary = nearestLiving(neighbors, target);
   const result = magazine.fire(state.enemies, origin, index, state, affected, secondary && state.enemies.indexOf(secondary),
     state.mutations.includes('symbiosis') ? nearestLiving : undefined,
-    enemy => !enemy.awaitingPlanning && !!enemyThreat(enemy, undefined, magazine.movementPercent));
+    enemy => !enemy.awaitingPlanning && !(era === 'current' && entersSecondPhase(enemy))
+      && !!enemyThreat(enemy, undefined, magazine.movementPercent));
   state.enemies = result.formation;
   const events = settleDeaths(state, living => magazine.flash(living, result.shot.activations));
   if (result.inheritance) {

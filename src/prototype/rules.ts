@@ -343,6 +343,9 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
       undefined, target => target.distance <= target.approach * magazine.movementPercent / 100);
     if (era === 'current' && loadout.rail === 'highIntensityFlashlight') {
       const deaths = next.filter((enemy, lane) => !enemy.hp && formation[lane]!.hp).length;
+      if (deaths) next.forEach((enemy, lane) => {
+        if (enemy.hp) next[lane] = { ...enemy };
+      });
       const survivors = next.filter(e => e.hp > 0);
       for (let i = 0; i < deaths; i++) magazine.flash(survivors, shot.activations);
     }

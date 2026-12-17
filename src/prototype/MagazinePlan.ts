@@ -1,7 +1,7 @@
 import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
-import { isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { canUpgrade, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { canReserve, normalizeReservations, type AmmoStock } from './labStock';
 import { isRound, lockMagazine, type Round } from './rules';
 
@@ -19,6 +19,17 @@ export class MagazinePlan {
 
   private capacity(loadout: LoadoutSnapshot) {
     return getMagazineCapacity(loadout, undefined, 'p220', this.era, this.turns);
+  }
+
+  get openingCapacity() {
+    return getMagazineCapacity(this.loadout, undefined, 'p220', this.era);
+  }
+
+  setLevel(id: AttachmentId, level: number) {
+    if (this.era !== 'current' || !canUpgrade(id) || !Number.isSafeInteger(level) || level < 0) return false;
+    const levels = { ...this.loadout.levels, [id]: level };
+    this.loadout = Object.freeze({ ...this.loadout, levels });
+    return true;
   }
 
   get locked() {

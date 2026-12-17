@@ -1,6 +1,6 @@
 import type { AttachmentSlot } from '../combat/types';
 import type { BalanceEra } from '../data/previousAttachmentBalance';
-import { canUpgrade, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { frameDelayMs, startLabEncounter, resolveLabVolley, selectStartingTarget, type LabFrame } from './labEncounter';
 import type { LabSetup, BuildPreset } from './labPresets';
 import type { MutationId } from './mutations';
@@ -39,8 +39,9 @@ export class CombatController {
 
   // 자동으로 비워진 칸이 있으면 직전에 의도한 완성 탄창을 다른 시험의 시작 레시피로 사용한다.
   currentBuild(): BuildPreset | undefined {
-    const rounds = this.plan.locked ?? this.intended;
-    if (!rounds || rounds.length !== this.slots.length) return;
+    const capacity = this.plan.openingCapacity;
+    const rounds = capacity === this.slots.length ? this.plan.locked ?? this.intended : this.history[0]?.magazine;
+    if (!rounds || rounds.length !== capacity) return;
     const build = structuredClone(this.starting.build);
     build.attachments = { ...this.loadout };
     build.magazine = [...rounds];
@@ -74,11 +75,8 @@ export class CombatController {
     return this.state.phase === 'planning' && this.plan.equip(slot, id, this.state.remainingAmmo) && this.changedEquipment();
   }
   setLevel(id: AttachmentId, level: number) {
-    if (this.entryHp !== undefined || this.state.phase !== 'planning' || !canUpgrade(id)
-      || !Number.isSafeInteger(level) || level < 0) return false;
-    const levels = { ...this.loadout.levels, [id]: level };
-    this.plan.setLoadout({ ...this.loadout, levels }, this.state.remainingAmmo);
-    return this.changedEquipment();
+    return this.entryHp === undefined && this.state.phase === 'planning'
+      && this.plan.setLevel(id, level) && this.changedEquipment();
   }
   clearAttachments() {
     if (this.state.phase !== 'planning') return false;

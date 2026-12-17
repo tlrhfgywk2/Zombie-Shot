@@ -83,7 +83,13 @@
 .editor-fields label,.editor-magazine label,.save-controls label {display:grid;gap:4px;font-size:.9rem;color:#b5c0b3}
 .arena-inspector details,.editor-build details {border-top:1px solid #3a473b;margin-top:12px;padding-top:10px}
 .editor-build,.editor-saves {margin-top:12px}
-.editor-stock {grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.editor-equipment { grid-template-columns:repeat(auto-fit,minmax(min(100%,196px),1fr)); }
+.editor-equipment .lab-level { margin-top:5px; white-space:nowrap; }
+.editor-equipment .lab-level input { width:4.5em; flex:1; }
+.editor-equipment select { width:100%; }
+.editor-stock { grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr)); }
+.editor-stock label { grid-template-rows:auto 1fr auto; }
+.editor-stock [data-ammo-stat="support"] { min-width:0; white-space:normal; word-break:keep-all; }
 .editor-stock input,.editor-fields input,.editor-magazine select {width:100%}
 .save-controls {align-items:end;margin-top:9px}
 .file-button {position:relative;border:1px solid #536153;padding:6px;border-radius:4px;overflow:hidden;cursor:pointer}

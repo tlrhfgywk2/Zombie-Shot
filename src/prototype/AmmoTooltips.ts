@@ -212,6 +212,18 @@ export function mountAmmoTooltips(root: HTMLElement) {
     event.preventDefault();
     event.stopImmediatePropagation();
   }, { signal, capture: true });
+  // 장전 칸은 선택할 때 교체되므로 새 칸에서 최신 배치와 피해 내역을 읽는다.
+  root.addEventListener('click', event => {
+    if (performance.now() - lastTouch > 700 || !(event.target instanceof Element)) return;
+    const target = event.target.closest<HTMLElement>('[data-slot], [data-grip-name]');
+    const planner = target?.closest('.planner-head, .lab-slots');
+    if (!target || !planner) return;
+    const selector = target.hasAttribute('data-slot') ? `[data-slot="${target.dataset.slot}"]` : '[data-grip-name]';
+    requestAnimationFrame(() => {
+      const updated = planner.querySelector<HTMLElement>(selector);
+      if (updated && !signal.aborted && !updated.matches(':disabled')) show(updated, 'touch');
+    });
+  }, { signal, capture: true });
   root.addEventListener('contextmenu', event => {
     if (hold) event.preventDefault();
   }, { signal });

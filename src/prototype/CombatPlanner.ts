@@ -370,7 +370,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     el('.lab-recipes').innerHTML = options
       .map(
         ({ label, rounds }, i) =>
-          `<button data-recipe="${i}" ${planning ? '' : 'disabled'}>${label}${rounds.length > game.slots.length ? ' · 용량 불일치' : canReserve(state.remainingAmmo, rounds) ? '' : ' · 부족'}</button>`,
+          `<button data-recipe="${i}" ${planning && rounds.length <= game.slots.length ? '' : 'disabled'}>${label}${rounds.length > game.slots.length ? ' · 용량 불일치' : canReserve(state.remainingAmmo, rounds) ? '' : ' · 부족'}</button>`,
       )
       .join('');
     if (focusedRecipe !== undefined && planning) root.querySelector<HTMLElement>(`[data-recipe="${focusedRecipe}"]`)?.focus({ preventScroll: true });

@@ -80,8 +80,12 @@ function drainDivision({ arena, enemies, divisionQueue }: Battlefield, events: L
   }
 }
 
+export function entersSecondPhase(enemy: LabEnemy) {
+  return enemy.bossPhase === 1 && enemy.hp > 0 && enemy.hp <= enemy.maxHp * BOSS_PHASE_TWO_HP_RATIO;
+}
+
 function updateBossPhase(enemy: LabEnemy) {
-  if (enemy.bossPhase === 1 && enemy.hp > 0 && enemy.hp <= enemy.maxHp * BOSS_PHASE_TWO_HP_RATIO) {
+  if (entersSecondPhase(enemy)) {
     enemy.bossPhase = 2;
     enemy.aiStep = 0;
   }
