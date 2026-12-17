@@ -1,22 +1,25 @@
+import { validPlacement } from '../prototype/labArena';
+import { floorHp } from '../prototype/floorHealth';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { compatibleMutations, mutationIds, type MutationId } from '../prototype/mutations';
 import type { StagePreset } from '../prototype/labPresets';
 import { boss, cluster, crossfire, danger, introductions, late, middle, singles } from './encounters';
 import { shuffle } from './random';
 
-export const RUN_VERSION = 13;
-export const RUN_GENERATION = 'linear-ammo-v5';
+export const RUN_VERSION = 14;
+export const RUN_GENERATION = 'endless-v1';
+export const LINEAR_GENERATION = 'linear-ammo-v5';
 export const RUN_TUNING = {
-  hp: 100, capacity: 12,
+  hp: 100, capacity: 12, bossRecovery: 0.4, upgradesPerShop: 1,
   startingAmmo: { reinforced: 2 },
   rewardStrength: { normal: 1, danger: 3 },
   victoryCredits: { normal: 2, danger: 3, boss: 4 },
   duplicationsPerShop: 1, firstReroll: 0,
-  prices: { ammo: 2, duplication: 3, catalyst: 3, attachment: { common: 3, advanced: 4, rare: 5 } }, salePrice: 1, rerollBase: 1, rerollStep: 1,
+  prices: { upgrade: 3, ammo: 2, duplication: 3, catalyst: 3, attachment: { common: 3, advanced: 4, rare: 5 } }, salePrice: 1, rerollBase: 1, rerollStep: 1,
 } as const;
 
 type ScheduleSlot = { pool: readonly StagePreset[]; kind: 'normal' | 'danger' | 'boss' };
-export type ScheduleGeneration = 'linear-7' | 'linear-12';
+export type ScheduleGeneration = typeof RUN_GENERATION | 'linear-7' | 'linear-12';
 const midPool = [...middle, crossfire];
 const latePool = [...late, cluster];
 const opening: readonly ScheduleSlot[] = [
@@ -57,7 +60,61 @@ export function mutationOrder(seed: string, encounter: RunEncounter) {
   }
 }
 
-export function generateEncounters(seed: string, generation: ScheduleGeneration = 'linear-12'): RunEncounter[] {
+const floorSlots: readonly ScheduleSlot[] = [
+  { pool: midPool, kind: 'normal' }, { pool: midPool, kind: 'normal' }, { pool: latePool, kind: 'normal' },
+  { pool: danger, kind: 'danger' }, { pool: midPool, kind: 'normal' }, { pool: danger, kind: 'danger' },
+  { pool: latePool, kind: 'normal' }, finale,
+];
+export const FLOOR_SIZE = floorSlots.length;
+export const floorAt = (depth: number) => Math.floor((depth - 1) / FLOOR_SIZE) + 1;
+export const positionAt = (depth: number) => (depth - 1) % FLOOR_SIZE + 1;
+export const positionLabel = (depth: number) => floorAt(depth) + '-' + positionAt(depth);
+
+function escortFormation(key: string, floor: number) {
+  if (floor === 1) return boss;
+  const candidates = shuffle([...midPool, ...latePool].flatMap(s => s.enemies)
+    .filter(e => e.archetype !== 'broodmother'), seededRandom(key + ':escort'));
+  const enemies = boss.enemies.map((e, i) => {
+    if (!i) return e;
+    const { archetype, hp, overrides } = candidates[i - 1]!;
+    return { ...e, archetype, hp, ...(overrides && { overrides }) };
+  });
+  return enemies.every(e => validPlacement(boss.arena, enemies, e)) ? { ...boss, enemies } : boss;
+}
+
+export function chooseStage(pool: readonly StagePreset[], seen: Set<string>, key: string, fallback: readonly StagePreset[]) {
+  const candidates = shuffle(pool, seededRandom(key));
+  return candidates.find(s => !seen.has(s.id))
+    ?? shuffle(fallback, seededRandom(key + ':fallback')).find(s => !seen.has(s.id))
+    ?? candidates[0] ?? fallback[0]!;
+}
+
+/** 전 층의 난수나 상점 이력을 순회하지 않는다. 현재 층 한 개만 저장한다. */
+export function generateFloor(seed: string, floor: number): RunEncounter[] {
+  if (!Number.isSafeInteger(floor) || floor < 1) throw new RangeError('층 번호를 확인하세요.');
+  const seen = new Set<string>();
+  return floorSlots.map((slot, i) => {
+    const depth = (floor - 1) * FLOOR_SIZE + i + 1;
+    const id = 'encounter-' + depth;
+    const key = `${seed}:${RUN_GENERATION}:${floor}:${i + 1}`;
+    const { pool, kind } = floor === 1 && i < 3 ? opening[i]! : slot;
+    const template = kind === 'boss' ? escortFormation(key, floor)
+      : chooseStage(pool, seen, key, kind === 'danger' ? danger : [...midPool, ...latePool]);
+    seen.add(template.id);
+    const stage = structuredClone(template);
+    for (const e of stage.enemies) {
+      e.floor = floor;
+      e.id = id + '-' + e.id;
+      if (e.ownerId) e.ownerId = id + '-' + e.ownerId;
+      e.hp = floorHp(e.hp, floor);
+      if (e.initialHp !== undefined) e.initialHp = floorHp(e.initialHp, floor);
+    }
+    return { id, kind, stage };
+  });
+}
+
+export function generateEncounters(seed: string, generation: ScheduleGeneration = RUN_GENERATION): RunEncounter[] {
+  if (generation === RUN_GENERATION) return generateFloor(seed, 1);
   const schedule = generation === 'linear-7' ? legacySchedule : ENCOUNTER_SCHEDULE;
   const seen = new Set<string>();
   return schedule.map(({ pool, kind }, i) => {

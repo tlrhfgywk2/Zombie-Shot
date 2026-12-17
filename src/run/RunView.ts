@@ -3,14 +3,14 @@ import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
 import { isRound } from '../prototype/rules';
-import { acknowledgeResults, advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
+import { upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
   type RunState } from './campaign';
 import { mountEquipment } from './RunEquipment';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
 import { entryScreen, kit, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
-import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
-import { hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
+import { type AttachmentId, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
+import { bestPosition, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
 import '../prototype/combat.css';
 import '../prototype/laboratory.css';
 import './run.css';
@@ -32,6 +32,15 @@ export function mountRun(root: HTMLElement) {
   let scene: GamePresentation | undefined;
   const getScene = () => scene ??= new GamePresentation(canvas);
   let save: RunState | null = null;
+  let best = 0;
+  let stored: string | null = null;
+  let persistedMs = 0;
+  // 같은 탭에서 검증·기록한 바이트가 그대로면 전체 전투를 거래마다 재생할 필요가 없다.
+  function readCheckpoint() {
+    const bytes = localStorage.getItem(RUN_SAVE_KEY);
+    if (save && bytes !== null && bytes === stored) return { ...save, activeMs: persistedMs };
+    return readRun(localStorage, true);
+  }
   let persist = true;
   let menu = true;
   let lastActive: number | null = null;
@@ -39,11 +48,17 @@ export function mountRun(root: HTMLElement) {
   let kitOpen = false;
   let shopTab: ShopTab = 'buy';
   let duplicateChoice: string | undefined;
+  let upgradeChoice: string | undefined;
   const transaction = mountAmmoTransaction(main, () => menu ? null : save, (revision, mode, round, quantity) => {
     if (save && !menu) commit(removeOwnedAmmo(save, revision, mode, round, quantity));
   });
   const equipment = mountEquipment(main, (revision, slot, item) => {
     if (save && !menu) commit(setEquipment(save, revision, slot, item));
+  }, item => {
+    upgradeChoice = item;
+    shopTab = 'upgrade';
+    render();
+    el('[data-upgrade-choice]').focus();
   });
   let lastClick: { screen: string; x: number; y: number; time: number } | undefined;
 
@@ -59,9 +74,11 @@ export function mountRun(root: HTMLElement) {
   try {
     save = readRun(localStorage, true);
     if (save?.phase === 'death' || save?.phase === 'victory') menu = false;
-    const raw = localStorage.getItem(RUN_SAVE_KEY);
+    best = bestPosition();
+    persistedMs = save?.activeMs ?? 0;
+    const raw = stored = localStorage.getItem(RUN_SAVE_KEY);
     if (!save && raw) notice.textContent = '저장된 작전을 읽을 수 없습니다. 새 작전을 시작하면 기존 기록을 복구용으로 보관합니다.';
-    else if (!save && (hasLegacyRun(localStorage, V12_SAVE_KEY) || hasLegacyRun(localStorage, V11_SAVE_KEY)))
+    else if (!save && (hasLegacyRun(localStorage, V13_SAVE_KEY) || hasLegacyRun(localStorage, V12_SAVE_KEY) || hasLegacyRun(localStorage, V11_SAVE_KEY)))
       notice.textContent = '이전 작전은 탄약·부착물 규칙이 달라 이어할 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
     else if (!save && hasLegacyRun(localStorage, PREVIOUS_AMMO_SAVE_KEY))
       notice.textContent = '탄약 규칙이 바뀌어 이전 작전을 이어갈 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
@@ -74,6 +91,9 @@ export function mountRun(root: HTMLElement) {
     try {
       if (writeRun(next, localStorage)) {
         save = next;
+        persistedMs = next.activeMs;
+        stored = localStorage.getItem(RUN_SAVE_KEY);
+        best = bestPosition();
         return true;
       }
     } catch { /* 저장소 자체 접근이 거절될 수 있다. */ }
@@ -90,9 +110,13 @@ export function mountRun(root: HTMLElement) {
     const snapshot = save;
     withSaveLock(() => {
       try {
-        const current = readRun(localStorage);
+        const current = readCheckpoint();
         if (current?.instanceId !== snapshot.instanceId || current.revision !== snapshot.revision || current.activeMs >= snapshot.activeMs) return;
         if (!writeRun({ ...current, activeMs: snapshot.activeMs }, localStorage)) storageError();
+        else {
+          stored = localStorage.getItem(RUN_SAVE_KEY);
+          persistedMs = snapshot.activeMs;
+        }
       } catch { storageError(); }
     });
   }
@@ -114,7 +138,7 @@ export function mountRun(root: HTMLElement) {
     main.dataset.runPhase = phase;
     if (phase !== 'shop') {
       shopTab = 'buy';
-      duplicateChoice = undefined;
+      duplicateChoice = upgradeChoice = undefined;
     } else if (save?.pending && !save.offers.some(o => o.id === save?.pending?.offerId)) {
       shopTab = 'duplicate';
       duplicateChoice = save.pending.offerId;
@@ -130,7 +154,7 @@ export function mountRun(root: HTMLElement) {
     if (kitDetails) kitDetails.open = kitOpen;
     delete content.dataset.phase;
     if (atHome) {
-      content.innerHTML = titleScreen(playing(save) ? save : null);
+      content.innerHTML = titleScreen(playing(save) ? save : null, best);
       el('.cover-art').append(canvas);
       const stage = getScene();
       stage.resetLabScene();
@@ -155,7 +179,8 @@ export function mountRun(root: HTMLElement) {
       }
       case 'combat': {
         const id = currentEncounter(run).id;
-        endBattle = mountRunBattle(content, canvas, getScene(), run, hp => {
+        endBattle = mountRunBattle(content, canvas, getScene(), run, (hp, capacity) => {
+          el('[data-mag-capacity]').textContent = String(capacity);
           el('[data-hp]').textContent = String(hp);
           home.disabled = content.dataset.phase !== 'planning';
         }, volleys => {
@@ -164,9 +189,9 @@ export function mountRun(root: HTMLElement) {
         break;
       }
       case 'reward': content.innerHTML = settlementScreen(run); break;
-      case 'shop': content.innerHTML = offersScreen(run, shopTab, duplicateChoice); break;
+      case 'shop': content.innerHTML = offersScreen(run, shopTab, shopTab === 'upgrade' ? upgradeChoice : duplicateChoice); break;
       case 'death': case 'victory': case 'results':
-        content.innerHTML = summaryScreen(run, window.matchMedia('(max-width: 900px)').matches);
+        content.innerHTML = summaryScreen(run, window.matchMedia('(max-width: 900px)').matches, best);
         break;
     }
     if (selection) {
@@ -201,7 +226,7 @@ export function mountRun(root: HTMLElement) {
       let activeMs = save.activeMs;
       if (persist) {
         try {
-          const checkpoint = readRun(localStorage, true);
+          const checkpoint = readCheckpoint();
           if (!checkpoint || checkpoint.instanceId !== save.instanceId || checkpoint.revision !== save.revision) {
             save = checkpoint;
             menu = true;
@@ -226,7 +251,7 @@ export function mountRun(root: HTMLElement) {
     withSaveLock(() => {
       if (save !== previous || menu !== fromMenu) return;
       if (persist) {
-        const checkpoint = readRun(localStorage, true);
+        const checkpoint = readCheckpoint();
         if (checkpoint?.instanceId !== previous?.instanceId || checkpoint?.revision !== previous?.revision) {
           save = checkpoint;
           menu = true;
@@ -283,16 +308,18 @@ export function mountRun(root: HTMLElement) {
     } else if (save && !menu) {
       const shown = b.closest<HTMLElement>('[data-inventory-revision]')?.dataset.inventoryRevision;
       if (shown !== undefined && Number(shown) !== save.revision) return;
-      const tab = 'closeDuplicate' in d ? 'buy' : d.shopTab;
+      const tab = 'closeDuplicate' in d || 'closeUpgrade' in d ? 'buy' : d.shopTab;
       if (d.enter) {
         const count = Number(el<HTMLSelectElement>('[data-count]').value);
         commit(enterEncounter(save, d.enter, count, Number(shown)));
-      } else if (tab === 'buy' || tab === 'sell' || tab === 'duplicate') {
+      } else if (tab === 'buy' || tab === 'sell' || tab === 'duplicate' || tab === 'upgrade') {
         if (save.phase === 'shop' && !save.pending && shopTab !== tab) {
           shopTab = tab;
           render(true);
           el(`[data-shop-tab="${shopTab}"]`).focus({ preventScroll: true });
         }
+      } else if (d.upgrade && shopTab === 'upgrade') {
+        commit(upgradeAttachment(save, d.upgrade as AttachmentId, Number(shown)));
       } else if (isRound(d.openDiscard)) transaction.open('discard', d.openDiscard);
       else if (isRound(d.openSell)) transaction.open('sell', d.openSell);
       else if ('manage' in d) equipment.show(save);
@@ -310,6 +337,12 @@ export function mountRun(root: HTMLElement) {
     if (!(select instanceof HTMLSelectElement)) return;
     if (select.matches('[data-count]') && save?.phase === 'entry') {
       el('[data-bonus]').textContent = select.value;
+      return;
+    }
+    if (select.matches('[data-upgrade-choice]') && save?.phase === 'shop' && !save.pending && !menu) {
+      upgradeChoice = select.value;
+      render(true);
+      el('[data-upgrade-choice]').focus({ preventScroll: true });
       return;
     }
     if (select.matches('[data-duplicate-choice]') && save?.phase === 'shop' && !save.pending && !menu) {
@@ -335,6 +368,8 @@ export function mountRun(root: HTMLElement) {
   function externalChange(event: StorageEvent) {
     if (!persist || event.storageArea !== localStorage || (event.key !== null && event.key !== RUN_SAVE_KEY)) return;
     const next = readRun(localStorage, true);
+    best = bestPosition();
+    stored = null;
     if (next?.instanceId === save?.instanceId && next?.revision === save?.revision) return;
     save = next;
     menu = true;

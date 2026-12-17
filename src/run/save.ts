@@ -1,12 +1,15 @@
-import { acknowledgeResults, advanceRun, cancelExchange, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
+import { parseRun, serializeRun } from './saveLog';
+import { upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { ammoOptions, isCurrentOffer } from './economy';
-import { RUN_GENERATION, RUN_VERSION } from './content';
+import { LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION } from './content';
 import { EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import { attachmentDefinition, v11Attachment } from '../data/attachmentDefinitions';
 
 import { knownAmmo, isRoundForEra } from '../prototype/ammoCatalog';
 
 export const RUN_SAVE_KEY = `zombie-shot.extraction.linear.v${RUN_VERSION}`;
+export const V13_SAVE_KEY = 'zombie-shot.extraction.linear.v13';
+export const BEST_KEY = 'zombie-shot.endless.best';
 export const V12_SAVE_KEY = 'zombie-shot.extraction.linear.v12';
 export const V11_SAVE_KEY = 'zombie-shot.extraction.linear.v11';
 export const PREVIOUS_AMMO_SAVE_KEY = 'zombie-shot.extraction.linear.v10';
@@ -34,6 +37,7 @@ function replay(run: RunState, action: RunState['log'][number], era: BalanceEra)
     case 'cancelExchange': return cancelExchange(run, action.offerId, rev);
     case 'claimReward': case 'duplicate': case 'take': return takeOffer(run, action.offerId, rev, action.discarded, era);
     case 'discard': case 'sell': return removeOwnedAmmo(run, rev, action.type, action.round, action.quantity, era);
+    case 'upgrade': return upgradeAttachment(run, action.item, rev);
     case 'equipment': return setEquipment(run, rev, action.slot, action.item, era);
     default: return run;
   }
@@ -56,7 +60,7 @@ function migrateProgression(run: RunState): RunState {
 }
 
 /** 현재 재고와 미결 진열이 모두 유효할 때만 새 판정으로 이어 간다. 확정된 원장은 그대로 둔다. */
-function upgradeAmmoRevision(run: RunState, era: 'v12' | 'current'): RunState | null {
+function upgradeAmmoRevision(run: RunState, era: 'v12' | 'v13'): RunState | null {
   if (run.phase === 'death' || run.phase === 'victory') return run;
   if (Object.entries(run.ownedAmmo).some(([id, count]) => count > 0 && !isRoundForEra(id, era))
       || [...Object.values(run.attachments), ...run.ownedAttachments].some(id => !attachmentDefinition(id, era))) return null;
@@ -80,7 +84,7 @@ function upgradeAmmoRevision(run: RunState, era: 'v12' | 'current'): RunState | 
 /** 확정 진입·종료된 전투·거래만 재생한다. 진행 중인 전투는 확정된 조우 입구부터 재개한다. */
 export function readRun(storage: Reader = localStorage, includeFinished = false): RunState | null {
   try {
-    return replaySavedRun(storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V12_SAVE_KEY) ?? storage.getItem(V11_SAVE_KEY), includeFinished, true);
+    return replaySavedRun(storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V13_SAVE_KEY) ?? storage.getItem(V12_SAVE_KEY) ?? storage.getItem(V11_SAVE_KEY), includeFinished, true);
   } catch { return null; }
 }
 
@@ -96,11 +100,12 @@ export function readV12Record(raw: string): Readonly<RunState> | null {
 function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true | 11 | 12): RunState | null {
   try {
     if (!raw) return null;
-    const data = JSON.parse(raw);
+    const data = parseRun(raw);
     const v11 = data?.version === 11;
     const v12 = data?.version === 12;
     if (mode !== true && data?.version !== mode) return null;
-    if ((!v11 && !v12 && data?.version !== RUN_VERSION) || data.generation !== RUN_GENERATION || typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
+    const endless = data?.version === RUN_VERSION;
+    if ((!v11 && !v12 && !endless && data?.version !== 13) || data.generation !== (endless ? RUN_GENERATION : LINEAR_GENERATION) || typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
         !Number.isFinite(data.activeMs) || data.activeMs < 0 || !Array.isArray(data.log) || data.log.length !== data.revision ||
         (!includeFinished && ['death', 'victory'].includes(data.phase))) return null;
     const balanceRevision = data.attachmentBalanceRevision;
@@ -113,7 +118,9 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       || since < content || since > data.revision)) return null;
     // 일정 식별자 도입 이전의 v11은 모두 7전이다. 원장 재생 전에 일정을 고정한다.
     const legacy = data.scheduleGeneration === undefined;
-    if (!legacy && (since === undefined || (data.scheduleGeneration !== 'linear-7' && data.scheduleGeneration !== 'linear-12'))) return null;
+    if (endless && (data.scheduleGeneration !== RUN_GENERATION || balanceRevision !== 0 || content !== 0 || since !== 0 ||
+      data.resultsSince !== 0 || data.detonationSince !== 0 || data.ammoRevisionSince !== 0 || data.placementSince !== 0)) return null;
+    if (!endless && !legacy && (since === undefined || (data.scheduleGeneration !== 'linear-7' && data.scheduleGeneration !== 'linear-12'))) return null;
     let run = createRun(data.seed, data.buildId, data.instanceId, legacy ? 'linear-7' : data.scheduleGeneration);
     if (legacy && data.resultsSince !== undefined) return null;
     const resultsSince = legacy ? data.revision : data.resultsSince;
@@ -142,10 +149,12 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
         if (!upgraded) return null;
         state = upgraded;
       }
-      if (!v11 && !v12 && placementSince > 0 && placementSince === state.revision) return upgradeAmmoRevision(state, 'current');
+      if (!v11 && !v12 && placementSince > 0 && placementSince === state.revision) return upgradeAmmoRevision(state, 'v13');
       return state;
     }
     // 경계 직전까지는 당시의 진열 순서·피해·정산을 사용한다. 마지막 경계도 정확히 한 번 지난다.
+    // 재생 중에는 전체 원장을 거래마다 복사하지 않는다.
+    const verified: RunState['log'] = [];
     for (let i = 0; i <= data.log.length; i++) {
       const migrated = crossBoundary(run);
       if (!migrated) return null;
@@ -153,11 +162,13 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       if (i === data.log.length) break;
       const era = run.attachmentBalanceRevision === undefined ? 'original'
         : run.contentBalanceRevision === undefined ? 'expanded' : i < ammoRevisionSince ? 'v11'
-        : i < placementSince ? 'v12' : 'current';
+        : i < placementSince ? 'v12' : endless ? 'current' : 'v13';
       const next = replay(run, data.log[i], era);
       if (next === run) return null;
-      run = next;
+      verified.push(next.log[0]!);
+      run = { ...next, log: [] };
     }
+    run.log = verified;
     run.activeMs = data.activeMs;
     for (const k of Object.keys(run) as (keyof RunState)[]) {
       if ((v11 || v12) && (k === 'version' || k === 'placementSince')) continue;
@@ -175,17 +186,31 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       if (!upgraded) return null;
       run = upgraded;
     }
-    return v11 || v12 ? upgradeAmmoRevision(run, 'current') : run;
+    return v11 || v12 ? upgradeAmmoRevision(run, 'v13') : run;
   } catch { return null; }
 }
 
+export function bestPosition(storage: Reader = localStorage) {
+  const value = Number(storage.getItem(BEST_KEY));
+  return Number.isSafeInteger(value) && value > 0 ? value : 0;
+}
+
 export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem'> = localStorage) {
+  let reached = run.generation === RUN_GENERATION ? run.depth : 0;
   try {
     if (run.revision === 0) {
       const raw = storage.getItem(RUN_SAVE_KEY);
-      if (raw && !readRun(storage, true)) storage.setItem(RUN_SAVE_KEY + '.recovery', raw);
+      if (raw) {
+        const prior = readRun(storage, true);
+        if (!prior) storage.setItem(RUN_SAVE_KEY + '.recovery', raw);
+        else if (prior.generation === RUN_GENERATION) reached = Math.max(reached, prior.depth);
+      }
     }
-    storage.setItem(RUN_SAVE_KEY, JSON.stringify(run));
-    return true;
+    storage.setItem(RUN_SAVE_KEY, serializeRun(run));
   } catch { return false; }
+  // 작전이 확정된 뒤에만 최고 기록을 갱신한다. 공간 부족 시 다음 저장이나 새 작전 시작 때 재시도한다.
+  try {
+    if (reached && reached > bestPosition(storage)) storage.setItem(BEST_KEY, String(reached));
+  } catch { /* 진행 중인 작전의 저장과 재개는 유지한다. */ }
+  return true;
 }

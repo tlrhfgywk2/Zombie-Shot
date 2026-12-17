@@ -8,7 +8,7 @@ import { compatibleMutations, mutationIds } from '../prototype/mutations';
 import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
 import { middle, late, crossfire, cluster, danger } from './encounters';
 import { generateEncounters, mutationOrder } from './content';
-import { acknowledgeResults, advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, mutationLimit,
+import { acknowledgeResults, advanceRun, cancelExchange, createRun as campaign, runEra, currentEncounter, enterEncounter, finishFight, mutationLimit,
   removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type VolleyInput, type RunState } from './campaign';
 import { ammoOptions, isCurrentOffer, offerPreview, rerollCost, shopOffers } from './economy';
 import { eligibleRunAttachment, stockSize } from './inventory';
@@ -19,18 +19,20 @@ import preUpdateRun from './fixtures/v11-attachments.json';
 import preAuditRun from './fixtures/v11-content.json';
 import paidShop from './fixtures/v11-progression.json';
 
+const createRun = (seed: string, build = 'LOCAL', instance = seed, schedule: 'linear-7' | 'linear-12' = 'linear-12') =>
+  campaign(seed, build, instance, schedule);
 const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true);
 const advance = (s: RunState) => advanceRun(s, s.revision);
 const enter = (s: RunState, count = 0) => enterEncounter(s, currentEncounter(s).id, count, s.revision);
 const buy = (s: RunState, offer = s.offers[0]!) => takeOffer(s, offer.id, s.revision);
 const catalyst = (s: RunState) => buy(s, s.offers[3]!);
 
-function fight(run: RunState, opening?: VolleyInput['magazine'], era: BalanceEra = 'current') {
+function fight(run: RunState, opening?: VolleyInput['magazine'], era: BalanceEra = runEra(run)) {
   const { id, stage, appliedMutationIds } = currentEncounter(run);
   let state = startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, appliedMutationIds, era, run.attachments);
   const inputs: VolleyInput[] = [];
   while (state.phase === 'planning' && inputs.length < 40) {
-    const targetId = decisionTarget(state, 'P2', era === 'current' ? run.attachments : {});
+    const targetId = decisionTarget(state, 'P2', era === 'v13' ? run.attachments : {});
     state = selectStartingTarget(state, targetId);
     const magazine = inputs.length === 0 && opening ? opening : decisionMagazine(state, run.attachments, 'P5');
     inputs.push({ targetId, magazine });
@@ -69,8 +71,8 @@ describe('선형 작전 진입과 정산', () => {
     const seen = new Set<string>();
     for (let i = 0; i < 32; i++) {
       const seed = '순서-' + i;
-      const stages = generateEncounters(seed);
-      expect(stages).toEqual(generateEncounters(seed));
+      const stages = generateEncounters(seed, 'linear-12');
+      expect(stages).toEqual(generateEncounters(seed, 'linear-12'));
       const old = generateEncounters(seed, 'linear-7');
       expect(old.map(s => s.kind)).toEqual([...Array(5).fill('normal'), 'danger', 'boss']);
       expect(stages.slice(0, 6)).toEqual(old.slice(0, 6));
@@ -96,7 +98,7 @@ describe('선형 작전 진입과 정산', () => {
   });
 
   it.each([['동굴-11', false], ['동굴-27', true]] as const)('%s 일곱 조우를 실전 입력으로 재생하고 보스까지 한 번씩 정산한다', (seed, boosted) => {
-    const era = boosted ? 'v11' : 'current';
+    const era = boosted ? 'v11' : 'v13';
     const verify = (r: RunState) => boosted
       ? expect(verifyV11(r)).toEqual({ ...r, ammoRevisionSince: r.revision, placementSince: r.revision })
       : expect(restore(r)).toEqual(r);
@@ -241,10 +243,10 @@ describe('진열과 안전 지점 거래', () => {
     expect([0, 1, 2, 3, 4].map(rerollCost)).toEqual([0, 2, 3, 4, 5]);
   });
 
-  it('29종의 슬롯·등급 분포를 검증하고 공용 보상이 빈 등급을 건너뛴다', () => {
+  it('27종의 슬롯·등급 분포를 검증하고 공용 보상이 빈 등급을 건너뛴다', () => {
     const pool = ATTACHMENT_ORDER.map(id => ATTACHMENT_DEFINITIONS[id]);
-    expect(ATTACHMENT_RARITIES.map(rarity => pool.filter(item => item.rarity === rarity).length)).toEqual([10, 15, 4, 0]);
-    expect(ATTACHMENT_SLOT_ORDER.map(slot => pool.filter(item => item.slot === slot).length)).toEqual([4, 3, 4, 4, 7, 7]);
+    expect(ATTACHMENT_RARITIES.map(rarity => pool.filter(item => item.rarity === rarity).length)).toEqual([10, 13, 4, 0]);
+    expect(ATTACHMENT_SLOT_ORDER.map(slot => pool.filter(item => item.slot === slot).length)).toEqual([4, 3, 4, 4, 5, 7]);
     const rolls = (rarityRoll: number) => [rarityRoll, 0];
     for (const [value, rarity] of [[0, 'common'], [.7, 'advanced'], [.99, 'rare']] as const) {
       const values = rolls(value);
@@ -254,12 +256,12 @@ describe('진열과 안전 지점 거래', () => {
     const weights = { common: 65, advanced: 35, rare: 5, epic: 100 };
     expect(generateAttachmentReward([], 'p220', () => .99, weights)).toBe('customGrip');
     expect(generateAttachmentReward(ATTACHMENT_ORDER, 'p220', () => .99, weights)).toBeUndefined();
-    for (const id of ['extendedBarrel', 'matchBarrel', 'heavyBarrel'] as const) {
+    for (const id of ['extendedBarrel', 'heavyBarrel'] as const) {
       expect(eligibleRunAttachment({ ownedAmmo: {}, attachments: {}, ownedAttachments: [] }, id)).toBe(true);
     }
   });
 
-  it('카탈로그 등급으로 가격과 라벨을 정하고 두 확장 탄창 모두 한 칸을 더한다', () => {
+  it('이전 작전은 당시 카탈로그 등급으로 가격과 라벨을 정하고 두 확장 탄창 모두 한 칸을 더한다', () => {
     for (const [seed, rarity, price] of [['부착물-상점-0', 'common', 3], ['부착물-상점-20', 'advanced', 4], ['부착물-상점-11', 'rare', 5]] as const) {
       const shop = advance(win(createRun(seed)));
       const offer = shop.offers[2]!;
@@ -268,7 +270,7 @@ describe('진열과 안전 지점 거래', () => {
       if (rarity === 'rare') {
         expect(offer.effect).toEqual({ kind: 'attachment', item: 'enhancedExtendedMagazine' });
         expect(offersScreen(shop)).toContain('탄창 · 희귀');
-        expect(getMagazineCapacity({ magazine: 'enhancedExtendedMagazine' })).toBe(5);
+        expect(getMagazineCapacity({ magazine: 'enhancedExtendedMagazine' }, undefined, 'p220', 'v13')).toBe(5);
       }
       if (rarity === 'advanced') {
         expect(offer.effect).toEqual({ kind: 'attachment', item: 'extendedMagazine' });
@@ -287,11 +289,11 @@ describe('진열과 안전 지점 거래', () => {
     expect(restored.attachments).toEqual({ barrel: 'extendedBarrel', magazine: 'extendedMagazine' });
     const { stage } = currentEncounter(restored);
     const state = startLabEncounter(stage, restored.ownedAmmo);
-    const first = [...resolveLabVolley(state, ['standard'], restored.attachments)].find(frame => frame.kind === 'shot');
+    const first = [...resolveLabVolley(state, ['standard'], restored.attachments, 'v13')].find(frame => frame.kind === 'shot');
     expect(first).toMatchObject({ shot: { directBases: [{ original: 8, adjusted: 11 }] } });
     expect(offersScreen(restored)).not.toContain('분기탄');
     const updated = rerollShop(restored, restored.revision);
-    expect(updated.offers).toEqual(shopOffers(updated.seed, currentEncounter(updated).id, 1, restored));
+    expect(updated.offers).toEqual(shopOffers(updated.seed, currentEncounter(updated).id, 1, restored, 'v13'));
     expect(restore(updated)).toEqual(updated);
     const afterFight = win(advance(updated));
     expect(afterFight.revision).toBe(updated.revision + 4);
@@ -339,7 +341,7 @@ describe('진열과 안전 지점 거래', () => {
     const bought = buy(run, offer);
     expect(bought.credits).toBe(run.credits - 5);
     expect(bought.ownedAttachments).toEqual(['enhancedExtendedMagazine']);
-    expect(getMagazineCapacity(bought.attachments)).toBe(5);
+    expect(getMagazineCapacity(bought.attachments, undefined, 'p220', 'v13')).toBe(5);
     expect(restore(bought)).toEqual(bought);
     const unequipped = setEquipment(bought, bought.revision, 'magazine', null);
     expect(getMagazineCapacity(unequipped.attachments)).toBe(4);
@@ -354,7 +356,7 @@ describe('진열과 안전 지점 거래', () => {
     expect(s.offers.map(o => o.price)).toEqual([2, 2, expect.any(Number), 3]);
     const attachment = s.offers[2]!.effect;
     expect(attachment.kind === 'attachment' && isAttachmentCompatible(attachment.item, 'p220')).toBe(true);
-    const same = shopOffers(s.seed, currentEncounter(s).id, 0, s);
+    const same = shopOffers(s.seed, currentEncounter(s).id, 0, s, 'v13');
     expect(same).toEqual(s.offers);
     const exhausted = shopOffers(s.seed, currentEncounter(s).id, 3, { ...s, ownedAttachments: [...ATTACHMENT_ORDER] });
     expect(exhausted.map(o => o.effect.kind)).toEqual(['ammo', 'ammo', 'unavailable', 'catalyst']);

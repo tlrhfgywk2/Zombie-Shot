@@ -1,10 +1,10 @@
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
-import { attachmentDefinition } from '../data/attachmentDefinitions';
+import { resolvedAttachment } from '../data/attachmentDefinitions';
 import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AttachmentId, AttachmentModifier, HitCondition, LoadoutSnapshot } from '../data/attachmentDefinitions';
-import { ammo, type Round } from './ammoCatalog';
+import { ammo, isSupport, type Round } from './ammoCatalog';
 import { placementMatches, placementReasons, type Placement } from './placement';
-import type { DamageTarget } from './shotImpact';
+import type { DamageTarget, Vulnerability, VulnerabilityGrant } from './shotImpact';
 
 export interface Activation {
   id: AttachmentId;
@@ -43,6 +43,7 @@ const previousSame = (c: HitContext) => c.magazine[c.slot] === c.magazine[c.slot
 const hitConditions: Partial<Record<HitCondition, (c: HitShape) => boolean>> = {
   first,
   every: () => true,
+  multi: c => c.hits > 1,
   single: c => c.hits === 1,
   afterFirst: c => c.hit > 0,
   firstMulti: c => c.hits > 1 && first(c),
@@ -68,6 +69,21 @@ const conditions: Partial<Record<HitCondition, (c: HitContext, threshold: number
 
 type ScalarHook = Exclude<AttachmentModifier['kind'], 'baseDamage' | 'capacity' | 'highestBaseDamagePercent'>;
 
+// 최고 배율의 만료 시점만 노출하고 나머지 부여는 독립적으로 보존한다.
+function strongest(grants: VulnerabilityGrant[], streak = 0, bonus = 0): Vulnerability | null {
+  if (!grants.length) return null;
+  const best = grants.reduce((a, b) => b.percent > a.percent ? b : a);
+  return { percent: best.percent + bonus, remaining: best.remaining,
+    ...(grants.length > 1 || bonus ? { grants } : {}), ...(bonus ? { streak, bonus } : {}) };
+}
+
+export function decayVulnerability(status: Vulnerability | null) {
+  if (!status) return null;
+  const active = (status.grants ?? [status]).filter(g => g.remaining > 1)
+    .map(g => ({ percent: g.percent, remaining: g.remaining - 1 }));
+  return strongest(active, status.streak, status.bonus);
+}
+
 /** Immutable loadout for one resolution. Each adjustment changes the event's input, never emits another hit. */
 export class AttachmentEffects {
   private readonly modifiers;
@@ -76,7 +92,7 @@ export class AttachmentEffects {
     this.modifiers = getEnabledAttachmentIds(loadout, undefined, 'p220', era).flatMap(id => {
       const previous = (era === 'original' ? PREVIOUS_ATTACHMENT_BALANCE[id]?.directModifiers : undefined)
         ?? ((era === 'original' || era === 'expanded') ? EXPANDED_ATTACHMENT_BALANCE[id]?.directModifiers : undefined);
-      return (previous ?? attachmentDefinition(id, era)!.modifiers).map(mod => ({ mod, id }));
+      return (previous ?? resolvedAttachment(id, loadout.levels, era)!.modifiers).map(mod => ({ mod, id }));
     });
   }
 
@@ -86,9 +102,13 @@ export class AttachmentEffects {
       let bonus: number;
       if (mod.kind === 'highestBaseDamagePercent' && context.hit === context.highestHit) {
         bonus = Math.ceil(context.originalBase * mod.value / 100);
+      } else if (mod.kind === 'soloAttackPercent') {
+        if (!first(context) || !('magazine' in context) || context.magazine.filter(r => !isSupport(r)).length !== 1) continue;
+        bonus = context.originalBase * mod.value / 100;
       } else if (mod.kind === 'baseDamage') {
         if (mod.condition === 'matchingEnds' && this.era === 'v11' && 'magazine' in context && context.magazine.length < 2) continue;
-        const applies = (this.era === 'current' || this.era === 'v12') && Object.hasOwn(placementReasons, mod.condition) && 'magazine' in context
+        const applies = mod.condition === 'minimumBase' ? context.originalBase >= mod.threshold!
+          : (this.era === 'current' || this.era === 'v13' || this.era === 'v12') && Object.hasOwn(placementReasons, mod.condition) && 'magazine' in context
           ? first(context) && placementMatches(mod.condition as Placement, context.slot, context.magazine.length, context.previousRound, context.magazine)
           : hitConditions[mod.condition]?.(context)
           ?? ('target' in context && conditions[mod.condition]?.(context, mod.threshold ?? 0));
@@ -102,23 +122,39 @@ export class AttachmentEffects {
     return power;
   }
 
-  vulnerability(previous: DamageTarget['vulnerable'], turns: number, log: Activation[] = []) {
-    const percent = this.adjust('vulnerabilityPercent', ammo.vulnerability.percent, log);
+  vulnerability(previous: Vulnerability | null, turns: number, log: Activation[] = [], flash?: number): Vulnerability {
+    const percent = flash ?? this.adjust('vulnerabilityPercent', ammo.vulnerability.percent, log);
     const remaining = this.adjust('vulnerabilityTurns', turns, log);
-    if (this.era !== 'current' || !previous) return { percent, remaining };
-    return { percent: Math.max(previous.percent, percent), remaining: Math.max(previous.remaining, remaining) };
+    if (!previous) return { percent, remaining };
+    if (this.era === 'v13') return { percent: Math.max(previous.percent, percent), remaining: Math.max(previous.remaining, remaining) };
+    if (this.era !== 'current') return { percent, remaining };
+    const increment = this.adjust('reapplyPercent', 0, log);
+    const streak = increment ? (previous.streak ?? 0) + 1 : 0;
+    const grants = previous.grants ?? [previous];
+    const duration = grants.find(g => g.percent === percent)?.remaining ?? 0;
+    return strongest([...grants.filter(g => g.percent !== percent), { percent, remaining: Math.max(remaining, duration) }],
+      streak, increment * streak)!;
   }
 
-  // 준비 단계에 새로 만든 전투 상태에만 적용한다. 동률이면 기본 표적 순서를 유지한다.
+  applyDeathFlash(living: DamageTarget[], log: Activation[]) {
+    if (!living.length) return;
+    const percent = this.adjust('deathFlashPercent', 0, log);
+    if (percent) for (const enemy of living) enemy.vulnerable = this.vulnerability(enemy.vulnerable, 1, log, percent);
+  }
+
   applyPlanningVulnerability<T extends DamageTarget>(targets: T[], turns: number, distance: (target: T) => number) {
     const log: Activation[] = [];
-    const opening = turns === 0 ? this.adjust('openingVulnerability', 0, log) : 0;
-    const focused = this.adjust('turnVulnerability', 0, log);
+    const legacy = this.era === 'v13';
+    const opening = turns === 0 ? this.adjust(legacy ? 'openingVulnerability' : 'openingFlashPercent', 0, log) : 0;
+    const focused = this.adjust(legacy ? 'turnVulnerability' : 'turnFlashPercent', 0, log);
     if (!opening && !focused) return [];
     const living = targets.filter(e => e.hp > 0);
     if (!living.length) return [];
     const recipients = focused ? [living.reduce((a, b) => distance(a) <= distance(b) ? a : b)] : living;
-    for (const enemy of recipients) enemy.vulnerable = this.vulnerability(enemy.vulnerable, opening || focused, log);
+    for (const enemy of recipients) {
+      enemy.vulnerable = legacy ? this.vulnerability(enemy.vulnerable, opening || focused, log)
+        : this.vulnerability(enemy.vulnerable, 1, log, opening || focused);
+    }
     return log;
   }
 
@@ -147,6 +183,6 @@ export class AttachmentEffects {
   }
 }
 
-export function magazineMovementPercent(loadout: LoadoutSnapshot): number {
-  return new AttachmentEffects(loadout).adjust('movementPercent', 100, []);
+export function magazineMovementPercent(loadout: LoadoutSnapshot, era: BalanceEra = 'current'): number {
+  return new AttachmentEffects(loadout, era).adjust('movementPercent', 100, []);
 }

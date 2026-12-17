@@ -1,6 +1,7 @@
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
-import { isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { canUpgrade, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { canReserve, normalizeReservations, type AmmoStock } from './labStock';
 import { isRound, lockMagazine, type Round } from './rules';
 
@@ -8,24 +9,42 @@ import { isRound, lockMagazine, type Round } from './rules';
 export class MagazinePlan {
   slots: readonly (Round | null)[];
   loadout: Readonly<LoadoutSnapshot>;
+  private turns = 0;
   private hidden: (Round | null)[] = [];
 
-  constructor(loadout: LoadoutSnapshot, rounds: readonly (Round | null)[], stock: AmmoStock) {
+  constructor(loadout: LoadoutSnapshot, rounds: readonly (Round | null)[], stock: AmmoStock, private readonly era: BalanceEra = 'current') {
     this.loadout = Object.freeze({ ...loadout });
-    this.slots = Object.freeze(normalizeReservations(stock, rounds, getMagazineCapacity(loadout)));
+    this.slots = Object.freeze(normalizeReservations(stock, rounds, this.capacity(loadout)));
+  }
+
+  private capacity(loadout: LoadoutSnapshot) {
+    return getMagazineCapacity(loadout, undefined, 'p220', this.era, this.turns);
+  }
+
+  get openingCapacity() {
+    return getMagazineCapacity(this.loadout, undefined, 'p220', this.era);
+  }
+
+  setLevel(id: AttachmentId, level: number) {
+    if (this.era !== 'current' || !canUpgrade(id) || !Number.isSafeInteger(level) || level < 0) return false;
+    const levels = { ...this.loadout.levels, [id]: level };
+    this.loadout = Object.freeze({ ...this.loadout, levels });
+    return true;
   }
 
   get locked() {
-    return lockMagazine(this.slots, getMagazineCapacity(this.loadout));
+    return lockMagazine(this.slots, this.capacity(this.loadout));
   }
 
-  fit(stock: AmmoStock) {
+  fit(stock: AmmoStock, turns = this.turns) {
+    this.turns = turns;
+    if (this.capacity(this.loadout) !== this.slots.length) this.setLoadout(this.loadout, stock);
     const next = normalizeReservations(stock, this.slots, this.slots.length);
     if (next.some((r, i) => r !== this.slots[i])) this.slots = Object.freeze(next);
   }
 
   setLoadout(next: LoadoutSnapshot, stock: AmmoStock) {
-    const capacity = getMagazineCapacity(next);
+    const capacity = this.capacity(next);
     if (capacity !== this.slots.length) {
       const arranged = [...this.slots, ...this.hidden];
       this.hidden = arranged.slice(capacity);
@@ -35,7 +54,7 @@ export class MagazinePlan {
   }
 
   equip(slot: AttachmentSlot, id: AttachmentId | undefined, stock: AmmoStock) {
-    if (id && !isAttachmentCompatible(id, 'p220', slot)) return false;
+    if (id && !isAttachmentCompatible(id, 'p220', slot, this.era)) return false;
     const next = { ...this.loadout };
     if (id) next[slot] = id;
     else delete next[slot];

@@ -78,7 +78,7 @@ describe('현행 탄약·부착물 목록', () => {
       ['tacticalMagazine', '전술 탄창', 'Tactical Magazine', 'magazine', 'common'],
       ['extendedMagazine', '확장 탄창', 'Extended Magazine', 'magazine', 'advanced'],
       ['lightweightMagazine', '경량 탄창', 'Lightweight Magazine', 'magazine', 'advanced'],
-      ['enhancedExtendedMagazine', '개량형 확장 탄창', 'Enhanced Extended Magazine', 'magazine', 'rare'],
+      ['openingExtendedMagazine', '초동 확장 탄창', 'Opening Extended Magazine', 'magazine', 'rare'],
       ['reflexSight', '리플렉스 사이트', 'Reflex Sight', 'optic', 'common'],
       ['openingSight', '선제 조준기', 'Opening Sight', 'optic', 'common'],
       ['microRedDot', '레드닷', 'Red Dot', 'optic', 'advanced'],
@@ -87,8 +87,6 @@ describe('현행 탄약·부착물 목록', () => {
       ['tacticalFlashlight', '전술 손전등', 'Tactical Flashlight', 'rail', 'common'],
       ['highPowerLaserSight', '5mW 레이저 사이트', '5mW Laser Sight', 'rail', 'advanced'],
       ['highIntensityFlashlight', '고광량 손전등', 'High-Intensity Flashlight', 'rail', 'advanced'],
-      ['uvFlashlight', '자외선 손전등', 'UV Flashlight', 'rail', 'advanced'],
-      ['irFlashlight', '적외선 손전등', 'IR Flashlight', 'rail', 'advanced'],
       ['focusedFlashlight', '집광 손전등', 'Focused Flashlight', 'rail', 'rare'],
       ['texturedGrip', '연사 그립', 'Consecutive-Fire Grip', 'grip', 'common'],
       ['secondRoundGrip', '고무 그립', 'Rubber Grip', 'grip', 'common'],
@@ -104,7 +102,7 @@ describe('현행 탄약·부착물 목록', () => {
       expect(generateAttachmentReward(ATTACHMENT_ORDER.filter(other => other !== id), 'p220', () => 0)).toBe(id);
       for (const weapon of WEAPON_ORDER) expect(isAttachmentCompatible(id, weapon, slot)).toBe(weapon !== 'm500' || slot !== 'magazine');
     }
-    for (const id of ['tacticalLight', 'laserLightModule', 'infraredAimingModule', 'ergonomicGrip', 'rubberGrip', 'slimGrip', 'adjustableIronSight', 'extraPowerSpringMagazine'] as const)
+    for (const id of ['tacticalLight', 'laserLightModule', 'infraredAimingModule', 'ergonomicGrip', 'rubberGrip', 'slimGrip', 'adjustableIronSight', 'extraPowerSpringMagazine', 'enhancedExtendedMagazine', 'uvFlashlight', 'irFlashlight'] as const)
       expect(isAttachmentCompatible(id, 'p220')).toBe(false);
   });
 });
@@ -263,10 +261,10 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
   });
 
   it('총열의 단일·다단 범위, 중량 총열 동률, 연사 그립의 실제 탄종을 구분한다', () => {
-    expect(bases(volley(['standard', 'split_round'], { barrel: 'lightweightBarrel' }))).toEqual([[9], [3, 3, 3]]);
-    expect(bases(volley(['standard', 'split_round'], { barrel: 'extendedBarrel' }))).toEqual([[11], [3, 3, 3]]);
-    expect(bases(volley(['standard', 'split_round'], { barrel: 'matchBarrel' }))).toEqual([[9], [4, 4, 4]]);
-    expect(bases(volley(['split_round', 'vulnerability'], { barrel: 'heavyBarrel' }))).toEqual([[5, 3, 3], []]);
+    expect(bases(volley(['standard', 'split_round'], { barrel: 'lightweightBarrel' }))).toEqual([[10], [3, 3, 3]]);
+    expect(bases(volley(['standard', 'split_round'], { barrel: 'extendedBarrel' }))).toEqual([[8], [3, 3, 3]]);
+    expect(bases(volley(['standard', 'split_round'], { barrel: 'matchBarrel' }))).toEqual([[8], [5, 5, 5]]);
+    expect(bases(volley(['split_round', 'vulnerability'], { barrel: 'heavyBarrel' }))).toEqual([[3, 3, 3], []]);
     expect(highestDirectHit([2, 8, 8])).toBe(1);
     expect(bases(v12Volley(['lead_round', 'linked_round'], { barrel: 'heavyBarrel' }))).toEqual([[18, 6]]);
     expect(bases(volley(['reinforced', 'copy', 'copy', 'reinforced'], { grip: 'texturedGrip' }))).toEqual([[16], [16], [18], [16]]);
@@ -285,12 +283,12 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     expect(bases(scope)).toEqual([[11], [3, 3, 3]]);
     expect(bases(volley(['split_round'], { optic: 'pistolScope' }, scope.end))).toEqual([[6, 3, 3]]);
     expect(volley(['vulnerability'], { rail: 'laserSight', magazine: 'lightweightMagazine' }).shots[0])
-      .toMatchObject({ appliedVulnerability: 35, vulnerabilityTurns: 3 });
+      .toMatchObject({ appliedVulnerability: 35, vulnerabilityTurns: 2 });
   });
 
   it.each([
-    ['tacticalMagazine', 4, 52.5, 21, 0.95], ['extendedMagazine', 5, 40, 16, 1.1],
-    ['lightweightMagazine', 3, 60, 24, 0.9], ['enhancedExtendedMagazine', 5, 45, 18, 1],
+    ['tacticalMagazine', 4, 65, 20, 0.9], ['extendedMagazine', 5, 20, 20, 1.15],
+    ['lightweightMagazine', 3, 85, 20, 0.8], ['openingExtendedMagazine', 6, 50, 20, 1],
   ] as const)('%s의 용량, 냉각, 상처 내림, 이동을 검증한다', (magazine, capacity, heat, wound, displacement) => {
     const s = start();
     s.weaponHeat = 95;
@@ -331,7 +329,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     ranged.enemies[0]!.aiStep = 1;
     expect(bases(volley(['split_round'], gear, ranged))).toEqual([[4, 4, 4]]);
     expect(movement(s.enemies[0]!, 'heavyAdvance', percent)).toBe(1);
-    expect(movement({ ...s.enemies[0]!, archetype: 'pouncer' }, 'leap', percent)).toBeCloseTo(3.3);
-    expect(movement({ ...s.enemies[0]!, archetype: 'rambeast' }, 'charge', percent)).toBeCloseTo(3.63);
+    expect(movement({ ...s.enemies[0]!, archetype: 'pouncer' }, 'leap', percent)).toBeCloseTo(3.45);
+    expect(movement({ ...s.enemies[0]!, archetype: 'rambeast' }, 'charge', percent)).toBeCloseTo(3.795);
   });
 });

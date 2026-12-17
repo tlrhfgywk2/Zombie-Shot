@@ -1,5 +1,5 @@
 import type { BalanceEra } from '../data/previousAttachmentBalance';
-import { attachmentOrder, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { attachmentOrder, isAttachmentCompatible, type AttachmentId, type AttachmentSlots } from '../data/attachmentDefinitions';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import { v11Ammo as ammo, isSupport, isKnownRound, type Round } from '../prototype/rules';
 import type { AmmoStock } from '../prototype/labStock';
@@ -7,7 +7,7 @@ import { expandedRounds, roundsForEra } from './ammoGeneration';
 
 export interface CarriedGear {
   ownedAmmo: AmmoStock;
-  attachments: LoadoutSnapshot;
+  attachments: AttachmentSlots;
   ownedAttachments: AttachmentId[];
 }
 const needsAmmo: Partial<Record<AttachmentId, (owned: AmmoStock) => boolean>> = {
@@ -24,11 +24,12 @@ function hasMultiHit(owned: AmmoStock) {
     Object.entries(owned).some(([r, n]) => n && isKnownRound(r) && !isSupport(r) && ammo[r].family !== 'HEALTH')));
 }
 export function supportsAttachment(stock: AmmoStock, id: AttachmentId, era: BalanceEra = 'current') {
-  if (era === 'current') {
+  if (era === 'current' && id === 'matchBarrel') return !!stock.split_round;
+  if (era === 'current' || era === 'v13') {
     const wound = !!(stock.wounding_round || stock.serrated_round);
     if (id === 'highPowerLaserSight') return !!stock.vulnerability;
-    if (id === 'uvFlashlight') return !!stock.vulnerability && wound;
-    if (id === 'irFlashlight') return !!stock.vulnerability &&
+    if (era === 'v13' && id === 'uvFlashlight') return !!stock.vulnerability && wound;
+    if (era === 'v13' && id === 'irFlashlight') return !!stock.vulnerability &&
       !!(stock.explosive || stock.highExplosive || stock.dispersal || (stock.transmute_round && wound));
     if (id === 'tacticalGrip') return roundsForEra(era).some(r => isSupport(r) && stock[r]);
   }

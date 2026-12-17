@@ -6,17 +6,17 @@ import type { LabFrame } from '../prototype/labEncounter';
 import type { LabSetup } from '../prototype/labPresets';
 import { MUTATIONS } from '../prototype/mutations';
 import { combatIcon } from '../prototype/CombatIcons';
-import { currentEncounter, type VolleyInput, type RunState } from './campaign';
+import { combatLoadout, runEra, currentEncounter, type VolleyInput, type RunState } from './campaign';
 import { html } from '../prototype/labDom';
 
 function entrySetup(run: RunState): LabSetup {
   const stage = currentEncounter(run).stage;
   return { version: 1, stage, build: { version: 1, weapon: 'p220', id: 'run', name: '탈출 장비', purpose: '',
-    ownedAmmo: run.ownedAmmo, magazine: [], attachments: run.attachments } };
+    ownedAmmo: run.ownedAmmo, magazine: [], attachments: combatLoadout(run) } };
 }
 
 export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: GamePresentation, run: RunState,
-  onHealth: (hp: number) => void, onEnd: (volleys: VolleyInput[]) => void) {
+  onHealth: (hp: number, capacity: number) => void, onEnd: (volleys: VolleyInput[]) => void) {
   const setup = entrySetup(run);
   const ids = currentEncounter(run).appliedMutationIds!;
   const rules = ids.map(id => MUTATIONS[id]);
@@ -28,7 +28,7 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
     ${strip}${combatField}</section><section class="lab-planner" aria-label="탄창 편집"></section></div>`;
   root.querySelector('.run-scene-dock')!.append(canvas);
   let active = true;
-  const game = new CombatController(setup, render, run.hp, ids);
+  const game = new CombatController(setup, render, run.hp, ids, runEra(run));
   const planner = mountCombatPlanner(root.querySelector('.lab-planner')!, game, () => active, 'extraction');
 
   function render(kind?: LabFrame['kind'] | 'reset') {
@@ -41,7 +41,7 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
     root.dataset.phase = state.phase;
     const preview = game.preview();
     renderCombatField(root, scene, game, kind, preview);
-    onHealth(state.playerHp ?? run.hp);
+    onHealth(state.playerHp ?? run.hp, game.slots.length);
     if (state.phase === 'defeat' || state.phase === 'victory') {
       onEnd(game.history);
       return;

@@ -1,6 +1,7 @@
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
-import { ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { ATTACHMENT_SLOT_ORDER, canUpgrade, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { MAX_LIVING, MONSTERS, usableArena, validPlacement, type EnemySetup, type MonsterStats } from './labArena';
 import type { BuildPreset, LabSetup, StagePreset } from './labPresets';
 import { canReserve } from './labStock';
@@ -21,8 +22,8 @@ const tuningValidators: Record<keyof MonsterStats, (v: unknown) => boolean> = {
   approach: nonnegative, advance: nonnegative, preparation: positiveInt, summonHp: positiveInt, burstDamage: integer, burstRadius: nonnegative,
 };
 function validEnemy(value: unknown): value is EnemySetup {
-  return record(value) && fields(value, ['id', 'order', 'position', 'hp', 'archetype', 'overrides', 'ownerId', 'initialHp', 'initialVulnerability', 'initialExplosion'])
-    && label(value.id) && integer(value.order) && label(value.archetype) && Object.hasOwn(MONSTERS, value.archetype)
+  return record(value) && fields(value, ['id', 'floor', 'order', 'position', 'hp', 'archetype', 'overrides', 'ownerId', 'initialHp', 'initialVulnerability', 'initialExplosion'])
+    && label(value.id) && (value.floor === undefined || positiveInt(value.floor)) && integer(value.order) && label(value.archetype) && Object.hasOwn(MONSTERS, value.archetype)
     && record(value.position) && fields(value.position, ['x', 'z']) && finite(value.position.x) && finite(value.position.z)
     && positiveInt(value.hp) && (value.initialHp === undefined || (positiveInt(value.initialHp) && value.initialHp <= value.hp))
     && optionalInteger(value.initialVulnerability) && optionalInteger(value.initialExplosion)
@@ -41,13 +42,15 @@ export function validStage(value: unknown): value is StagePreset {
     && enemies.every(e => validPlacement(stage.arena, enemies, e)
       && (e.ownerId === undefined || (e.archetype === 'remnant' && enemies.some(owner => owner.id === e.ownerId && owner.archetype === 'broodmother'))));
 }
-function checkBuild(value: unknown, manualEntry: boolean): value is BuildPreset {
+function checkBuild(value: unknown, manualEntry: boolean, era: BalanceEra = 'current'): value is BuildPreset {
   if (!record(value) || !fields(value, ['version', 'id', 'name', 'purpose', 'weapon', 'ownedAmmo', 'attachments', 'magazine', 'recipes'])
     || !header(value) || value.weapon !== 'p220' || !record(value.ownedAmmo) || !record(value.attachments)) return false;
   if (!Object.entries(value.ownedAmmo).every(([id, qty]) => isRound(id) && id !== 'standard' && integer(qty))
-    || !Object.entries(value.attachments).every(([slot, id]) => ATTACHMENT_SLOT_ORDER.includes(slot as AttachmentSlot)
-      && typeof id === 'string' && isAttachmentCompatible(id as AttachmentId, 'p220', slot as AttachmentSlot))) return false;
-  const capacity = getMagazineCapacity(value.attachments as LoadoutSnapshot);
+    || !Object.entries(value.attachments).every(([slot, id]) => slot === 'levels'
+      ? era === 'current' && record(id) && Object.entries(id).every(([item, level]) => canUpgrade(item) && integer(level))
+      : ATTACHMENT_SLOT_ORDER.includes(slot as AttachmentSlot)
+      && typeof id === 'string' && isAttachmentCompatible(id as AttachmentId, 'p220', slot as AttachmentSlot, era))) return false;
+  const capacity = getMagazineCapacity(value.attachments as LoadoutSnapshot, undefined, 'p220', era);
   const recipe = (v: unknown) => Array.isArray(v) && !!lockMagazine(v, capacity);
   return Array.isArray(value.magazine) && (manualEntry ? value.magazine.length === 0 : recipe(value.magazine))
     && canReserve(value.ownedAmmo as BuildPreset['ownedAmmo'], value.magazine)
@@ -56,9 +59,9 @@ function checkBuild(value: unknown, manualEntry: boolean): value is BuildPreset 
 export function validBuild(value: unknown): value is BuildPreset {
   return checkBuild(value, false);
 }
-export function validateSetup(value: unknown, manualEntry = false): value is LabSetup {
+export function validateSetup(value: unknown, manualEntry = false, era: BalanceEra = 'current'): value is LabSetup {
   return record(value) && value.version === 1 && fields(value, ['version', 'stage', 'build', 'targetId'])
-    && validStage(value.stage) && checkBuild(value.build, manualEntry)
+    && validStage(value.stage) && checkBuild(value.build, manualEntry, era)
     && (value.targetId === undefined || value.stage.enemies.some(e => e.id === value.targetId));
 }
 export function parseSetup(text: string): LabSetup {

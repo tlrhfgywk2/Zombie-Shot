@@ -52,7 +52,7 @@ const links: [Group, Group, number][] = [
 const equipment: Partial<Record<AttachmentId, [Group, number]>> = {
   matchBarrel: [[...multi, 'fork_round', 'linked_round', 'pursuit_round'], 1],
   heavyBarrel: [high, .9],
-  extendedMagazine: [longMagazine, .85], enhancedExtendedMagazine: [longMagazine, .85],
+  extendedMagazine: [longMagazine, .85], enhancedExtendedMagazine: [longMagazine, .85], openingExtendedMagazine: [longMagazine, .85],
   muzzleBrake: [spend, .7], linearCompensator: [spend, .8], compensator: [spend, .65],
   lightweightMagazine: [spend, .5],
   highPowerLaserSight: [['vulnerability'], 1],
@@ -98,7 +98,7 @@ export function synergyScores({ ownedAmmo, attachments }: Pick<CarriedGear, 'own
     if (id === 'texturedGrip' || id === 'rubberGrip' || id === 'extraPowerSpringMagazine') {
       for (const r of owned) if (ammo[r].base > 0 && ownedAmmo[r] === 1) boost(r, .8);
     }
-    if ((era === 'current' || era === 'v12') && id === 'lightweightMagazine') boost('vulnerability', .5);
+    if ((era === 'v13' || era === 'v12') && id === 'lightweightMagazine') boost('vulnerability', .5);
     if (id === 'laserLightModule' && ownedAmmo.vulnerability) for (const r of multi) boost(r, .8);
   }
   if (wound.some(r => ownedAmmo[r])) {

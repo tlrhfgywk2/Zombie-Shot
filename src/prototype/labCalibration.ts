@@ -8,7 +8,6 @@ export type CalibratePolicy = 'recipe' | 'free-summon-slot';
 export function calibrate(stage: StagePreset, build: BuildPreset, policy: CalibratePolicy = 'recipe', actionLimit = 40) {
   let state = startLabEncounter(stage, build.ownedAmmo, undefined, undefined, [], 'current', build.attachments);
   const startingTarget = state.targetId;
-  const standard = Array<Round>(getMagazineCapacity(build.attachments)).fill('standard');
   let actions = 0, fallbackActions = 0, firstFallbackAction: number | null = null, skippedSummons = 0;
   const actionTargets: string[][] = [];
   const enemyActions: Record<string, number> = {};
@@ -22,7 +21,9 @@ export function calibrate(stage: StagePreset, build: BuildPreset, policy: Calibr
       const mother = state.enemies.find(e => e.hp > 0 && e.archetype === 'broodmother');
       if (mother) state = selectStartingTarget(state, mother.id);
     }
-    const useRecipe = canReserve(state.remainingAmmo, build.magazine);
+    const count = getMagazineCapacity(build.attachments, undefined, 'p220', 'current', state.turns);
+    const standard = Array<Round>(count).fill('standard');
+    const useRecipe = build.magazine.length <= count && canReserve(state.remainingAmmo, build.magazine);
     const targetIds: string[] = [];
     const priorCartridges = state.stats.cartridges;
     for (const frame of resolveLabVolley(state, useRecipe ? build.magazine : standard, build.attachments)) {

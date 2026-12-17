@@ -6,6 +6,13 @@ import type { Round } from './rules';
 export type CombatPhase = 'planning' | 'firing' | 'approach' | 'victory' | 'defeat';
 
 /** Hit history belongs to one individual target. Weapon and magazine state live elsewhere. */
+export interface VulnerabilityGrant { percent: number; remaining: number }
+export interface Vulnerability extends VulnerabilityGrant {
+  grants?: VulnerabilityGrant[];
+  streak?: number;
+  bonus?: number;
+}
+
 export interface DamageTarget {
   shield?: number;
   hp: number;
@@ -17,7 +24,7 @@ export interface DamageTarget {
   hasDirectHit?: boolean;
   previousQualifyingHit: { finalDamage: number; ownTransferBps: number } | null;
   qualifyingHitCount: number;
-  vulnerable: { percent: number; remaining: number } | null;
+  vulnerable: Vulnerability | null;
   phase?: CombatPhase;
 }
 

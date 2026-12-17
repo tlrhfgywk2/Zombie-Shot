@@ -52,7 +52,7 @@ describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
   });
 
   it('장비 보정과 상속량 자체를 별도 피해로 더하지 않는다', () => {
-    expect(fire(['standard'], { barrel:'extendedBarrel' }).damage.direct).toBe(11);
+    expect(fire(['standard'], { barrel:'lightweightBarrel' }).damage.direct).toBe(10);
     expect(fire(['serrated_round','bequest_round','standard'],{},introductions[0]!).damage)
       .toEqual({ ...empty,direct:23,wound:12 });
   });
@@ -123,8 +123,8 @@ function finish(active: RunState, lose = false) {
 }
 
 describe('결과 확인, 원장 복구와 12전 경제', () => {
-  it('신규 12전의 기본 보급 24장, 11회 보상·상점·무료 교체, 방문별 복제 한도 및 보스 탈출', () => {
-    let run = createRun('긴작전-13');
+  it('기존 12전의 기본 보급 24장, 11회 보상·상점·무료 교체, 방문별 복제 한도 및 보스 탈출', () => {
+    let run = createRun('긴작전-13', 'LOCAL', '긴작전-13', 'linear-12');
     let income = 0;
     for (let d=1;d<=12;d++) {
       expect(run).toMatchObject({ phase:'entry', depth:d });

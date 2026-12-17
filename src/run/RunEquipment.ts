@@ -1,9 +1,10 @@
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
-import { KNOWN_ATTACHMENTS as items, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
-import { canManageAttachments, type RunState } from './campaign';
+import { equipmentName, resolvedAttachment, canUpgrade, KNOWN_ATTACHMENTS as items, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
+import { canManageAttachments, isEndless, runEra, type RunState } from './campaign';
 
-export function mountEquipment(host: HTMLElement, apply: (revision: number, slot: AttachmentSlot, item: AttachmentId | null) => void) {
+export function mountEquipment(host: HTMLElement, apply: (revision: number, slot: AttachmentSlot, item: AttachmentId | null) => void,
+  preview: (item: AttachmentId) => void) {
   const dialog = document.createElement('dialog');
   dialog.className = 'ammo-transaction run-equipment';
   dialog.setAttribute('aria-labelledby', 'equipment-title');
@@ -13,19 +14,23 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
   function show(run: RunState) {
     if (!canManageAttachments(run.phase)) return;
     const current = run.attachments[selected];
-    const stored = run.ownedAttachments.filter(id => id !== current && isAttachmentCompatible(id, 'p220', selected));
+    const stored = run.ownedAttachments.filter(id => id !== current && isAttachmentCompatible(id, 'p220', selected, runEra(run)));
     const owned = current ? [current, ...stored] : stored;
+    const name = (id: AttachmentId) => equipmentName(id, run.attachmentLevels, runEra(run));
+    const size = (magazine?: AttachmentId) => magazine === 'openingExtendedMagazine' ? '첫 턴 6칸'
+      : getMagazineCapacity({ ...run.attachments, magazine }, undefined, 'p220', runEra(run)) + '칸';
     const capacity = (item?: AttachmentId) => selected === 'magazine'
-      ? ` · 탄창 ${getMagazineCapacity(run.attachments)} → ${getMagazineCapacity({ ...run.attachments, magazine: item })}칸` : '';
+      ? ` · 탄창 ${size(run.attachments.magazine)} → ${size(item)}` : '';
     dialog.innerHTML = `<div class="panel-heading"><h2 id="equipment-title">부착물 관리</h2><button data-close>닫기</button></div>
       <div class="equipment-slots">${ATTACHMENT_SLOT_ORDER.map(slot => {
         const equipped = run.attachments[slot];
-        return `<button data-equipment-slot="${slot}" aria-pressed="${selected === slot}"><small>${ATTACHMENT_SLOT_NAMES[slot]}</small>${equipped ? items[equipped].name : '빈 슬롯'}</button>`;
+        return `<button data-equipment-slot="${slot}" aria-pressed="${selected === slot}"><small>${ATTACHMENT_SLOT_NAMES[slot]}</small>${equipped ? name(equipped) : '빈 슬롯'}</button>`;
       }).join('')}</div>
       <h3>${ATTACHMENT_SLOT_NAMES[selected]}</h3><ul>${owned.map(id =>
-        `<li><strong>${items[id].name}</strong>
+        `<li><strong>${name(id)}</strong>
         <small><span class="attachment-rarity" data-rarity="${items[id].rarity}">${ATTACHMENT_RARITY_NAMES[items[id].rarity]}</span> · ${current === id ? '장착 중' : '보관'}</small>
-        <p>${items[id].summary}</p><button data-item="${id}">${current === id ? '해제' + capacity() : '장착' + capacity(id)}</button></li>`).join('')}</ul>
+        <p>${resolvedAttachment(id, run.attachmentLevels, runEra(run))!.summary}</p><button data-item="${id}">${current === id ? '해제' + capacity() : '장착' + capacity(id)}</button>
+        ${isEndless(run) && canUpgrade(id) && run.phase === 'shop' && !run.pending ? `<button data-preview-upgrade="${id}">강화 보기</button>` : ''}</li>`).join('')}</ul>
       ${owned.length ? '' : '<p>보유 부착물 없음</p>'}`;
     dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close();
     for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-equipment-slot]')) button.onclick = () => {
@@ -35,6 +40,10 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
     for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-item]')) button.onclick = () => {
       const id = button.dataset.item as AttachmentId;
       apply(run.revision, selected, current === id ? null : id);
+    };
+    for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-preview-upgrade]')) button.onclick = () => {
+      dialog.close();
+      preview(button.dataset.previewUpgrade as AttachmentId);
     };
     if (!dialog.open) dialog.showModal();
     dialog.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus({ preventScroll: true });

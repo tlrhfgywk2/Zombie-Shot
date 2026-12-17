@@ -39,19 +39,19 @@ describe('현행 작전의 탄약 보상', () => {
       for (const target of targets) expect(scores.get(target)).toBeGreaterThanOrEqual(.5);
     }
     const scores = synergyScores({ ownedAmmo: {}, attachments: {
-      barrel: 'heavyBarrel', magazine: 'extendedMagazine', rail: 'irFlashlight',
+      barrel: 'heavyBarrel', magazine: 'extendedMagazine', rail: 'highIntensityFlashlight',
     } });
-    for (const r of ['reinforced','mixed','resonance','lead_round','dispersal','transmute_round'] as const)
+    for (const r of ['reinforced','mixed','resonance','lead_round','pain'] as const)
       expect(scores.get(r)).toBeGreaterThanOrEqual(.8);
     expect(scores.has('split_round')).toBe(false);
-    expect(synergyScores({ ownedAmmo: {}, attachments: { magazine: 'lightweightMagazine' } }).get('vulnerability')).toBe(.5);
+    expect(synergyScores({ ownedAmmo: {}, attachments: { magazine: 'lightweightMagazine' } }).get('vulnerability')).toBeUndefined();
   });
 
   it('일반·위험 모두 독립 시드로 세 후보를 섞으며 보스는 제외한다', () => {
     let moved = 0;
     for (let i = 0; i < 150; i++) {
       const run = createRun('표시-' + i);
-      for (const e of [run.schedule[0]!, run.schedule[5]!, run.schedule[9]!]) {
+      for (const e of [run.schedule[0]!, run.schedule[5]!, run.schedule[3]!]) {
         if (e.kind === 'boss') throw Error();
         const raw = drawReward(rewardPool(bag), e.kind, seededRandom(run.seed + ':ammo-reward:' + e.id));
         const result = ammoReward(run.seed, e, bag);

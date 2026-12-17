@@ -65,13 +65,13 @@ describe('탄약 능력치', () => {
 
   it('장착 상태에 따라 탄약의 능력치와 설명을 갱신한다', () => {
     const setup = new AttachmentEffects({ magazine: 'lightweightMagazine', barrel: 'matchBarrel', rail: 'laserSight' });
-    expect(ammoStats('vulnerability', false, setup)).toContain('취약 상태가 3턴 동안 지속');
+    expect(ammoStats('vulnerability', false, setup)).toContain('취약 상태가 2턴 동안 지속');
     expect(ammoStats('follow_up')).toContain('보정 직접 피해 중 50% 추가');
     expect(ammoStats('vulnerability', false, setup)).toContain('받는 피해 +35%');
-    expect(ammoStats('split_round', false, setup)).toContain('1타 4 · 2타 4 · 3타 4');
+    expect(ammoStats('split_round', false, setup)).toContain('1타 5 · 2타 5 · 3타 5');
     const heavy = new AttachmentEffects({ barrel: 'heavyBarrel', magazine: 'extendedMagazine' });
-    expect(ammoStats('split_round', false, heavy)).toContain('1타 5 · 2타 3 · 3타 3');
-    expect(ammoStats('standard', false, heavy)).toContain('1타 12');
+    expect(ammoStats('split_round', false, heavy)).toContain('3×3');
+    expect(ammoStats('standard', false, heavy)).toContain('<b>8</b>');
 
     const infrared = new AttachmentEffects({ rail: 'infraredAimingModule' }, 'v12');
     expect(ammoStats('residual', false, infrared)).toContain('폭발치 17.5% 소모');

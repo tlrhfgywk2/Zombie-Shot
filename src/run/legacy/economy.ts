@@ -1,5 +1,5 @@
 import { getMagazineCapacity } from '../../combat/AttachmentLoadout';
-import { v11Attachment, V11_ATTACHMENT_ORDER as ATTACHMENT_ORDER, isAttachmentCompatible as checkAttachment, type AttachmentId, type LoadoutSnapshot } from '../../data/attachmentDefinitions';
+import { v11Attachment, V11_ATTACHMENT_ORDER as ATTACHMENT_ORDER, isAttachmentCompatible as checkAttachment, type AttachmentId, type AttachmentSlots } from '../../data/attachmentDefinitions';
 import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE } from '../../data/previousAttachmentBalance';
 import { seededRandom } from '../../exploration/ExplorationRun';
 import { generateAttachmentReward } from '../../progression/AttachmentRewards';
@@ -14,7 +14,7 @@ export interface Inventory {
   credits: number;
   capacity: number;
   ownedAmmo: AmmoStock;
-  attachments: LoadoutSnapshot;
+  attachments: AttachmentSlots;
   ownedAttachments: AttachmentId[];
   mapCharges: number;
   scoutCharges: number;

@@ -3,6 +3,7 @@ import { ammoStock, ammoStats } from './AmmoStats';
 import { DEFAULT_ARENA } from './labArena';
 import {
   ATTACHMENT_DEFINITIONS,
+  canUpgrade,
   ATTACHMENT_ORDER,
   ATTACHMENT_SLOT_NAMES,
   ATTACHMENT_SLOT_ORDER,
@@ -92,15 +93,20 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
       )
       .join('');
     el('.editor-equipment').innerHTML = ATTACHMENT_SLOT_ORDER.map(
-      (s) =>
-        `<label>${ATTACHMENT_SLOT_NAMES[s]}<select data-gear="${s}"><option value="">미장착</option>${ATTACHMENT_ORDER.filter(
+      (s) => {
+        const item = plan.loadout[s];
+        const level = canUpgrade(item) ? `<div class="lab-level"><span>강화 +</span><input type="number"
+          min="0" step="1" inputmode="numeric" data-editor-level="${item}" aria-label="${ATTACHMENT_SLOT_NAMES[s]} 강화 단계"
+          value="${plan.loadout.levels?.[item] ?? 0}"><button data-clear-level="${item}">초기화</button></div>` : '';
+        return `<div><label>${ATTACHMENT_SLOT_NAMES[s]}<select data-gear="${s}"><option value="">미장착</option>${ATTACHMENT_ORDER.filter(
           (a) => ATTACHMENT_DEFINITIONS[a].slot === s,
         )
           .map(
             (a) =>
               `<option value="${a}" ${plan.loadout[s] === a ? 'selected' : ''}>${ATTACHMENT_DEFINITIONS[a].name}</option>`,
           )
-          .join('')}</select></label>`,
+          .join('')}</select></label>${level}</div>`;
+      },
     ).join('');
     el('.editor-stock').innerHTML = rounds
       .filter((r) => r !== 'standard')
@@ -166,6 +172,9 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
       if (b) changeBuild(b);
     } else if (d.editorSlot !== undefined) {
       if (plan.edit(Number(d.editorSlot), (input.value as Round) || null, draft.build.ownedAmmo)) markBuild();
+    } else if (d.editorLevel) {
+      if (plan.setLevel(d.editorLevel as AttachmentId, input.valueAsNumber)) markBuild();
+      else refresh();
     } else if (d.gear) {
       if (plan.equip(d.gear as AttachmentSlot, (input.value as AttachmentId) || undefined, draft.build.ownedAmmo))
         markBuild();
@@ -184,6 +193,10 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
   root.onclick = (e) => {
     const b = (e.target as Element).closest('button');
     if (!b || b.disabled || b.closest('.arena-editor')) return;
+    if (b.dataset.clearLevel && plan.setLevel(b.dataset.clearLevel as AttachmentId, 0)) {
+      markBuild();
+      return;
+    }
     const setup = prepared();
     try {
       if (b.hasAttribute('data-start-custom') && setup && setup.stage.enemies.length) start(setup);

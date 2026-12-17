@@ -27,7 +27,9 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   const { state } = game;
   const last = game.frames.at(-1);
   el('[data-phase-label]').textContent = preview.length ? '사격 후 행동 예상' : phaseNames[state.phase];
-  scene.setAttachments(game.loadout);
+  const expended = state.phase === 'planning' ? 0 : game.frames.filter(f => f.kind === 'shot' || f.kind === 'support').length;
+  scene.setAttachments(game.loadout, game.slots.length);
+  scene.setLabRounds(game.slots.filter(Boolean).length - expended);
   if (kind === 'shot' && last?.kind === 'shot')
     scene.showLabShot(
       last.targetId,
@@ -50,7 +52,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   const restoredShields = new Map(last?.events.flatMap(event =>
     event.type === 'shieldRestore' ? [[event.enemyId, event.amount] as const] : []));
   const projected = preview.find(f => f.kind === 'turn')?.state;
-  const movementPercent = magazineMovementPercent(game.loadout);
+  const movementPercent = magazineMovementPercent(game.loadout, game.era);
   const forecasts = state.playerHp !== undefined && state.phase === 'planning'
     ? runThreatForecast(state.arena, projected?.enemies ?? state.enemies, movementPercent) : undefined;
   el('.lab-targets').innerHTML = state.enemies
