@@ -305,3 +305,25 @@
   .outcome:has(.mission-summary) .damage-report { padding-top: 8px; }
   .outcome:has(.mission-summary) .damage-report li { padding-block: 4px; }
 }
+
+.floor-route { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 5px; margin-bottom: 18px; }
+.floor-route span { padding: 5px 0; border-bottom: 3px solid #79907d; color: #b8c3b6; text-align:center; font-weight:700; }
+.floor-route [data-kind=danger] { color:#ffc790; border-color:#c0814f; }
+.floor-route [data-kind=boss] { color:#ff9f98; border-color:#ce756a; }
+.floor-route [aria-current=step] { background: var(--acid); color:#19221d; border-color:var(--acid); border-radius:4px; }
+.floor-payout { color:var(--acid); font-size:var(--combat-value-prominent); font-weight:700; margin-top:10px; }
+.upgrade-panel { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:24px; margin-top:20px; }
+.upgrade-panel label { display:grid; gap:8px; margin-top:14px; }
+.upgrade-panel select { max-width:100%; min-width:0; padding:10px; font:inherit; color:inherit; background:#111914; border:1px solid #657762; border-radius:5px; }
+.upgrade-panel p { margin:8px 0; line-height:1.55; word-break:keep-all; overflow-wrap:anywhere; font-size:var(--combat-value-prominent); }
+.upgrade-panel strong { color:var(--acid); }
+.upgrade-panel button { min-height:44px; margin-top:auto; }
+.equipment-slots button,.kit-grid li b { overflow-wrap:anywhere; }
+@media (max-width:760px) {
+  .operation-status { justify-content:space-between; gap:6px; }
+  .operation-status b { font-size:1rem; }
+  .floor-hud { flex-wrap:wrap; }
+  .shop-tabs { width:100%; display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .shop-tabs:not(:has([data-shop-tab=upgrade])) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .upgrade-panel { grid-template-columns:minmax(0,1fr); gap:10px; margin-top:8px; }
+}

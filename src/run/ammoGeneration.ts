@@ -20,7 +20,7 @@ export const expandedRounds: readonly Round[] = Object.freeze([...classicRounds,
 ]);
 export const currentRounds: readonly Round[] = Object.freeze(expandedRounds.filter(isRound));
 const v12Rounds = expandedRounds.filter(r => isRoundForEra(r, 'v12'));
-export const roundsForEra = (era: BalanceEra) => era === 'current' ? currentRounds : era === 'v12' ? v12Rounds : expandedRounds;
+export const roundsForEra = (era: BalanceEra) => (era === 'current' || era === 'v13') ? currentRounds : era === 'v12' ? v12Rounds : expandedRounds;
 export const catalogFor = (version: Generation) => version === 4 ? classicRounds : expandedRounds;
 
 export function usableSupport(round: SupportRound, owned: AmmoStock, historical = false, era: BalanceEra = 'current') {

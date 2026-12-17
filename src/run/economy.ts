@@ -33,7 +33,7 @@ export interface RunOffer {
   price: number;
 }
 const ammoOffer = (id: string, round: Round, price: number, era: BalanceEra): RunOffer => ({
-  id, name: (era === 'current' || era === 'v12' ? knownAmmo : v11Ammo)[round].name, detail: '조우당 보유량 +1발', effect: { kind: 'ammo', round, amount: 1 }, price,
+  id, name: ((era === 'current' || era === 'v13') || era === 'v12' ? knownAmmo : v11Ammo)[round].name, detail: '조우당 보유량 +1발', effect: { kind: 'ammo', round, amount: 1 }, price,
 });
 // 진열과 별도로 제공한다. 복제 목록은 판매·구매 후의 현재 재고에서 다시 만든다.
 export function ammoOptions(run: Inventory & { phase: string; depth: number; progression?: Progression }, era: BalanceEra = 'current'): RunOffer[] {
@@ -65,7 +65,7 @@ export function shopOffers(seed: string, encounterId: string, rerolls: number, b
   const key = seed + ':' + setId;
   const rounds = sampleRounds(key + ':ammo', roundsForEra(era)).slice(0, 2);
   // 중첩 증폭탄이 먼저 나왔다면 두 번째 상품까지 포함해 실제로 증폭할 수 있도록 한다.
-  if ((era === 'current' || era === 'v12' || era === 'v11') && rounds.includes('amplify_round') && !usableSupport('amplify_round', bag.ownedAmmo, false, era)) {
+  if (((era === 'current' || era === 'v13') || era === 'v12' || era === 'v11') && rounds.includes('amplify_round') && !usableSupport('amplify_round', bag.ownedAmmo, false, era)) {
     const slot = rounds[0] === 'amplify_round' ? 1 : 0;
     const pool = roundsForEra(era).filter(id => usableSupport('amplify_round', { [id]: 1 }, false, era));
     if (!pool.includes(rounds[slot]!)) rounds[slot] = pool[Math.floor(seededRandom(key + ':pair')() * pool.length)]!;
@@ -118,7 +118,8 @@ export function offerPreview(run: Inventory & { purchased: string[]; progression
     const item = attachmentDefinition(effect.item, era)!;
     if (!isAttachmentCompatible(effect.item, 'p220', undefined, era) || run.ownedAttachments.includes(effect.item)) reason ||= '장착 또는 보유 중';
     detail += run.attachments[item.slot] ? ' · 보관' : ' · 빈 슬롯에 장착';
-    if (item.slot === 'magazine') detail += ' · 장착 시 ' + getMagazineCapacity({ ...run.attachments, magazine: effect.item }, undefined, 'p220', era) + '칸';
+    if (effect.item === 'openingExtendedMagazine') detail += ' · 첫 턴 6칸 → 이후 4칸';
+    else if (item.slot === 'magazine') detail += ' · 장착 시 ' + getMagazineCapacity({ ...run.attachments, magazine: effect.item }, undefined, 'p220', era) + '칸';
     if (!supportsAttachment(run.ownedAmmo, effect.item, era)) detail += ' · 현재 보유탄으로 발동 불가';
   }
   return { reason, disabled: !!reason, detail, overflow, discardOptions };

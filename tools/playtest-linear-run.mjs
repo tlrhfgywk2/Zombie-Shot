@@ -13,16 +13,18 @@ export async function loadGame(server) {
 
 export function playFight(g, run, opening, priorities = []) {
   const encounter = g.currentEncounter(run);
-  let state = g.startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, 'current', run.attachments);
+  const loadout = g.combatLoadout(run);
+  const era = run.scheduleGeneration ? g.runEra(run) : 'current';
+  let state = g.startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, era, loadout);
   const volleys = [];
   let actions = 0;
   let closest = Infinity;
   while (state.phase === 'planning') {
     assert.ok(volleys.length < 40, encounter.stage.id + ' 전투 시간 초과');
-    const targetId = state.enemies.find(e => e.hp && e.id === priorities[state.turns])?.id ?? g.decisionTarget(state, 'P2', run.attachments);
+    const targetId = state.enemies.find(e => e.hp && e.id === priorities[state.turns])?.id ?? g.decisionTarget(state, 'P2', loadout, era);
     const start = g.selectStartingTarget(state, targetId);
-    const magazine = opening?.[state.turns] ?? g.decisionMagazine(start, run.attachments, 'P5');
-    const frames = [...g.resolveLabVolley(start, magazine, run.attachments)];
+    const magazine = opening?.[state.turns] ?? g.decisionMagazine(start, loadout, 'P5', era);
+    const frames = [...g.resolveLabVolley(start, magazine, loadout, era)];
     assert.ok(frames.length, '잘못된 탄창 ' + magazine);
     volleys.push({ targetId, magazine });
     actions += frames.filter(f => f.kind === 'approach').length;
@@ -69,13 +71,13 @@ export function playRun(g, seed, { count = 0, saveForGear = false, stockUp = fal
     run = g.enterEncounter(run, id, Math.min(count, g.mutationLimit(run)), run.revision);
     const fight = playFight(g, run);
     const settled = g.finishFight(run, id, fight.volleys, run.revision);
-    assert.equal(settled.hp, fight.hp);
+    assert.equal(settled.hp, fight.hp + (settled.log.at(-1).result.healing ?? 0));
     const item = { entry, run, fight, settled };
     entries.push(item);
     run = settled;
     if (run.phase === 'results') run = g.acknowledgeResults(run, run.revision);
-    if (run.phase !== 'reward') break;
-    run = g.advanceRun(run, run.revision);
+    if (run.phase === 'reward') run = g.advanceRun(run, run.revision);
+    if (run.phase !== 'shop') break;
     item.shop = run;
     const catalyst = run.offers.find(o => o.effect.kind === 'catalyst');
     if (count && run.catalysts < count && run.depth === 1) {

@@ -30,7 +30,7 @@ describe('v12에서 배치 판정으로 이관', () => {
     expect(run.attachments.grip).toBe('texturedGrip');
     expect(storage.getItem(V12_SAVE_KEY)).toBe(JSON.stringify(shop));
     const next = rerollShop(roundTrip(run), run.revision);
-    expect(next.offers).toEqual(shopOffers(run.seed, currentEncounter(run).id, 1, run));
+    expect(next.offers).toEqual(shopOffers(run.seed, currentEncounter(run).id, 1, run, 'v13'));
     roundTrip(next);
     expect(readRun({ getItem: () => JSON.stringify({ ...next, placementSince: -1 }) })).toBeNull();
     expect(readRun({ getItem: () => JSON.stringify({ ...next, placementSince: 0 }) })).toBeNull();
@@ -56,7 +56,7 @@ describe('v12에서 배치 판정으로 이관', () => {
       const active = enterEncounter(next, encounter.id, 0, next.revision);
       const game = new CombatController({ version: 1, stage: encounter.stage,
         build: { version: 1, id: 'run', name: '작전', purpose: '', weapon: 'p220', ownedAmmo: active.ownedAmmo,
-          magazine: [], attachments: active.attachments } }, () => {}, active.hp);
+          magazine: [], attachments: active.attachments } }, () => {}, active.hp, [], 'v13');
       while (game.state.phase === 'planning') {
         expect(game.loadRecipe(['standard', 'standard', 'standard', 'standard'])).toBe(true);
         const preview = game.preview();

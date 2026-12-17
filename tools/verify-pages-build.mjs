@@ -8,7 +8,7 @@ async function verifyMutationEntry(page) {
   const click = selector => loc(selector).click();
   await click('[data-new]');
   await loc('main[data-run-phase="entry"]').waitFor();
-  assert.match(await loc('.run-hud').innerText(), /1\s*\/\s*12/);
+  assert.match(await loc('.run-hud').innerText(), /1층\s*·\s*1\s*\/\s*8/);
   const manage = loc('.kit-dock [data-manage]');
   assert.ok(await manage.isEnabled());
   assert.ok(await loc('[data-count]').isDisabled());
@@ -56,7 +56,7 @@ async function verifyMutationEntry(page) {
   await page.reload();
   await click('[data-continue]');
   assert.equal(await rules.innerText(), revealed);
-  console.log('12전 · 장비 잠금 · 교전 결과 · 첫 승리 +2장 · 특수탄 판매 · 촉진제 구매 · 재개 확인 · ' + revealed);
+  console.log('무한 작전 · 장비 잠금 · 교전 결과 · 첫 승리 +2장 · 특수탄 판매 · 촉진제 구매 · 재개 확인 · ' + revealed);
 }
 
 const [address, revision] = process.argv.slice(2);
