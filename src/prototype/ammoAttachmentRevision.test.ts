@@ -21,7 +21,7 @@ function v12Volley(rounds: Round[], gear: LoadoutSnapshot = {}, state = start())
   const stock = Object.fromEntries(roundsForEra('v12').map(round => [round, 5]));
   return volley(rounds, gear, { ...state, ownedAmmo: stock, remainingAmmo: stock }, 'v12');
 }
-function volley(rounds: Round[], gear: LoadoutSnapshot = {}, state = start(), era: 'current' | 'v12' = 'current') {
+function volley(rounds: Round[], gear: LoadoutSnapshot = {}, state = start(), era: 'current' | 'v17' | 'v12' = 'current') {
   const frames = [...resolveLabVolley(state, rounds, gear, era)];
   const attacks = frames.flatMap(f => f.kind === 'shot' ? [f] : []);
   return { frames, attacks, shots: attacks.map(f => f.shot), end: frames.at(-1)!.state };
@@ -47,7 +47,6 @@ describe('현행 탄약·부착물 목록', () => {
       ['explosive', '폭발탄', 10, 1, 9, 'attack'],
       ['highExplosive', '고폭탄', 6, 1, 5, 'attack'],
       ['dispersal', '확산탄', 5, 1, 5, 'attack'],
-      ['residual', '잔류탄', 8, 1, 5, 'attack'],
       ['copy', '복제탄', 0, 0, 0, 'attack'],
       ['vent_round', '방열탄', 8, 1, 0, 'attack'],
       ['transmute_round', '상처 전환탄', 6, 1, 4, 'attack'],
@@ -217,7 +216,10 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
   ] as const)('폭발치 40에서 %s 및 부착물 %j의 잔량은 %i다', (round, gear, remaining) => {
     const s = start();
     s.enemies[0]!.explosionStack = 40;
-    expect(('rail' in gear ? v12Volley : volley)([round], gear, s).end.enemies[0]!.explosionStack).toBe(remaining);
+    const result = 'rail' in gear ? v12Volley([round], gear, s) : round === 'residual'
+      ? volley([round], gear, { ...s, remainingAmmo: { ...s.remainingAmmo, residual: 5 }, ownedAmmo: { ...s.ownedAmmo, residual: 5 } }, 'v17')
+      : volley([round], gear, s);
+    expect(result.end.enemies[0]!.explosionStack).toBe(remaining);
   });
 
   it('상태 전파는 가까운 생존 표적 한 명에게 중심의 상처와 기폭 잔여량을 전달한다', () => {

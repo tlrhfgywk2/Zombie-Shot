@@ -185,7 +185,7 @@ describe('전술 레일의 부여·갱신·감쇠 순서', () => {
       position: { x, z: 8 }, initialVulnerability: i === 2 ? 0 : 25 }));
     const volley = (rounds: Round[], gear: LoadoutSnapshot, state: ReturnType<typeof start>) => [...resolveLabVolley(state, rounds, gear, 'v13')];
     const gear = { rail: 'irFlashlight' } as const;
-    const state = start(gear, field);
+    const state = startLabEncounter(field, Object.fromEntries(roundsForEra('v13').map(r => [r, 4])), undefined, 5, [], 'v13', gear);
     const spread = () => volley(['amplify_round', 'dispersal'], gear, state)[1]!.state;
     expect(spread().enemies.map(e => e.explosionStack)).toEqual([8, 12, 10, 0]);
     expect(volley(['residual'], gear, state)[0]!.state.enemies[0]!.explosionStack).toBe(0);

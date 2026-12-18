@@ -1,4 +1,4 @@
-import { isV16OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV17OrLater, isV16OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { AttachmentEffects, decayVulnerability, highestDirectHit, type Activation } from './attachmentEffects';
 import type { AmmoFamily } from '../combat/types';
@@ -196,7 +196,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     let percent = source ? state.vulnerable?.percent ?? 0 : 0;
     if (source === 'pain') percent *= ammo.pain.bonusFactor;
     const definition = source ? ammo[source] : undefined;
-    const chargeBefore = era === 'current' ? weapon.weaponCharge ?? 0 : 0;
+    const chargeBefore = isV17OrLater(era) ? weapon.weaponCharge ?? 0 : 0;
     const chargeGrant = effect.chargeGrant ?? 0;
     const releasing = !!source && definition?.family !== 'SHOCK' && chargeBefore > 0;
     const shockDamage = releasing ? Math.round(chargeBefore * heatDamagePercent(heatBefore) * (100 + percent) / 10_000) : 0;
@@ -283,7 +283,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     support.consumeAttack();
     const shot: Shot = {
       index, round, stackGrants: impact.stackGrants, supportUses, preserved, bankUsed, spentHeat: vent, convertedWound: converted, convertedStack, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
-      hits, woundApplied, source, bonus, explosion, ...(era === 'current' && { chargeBefore, chargeAfter, chargeGrant, shockDamage, ...(shockAllocation && { shockAllocation }) }), appliedVulnerability, ...(revised && { vulnerabilityTurns }), activations, directBases,
+      hits, woundApplied, source, bonus, explosion, ...(isV17OrLater(era) && { chargeBefore, chargeAfter, chargeGrant, shockDamage, ...(shockAllocation && { shockAllocation }) }), appliedVulnerability, ...(revised && { vulnerabilityTurns }), activations, directBases,
     };
     // 사망 처리로 지워지기 전의 상처와 이번 기폭에서 소모하고 남은 양만 복사한다.
     const divisor = historical || after > 0 ? 2 : 1;
@@ -341,7 +341,7 @@ export function tickVulnerability<T extends DamageTarget>(target: T): T {
 /** Original single-target diagnostic adapter, including its passive adjacent dummy. */
 export function* resolveVolley(start: Encounter, locked: readonly Round[], loadout: LoadoutSnapshot = {}, era: BalanceEra = 'current'): Generator<Frame, void> {
   if (start.phase !== 'planning' || !locked.every(r => isRoundForEra(r, era))) return;
-  let state: Encounter = { ...start, phase: 'firing', ...(era === 'current' && { weaponCharge: start.weaponCharge ?? 0 }) };
+  let state: Encounter = { ...start, phase: 'firing', ...(isV17OrLater(era) && { weaponCharge: start.weaponCharge ?? 0 }) };
   const magazine = magazineResolution(locked, loadout, start.bank, era);
   // 단일 표적 진단은 첫 탄창을 받을 때 장비가 정해진다. 게시한 프레임과 원본은 건드리지 않는다.
   const equipment = new AttachmentEffects(loadout, era);
@@ -377,7 +377,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
       next[1] = { ...next[1] };
       magazine.inherit(shot, 1, next[1], inheritance);
     }
-    state = { ...next[0]!, adjacentTarget: next[1], hasFired: true, weaponHeat: shot.heatAfter, ...(era === 'current' && { weaponCharge: shot.chargeAfter }) };
+    state = { ...next[0]!, adjacentTarget: next[1], hasFired: true, weaponHeat: shot.heatAfter, ...(isV17OrLater(era) && { weaponCharge: shot.chargeAfter }) };
     if (echoPower) echoes.push({ shotIndex: index, power: echoPower, heat: shot.heatBefore });
     yield { kind: 'shot', state, shot };
   }
@@ -391,13 +391,13 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
   state = { ...magazine.endTurn(state), bank: magazine.support.prepared, turns: state.turns + 1, weaponHeat: state.weaponHeat - cooling };
   yield { kind: 'turn', state, cooling, activations };
   if (!state.hp) {
-    yield { kind: 'victory', state: { ...state, phase: 'victory', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial, ...(era === 'current' && { weaponCharge: 0 }) } };
+    yield { kind: 'victory', state: { ...state, phase: 'victory', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial, ...(isV17OrLater(era) && { weaponCharge: 0 }) } };
     return;
   }
   state = { ...state, phase: 'approach', actions: state.actions + 1, distance: Math.max(0, state.distance - state.approach * magazine.movementPercent / 100) };
   yield { kind: 'approach', state };
   if (!state.distance) {
-    yield { kind: 'defeat', state: { ...state, phase: 'defeat', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial, ...(era === 'current' && { weaponCharge: 0 }) } };
+    yield { kind: 'defeat', state: { ...state, phase: 'defeat', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial, ...(isV17OrLater(era) && { weaponCharge: 0 }) } };
     return;
   }
   state = { ...tickVulnerability(state), phase: 'planning' };

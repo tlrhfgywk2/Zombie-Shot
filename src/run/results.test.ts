@@ -142,7 +142,7 @@ describe('결과 확인, 원장 복구와 12전 경제', () => {
       const base = [6,10].includes(d) ? 3 : 2;
       income += base;
       expect(run).toMatchObject({ phase:'results', credits:before+base });
-      expect(ammoOptions(run)).toEqual([]);
+      expect(ammoOptions(run, runEra(run))).toEqual([]);
       expect(next(run)).toBe(run);
       expect(removeOwnedAmmo(run,run.revision,'discard','reinforced',1)).toBe(run);
       expect(acknowledgeResults(run,run.revision-1)).toBe(run);
@@ -151,8 +151,8 @@ describe('결과 확인, 원장 복구와 12전 경제', () => {
       expect(restore(reward)).toEqual(reward);
       expect(reward.progression).toEqual(run.progression);
       expect(reward.credits).toBe(run.credits);
-      expect(new Set(ammoOptions(reward).map(o => o.id)).size).toBe(3);
-      const option = ammoOptions(reward)[0]!;
+      expect(new Set(ammoOptions(reward, runEra(reward)).map(o => o.id)).size).toBe(3);
+      const option = ammoOptions(reward, runEra(reward))[0]!;
       expect(takeOffer(run,option.id,run.revision)).toBe(run);
       const shop = d<=8 ? takeOffer(reward,option.id,reward.revision) : next(reward);
       expect(shop).toMatchObject({ phase:'shop', rerolls:0,purchased:[],progression:{reward:[],duplications:0} });

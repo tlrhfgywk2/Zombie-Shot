@@ -2,15 +2,15 @@ import { mountAmmoTooltips } from '../prototype/AmmoTooltips';
 import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
-import { isRound } from '../prototype/rules';
-import { upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
+import { isRoundForEra } from '../prototype/rules';
+import { runEra, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
   type RunState } from './campaign';
 import { mountEquipment } from './RunEquipment';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
 import { entryScreen, kit, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
 import { type AttachmentId, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
-import { bestPosition, V16_SAVE_KEY, V15_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
+import { bestPosition, V17_SAVE_KEY, V16_SAVE_KEY, V15_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
 import '../prototype/combat.css';
 import '../prototype/laboratory.css';
 import './run.css';
@@ -78,7 +78,7 @@ export function mountRun(root: HTMLElement) {
     persistedMs = save?.activeMs ?? 0;
     const raw = stored = localStorage.getItem(RUN_SAVE_KEY);
     if (!save && raw) notice.textContent = '저장된 작전을 읽을 수 없습니다. 새 작전을 시작하면 기존 기록을 복구용으로 보관합니다.';
-    else if (!save && (hasLegacyRun(localStorage, V16_SAVE_KEY) || hasLegacyRun(localStorage, V15_SAVE_KEY) || hasLegacyRun(localStorage, V14_SAVE_KEY) || hasLegacyRun(localStorage, V13_SAVE_KEY) || hasLegacyRun(localStorage, V12_SAVE_KEY) || hasLegacyRun(localStorage, V11_SAVE_KEY)))
+    else if (!save && (hasLegacyRun(localStorage, V17_SAVE_KEY) || hasLegacyRun(localStorage, V16_SAVE_KEY) || hasLegacyRun(localStorage, V15_SAVE_KEY) || hasLegacyRun(localStorage, V14_SAVE_KEY) || hasLegacyRun(localStorage, V13_SAVE_KEY) || hasLegacyRun(localStorage, V12_SAVE_KEY) || hasLegacyRun(localStorage, V11_SAVE_KEY)))
       notice.textContent = '이전 작전은 탄약·부착물 규칙이 달라 이어할 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
     else if (!save && hasLegacyRun(localStorage, PREVIOUS_AMMO_SAVE_KEY))
       notice.textContent = '탄약 규칙이 바뀌어 이전 작전을 이어갈 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
@@ -321,12 +321,12 @@ export function mountRun(root: HTMLElement) {
         }
       } else if (d.upgrade && shopTab === 'upgrade') {
         commit(upgradeAttachment(save, d.upgrade as AttachmentId, Number(shown)));
-      } else if (isRound(d.openDiscard)) transaction.open('discard', d.openDiscard);
-      else if (isRound(d.openSell)) transaction.open('sell', d.openSell);
+      } else if (isRoundForEra(d.openDiscard, runEra(save))) transaction.open('discard', d.openDiscard);
+      else if (isRoundForEra(d.openSell, runEra(save))) transaction.open('sell', d.openSell);
       else if ('manage' in d) equipment.show(save);
       else if (d.offer) {
         const round = content.querySelector<HTMLSelectElement>('[data-exchange]')?.value;
-        commit(takeOffer(save, d.offer, Number(shown), isRound(round) ? [round] : []));
+        commit(takeOffer(save, d.offer, Number(shown), isRoundForEra(round, runEra(save)) ? [round] : []));
       } else if ('cancelExchange' in d && save.pending) commit(cancelExchange(save, save.pending.offerId, Number(shown)));
       else if ('results' in d) commit(acknowledgeResults(save, Number(shown)));
       else if ('advance' in d) commit(advanceRun(save, Number(shown)));
@@ -355,7 +355,7 @@ export function mountRun(root: HTMLElement) {
     if (!select.matches('[data-exchange]') || !save?.pending) return;
     const card = select.closest('.offer-card');
     const button = card?.querySelector<HTMLButtonElement>('[data-offer]');
-    if (button && button.dataset.offer === save.pending.offerId) button.disabled = !isRound(select.value);
+    if (button && button.dataset.offer === save.pending.offerId) button.disabled = !isRoundForEra(select.value, runEra(save));
   }
   function visibility() {
     syncClock();

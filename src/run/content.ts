@@ -7,8 +7,8 @@ import { boss, cluster, crossfire, danger, introductions, late, middle, singles 
 import { shuffle } from './random';
 import { PLAYER_MAX_HP } from '../prototype/runEnemyTuning';
 
-export const RUN_VERSION = 17;
-export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === RUN_VERSION;
+export const RUN_VERSION = 18;
+export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === RUN_VERSION;
 export const RUN_GENERATION = 'endless-v1';
 export const LINEAR_GENERATION = 'linear-ammo-v5';
 export const RUN_TUNING = {

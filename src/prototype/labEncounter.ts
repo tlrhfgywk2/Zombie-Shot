@@ -1,4 +1,4 @@
-import { isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV17OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { EXPLOSION_BALANCE } from './combatBalance';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
@@ -75,10 +75,10 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
   const state: LabEncounter = {
     arena: { ...stage.arena }, enemies, playerHp, mutations, divisionQueue: [],
     targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',
-    weaponHeat: stage.initialHeat ?? 0, ...(era === 'current' && { weaponCharge: 0 }), hasFired: false, turns: 0, phase: 'planning',
+    weaponHeat: stage.initialHeat ?? 0, ...(isV17OrLater(era) && { weaponCharge: 0 }), hasFired: false, turns: 0, phase: 'planning',
     ownedAmmo: { ...ownedAmmo }, remainingAmmo: restoreStock(ownedAmmo, era),
     stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0,
-      damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0, ...(era === 'current' && { shock: 0 }) }, activations: {} },
+      damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0, ...(isV17OrLater(era) && { shock: 0 }) }, activations: {} },
   };
   applyPlanningEffects(state, loadout, era);
   return state;
@@ -180,7 +180,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     state.finalStock = { ...state.remainingAmmo };
     state.remainingAmmo = restoreStock(state.ownedAmmo, era);
     state.weaponHeat = 0;
-    if (era === 'current') state.weaponCharge = 0;
+    if (isV17OrLater(era)) state.weaponCharge = 0;
     return frame({ kind: outcome });
   }
   for (const [index, round] of locked.entries()) {
@@ -207,7 +207,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     for (const { hit } of shot.explosion?.hits ?? []) recordDamage(state.stats, hit);
     recordActivations(state.stats, shot.activations);
     state.weaponHeat = shot.heatAfter;
-    if (era === 'current') state.weaponCharge = shot.chargeAfter;
+    if (isV17OrLater(era)) state.weaponCharge = shot.chargeAfter;
     state.hasFired = true;
     if (echoPower) echoes.push({ shotIndex: index, targetId, power: echoPower, heat: shot.heatBefore });
     recordEvents(state.stats, events);

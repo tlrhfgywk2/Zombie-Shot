@@ -20,6 +20,11 @@ export const builds = {
   inherit: ['reinforced follow_up copy standard execution', 'heavyGrip'],
   adaptive: ['', ''],
 };
+// 이전 기준 리비전의 조합은 유지하고 현행에서 퇴역한 잔류탄 칸만 표준탄으로 채운다.
+export function buildFor(g, id) {
+  const [recipe, gear] = builds[id];
+  return [Object.hasOwn(g.ammo, 'residual') ? recipe : recipe.replaceAll('residual', 'standard'), gear];
+}
 export const policies = ['random', 'immediate', 'threat', 'synergy', 'resource', 'adaptive', 'search'];
 export const equip = (g, id, gear = {}) => id ? { ...gear, [g.ATTACHMENT_DEFINITIONS[id].slot]: id } : gear;
 export function stockOf(rounds) {

@@ -113,7 +113,10 @@ describe('시험장 설정과 저장', () => {
     }
     for (const [id, expected] of [['T05', [2, 7]], ['T06', [4, 16]]] as const) {
       const s = SCENARIOS.find(s => s.id === id)!;
-      const prior = calibrate(STAGES.find(stage => stage.id === s.stageId)!, BUILDS.find(build => build.id === s.buildId)!, 'recipe', 40, 'v15');
+      const build = structuredClone(BUILDS.find(build => build.id === s.buildId)!);
+      build.magazine[build.magazine.length - 1] = 'residual';
+      build.ownedAmmo.residual = 3;
+      const prior = calibrate(STAGES.find(stage => stage.id === s.stageId)!, build, 'recipe', 40, 'v15');
       expect([prior.actions, prior.cartridges]).toEqual(expected);
     }
     const limited = calibrate(STAGES[10]!, BUILDS[0]!, 'recipe', 1);

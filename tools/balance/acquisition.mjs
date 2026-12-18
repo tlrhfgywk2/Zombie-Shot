@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { appraisal, builds, equip, stockOf } from './plans.mjs';
+import { appraisal, buildFor, equip, stockOf } from './plans.mjs';
 
 // 기존 감사의 전투 정책과 현재 전장 재평가를 공유한다. 목표 실험에서만 미보유 부품에 점수를 더한다.
 export function acquire(g, run, policy, goal, variant, metrics) {
-  const [wanted, preferred] = builds[goal];
+  const [wanted, preferred] = buildFor(g, goal);
   const needs = stockOf(wanted.split(' ').filter(Boolean));
   const adaptive = ['resource', 'adaptive', 'search'].includes(policy);
   const count = (key, n = 1) => { metrics[key] = (metrics[key] ?? 0) + n; };

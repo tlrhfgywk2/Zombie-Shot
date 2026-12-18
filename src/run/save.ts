@@ -8,6 +8,7 @@ import { attachmentDefinition, v11Attachment } from '../data/attachmentDefinitio
 import { knownAmmo, isRoundForEra } from '../prototype/ammoCatalog';
 
 export const RUN_SAVE_KEY = `zombie-shot.extraction.linear.v${RUN_VERSION}`;
+export const V17_SAVE_KEY = 'zombie-shot.extraction.linear.v17';
 export const V16_SAVE_KEY = 'zombie-shot.extraction.linear.v16';
 export const V15_SAVE_KEY = 'zombie-shot.extraction.linear.v15';
 export const V14_SAVE_KEY = 'zombie-shot.extraction.linear.v14';
@@ -87,7 +88,7 @@ function upgradeAmmoRevision(run: RunState, era: 'v12' | 'v13'): RunState | null
 /** 확정 진입·종료된 전투·거래만 재생한다. 진행 중인 전투는 확정된 조우 입구부터 재개한다. */
 export function readRun(storage: Reader = localStorage, includeFinished = false): RunState | null {
   try {
-    return replaySavedRun(storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V16_SAVE_KEY) ?? storage.getItem(V15_SAVE_KEY) ?? storage.getItem(V14_SAVE_KEY) ?? storage.getItem(V13_SAVE_KEY) ?? storage.getItem(V12_SAVE_KEY) ?? storage.getItem(V11_SAVE_KEY), includeFinished, true);
+    return replaySavedRun(storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V17_SAVE_KEY) ?? storage.getItem(V16_SAVE_KEY) ?? storage.getItem(V15_SAVE_KEY) ?? storage.getItem(V14_SAVE_KEY) ?? storage.getItem(V13_SAVE_KEY) ?? storage.getItem(V12_SAVE_KEY) ?? storage.getItem(V11_SAVE_KEY), includeFinished, true);
   } catch { return null; }
 }
 
@@ -203,7 +204,7 @@ export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem
   let reached = run.generation === RUN_GENERATION ? run.depth : 0;
   try {
     if (run.revision === 0) {
-      const raw = storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V16_SAVE_KEY) ?? storage.getItem(V15_SAVE_KEY) ?? storage.getItem(V14_SAVE_KEY);
+      const raw = storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V17_SAVE_KEY) ?? storage.getItem(V16_SAVE_KEY) ?? storage.getItem(V15_SAVE_KEY) ?? storage.getItem(V14_SAVE_KEY);
       if (raw) {
         const prior = readRun(storage, true);
         if (!prior) storage.setItem(RUN_SAVE_KEY + '.recovery', raw);

@@ -140,7 +140,7 @@ describe('상점과 층 전환의 원장', () => {
     const shop = reward(confirm(result));
     expect(offersScreen(shop, 'upgrade')).toContain('첫 타격 피해 +6 → +9');
     const upgraded = roundTrip(improve(shop));
-    expect(upgraded).toMatchObject({ version: 17, credits: shop.credits - 3, attachmentLevels: { lightweightBarrel: 1 } });
+    expect(upgraded).toMatchObject({ version: 18, credits: shop.credits - 3, attachmentLevels: { lightweightBarrel: 1 } });
     const stored = roundTrip(setEquipment(upgraded, upgraded.revision, 'barrel', null));
     expect(offersScreen(stored, 'upgrade')).toContain('첫 타격 피해 +9');
     expect(combatLoadout(stored).levels).toEqual({});

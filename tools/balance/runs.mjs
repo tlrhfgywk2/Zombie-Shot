@@ -1,6 +1,6 @@
 import { acquire } from './acquisition.mjs';
 import assert from 'node:assert/strict';
-import { appraisal, builds, choose, equip, resolve } from './plans.mjs';
+import { appraisal, buildFor, choose, equip, resolve } from './plans.mjs';
 
 export const inc = (row, name, value = 1) => { row[name] = (row[name] ?? 0) + value; };
 export function add(row, values) {
@@ -101,7 +101,7 @@ export function totals(g, state) {
 
 const idOf = o => o.effect.round ?? o.effect.item ?? o.effect.kind;
 function market(g, run, policy, goal, rng, m, items) {
-  const [wanted, preferred] = builds[goal];
+  const [wanted, preferred] = buildFor(g, goal);
   const goals = wanted.split(' ');
   const adaptive = ['adaptive', 'search', 'resource'].includes(policy);
   const standardOnly = goal === 'standard';
@@ -212,10 +212,10 @@ export function simulate(g, { seed, policy, goal, variant }) {
       m.ownedAttachments = run.ownedAttachments;
     }
     const inputs = [];
-    const focus = builds[goal][0].split(' ').filter(r => r && r !== 'standard');
+    const focus = buildFor(g, goal)[0].split(' ').filter(r => r && r !== 'standard');
     const parts = [...new Set(focus)];
     const pieces = parts.filter(r => owned[r]).length;
-    const fitted = Object.values(gear).includes(builds[goal][1]);
+    const fitted = Object.values(gear).includes(buildFor(g, goal)[1]);
     const complete = parts.every(r => (owned[r] ?? 0) >= focus.filter(t => t === r).length);
     const fired = new Set();
     while (s.phase === 'planning') {

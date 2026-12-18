@@ -1,0 +1,1733 @@
+{
+  "shop": {
+    "version": 17,
+    "generation": "endless-v1",
+    "attachmentLevels": {},
+    "upgradesUsed": 0,
+    "scheduleGeneration": "endless-v1",
+    "resultsSince": 0,
+    "detonationSince": 0,
+    "ammoRevisionSince": 0,
+    "placementSince": 0,
+    "seed": "잔류탄-보존-21",
+    "instanceId": "잔류탄-보존-21",
+    "buildId": "LOCAL",
+    "attachmentBalanceRevision": 0,
+    "contentBalanceRevision": 0,
+    "progression": {
+      "since": 0,
+      "reward": [],
+      "duplications": 0
+    },
+    "revision": 4,
+    "phase": "shop",
+    "depth": 1,
+    "schedule": [
+      {
+        "id": "encounter-1",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "service-door",
+          "name": "정비 통로",
+          "purpose": "잔존자가 닿기 전에 탄창의 끝 탄을 써 보세요.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-1-e1",
+              "order": 1,
+              "archetype": "remnant",
+              "hp": 82,
+              "position": {
+                "x": 0,
+                "z": 5
+              },
+              "floor": 1
+            }
+          ]
+        },
+        "appliedMutationIds": []
+      },
+      {
+        "id": "encounter-2",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "tank",
+          "name": "배수조",
+          "purpose": "파열낭 옆에 있는 잔존자를 함께 타격할 수 있습니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-2-e1",
+              "order": 1,
+              "archetype": "burstSac",
+              "hp": 52,
+              "position": {
+                "x": -1,
+                "z": 5
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-2-e2",
+              "order": 2,
+              "archetype": "remnant",
+              "hp": 68,
+              "position": {
+                "x": 1,
+                "z": 5
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-3",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "drums",
+          "name": "연료 집적소",
+          "purpose": "파열낭을 중심으로 모인 적에게 폭발을 연결하세요.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-3-e1",
+              "order": 1,
+              "archetype": "burstSac",
+              "hp": 55,
+              "position": {
+                "x": 0,
+                "z": 5
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-3-e2",
+              "order": 2,
+              "archetype": "remnant",
+              "hp": 90,
+              "position": {
+                "x": -1.5,
+                "z": 5.6
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-3-e3",
+              "order": 3,
+              "archetype": "remnant",
+              "hp": 84,
+              "position": {
+                "x": 1.5,
+                "z": 5.5
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-4",
+        "kind": "danger",
+        "stage": {
+          "version": 1,
+          "id": "furnace",
+          "name": "위험 구역 · 소각로",
+          "purpose": "세 방향의 접근 중 파열 연쇄를 시작할 위치를 고르세요.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-4-e1",
+              "order": 1,
+              "archetype": "burstSac",
+              "hp": 63,
+              "position": {
+                "x": 0,
+                "z": 4
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-4-e2",
+              "order": 2,
+              "archetype": "rambeast",
+              "hp": 168,
+              "position": {
+                "x": -1.8,
+                "z": 4.6
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-4-e3",
+              "order": 3,
+              "archetype": "pouncer",
+              "hp": 109,
+              "position": {
+                "x": 1.6,
+                "z": 4.5
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-4-e4",
+              "order": 4,
+              "archetype": "remnant",
+              "hp": 66,
+              "position": {
+                "x": 0,
+                "z": 6
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-5",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "axle",
+          "name": "폐차 차고",
+          "purpose": "충각수 뒤의 잔존자는 다음 표적으로 자동 전환됩니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-5-e1",
+              "order": 1,
+              "archetype": "rambeast",
+              "hp": 137,
+              "position": {
+                "x": 0,
+                "z": 4.5
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-5-e2",
+              "order": 2,
+              "archetype": "remnant",
+              "hp": 70,
+              "position": {
+                "x": 2.2,
+                "z": 5.5
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-6",
+        "kind": "danger",
+        "stage": {
+          "version": 1,
+          "id": "bunker",
+          "name": "위험 구역 · 참호",
+          "purpose": "도약과 돌진의 도달 시점 사이에 포격체가 조준합니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-6-e1",
+              "order": 1,
+              "archetype": "rambeast",
+              "hp": 169,
+              "position": {
+                "x": -1,
+                "z": 6.4
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-6-e2",
+              "order": 2,
+              "archetype": "artillery",
+              "hp": 145,
+              "position": {
+                "x": 3.3,
+                "z": 6
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-6-e3",
+              "order": 3,
+              "archetype": "pouncer",
+              "hp": 111,
+              "position": {
+                "x": 0.8,
+                "z": 5.6
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-7",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "valve-cluster",
+          "name": "밸브 제어실",
+          "purpose": "도약수와 포격체가 파열낭 주변에 모여 있습니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-7-e1",
+              "order": 1,
+              "archetype": "burstSac",
+              "hp": 53,
+              "position": {
+                "x": 0,
+                "z": 5.8
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-7-e2",
+              "order": 2,
+              "archetype": "artillery",
+              "hp": 125,
+              "position": {
+                "x": -1.5,
+                "z": 6.8
+              },
+              "overrides": {
+                "preparation": 1
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-7-e3",
+              "order": 3,
+              "archetype": "remnant",
+              "hp": 94,
+              "position": {
+                "x": 1.3,
+                "z": 6.2
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-7-e4",
+              "order": 4,
+              "archetype": "pouncer",
+              "hp": 100,
+              "position": {
+                "x": 0.3,
+                "z": 8.1
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-8",
+        "kind": "boss",
+        "stage": {
+          "version": 1,
+          "id": "extraction-gate",
+          "name": "탈출 수문 · 성채수",
+          "purpose": "성채수 체력 50%부터 원거리 충격파를 준비합니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-8-e1",
+              "order": 1,
+              "archetype": "colossus",
+              "hp": 460,
+              "position": {
+                "x": 0,
+                "z": 8
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-8-e2",
+              "order": 2,
+              "archetype": "burstSac",
+              "hp": 68,
+              "position": {
+                "x": -2.2,
+                "z": 8
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-8-e3",
+              "order": 3,
+              "archetype": "artillery",
+              "hp": 112,
+              "position": {
+                "x": 2.4,
+                "z": 8.5
+              },
+              "floor": 1
+            }
+          ]
+        }
+      }
+    ],
+    "hp": 5,
+    "maxHp": 5,
+    "credits": 2,
+    "catalysts": 0,
+    "catalystVisit": null,
+    "capacity": 12,
+    "ownedAmmo": {
+      "reinforced": 2,
+      "residual": 1
+    },
+    "ownedAttachments": [],
+    "attachments": {},
+    "offers": [
+      {
+        "id": "encounter-1/shop/0/highExplosive",
+        "name": "고폭탄",
+        "detail": "조우당 보유량 +1발",
+        "effect": {
+          "kind": "ammo",
+          "round": "highExplosive",
+          "amount": 1
+        },
+        "price": 2
+      },
+      {
+        "id": "encounter-1/shop/0/serrated_round",
+        "name": "톱니탄",
+        "detail": "조우당 보유량 +1발",
+        "effect": {
+          "kind": "ammo",
+          "round": "serrated_round",
+          "amount": 1
+        },
+        "price": 2
+      },
+      {
+        "id": "encounter-1/shop/0/tacticalMagazine",
+        "name": "전술 탄창",
+        "detail": "냉각률 35% · 적 이동 −10% · 강화 불가",
+        "effect": {
+          "kind": "attachment",
+          "item": "tacticalMagazine"
+        },
+        "price": 3
+      },
+      {
+        "id": "encounter-1/shop/catalyst",
+        "name": "변이 촉진제",
+        "detail": "이번 작전 동안 변이 한도 +1 · 소모되지 않음",
+        "effect": {
+          "kind": "catalyst",
+          "visit": "encounter-1"
+        },
+        "price": 3
+      }
+    ],
+    "purchased": [],
+    "rerolls": 0,
+    "pending": null,
+    "encounters": 1,
+    "activeMs": 0,
+    "log": [
+      {
+        "type": "enter",
+        "encounterId": "encounter-1",
+        "count": 0,
+        "appliedMutationIds": [],
+        "atRevision": 0
+      },
+      {
+        "type": "fight",
+        "encounterId": "encounter-1",
+        "kind": "normal",
+        "volleys": [
+          {
+            "targetId": "encounter-1-e1",
+            "magazine": [
+              "reinforced",
+              "reinforced",
+              "standard",
+              "standard"
+            ]
+          },
+          {
+            "targetId": "encounter-1-e1",
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ]
+          },
+          {
+            "targetId": "encounter-1-e1",
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ]
+          }
+        ],
+        "result": {
+          "hp": 5,
+          "damageTaken": 0,
+          "turns": 3,
+          "shots": 9,
+          "hits": 9,
+          "details": {
+            "damage": {
+              "direct": 87,
+              "echo": 0,
+              "wound": 0,
+              "impact": 0,
+              "explosion": 0,
+              "burst": 0,
+              "shock": 0
+            },
+            "hpRemoved": 82,
+            "absorbed": 0,
+            "overkill": 5,
+            "kills": 1,
+            "usedAmmo": {
+              "reinforced": 2,
+              "standard": 7
+            },
+            "consumedSpecial": 2
+          }
+        },
+        "settlement": {
+          "baseVictoryCredits": 2,
+          "mutationBonus": 0,
+          "totalCredits": 2
+        },
+        "reward": [
+          "residual",
+          "preserve_round",
+          "split_round"
+        ],
+        "atRevision": 1
+      },
+      {
+        "type": "acknowledgeResults",
+        "encounterId": "encounter-1",
+        "atRevision": 2
+      },
+      {
+        "type": "claimReward",
+        "offerId": "1/reward/residual",
+        "discarded": [],
+        "atRevision": 3
+      }
+    ]
+  },
+  "active": {
+    "version": 17,
+    "generation": "endless-v1",
+    "attachmentLevels": {},
+    "upgradesUsed": 0,
+    "scheduleGeneration": "endless-v1",
+    "resultsSince": 0,
+    "detonationSince": 0,
+    "ammoRevisionSince": 0,
+    "placementSince": 0,
+    "seed": "잔류탄-보존-21",
+    "instanceId": "잔류탄-보존-21",
+    "buildId": "LOCAL",
+    "attachmentBalanceRevision": 0,
+    "contentBalanceRevision": 0,
+    "progression": {
+      "since": 0,
+      "reward": [],
+      "duplications": 0
+    },
+    "revision": 6,
+    "phase": "combat",
+    "depth": 2,
+    "schedule": [
+      {
+        "id": "encounter-1",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "service-door",
+          "name": "정비 통로",
+          "purpose": "잔존자가 닿기 전에 탄창의 끝 탄을 써 보세요.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-1-e1",
+              "order": 1,
+              "archetype": "remnant",
+              "hp": 82,
+              "position": {
+                "x": 0,
+                "z": 5
+              },
+              "floor": 1
+            }
+          ]
+        },
+        "appliedMutationIds": []
+      },
+      {
+        "id": "encounter-2",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "tank",
+          "name": "배수조",
+          "purpose": "파열낭 옆에 있는 잔존자를 함께 타격할 수 있습니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-2-e1",
+              "order": 1,
+              "archetype": "burstSac",
+              "hp": 52,
+              "position": {
+                "x": -1,
+                "z": 5
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-2-e2",
+              "order": 2,
+              "archetype": "remnant",
+              "hp": 68,
+              "position": {
+                "x": 1,
+                "z": 5
+              },
+              "floor": 1
+            }
+          ]
+        },
+        "appliedMutationIds": []
+      },
+      {
+        "id": "encounter-3",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "drums",
+          "name": "연료 집적소",
+          "purpose": "파열낭을 중심으로 모인 적에게 폭발을 연결하세요.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-3-e1",
+              "order": 1,
+              "archetype": "burstSac",
+              "hp": 55,
+              "position": {
+                "x": 0,
+                "z": 5
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-3-e2",
+              "order": 2,
+              "archetype": "remnant",
+              "hp": 90,
+              "position": {
+                "x": -1.5,
+                "z": 5.6
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-3-e3",
+              "order": 3,
+              "archetype": "remnant",
+              "hp": 84,
+              "position": {
+                "x": 1.5,
+                "z": 5.5
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-4",
+        "kind": "danger",
+        "stage": {
+          "version": 1,
+          "id": "furnace",
+          "name": "위험 구역 · 소각로",
+          "purpose": "세 방향의 접근 중 파열 연쇄를 시작할 위치를 고르세요.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-4-e1",
+              "order": 1,
+              "archetype": "burstSac",
+              "hp": 63,
+              "position": {
+                "x": 0,
+                "z": 4
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-4-e2",
+              "order": 2,
+              "archetype": "rambeast",
+              "hp": 168,
+              "position": {
+                "x": -1.8,
+                "z": 4.6
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-4-e3",
+              "order": 3,
+              "archetype": "pouncer",
+              "hp": 109,
+              "position": {
+                "x": 1.6,
+                "z": 4.5
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-4-e4",
+              "order": 4,
+              "archetype": "remnant",
+              "hp": 66,
+              "position": {
+                "x": 0,
+                "z": 6
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-5",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "axle",
+          "name": "폐차 차고",
+          "purpose": "충각수 뒤의 잔존자는 다음 표적으로 자동 전환됩니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-5-e1",
+              "order": 1,
+              "archetype": "rambeast",
+              "hp": 137,
+              "position": {
+                "x": 0,
+                "z": 4.5
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-5-e2",
+              "order": 2,
+              "archetype": "remnant",
+              "hp": 70,
+              "position": {
+                "x": 2.2,
+                "z": 5.5
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-6",
+        "kind": "danger",
+        "stage": {
+          "version": 1,
+          "id": "bunker",
+          "name": "위험 구역 · 참호",
+          "purpose": "도약과 돌진의 도달 시점 사이에 포격체가 조준합니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-6-e1",
+              "order": 1,
+              "archetype": "rambeast",
+              "hp": 169,
+              "position": {
+                "x": -1,
+                "z": 6.4
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-6-e2",
+              "order": 2,
+              "archetype": "artillery",
+              "hp": 145,
+              "position": {
+                "x": 3.3,
+                "z": 6
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-6-e3",
+              "order": 3,
+              "archetype": "pouncer",
+              "hp": 111,
+              "position": {
+                "x": 0.8,
+                "z": 5.6
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-7",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "valve-cluster",
+          "name": "밸브 제어실",
+          "purpose": "도약수와 포격체가 파열낭 주변에 모여 있습니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-7-e1",
+              "order": 1,
+              "archetype": "burstSac",
+              "hp": 53,
+              "position": {
+                "x": 0,
+                "z": 5.8
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-7-e2",
+              "order": 2,
+              "archetype": "artillery",
+              "hp": 125,
+              "position": {
+                "x": -1.5,
+                "z": 6.8
+              },
+              "overrides": {
+                "preparation": 1
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-7-e3",
+              "order": 3,
+              "archetype": "remnant",
+              "hp": 94,
+              "position": {
+                "x": 1.3,
+                "z": 6.2
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-7-e4",
+              "order": 4,
+              "archetype": "pouncer",
+              "hp": 100,
+              "position": {
+                "x": 0.3,
+                "z": 8.1
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-8",
+        "kind": "boss",
+        "stage": {
+          "version": 1,
+          "id": "extraction-gate",
+          "name": "탈출 수문 · 성채수",
+          "purpose": "성채수 체력 50%부터 원거리 충격파를 준비합니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-8-e1",
+              "order": 1,
+              "archetype": "colossus",
+              "hp": 460,
+              "position": {
+                "x": 0,
+                "z": 8
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-8-e2",
+              "order": 2,
+              "archetype": "burstSac",
+              "hp": 68,
+              "position": {
+                "x": -2.2,
+                "z": 8
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-8-e3",
+              "order": 3,
+              "archetype": "artillery",
+              "hp": 112,
+              "position": {
+                "x": 2.4,
+                "z": 8.5
+              },
+              "floor": 1
+            }
+          ]
+        }
+      }
+    ],
+    "hp": 5,
+    "maxHp": 5,
+    "credits": 2,
+    "catalysts": 0,
+    "catalystVisit": null,
+    "capacity": 12,
+    "ownedAmmo": {
+      "reinforced": 2,
+      "residual": 1
+    },
+    "ownedAttachments": [],
+    "attachments": {},
+    "offers": [],
+    "purchased": [],
+    "rerolls": 0,
+    "pending": null,
+    "encounters": 1,
+    "activeMs": 0,
+    "log": [
+      {
+        "type": "enter",
+        "encounterId": "encounter-1",
+        "count": 0,
+        "appliedMutationIds": [],
+        "atRevision": 0
+      },
+      {
+        "type": "fight",
+        "encounterId": "encounter-1",
+        "kind": "normal",
+        "volleys": [
+          {
+            "targetId": "encounter-1-e1",
+            "magazine": [
+              "reinforced",
+              "reinforced",
+              "standard",
+              "standard"
+            ]
+          },
+          {
+            "targetId": "encounter-1-e1",
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ]
+          },
+          {
+            "targetId": "encounter-1-e1",
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ]
+          }
+        ],
+        "result": {
+          "hp": 5,
+          "damageTaken": 0,
+          "turns": 3,
+          "shots": 9,
+          "hits": 9,
+          "details": {
+            "damage": {
+              "direct": 87,
+              "echo": 0,
+              "wound": 0,
+              "impact": 0,
+              "explosion": 0,
+              "burst": 0,
+              "shock": 0
+            },
+            "hpRemoved": 82,
+            "absorbed": 0,
+            "overkill": 5,
+            "kills": 1,
+            "usedAmmo": {
+              "reinforced": 2,
+              "standard": 7
+            },
+            "consumedSpecial": 2
+          }
+        },
+        "settlement": {
+          "baseVictoryCredits": 2,
+          "mutationBonus": 0,
+          "totalCredits": 2
+        },
+        "reward": [
+          "residual",
+          "preserve_round",
+          "split_round"
+        ],
+        "atRevision": 1
+      },
+      {
+        "type": "acknowledgeResults",
+        "encounterId": "encounter-1",
+        "atRevision": 2
+      },
+      {
+        "type": "claimReward",
+        "offerId": "1/reward/residual",
+        "discarded": [],
+        "atRevision": 3
+      },
+      {
+        "type": "advance",
+        "atRevision": 4
+      },
+      {
+        "type": "enter",
+        "encounterId": "encounter-2",
+        "count": 0,
+        "appliedMutationIds": [],
+        "atRevision": 5
+      }
+    ]
+  },
+  "saved": {
+    "version": 17,
+    "generation": "endless-v1",
+    "attachmentLevels": {},
+    "upgradesUsed": 0,
+    "scheduleGeneration": "endless-v1",
+    "resultsSince": 0,
+    "detonationSince": 0,
+    "ammoRevisionSince": 0,
+    "placementSince": 0,
+    "seed": "잔류탄-보존-21",
+    "instanceId": "잔류탄-보존-21",
+    "buildId": "LOCAL",
+    "attachmentBalanceRevision": 0,
+    "contentBalanceRevision": 0,
+    "progression": {
+      "since": 0,
+      "reward": [
+        "follow_up",
+        "finisher",
+        "pulse_shock_round"
+      ],
+      "duplications": 0
+    },
+    "revision": 7,
+    "phase": "results",
+    "depth": 2,
+    "schedule": [
+      {
+        "id": "encounter-1",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "service-door",
+          "name": "정비 통로",
+          "purpose": "잔존자가 닿기 전에 탄창의 끝 탄을 써 보세요.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-1-e1",
+              "order": 1,
+              "archetype": "remnant",
+              "hp": 82,
+              "position": {
+                "x": 0,
+                "z": 5
+              },
+              "floor": 1
+            }
+          ]
+        },
+        "appliedMutationIds": []
+      },
+      {
+        "id": "encounter-2",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "tank",
+          "name": "배수조",
+          "purpose": "파열낭 옆에 있는 잔존자를 함께 타격할 수 있습니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-2-e1",
+              "order": 1,
+              "archetype": "burstSac",
+              "hp": 52,
+              "position": {
+                "x": -1,
+                "z": 5
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-2-e2",
+              "order": 2,
+              "archetype": "remnant",
+              "hp": 68,
+              "position": {
+                "x": 1,
+                "z": 5
+              },
+              "floor": 1
+            }
+          ]
+        },
+        "appliedMutationIds": []
+      },
+      {
+        "id": "encounter-3",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "drums",
+          "name": "연료 집적소",
+          "purpose": "파열낭을 중심으로 모인 적에게 폭발을 연결하세요.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-3-e1",
+              "order": 1,
+              "archetype": "burstSac",
+              "hp": 55,
+              "position": {
+                "x": 0,
+                "z": 5
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-3-e2",
+              "order": 2,
+              "archetype": "remnant",
+              "hp": 90,
+              "position": {
+                "x": -1.5,
+                "z": 5.6
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-3-e3",
+              "order": 3,
+              "archetype": "remnant",
+              "hp": 84,
+              "position": {
+                "x": 1.5,
+                "z": 5.5
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-4",
+        "kind": "danger",
+        "stage": {
+          "version": 1,
+          "id": "furnace",
+          "name": "위험 구역 · 소각로",
+          "purpose": "세 방향의 접근 중 파열 연쇄를 시작할 위치를 고르세요.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-4-e1",
+              "order": 1,
+              "archetype": "burstSac",
+              "hp": 63,
+              "position": {
+                "x": 0,
+                "z": 4
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-4-e2",
+              "order": 2,
+              "archetype": "rambeast",
+              "hp": 168,
+              "position": {
+                "x": -1.8,
+                "z": 4.6
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-4-e3",
+              "order": 3,
+              "archetype": "pouncer",
+              "hp": 109,
+              "position": {
+                "x": 1.6,
+                "z": 4.5
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-4-e4",
+              "order": 4,
+              "archetype": "remnant",
+              "hp": 66,
+              "position": {
+                "x": 0,
+                "z": 6
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-5",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "axle",
+          "name": "폐차 차고",
+          "purpose": "충각수 뒤의 잔존자는 다음 표적으로 자동 전환됩니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-5-e1",
+              "order": 1,
+              "archetype": "rambeast",
+              "hp": 137,
+              "position": {
+                "x": 0,
+                "z": 4.5
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-5-e2",
+              "order": 2,
+              "archetype": "remnant",
+              "hp": 70,
+              "position": {
+                "x": 2.2,
+                "z": 5.5
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-6",
+        "kind": "danger",
+        "stage": {
+          "version": 1,
+          "id": "bunker",
+          "name": "위험 구역 · 참호",
+          "purpose": "도약과 돌진의 도달 시점 사이에 포격체가 조준합니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-6-e1",
+              "order": 1,
+              "archetype": "rambeast",
+              "hp": 169,
+              "position": {
+                "x": -1,
+                "z": 6.4
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-6-e2",
+              "order": 2,
+              "archetype": "artillery",
+              "hp": 145,
+              "position": {
+                "x": 3.3,
+                "z": 6
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-6-e3",
+              "order": 3,
+              "archetype": "pouncer",
+              "hp": 111,
+              "position": {
+                "x": 0.8,
+                "z": 5.6
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-7",
+        "kind": "normal",
+        "stage": {
+          "version": 1,
+          "id": "valve-cluster",
+          "name": "밸브 제어실",
+          "purpose": "도약수와 포격체가 파열낭 주변에 모여 있습니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-7-e1",
+              "order": 1,
+              "archetype": "burstSac",
+              "hp": 53,
+              "position": {
+                "x": 0,
+                "z": 5.8
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-7-e2",
+              "order": 2,
+              "archetype": "artillery",
+              "hp": 125,
+              "position": {
+                "x": -1.5,
+                "z": 6.8
+              },
+              "overrides": {
+                "preparation": 1
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-7-e3",
+              "order": 3,
+              "archetype": "remnant",
+              "hp": 94,
+              "position": {
+                "x": 1.3,
+                "z": 6.2
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-7-e4",
+              "order": 4,
+              "archetype": "pouncer",
+              "hp": 100,
+              "position": {
+                "x": 0.3,
+                "z": 8.1
+              },
+              "floor": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "encounter-8",
+        "kind": "boss",
+        "stage": {
+          "version": 1,
+          "id": "extraction-gate",
+          "name": "탈출 수문 · 성채수",
+          "purpose": "성채수 체력 50%부터 원거리 충격파를 준비합니다.",
+          "arena": {
+            "halfWidth": 8,
+            "depth": 16,
+            "neighborRadius": 3
+          },
+          "seed": 0,
+          "enemies": [
+            {
+              "id": "encounter-8-e1",
+              "order": 1,
+              "archetype": "colossus",
+              "hp": 460,
+              "position": {
+                "x": 0,
+                "z": 8
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-8-e2",
+              "order": 2,
+              "archetype": "burstSac",
+              "hp": 68,
+              "position": {
+                "x": -2.2,
+                "z": 8
+              },
+              "floor": 1
+            },
+            {
+              "id": "encounter-8-e3",
+              "order": 3,
+              "archetype": "artillery",
+              "hp": 112,
+              "position": {
+                "x": 2.4,
+                "z": 8.5
+              },
+              "floor": 1
+            }
+          ]
+        }
+      }
+    ],
+    "hp": 5,
+    "maxHp": 5,
+    "credits": 4,
+    "catalysts": 0,
+    "catalystVisit": null,
+    "capacity": 12,
+    "ownedAmmo": {
+      "reinforced": 2,
+      "residual": 1
+    },
+    "ownedAttachments": [],
+    "attachments": {},
+    "offers": [],
+    "purchased": [],
+    "rerolls": 0,
+    "pending": null,
+    "encounters": 2,
+    "activeMs": 0,
+    "log": [
+      {
+        "type": "enter",
+        "encounterId": "encounter-1",
+        "count": 0,
+        "appliedMutationIds": [],
+        "atRevision": 0
+      },
+      {
+        "type": "fight",
+        "encounterId": "encounter-1",
+        "kind": "normal",
+        "volleys": [
+          {
+            "targetId": "encounter-1-e1",
+            "magazine": [
+              "reinforced",
+              "reinforced",
+              "standard",
+              "standard"
+            ]
+          },
+          {
+            "targetId": "encounter-1-e1",
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ]
+          },
+          {
+            "targetId": "encounter-1-e1",
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ]
+          }
+        ],
+        "result": {
+          "hp": 5,
+          "damageTaken": 0,
+          "turns": 3,
+          "shots": 9,
+          "hits": 9,
+          "details": {
+            "damage": {
+              "direct": 87,
+              "echo": 0,
+              "wound": 0,
+              "impact": 0,
+              "explosion": 0,
+              "burst": 0,
+              "shock": 0
+            },
+            "hpRemoved": 82,
+            "absorbed": 0,
+            "overkill": 5,
+            "kills": 1,
+            "usedAmmo": {
+              "reinforced": 2,
+              "standard": 7
+            },
+            "consumedSpecial": 2
+          }
+        },
+        "settlement": {
+          "baseVictoryCredits": 2,
+          "mutationBonus": 0,
+          "totalCredits": 2
+        },
+        "reward": [
+          "residual",
+          "preserve_round",
+          "split_round"
+        ],
+        "atRevision": 1
+      },
+      {
+        "type": "acknowledgeResults",
+        "encounterId": "encounter-1",
+        "atRevision": 2
+      },
+      {
+        "type": "claimReward",
+        "offerId": "1/reward/residual",
+        "discarded": [],
+        "atRevision": 3
+      },
+      {
+        "type": "advance",
+        "atRevision": 4
+      },
+      {
+        "type": "enter",
+        "encounterId": "encounter-2",
+        "count": 0,
+        "appliedMutationIds": [],
+        "atRevision": 5
+      },
+      {
+        "type": "fight",
+        "encounterId": "encounter-2",
+        "kind": "normal",
+        "volleys": [
+          {
+            "targetId": "encounter-2-e1",
+            "magazine": [
+              "residual",
+              "reinforced",
+              "reinforced",
+              "standard"
+            ]
+          },
+          {
+            "targetId": "encounter-2-e1",
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ]
+          },
+          {
+            "targetId": "encounter-2-e2",
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ]
+          },
+          {
+            "targetId": "encounter-2-e2",
+            "magazine": [
+              "standard",
+              "standard",
+              "standard",
+              "standard"
+            ]
+          }
+        ],
+        "result": {
+          "hp": 5,
+          "damageTaken": 0,
+          "turns": 4,
+          "shots": 13,
+          "hits": 13,
+          "details": {
+            "damage": {
+              "direct": 128,
+              "echo": 0,
+              "wound": 0,
+              "impact": 0,
+              "explosion": 0,
+              "burst": 0,
+              "shock": 0
+            },
+            "hpRemoved": 120,
+            "absorbed": 0,
+            "overkill": 8,
+            "kills": 2,
+            "usedAmmo": {
+              "residual": 1,
+              "reinforced": 2,
+              "standard": 10
+            },
+            "consumedSpecial": 3
+          }
+        },
+        "settlement": {
+          "baseVictoryCredits": 2,
+          "mutationBonus": 0,
+          "totalCredits": 2
+        },
+        "reward": [
+          "follow_up",
+          "finisher",
+          "pulse_shock_round"
+        ],
+        "atRevision": 6
+      }
+    ]
+  }
+}

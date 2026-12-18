@@ -5,7 +5,7 @@ import { combatIcon } from './CombatIcons';
 import type { CombatController } from './CombatController';
 import type { Shot } from './rules';
 import type { LabFrame } from './labEncounter';
-import { knownAmmo as ammo, isRound, isSupport } from './ammoCatalog';
+import { knownAmmo as ammo, isRoundForEra, isSupport } from './ammoCatalog';
 import { duplicateCells, gripRule, placementBonuses, placementMatches, placementReasons } from './placement';
 
 const ordinal = (index: number) => ['첫', '두 번째', '세 번째', '네 번째', '다섯 번째', '여섯 번째'][index] + ' 발';
@@ -28,7 +28,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
   const bonuses = placementBonuses(frames, cells, rule?.id);
   const planning = game.state.phase === 'planning';
   const header = root.querySelector<HTMLElement>('[data-grip-name]')!;
-  const compact = game.slots.filter(isRound);
+  const compact = game.slots.filter(r => isRoundForEra(r, game.era));
   const count = frames.filter(f => f.kind === 'shot' || f.kind === 'support').length;
   const reason = rule && placementReasons[rule.condition];
   header.hidden = !rule;
@@ -59,7 +59,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
     function inspect(button: HTMLElement): Inspection | undefined {
       if (!rule) return;
       const round = button.dataset.round;
-      const candidate = isRound(round) && planning && !button.matches(':disabled') ? game.previewEdit(selected, round) : undefined;
+      const candidate = isRoundForEra(round, game.era) && planning && !button.matches(':disabled') ? game.previewEdit(selected, round) : undefined;
       if (round && !candidate) return;
       const cell = candidate ? selected : Number(button.dataset.slot);
       const slots = candidate?.slots ?? game.slots;

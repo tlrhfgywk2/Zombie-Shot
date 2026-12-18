@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { builds, equip, resolve, stockOf } from './plans.mjs';
+import { builds, buildFor, equip, resolve, stockOf } from './plans.mjs';
 import { trace, totals } from './runs.mjs';
 
 // *는 비교할 한 칸이다. 다른 칸은 비교군 사이에서 유지한다.
@@ -12,7 +12,9 @@ const patterns = {
   wounding_round: '* split_round copy follow_up', serrated_round: '* split_round copy follow_up',
   split_round: 'serrated_round * copy standard', explosive: '* highExplosive residual standard',
   highExplosive: '* highExplosive residual standard', dispersal: '* highExplosive residual standard',
-  residual: 'highExplosive * standard standard', vent_round: 'standard standard * follow_up',
+  residual: 'highExplosive * standard standard',
+  shock_round: '* copy standard reinforced', pulse_shock_round: 'serrated_round * standard reinforced',
+  reserve_shock_round: 'standard standard standard *', vent_round: 'standard standard * follow_up',
   transmute_round: 'serrated_round * residual split_round', amplify_round: '* serrated_round split_round copy',
   lead_round: '* reinforced split_round standard', overheat_round: '* standard standard vent_round',
   insulate_round: 'standard standard * reinforced', preserve_round: '* reinforced follow_up standard',
@@ -71,13 +73,14 @@ export function controls(g, { index }) {
   const record = (kind, id, variant, heat, gear, values) => out.push({
     kind, id, variant, stage: stage.id, heat, size: g.getMagazineCapacity(gear), ...values,
   });
-  assert.deepEqual(Object.keys(g.ammo).sort(), Object.keys(patterns).sort());
+  const activePatterns = Object.entries(patterns).filter(([id]) => Object.hasOwn(g.ammo, id));
+  assert.deepEqual(Object.keys(g.ammo).sort(), activePatterns.map(([id]) => id).sort());
   for (const heat of [0, 36]) {
-    for (const [id, pattern] of Object.entries(patterns)) {
+    for (const [id, pattern] of activePatterns) {
       const support = g.isSupport(id);
       for (const mag of [undefined, 'lightweightMagazine', 'extendedMagazine']) {
         const gear = equip(g, mag);
-        const plan = fit(pattern.split(' '), g.getMagazineCapacity(gear));
+        const plan = fit(pattern.split(' ').map(id => id === 'residual' && !Object.hasOwn(g.ammo, id) ? 'standard' : id), g.getMagazineCapacity(gear));
         const slot = plan.indexOf('*');
         const fill = r => plan.map(x => x === '*' ? r : x);
         const row = fill(id);
@@ -106,7 +109,8 @@ export function controls(g, { index }) {
         record('reserve',partner,first,heat,{},finish(g,stage,{},row,heat,[]));
       }
     }
-    for (const [id,[recipe, preferred]] of Object.entries(builds)) {
+    for (const id of Object.keys(builds)) {
+      const [recipe, preferred] = buildFor(g, id);
       if (!recipe) continue;
       const row = recipe.split(' ');
       const bag = stockOf(row);
