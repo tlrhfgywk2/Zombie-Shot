@@ -9,6 +9,8 @@ async function verifyMutationEntry(page) {
   await click('[data-new]');
   await loc('main[data-run-phase="entry"]').waitFor();
   assert.match(await loc('.run-hud').innerText(), /1층\s*·\s*1\s*\/\s*8/);
+  assert.match(await loc('.run-hud').innerText(), /체력\s*5\s*\/\s*5/);
+  assert.equal(await loc('[data-hp-bar]').evaluate(meter => meter.value / meter.max), 1);
   const manage = loc('.kit-dock [data-manage]');
   assert.ok(await manage.isEnabled());
   assert.ok(await loc('[data-count]').isDisabled());
@@ -31,9 +33,9 @@ async function verifyMutationEntry(page) {
   await loc('.run-content[data-phase="planning"] [data-fire]:enabled').waitFor();
   await click('[data-fire]');
   await loc('main[data-run-phase="results"]').waitFor();
-  // 새 작전에서는 보류한 반향·충격을 제외하고 사망 파열은 계속 표시한다.
+  // 사망 파열은 플레이어 피해이므로 이번 작전의 감염체 피해 분류에서 제외한다.
   assert.deepEqual(await loc('[data-channel]').evaluateAll(rows => rows.map(row => row.dataset.channel)),
-    ['direct', 'wound', 'explosion', 'burst']);
+    ['direct', 'wound', 'explosion']);
   assert.ok(Number(await loc('[data-stat="total"]').innerText()) > 0);
   assert.ok(await manage.isEnabled());
   await click('[data-results]');

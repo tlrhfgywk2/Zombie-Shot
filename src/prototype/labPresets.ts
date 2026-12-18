@@ -116,12 +116,12 @@ export const STAGES: readonly StagePreset[] = deepFreeze([
   stage('T03', '도약 준비', '잔존자를 공격하는 동안 도약수가 몸을 낮춘다.', [
     enemy(1, 'remnant', 90, -2, 8), enemy(2, 'pouncer', 60, 2, 9)]),
   stage('T04', '무거운 충각', '버티는 충각수에게 취약·후속 연쇄를 반복한다.', [enemy(1, 'rambeast', 325, 0, 10)]),
-  stage('T05', '밀집한 무리', '폭발과 파열낭이 이웃에게 닿는다.', cluster),
+  stage('T05', '밀집한 무리', '기폭으로 인접한 감염체를 함께 타격한다.', cluster),
   stage('T06', '흩어진 무리', '밀집 시험과 같은 적을 폭발 반경 밖에 둔다.', spread, 5),
   stage('T07', '포격 예고', '충전 중인 포격체가 발사하기 전에 처치한다.', [
     enemy(1, 'remnant', 70, -2.3, 8), enemy(2, 'artillery', 100, 2, 10)]),
   stage('T08', '무덤어미 집중', '새끼를 거느리는 무덤어미 본체를 겨눈다.', [enemy(1, 'broodmother', 350, 0, 9)]),
-  stage('T09', '파열과 소환', '파열낭을 먼저 터뜨리고 어미를 집중 공격한다.', [
+  stage('T09', '파열과 소환', '파열낭이 가까워지기 전에 처치하고 어미를 집중 공격한다.', [
     enemy(1, 'burstSac', 40, -1.8, 9), enemy(2, 'broodmother', 300, 0, 9), enemy(3, 'remnant', 35, 0.25, 10.8, 'e2')]),
   stage('T10', '네 마리 혼성전', '접근 속도가 다른 네 적을 상대한다.', [
     enemy(1, 'pouncer', 60, -3.6, 10), enemy(2, 'rambeast', 250, -1, 12), enemy(3, 'remnant', 50, 1.8, 10), enemy(4, 'remnant', 50, 4.2, 11)]),

@@ -19,7 +19,7 @@ async function checkpoints() {
     for (let i = 0; i < 2; i++) current = playStep(g, current).next;
     const currentShop = playStep(g, current).before;
     const trace = [];
-    let entry = { ...g.createRun('무한-46'), version: 14 };
+    let entry = g.createRun('무한-46', undefined, undefined, undefined, 14);
     for (let i = 0; i < 16; i++) {
       const turn = playStep(g, entry);
       trace.push({ ...turn, entry });

@@ -72,7 +72,7 @@ export function measureFight(stage: StagePreset, stock: AmmoStock, attachments: 
 /** 첫 칸 복제탄 한 발로 공격을 흘려 실제 적 행동이 처음 명중하는 시점을 관측한다. */
 export function measureDeadlines() {
   return RUN_ENCOUNTERS.map(stage => {
-    let state = startLabEncounter(stage, { copy: 80 }, undefined, 100);
+    let state = startLabEncounter(stage, { copy: 80 }, undefined, 100, [], 'v15');
     let firstRanged: number | null = null;
     while (state.phase === 'planning' && state.turns < 80) {
       for (const frame of resolveLabVolley(state, ['copy'])) {

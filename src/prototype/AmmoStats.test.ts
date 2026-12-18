@@ -13,7 +13,7 @@ const specialStats = {
   pursuit_round: [['pursuit', '+5']], echo_round: [['echo', '+5']],
   conduit_round: [['transfer', '40%']], pulse_round: [['transfer', '20%']], convergence_round: [['convergence', '+2']],
   explosive: [['explosive', '+3']], highExplosive: [['explosive', '+6']], stickyCharge: [['explosive', '+8']],
-  dispersal: [['explosive', '+3'], ['spread', '+5']], residual: [['consumption', '37.5%']],
+  dispersal: [['explosive', '+3'], ['spread', '+5']], residual: [['consumption', '0']],
 } satisfies Partial<Record<Round, [CombatIcon, string][]>>;
 
 describe('탄약 능력치', () => {
@@ -66,7 +66,8 @@ describe('탄약 능력치', () => {
 
   it('툴팁 문구에 조건과 수치를 함께 표시한다', () => {
     expect(ammoStats('execution')).toContain(`남은 체력이 ${ammo.execution.threshold}% 이하`);
-    expect(ammoStats('residual')).toContain(`폭발치 37.5% 소모`);
+    expect(ammoStats('residual')).toContain('중심 폭발치 유지');
+    expect(ammoStats('residual', false, new AttachmentEffects({}, 'v15'))).toContain('폭발치 37.5% 소모');
     expect(ammoStats('finisher')).toContain('탄창의 마지막 탄일 때');
     expect(ammoStats('pursuit_round')).toContain('직전 탄의 계열이 다를 때');
     expect(ammoStats('convergence_round')).toContain('이번 턴 같은 표적');

@@ -33,7 +33,7 @@ try {
         const attachments = { ...(late && { magazine: 'extendedMagazine', grip: 'texturedGrip' }), ...gear };
         const recipes = late ? opening.map(rounds => [...rounds, 'standard']) : opening;
         const { hp, shots, turns, cause, closest, volleys } = playFight(g,
-          { schedule: [{ stage, appliedMutationIds }], depth: 1, hp: 100, ownedAmmo, attachments }, recipes);
+          { schedule: [{ stage, appliedMutationIds }], depth: 1, hp: g.RUN_TUNING.hp, ownedAmmo, attachments }, recipes);
         results.push({ id, build, appliedMutationIds, hp, shots, turns, cause, closest, targets: volleys.map(v => v.targetId) });
       }
     }
@@ -44,14 +44,14 @@ try {
   const focus = ['e3', 'e2'].map(first => {
     const targets = first === 'e3' ? ['e3', 'e3', 'e1'] : ['e2', 'e3', 'e2'];
     return { targets, ...playFight(g, { schedule: [{ stage, appliedMutationIds: ['carapace', 'hiveMind'] }],
-      depth: 1, hp: 100, ownedAmmo: stock, attachments: equipment }, [Array(5).fill('standard')], targets) };
+      depth: 1, hp: g.RUN_TUNING.hp, ownedAmmo: stock, attachments: equipment }, [Array(5).fill('standard')], targets) };
   });
   const tank = g.RUN_ENCOUNTERS.find(e => e.id === 'tank');
   const concentration = [
     [['reinforced', 'reinforced'], ['insulate_round']],
     [['reinforced'], ['reinforced', 'insulate_round']],
   ].map(plan => {
-    let encounter = g.startLabEncounter(tank, { reinforced: 2, insulate_round: 1 }, 'e2', 100, ['carapace']);
+    let encounter = g.startLabEncounter(tank, { reinforced: 2, insulate_round: 1 }, 'e2', g.RUN_TUNING.hp, ['carapace']);
     for (const magazine of plan) encounter = [...g.resolveLabVolley(encounter, magazine)].at(-1).state;
     return { plan, absorbed: encounter.stats.absorbed, removed: encounter.stats.hpRemoved, remaining: encounter.enemies[1].hp };
   });

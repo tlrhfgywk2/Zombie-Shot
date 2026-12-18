@@ -39,7 +39,7 @@ async function bundle(version) {
     ].join('\n') }, platform: 'node', bundle: true, write: false, format: 'esm', metafile: true });
     const hashes = Object.keys(compiled.metafile.inputs).filter(key => key !== '<stdin>' && key !== prefix)
       .sort().map(key => [key, digest(read(join(base, key)).replaceAll('\r\n', '\n'))]);
-    return { g: await import('data:text/javascript;base64,' + Buffer.from(compiled.outputFiles[0].text).toString('base64')),
+    return { g: { ...await import('data:text/javascript;base64,' + Buffer.from(compiled.outputFiles[0].text).toString('base64')), legacyEra: temp ? 'current' : 'v15' },
       engineHash: digest(JSON.stringify(hashes)) };
   } finally { if (temp) rmSync(temp, { recursive: true, force: true }); }
 }
@@ -81,7 +81,7 @@ function compareGrowth(g, start, end, slots, gear, starting, active) {
 
 function measureFight(g, node, run, policy, starting) {
   const gear = run.attachments;
-  let state = g.startLabEncounter(node.stage, run.ownedAmmo, undefined, run.hp, [], 'current', gear);
+  let state = g.startLabEncounter(node.stage, run.ownedAmmo, undefined, run.hp, [], g.legacyEra, gear);
   let changes = 0, damageActions = 0, summons = 0, firstBenefit = null, killedBy = null;
   const actions = {};
   while (state.phase === 'planning') {

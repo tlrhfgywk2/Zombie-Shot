@@ -12,6 +12,8 @@ import { readRun, readV11Record, V11_SAVE_KEY, RUN_SAVE_KEY, writeRun } from './
 import { damageReport } from './CombatResults';
 import { kit, summaryScreen } from './RunScreens';
 import pending from './fixtures/v11-seven-pending.json';
+import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { playerMaxHp } from '../prototype/runEnemyTuning';
 
 const restore = (data: unknown) => readRun({ getItem: () => JSON.stringify(data) }, true);
 const enter = (r: RunState) => enterEncounter(r, currentEncounter(r).id, 0, r.revision);
@@ -25,11 +27,10 @@ function accounting(stats: LabStats) {
   expect(Object.values(stats.usedAmmo).reduce((a,b) => a+b, 0)).toBe(stats.cartridges);
 }
 
-function fire(magazine: Round[], gear: LoadoutSnapshot = {}, stage = singles[0]!) {
+function fire(magazine: Round[], gear: LoadoutSnapshot = {}, stage = singles[0]!, era: BalanceEra = magazine.every(isRound) ? 'current' : 'v11') {
   const owned: AmmoStock = {};
   for (const r of magazine) if (r !== 'standard') owned[r] = (owned[r] ?? 0) + 1;
-  const era = magazine.every(isRound) ? 'current' : 'v11';
-  const frames = [...resolveLabVolley(startLabEncounter(stage, owned, undefined, 100, [], era), magazine, gear, era)];
+  const frames = [...resolveLabVolley(startLabEncounter(stage, owned, undefined, playerMaxHp(era), [], era), magazine, gear, era)];
   const { stats } = frames.at(-1)!.state;
   accounting(stats);
   return stats;
@@ -62,19 +63,19 @@ describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
     const sac = stage.enemies[0]!;
     sac.hp = 1;
     stage.enemies.push({ ...sac, id:'e3', order:3, position:{x:0,z:6} });
-    expect(fire(['standard'],{},stage)).toMatchObject({ damage:{ ...empty,direct:6,burst:96 },
+    expect(fire(['standard'],{},stage, 'v15')).toMatchObject({ damage:{ ...empty,direct:6,burst:96 },
       hpRemoved:66, overkill:36, kills:2, hits:4 });
   });
 
   it('공생 분담은 타격을 늘리지 않고 양쪽 보호막과 체력을 각각 반영한다', () => {
-    const start = startLabEncounter(introductions[0]!, { reinforced:1 }, undefined, 100, ['symbiosis','carapace']);
+    const start = startLabEncounter(introductions[0]!, { reinforced:1 }, undefined, 5, ['symbiosis','carapace']);
     const end = [...resolveLabVolley(start,['reinforced'])].at(-1)!.state;
     expect(end.stats).toMatchObject({ damage:{ ...empty,direct:16 }, absorbed:12, hpRemoved:4, hits:1 });
     accounting(end.stats);
   });
 
   it('소환과 분열로 나온 적의 처치도 실제 사망 사건으로 센다', () => {
-    const start = startLabEncounter(middle[3]!,{ reinforced: 1 },undefined,100);
+    const start = startLabEncounter(middle[3]!,{ reinforced: 1 },undefined,5);
     const summoned = [...resolveLabVolley(start,['standard'])].at(-1)!.state;
     expect(summoned.stats.summons).toBe(1);
     const child = summoned.enemies.find(e => e.origin === 'summon')!;
@@ -83,7 +84,7 @@ describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
     accounting(after.stats);
     const stage = structuredClone(singles[0]!);
     stage.enemies[0]!.hp = 1;
-    const split = startLabEncounter(stage,{},undefined,100,['division']);
+    const split = startLabEncounter(stage,{},undefined,5,['division']);
     const end = [...resolveLabVolley(split,['standard','standard','standard'])].at(-1)!.state;
     expect(end.stats).toMatchObject({ kills:2, summons:1, hpRemoved:13 });
     accounting(end.stats);
@@ -222,8 +223,8 @@ describe('결과 확인, 원장 복구와 12전 경제', () => {
     expect(damageReport(result)).not.toContain('총 피해량');
     const report = (damage: LabStats['damage']) => damageReport({ ...result, details:{
       damage,hpRemoved:damage.direct+damage.echo,absorbed:0,overkill:0,kills:0,usedAmmo:{},consumedSpecial:0 } });
-    expect(report(empty).match(/>0%/g)).toHaveLength(4);
-    expect(report(empty)).not.toMatch(/반향|충격/);
+    expect(report(empty).match(/>0%/g)).toHaveLength(3);
+    expect(report(empty)).not.toMatch(/반향|충격|파열/);
     expect(report(empty)).not.toMatch(/Infinity|NaN|width:-/);
     expect(report({...empty,direct:1})).toContain('100%');
     const large = report({...empty,direct:999999999,echo:1});

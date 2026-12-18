@@ -38,6 +38,10 @@
 .operation-status > span { color: var(--dim); gap: 10px; }
 .operation-status b { color: #e8eedc; font-size: var(--combat-value-prominent); }
 .operation-status strong { color: var(--acid); }
+.player-health meter { width: clamp(36px, 5vw, 72px); height: 8px; appearance: none; }
+.player-health meter::-webkit-meter-bar { background: #33382f; border: 0; border-radius: 2px; }
+.player-health meter::-webkit-meter-optimum-value { background: var(--acid); border-radius: 2px; }
+.player-health meter::-moz-meter-bar { background: var(--acid); border-radius: 2px; }
 .run-panel { padding: clamp(18px, 3vw, 42px); border: 1px solid var(--border); background: #19221d; }
 .panel-heading { justify-content: space-between; gap: 10px; }
 .run-panel h1 { margin: 6px 0 14px; font-size: clamp(2rem, 4.5vw, 3.8rem); line-height: 1.12; letter-spacing: -.065em; }

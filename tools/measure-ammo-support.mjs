@@ -5,6 +5,7 @@ try {
   const { startLabEncounter, resolveLabVolley } = await server.ssrLoadModule('/src/prototype/labEncounter.ts');
   const { canReserve } = await server.ssrLoadModule('/src/prototype/labStock.ts');
   const { STAGES } = await server.ssrLoadModule('/src/prototype/labPresets.ts');
+  const { PLAYER_MAX_HP } = await server.ssrLoadModule('/src/prototype/runEnemyTuning.ts');
   const recipes = {
     '공격 네 발': ['reinforced', 'split_round', 'standard', 'vent_round'],
     '선도 먼저': ['lead_round', 'reinforced', 'standard', 'vent_round'],
@@ -27,7 +28,7 @@ try {
         const stock = Object.fromEntries(
           ids.map((id, i) => [id, Math.floor(12 / ids.length) + Number(i < 12 % ids.length)])
         );
-        let state = startLabEncounter({ ...stage, initialHeat: heat }, stock, undefined, 100);
+        let state = startLabEncounter({ ...stage, initialHeat: heat }, stock, undefined, PLAYER_MAX_HP);
         let retained = 0,
           useful = 0,
           unused = 0,

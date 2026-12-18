@@ -383,7 +383,8 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
       ? `<ol>${preview
           .map((f) => {
             const bursts = f.events.flatMap(event => event.type === 'burst' ? event.hits.map(({ targetId, hit }) =>
-              `<li>파열 → ${targetName(targetId)} · ${loss(hit)}</li>`) : []).join('');
+              `<li>파열 → ${targetName(targetId)} · ${loss(hit)}</li>`) : event.type === 'rupture' && event.damage
+              ? [`<li>${targetName(event.enemyId)} 사망 파열 · 체력 −${event.damage}</li>`] : []).join('');
             const line = f.kind === 'shot'
               ? shotPreview(f, targetName)
               : f.kind === 'support' ? `<li>${forecasts.get(f.support.index)?.text}</li>`
@@ -408,8 +409,8 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         : '사격 준비 중 확인할 수 있습니다.';
     el('[data-log]').innerHTML = game.frames.length
       ? `<ol>${game.frames
-          .map((f) =>
-            f.kind === 'shot'
+          .map((f) => {
+            const line = f.kind === 'shot'
               ? shotRecord(
                   f.shot,
                   targetName(f.targetId),
@@ -420,8 +421,11 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
                 ? echoRecord(f.echo, targetName(f.targetId))
                 : f.kind === 'turn'
                   ? `<li>냉각 −${heatFormat.format(f.cooling)} · 열 ${heatFormat.format(f.state.weaponHeat)} ${f.activations.map(activationText).join(' · ')}</li>`
-                  : '',
-          )
+                  : '';
+            const ruptures = f.events.flatMap(event => event.type === 'rupture' && event.damage
+              ? [`<li>${targetName(event.enemyId)} 사망 파열 · 체력 −${event.damage}</li>`] : []);
+            return line + ruptures.join('');
+          })
           .join('')}</ol>`
       : '<p>아직 발사한 탄이 없습니다.</p>';
   }

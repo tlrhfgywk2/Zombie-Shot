@@ -125,7 +125,7 @@ function market(g, run, policy, goal, rng, m, items) {
       let priority = rng();
       if (policy !== 'random') {
         if (e.kind === 'catalyst') {
-          priority = adaptive && run.depth <= 3 && run.hp >= 75 && !run.catalysts ? 1.9 : -1;
+          priority = adaptive && run.depth <= 3 && run.hp >= run.maxHp * .75 && !run.catalysts ? 1.9 : -1;
         } else {
           const next = e.kind === 'ammo' ? value(gear, { ...bag, [id]: (bag[id] ?? 0) + 1 }) : value(equip(g, id, gear), bag);
           const gain = (next - base) * (e.kind === 'attachment' ? 2.4 : 1);
@@ -184,7 +184,7 @@ export function simulate(g, { seed, policy, goal, variant }) {
   while (run.phase === 'entry') {
     const { id, stage } = g.currentEncounter(run);
     const rng = g.seededRandom(seed + '/' + run.depth);
-    const mutations = run.hp >= 65 ? Math.min(1, g.mutationLimit(run)) : 0;
+    const mutations = run.hp >= run.maxHp * .65 ? Math.min(1, g.mutationLimit(run)) : 0;
     run = g.enterEncounter(run, id, mutations, run.revision);
     const owned = goal === 'standard' ? {} : run.ownedAmmo;
     const gear = run.attachments;
@@ -242,7 +242,7 @@ export function simulate(g, { seed, policy, goal, variant }) {
       m.income = settlement.totalCredits;
       m.baseIncome = settlement.baseVictoryCredits;
     }
-    assert.equal(run.hp, s.playerHp);
+    assert.equal(run.hp, s.playerHp + (run.log.at(-1).result.healing ?? 0));
     assert.equal(run.phase === 'death', s.phase === 'defeat');
     entries.push({ stage: stage.id, depth: run.depth, lost: +(run.phase === 'death'), hp: run.hp, pieces, fitted: +fitted, complete: +(complete && fitted), ...m });
     add(metrics, m);
@@ -251,7 +251,8 @@ export function simulate(g, { seed, policy, goal, variant }) {
     if (run.phase !== 'reward') break;
     run = variant ? acquire(g, run, policy, goal, variant === 'length' ? 'combined' : variant, metrics) : market(g, g.advanceRun(run, run.revision), policy, goal, rng, metrics, items);
   }
-  assert.ok(['victory', 'death'].includes(run.phase));
+  const won = run.phase === 'victory' || (run.phase === 'shop' && g.isEndless?.(run) && g.currentEncounter(run).kind === 'boss');
+  assert.ok(won || run.phase === 'death');
   if (variant) assert.deepEqual(g.readRun({ getItem: () => JSON.stringify(run) }, true), run);
   if (variant === 'length') {
     for (const key of ['exchange','discard','sell']) {
@@ -259,7 +260,7 @@ export function simulate(g, { seed, policy, goal, variant }) {
     }
     assert.equal(metrics.exchange, metrics.replacements ?? 0);
   }
-  return { seed, policy, goal, items, entries, metrics: { ...metrics, win: +(run.phase === 'victory'), hp: run.hp,
+  return { seed, policy, goal, items, entries, metrics: { ...metrics, win: +won, hp: run.hp,
     depth: run.depth, left: run.credits, ammo: g.stockSize(run.ownedAmmo), attachments: run.ownedAttachments.length,
     pieces: entries.at(-1).pieces, fitted: entries.at(-1).fitted, complete: +entries.some(e=>e.complete) } };
 }

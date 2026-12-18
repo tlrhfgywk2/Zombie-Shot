@@ -38,7 +38,7 @@ const cases = [
 ] as const;
 const stock = Object.fromEntries(currentRounds.map(id => [id, 6]));
 function start(loadout: LoadoutSnapshot, hp = 500) {
-  return startLabEncounter(labTestSetup({ hp, distance: 8 }).stage, stock, undefined, 100, [], 'current', loadout);
+  return startLabEncounter(labTestSetup({ hp, distance: 8 }).stage, stock, undefined, 5, [], 'current', loadout);
 }
 function volley(loadout: LoadoutSnapshot, rounds: Round[], state = start(loadout)) {
   const frames = [...resolveLabVolley(state, rounds, loadout)];
@@ -136,7 +136,7 @@ describe('부착물 강화 판정', () => {
     const result = volley(kit, ['split_round'], state);
     expect(result.bases).toEqual([[9, 3, 3]]);
     expect(result.end.enemies[0]!.bossPhase).toBe(2);
-    expect(result.end.playerHp).toBe(100);
+    expect(result.end.playerHp).toBe(5);
   });
   it('실제 공격탄만 가열하고 열 손실량 이상 보존하지 않는다', () => {
     const hot = volley({ ...gear('muzzleBrake'), magazine: 'extendedMagazine' },
@@ -179,7 +179,7 @@ describe('취약 부여별 수명', () => {
     target.explosionStack = 8;
     const second = volley(kit, ['standard'], first.end);
     expect(second.shots[0]!.hits[0]).toMatchObject({ modifiedDamage: 8, woundDamage: 5 });
-    expect(second.shots[0]!.explosion!.hits[0]!.hit).toMatchObject({ modifiedDamage: 10, woundDamage: 5 });
+    expect(second.shots[0]!.explosion!.hits[0]!.hit).toMatchObject({ modifiedDamage: 10, woundDamage: 0 });
     expect(second.end.enemies[0]!.vulnerable).toBeNull();
   });
   it('동시 사망 두 번은 생존자에게만 발동하며 반복 미리보기 뒤에도 31 → 25 → 만료', () => {

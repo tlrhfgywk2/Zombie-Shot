@@ -29,7 +29,7 @@ export function titleScreen(save: RunState | null, best = 0) {
       <p>층마다 성채수를 쓰러뜨리고 더 깊이 내려가세요.</p>
       ${best ? `<p class="sector-label">최고 도달 ${positionLabel(best)}</p>` : ''}
       <div class="cover-actions">${save ? `<button class="primary" data-continue>이어하기 <span>→</span></button>
-        <small>${progressLabel(save)} · 체력 ${save.hp}${save.phase === 'combat' ? ' · 조우 진입부터 재개' : ''}</small>` : ''}
+        <small>${progressLabel(save)} · 체력 ${save.hp}/${save.maxHp}${save.phase === 'combat' ? ' · 조우 진입부터 재개' : ''}</small>` : ''}
         <button class="${save ? '' : 'primary'}" data-new>새 작전 <span>↗</span></button>
       </div><div class="replace-save" hidden><p>현재 작전 기록을 지우고 처음부터 시작합니다.</p>
         <button data-confirm-new>새 작전 시작</button> <button data-cancel-new>취소</button></div>
@@ -37,7 +37,7 @@ export function titleScreen(save: RunState | null, best = 0) {
 }
 
 export function statusStrip(run: RunState) {
-  return `<div class="operation-status"><span>체력 <b><strong data-hp>${run.hp}</strong> / ${run.maxHp}</b></span>
+  return `<div class="operation-status"><span class="player-health">체력 <b><strong data-hp>${run.hp}</strong> / ${run.maxHp}</b><meter data-hp-bar min="0" max="${run.maxHp}" value="${run.hp}" aria-label="남은 체력"></meter></span>
     <span>보급권 <b data-credits>${run.credits}장</b></span><span class="floor-hud"><b>${progressLabel(run)}</b> ${isEndless(run) ? encounterLabel[currentEncounter(run).kind].split(' ')[0] : '조우'}</span></div>`;
 }
 
@@ -222,7 +222,7 @@ export function summaryScreen(run: RunState, compact = false, best = 0) {
   const result = encounterFight(run)!.result;
   const terminal = victory || run.phase === 'death';
   const cause = result.deathCause;
-  const causeText = cause && { contact: '근접 접촉 · 즉사', artillery: '포격체의 포격 · 체력 소진', shockwave: '성채수의 충격파 · 체력 소진' }[cause];
+  const causeText = cause && { contact: '근접 접촉 · 즉사', artillery: '포격체의 포격 · 체력 소진', shockwave: '성채수의 충격파 · 체력 소진', rupture: '파열낭의 사망 파열 · 체력 소진' }[cause];
   const gear = Object.values(run.attachments).map(id => ATTACHMENT_DEFINITIONS[id].name);
   const rounds = Object.keys(run.ownedAmmo).filter(isRound).sort((a,b) => (run.ownedAmmo[b] ?? 0) - (run.ownedAmmo[a] ?? 0)).slice(0, 3);
   const status = run.phase === 'death' ? '교전 패배' : '교전 승리';
@@ -239,7 +239,7 @@ export function summaryScreen(run: RunState, compact = false, best = 0) {
         ${victory ? settlementCredits(run) : ''}
         <p>P220 · ${rounds.map(r => ammo[r].name + ' ' + run.ownedAmmo[r] + '발').join(' · ') || '표준탄'}</p>
         ${gear.length ? `<p>${gear.join(' · ')}</p>` : ''}</details>` : ''}
-    </div>${damageReport(result)}</div>
+    </div>${damageReport(result, runEra(run))}</div>
     <div class="trade-navigation">${terminal ? '<button class="primary" data-new>새 작전 →</button>'
       : `<button class="primary" data-results>${floorClear(run) ? '상점으로' : '보상 확인'} →</button>`}</div>
   </section>`;

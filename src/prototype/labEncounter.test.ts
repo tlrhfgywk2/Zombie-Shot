@@ -14,10 +14,10 @@ function enemy(order: number, hp: number, archetype: Archetype = 'remnant', extr
 }
 function start(enemies: EnemySetup[], stock: AmmoStock = {}, targetId?: string, playerHp?: number) {
   const stage: StagePreset = { version: 1, id: 'test', name: '검증', purpose: '', seed: 0, arena: { ...DEFAULT_ARENA }, enemies };
-  return startLabEncounter(stage, stock, targetId, playerHp, [], Object.keys(stock).every(isRound) ? 'current' : 'v11');
+  return startLabEncounter(stage, stock, targetId, playerHp, [], Object.keys(stock).every(isRound) ? 'v15' : 'v11');
 }
 const standard: Round[] = Array<Round>(4).fill('standard');
-function fire(state: LabEncounter, slots: Round[] = standard, loadout: LoadoutSnapshot = {}, era: BalanceEra = slots.every(isRound) ? 'current' : 'v11') {
+function fire(state: LabEncounter, slots: Round[] = standard, loadout: LoadoutSnapshot = {}, era: BalanceEra = slots.every(isRound) ? 'v15' : 'v11') {
   const frames = [...resolveLabVolley(state, slots, loadout, era)];
   const shots = frames.filter(f => f.kind === 'shot');
   const actions = frames.filter(f => f.kind === 'approach');
@@ -32,7 +32,7 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
     state.weaponHeat = 10;
     const reference = { ...startEncounter({ maxHp: 1000, distance: 8, approach: 1, initialVulnerability: 25,
       initialExplosion: 6, initialHeat: 10 }), wound: 3 };
-    const old = [...resolveVolley(reference, build.magazine, build.attachments)];
+    const old = [...resolveVolley(reference, build.magazine, build.attachments, 'v15')];
     const current = fire(state, build.magazine, build.attachments);
     expect(current.shots.map(f => f.shot)).toEqual(old.flatMap(f => f.kind === 'shot' ? [f.shot] : []));
     expect(current.frames.flatMap(f => f.kind === 'echo' ? [f.echo] : [])).toEqual(old.flatMap(f => f.kind === 'echo' ? [f.echo] : []));

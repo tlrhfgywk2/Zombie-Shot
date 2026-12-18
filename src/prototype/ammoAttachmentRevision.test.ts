@@ -197,9 +197,9 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     expect(result.shots.map(shot => shot.hits)).toEqual([[], []]);
     expect(result.shots[0]!.explosion?.hits.map(h => [h.lane, h.hit.damage])).toEqual([[0, 10], [1, 10]]);
     expect(result.attacks[0]!.state.enemies.map(e => [e.hp, e.explosionStack, e.vulnerable])).toEqual([
-      [490, 5, { percent: 25, remaining: 2 }], [490, 7, null], [500, 9, null],
+      [490, 9, { percent: 25, remaining: 2 }], [490, 7, null], [500, 9, null],
     ]);
-    expect(result.shots[1]!.explosion?.hits.map(h => h.hit.damage)).toEqual([6, 5]);
+    expect(result.shots[1]!.explosion?.hits.map(h => h.hit.damage)).toEqual([11, 9]);
     expect(result.end.enemies[0]!.vulnerable).toEqual({ percent: 25, remaining: 1 });
     expect(volley(['copy', 'amplify_round'], {}, s).end.enemies[0]!.explosionStack).toBe(10);
     s.enemies[0]!.shield = 8;
@@ -209,7 +209,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
   });
 
   it.each([
-    ['standard', {}, 20], ['residual', {}, 25],
+    ['standard', {}, 39], ['residual', {}, 40],
     ['standard', { rail: 'infraredAimingModule' }, 28], ['residual', { rail: 'infraredAimingModule' }, 33],
   ] as const)('폭발치 40에서 %s 및 부착물 %j의 잔량은 %i다', (round, gear, remaining) => {
     const s = start();
@@ -235,13 +235,13 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     const converted = volley(['transmute_round'], {}, s);
     expect(converted.shots[0]).toMatchObject({ convertedWound: 4, convertedStack: 12 });
     expect(converted.shots[0]!.hits[0]).toMatchObject({ modifiedDamage: 8, woundDamage: 3 });
-    expect(converted.shots[0]!.explosion?.hits[0]?.hit.woundDamage).toBe(3);
-    expect(converted.attacks[0]!.state.enemies[0]).toMatchObject({ wound: 3, explosionStack: 17 });
+    expect(converted.shots[0]!.explosion?.hits[0]?.hit.woundDamage).toBe(0);
+    expect(converted.attacks[0]!.state.enemies[0]).toMatchObject({ wound: 3, explosionStack: 21 });
     const vent = volley(['vent_round', 'copy', 'copy'], {}, s);
     expect(vent.shots.map(shot => [shot.spentHeat, shot.heatBefore, shot.directBases[0]!.adjusted]))
       .toEqual([[20, 5, 28], [5, 0, 13], [0, 0, 8]]);
     const spread = volley(['amplify_round', 'dispersal'], {}, s);
-    expect(spread.attacks[0]!.state.enemies.map(e => e.explosionStack)).toEqual([11, 17, 9]);
+    expect(spread.attacks[0]!.state.enemies.map(e => e.explosionStack)).toEqual([15, 17, 9]);
   });
 
   it('유효 타격 수와 전이 이력은 대상별이며 레일은 고유율에 포함되지 않는다', () => {
@@ -307,7 +307,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     expect(first.frames[0]).toMatchObject({ support: { heatBefore: 18, heatAfter: 30 } });
     expect(first.shots[0]!.heatAfter).toBe(58);
     expect(volley(['standard'], gear, first.end).shots[0]!.heatBefore).toBe(29);
-    const cold = startLabEncounter(stage(), owned, undefined, 100, ['lowTemperature']);
+    const cold = startLabEncounter(stage(), owned, undefined, 5, ['lowTemperature']);
     expect(volley(['standard'], { muzzle: 'compensator' }, cold).end.weaponHeat).toBe(11.5);
     const insulated = volley(['insulate_round'], { muzzle: 'compensator' }, cold);
     expect(insulated.end.weaponHeat).toBe(20);
@@ -315,7 +315,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
   });
 
   it('선제 조준기, 예고, 접촉과 실제 행동이 같은 이동 거리를 사용한다', () => {
-    const s = startLabEncounter(stage(), owned, undefined, 100);
+    const s = startLabEncounter(stage(), owned, undefined, 5);
     s.enemies[0]!.position.z = 1.05;
     const gear = { optic: 'openingSight', magazine: 'extendedMagazine' } as const;
     const percent = magazineMovementPercent(gear);
@@ -324,7 +324,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     expect(bases(volley(['split_round'], gear, s))).toEqual([[4, 4, 4]]);
     expect(volley(['split_round'], gear, s).end.phase).toBe('defeat');
     const artillery = { ...stage().enemies[0]!, archetype: 'artillery', overrides: { preparation: 1 } } as const;
-    const ranged: LabEncounter = startLabEncounter({ ...stage(), enemies: [artillery] }, owned, undefined, 100);
+    const ranged: LabEncounter = startLabEncounter({ ...stage(), enemies: [artillery] }, owned, undefined, 5);
     expect(bases(volley(['split_round'], gear, ranged))).toEqual([[3, 3, 3]]);
     ranged.enemies[0]!.aiStep = 1;
     expect(bases(volley(['split_round'], gear, ranged))).toEqual([[4, 4, 4]]);

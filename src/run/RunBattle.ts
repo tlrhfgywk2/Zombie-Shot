@@ -4,7 +4,7 @@ import { combatField, renderCombatField } from '../prototype/CombatField';
 import { mountCombatPlanner } from '../prototype/CombatPlanner';
 import type { LabFrame } from '../prototype/labEncounter';
 import type { LabSetup } from '../prototype/labPresets';
-import { MUTATIONS } from '../prototype/mutations';
+import { mutationDescription } from '../prototype/mutations';
 import { combatIcon } from '../prototype/CombatIcons';
 import { combatLoadout, runEra, currentEncounter, type VolleyInput, type RunState } from './campaign';
 import { html } from '../prototype/labDom';
@@ -19,7 +19,7 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
   onHealth: (hp: number, capacity: number) => void, onEnd: (volleys: VolleyInput[]) => void) {
   const setup = entrySetup(run);
   const ids = currentEncounter(run).appliedMutationIds!;
-  const rules = ids.map(id => MUTATIONS[id]);
+  const rules = ids.map(id => mutationDescription(id, runEra(run)));
   const strip = rules.length ? `<details class="mutation-strip">
     <summary>${combatIcon('mutation')} 변이 ${rules.length} · ${rules.map(m => m.name).join(' · ')}</summary>
     ${rules.map(m => `<p><b>${m.name}</b> ${m.detail}</p>`).join('')}</details>` : '';

@@ -11,6 +11,7 @@ import { isSupport, lockMagazine, magazineResolution, tickVulnerability, type Ec
 import { AttachmentEffects, type Activation } from './attachmentEffects';
 import { mutationCooling, nearestLiving, type MutationId } from './mutations';
 import type { CombatPhase, DamageInstance } from './shotImpact';
+import { BURST_SAC, playerMaxHp } from './runEnemyTuning';
 
 export { enemyIntent, enemyPrepared, enemyThreat } from './labMonsters';
 export type { LabEnemy, LabEvent, EnemyAction } from './labMonsters';
@@ -68,8 +69,8 @@ function applyPlanningEffects(state: LabEncounter, loadout: LoadoutSnapshot, era
 export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number,
   mutations: readonly MutationId[] = [], era: BalanceEra = 'current', loadout: LoadoutSnapshot = {}): LabEncounter {
   if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
-  if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0)) throw new RangeError('진입 체력이 올바르지 않습니다.');
-  const enemies = initialEnemies(stage.enemies, playerHp !== undefined, mutations);
+  if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0 || playerHp > playerMaxHp(era))) throw new RangeError('진입 체력이 올바르지 않습니다.');
+  const enemies = initialEnemies(stage.enemies, playerHp !== undefined, mutations, era);
   const state: LabEncounter = {
     arena: { ...stage.arena }, enemies, playerHp, mutations, divisionQueue: [],
     targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',
@@ -97,6 +98,15 @@ function retarget(state: LabEncounter) {
 
 type Magazine = ReturnType<typeof magazineResolution>;
 
+function damagePlayer(state: LabEncounter, cause: DeathCause, amount: number) {
+  if (state.playerHp === undefined) return 0;
+  const lost = Math.min(state.playerHp, amount);
+  state.playerHp -= lost;
+  state.stats.damageTaken += lost;
+  if (lost && state.playerHp === 0) state.deathCause = cause;
+  return lost;
+}
+
 function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, era: BalanceEra) {
   const target = state.enemies.find(e => e.id === state.targetId)!;
   const origin = state.enemies.indexOf(target);
@@ -110,7 +120,8 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
     enemy => !enemy.awaitingPlanning && !(isV14OrLater(era) && entersSecondPhase(enemy))
       && !!enemyThreat(enemy, undefined, magazine.movementPercent));
   state.enemies = result.formation;
-  const events = settleDeaths(state, living => magazine.flash(living, result.shot.activations));
+  const events = settleDeaths(state, living => magazine.flash(living, result.shot.activations),
+    () => damagePlayer(state, 'rupture', BURST_SAC.damage));
   if (result.inheritance) {
     const eligible = revised ? state.enemies.filter(e => neighbors.some(neighbor => neighbor.id === e.id))
       : era === 'v11' ? state.enemies : arenaNeighbors(state.enemies, target, radius);
@@ -147,7 +158,7 @@ function recordEvents(stats: LabStats, events: readonly LabEvent[]) {
 
 /** The generator owns a private working copy. Published frames never alias it or one another. */
 export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], loadout: LoadoutSnapshot = {},
-  era: BalanceEra = 'current', legacyDetonation = false): Generator<LabFrame, void> {
+  era: BalanceEra = start.enemies[0]?.era ?? 'current', legacyDetonation = false): Generator<LabFrame, void> {
   if (start.phase !== 'planning') return;
   if (slots.length > getMagazineCapacity(loadout, undefined, 'p220', era, start.turns)) return;
   const locked = lockMagazine(slots, slots.length, era);
@@ -170,7 +181,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     return frame({ kind: outcome });
   }
   for (const [index, round] of locked.entries()) {
-    if (!state.enemies.some(e => e.hp > 0)) break;
+    if (state.playerHp === 0 || !state.enemies.some(e => e.hp > 0)) break;
     state.stats.cartridges++;
     state.stats.usedAmmo[round] = (state.stats.usedAmmo[round] ?? 0) + 1;
     if (isSupport(round)) {
@@ -200,6 +211,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   }
 
   for (const pending of echoes) {
+    if (state.playerHp === 0) break;
     const target = state.enemies.find(e => e.id === pending.targetId && e.hp > 0);
     if (!target) continue;
     const result = magazine.echo(target, pending.power, pending.heat);
@@ -207,7 +219,8 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     Object.assign(target, result.state);
     const echo = { shotIndex: pending.shotIndex, hit: result.hit, activations: result.activations };
     recordHit(state.stats, result.hit);
-    const events = settleDeaths(state, living => magazine.flash(living, result.activations));
+    const events = settleDeaths(state, living => magazine.flash(living, result.activations),
+      () => damagePlayer(state, 'rupture', BURST_SAC.damage));
     recordActivations(state.stats, result.activations);
     recordEvents(state.stats, events);
     retarget(state);
@@ -224,6 +237,10 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   recordActivations(state.stats, activations);
   yield frame({ kind: 'turn', cooling, activations });
 
+  if (state.playerHp === 0) {
+    yield finish('defeat');
+    return;
+  }
   if (!hasOpposition(state)) {
     yield finish('victory');
     return;
@@ -239,11 +256,9 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
       if (state.playerHp === undefined) {
         lethal = true; // 시험장의 기존 접촉·포격 즉사 조건
       } else {
-        damage = threat.kind === 'contact' ? state.playerHp : Math.min(state.playerHp, threat.damage);
-        state.playerHp -= damage;
-        state.stats.damageTaken += damage;
+        damage = damagePlayer(state, threat.kind === 'contact' ? 'contact' : threat.cause,
+          threat.kind === 'contact' ? state.playerHp : threat.damage);
         lethal = state.playerHp === 0;
-        if (lethal) state.deathCause = threat.kind === 'contact' ? 'contact' : threat.cause;
       }
     }
     recordEvents(state.stats, events);

@@ -1,4 +1,4 @@
-import { isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV15OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AmmoFamily } from '../combat/types';
 
 export const classicAmmo = {
@@ -110,12 +110,15 @@ export const v12Ammo = {
   conduct_round: v11Ammo.conduct_round,
 } as const satisfies Record<V12Round, { role: string; name: string; family: AmmoFamily | 'SUPPORT'; base: number; heat: number } & Record<string, string | number>>;
 
-const currentAmmo = { ...v12Ammo, standard: { ...v12Ammo.standard, base: 6 } } as const;
+const v15Ammo = { ...v12Ammo, standard: { ...v12Ammo.standard, base: 6 } } as const;
+const currentAmmo = { ...v15Ammo, residual: { role: 'attack', name: '잔류탄', family: 'EXPLOSION', base: 8, heat: 5, stack: 0, stackCost: 0 } } as const;
 export const ammo = Object.fromEntries(Object.entries(currentAmmo).filter(([id]) =>
   !DEFERRED_ROUNDS.some(round => round === id))) as Pick<typeof currentAmmo, CurrentRound>;
 const historicalAmmo = { ...v11Ammo, ...v12Ammo };
+const knownV15Ammo = { ...historicalAmmo, ...v15Ammo };
 export const knownAmmo = { ...historicalAmmo, ...ammo };
 export const ammoForEra = (era: BalanceEra) => era === 'current' ? knownAmmo
+  : isV15OrLater(era) ? knownV15Ammo
   : isV12OrLater(era) ? historicalAmmo : era === 'v11' ? v11Ammo : previousAmmo;
 export function isRoundForEra(value: unknown, era: BalanceEra): value is Round {
   if (isV13OrLater(era)) return isRound(value);
