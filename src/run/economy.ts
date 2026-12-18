@@ -2,7 +2,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { attachmentDefinition, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
 import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { seededRandom } from '../exploration/ExplorationRun';
-import { knownAmmo, v11Ammo, isRoundForEra, type Round } from '../prototype/rules';
+import { ammoForEra, isRoundForEra, type Round } from '../prototype/rules';
 import { roundsForEra, sampleRounds, usableSupport } from './ammoGeneration';
 import { RUN_TUNING as T, type RunEncounter } from './content';
 import { ammoOverflow, rollRunAttachment, stockSize, supportsAttachment, type CarriedGear } from './inventory';
@@ -33,7 +33,7 @@ export interface RunOffer {
   price: number;
 }
 const ammoOffer = (id: string, round: Round, price: number, era: BalanceEra): RunOffer => ({
-  id, name: (isV12OrLater(era) ? knownAmmo : v11Ammo)[round].name, detail: '조우당 보유량 +1발', effect: { kind: 'ammo', round, amount: 1 }, price,
+  id, name: ammoForEra(era)[round].name, detail: '조우당 보유량 +1발', effect: { kind: 'ammo', round, amount: 1 }, price,
 });
 // 진열과 별도로 제공한다. 복제 목록은 판매·구매 후의 현재 재고에서 다시 만든다.
 export function ammoOptions(run: Inventory & { phase: string; depth: number; progression?: Progression }, era: BalanceEra = 'current'): RunOffer[] {

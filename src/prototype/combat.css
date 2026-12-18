@@ -59,6 +59,9 @@
 .combat-icon[data-icon-color="heat"] { color: #f5bc9b; }
 .combat-icon[data-icon-color="explosion"] { color: #ffd084; }
 .combat-icon[data-icon-color="impact"] { color: #a6d8dd; }
+.combat-icon[data-icon-color="shock"], .lab-heat [data-shock-hud], .lab-heat [data-shock-hud] b { color: #a9d8ff; }
+.lab-slots button > .slot-shock { font-size: var(--combat-value-size); color: #a9d8ff; display: block; overflow-wrap: anywhere; }
+.lab-choices [data-family=SHOCK] { --ammo-color: #a9d8ff; }
 .combat-icon[data-icon-color="wound"] { color: #f5adbb; }
 .combat-icon[data-icon-color="vulnerability"] { color: #ddc77e; }
 .combat-icon[data-icon-color="stock"] { color: #c6d9b9; }

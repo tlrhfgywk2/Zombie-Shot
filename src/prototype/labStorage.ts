@@ -5,7 +5,7 @@ import { ATTACHMENT_SLOT_ORDER, canUpgrade, isAttachmentCompatible, type Attachm
 import { MAX_LIVING, MONSTERS, usableArena, validPlacement, type EnemySetup, type MonsterStats } from './labArena';
 import type { BuildPreset, LabSetup, StagePreset } from './labPresets';
 import { canReserve } from './labStock';
-import { isRound, lockMagazine } from './rules';
+import { isRoundForEra, lockMagazine } from './rules';
 
 const namespace = 'zombie-shot.combat-lab.v1.setup.';
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -45,15 +45,15 @@ export function validStage(value: unknown): value is StagePreset {
 function checkBuild(value: unknown, manualEntry: boolean, era: BalanceEra = 'current'): value is BuildPreset {
   if (!record(value) || !fields(value, ['version', 'id', 'name', 'purpose', 'weapon', 'ownedAmmo', 'attachments', 'magazine', 'recipes'])
     || !header(value) || value.weapon !== 'p220' || !record(value.ownedAmmo) || !record(value.attachments)) return false;
-  if (!Object.entries(value.ownedAmmo).every(([id, qty]) => isRound(id) && id !== 'standard' && integer(qty))
+  if (!Object.entries(value.ownedAmmo).every(([id, qty]) => isRoundForEra(id, era) && id !== 'standard' && integer(qty))
     || !Object.entries(value.attachments).every(([slot, id]) => slot === 'levels'
       ? isV14OrLater(era) && record(id) && Object.entries(id).every(([item, level]) => canUpgrade(item) && integer(level))
       : ATTACHMENT_SLOT_ORDER.includes(slot as AttachmentSlot)
       && typeof id === 'string' && isAttachmentCompatible(id as AttachmentId, 'p220', slot as AttachmentSlot, era))) return false;
   const capacity = getMagazineCapacity(value.attachments as LoadoutSnapshot, undefined, 'p220', era);
-  const recipe = (v: unknown) => Array.isArray(v) && !!lockMagazine(v, capacity);
+  const recipe = (v: unknown) => Array.isArray(v) && !!lockMagazine(v, capacity, era);
   return Array.isArray(value.magazine) && (manualEntry ? value.magazine.length === 0 : recipe(value.magazine))
-    && canReserve(value.ownedAmmo as BuildPreset['ownedAmmo'], value.magazine)
+    && canReserve(value.ownedAmmo as BuildPreset['ownedAmmo'], value.magazine, era)
     && (value.recipes === undefined || (Array.isArray(value.recipes) && value.recipes.every(recipe)));
 }
 export function validBuild(value: unknown): value is BuildPreset {

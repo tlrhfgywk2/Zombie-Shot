@@ -1,3 +1,4 @@
+import { isV16OrLater } from '../data/previousAttachmentBalance';
 import { enemyStats, planarDistance, type EnemySetup } from './labArena';
 import type { LabEnemy } from './labMonsters';
 import type { BalanceEra } from '../data/previousAttachmentBalance';
@@ -22,7 +23,7 @@ export const MUTATIONS = {
   acceleration: { name: '가속 변이', detail: `접근·도약·돌진·강습 이동 거리 +${T.acceleration}%` },
 } as const;
 export type MutationId = keyof typeof MUTATIONS;
-export const mutationDescription = (id: MutationId, era: BalanceEra) => id === 'hiveMind' && era !== 'current'
+export const mutationDescription = (id: MutationId, era: BalanceEra) => id === 'hiveMind' && !isV16OrLater(era)
   ? { ...MUTATIONS.hiveMind, detail: '다른 적이 죽을 때마다 이동과 원거리 피해 +10% 누적' } : MUTATIONS[id];
 export const mutationIds = Object.keys(MUTATIONS) as MutationId[];
 
@@ -86,11 +87,11 @@ export function regenerate(enemy: LabEnemy) {
 export function movementDistance(enemy: LabEnemy, base: number) {
   const acceleration = enemy.mutations.includes('acceleration') ? T.acceleration : 0;
   const frenzy = enemy.mutations.includes('frenzy') ? T.frenzy * (1 - enemy.hp / enemy.maxHp) ** 2 : 0;
-  const bonus = acceleration + (enemy.era === 'current' ? T.hive : 10) * enemy.hiveStacks + frenzy;
+  const bonus = acceleration + (isV16OrLater(enemy.era) ? T.hive : 10) * enemy.hiveStacks + frenzy;
   return bonus === 0 ? base : base * (100 + bonus) / 100;
 }
 
-export const rangedDamage = (enemy: LabEnemy, base: number) => enemy.era === 'current' ? base : Math.round(base * (100 + 10 * enemy.hiveStacks) / 100);
+export const rangedDamage = (enemy: LabEnemy, base: number) => isV16OrLater(enemy.era) ? base : Math.round(base * (100 + 10 * enemy.hiveStacks) / 100);
 export function restoreShield(enemy: LabEnemy) {
   if (enemy.hp <= 0 || enemy.revivalPending || enemy.shield >= enemy.maxShield) return 0;
   const restored = enemy.maxShield - enemy.shield;

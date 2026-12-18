@@ -1,4 +1,4 @@
-import { isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV16OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { AttachmentEffects, decayVulnerability, highestDirectHit, type Activation } from './attachmentEffects';
 import type { AmmoFamily } from '../combat/types';
@@ -37,6 +37,7 @@ export interface Encounter extends Scenario, DamageTarget {
   bank?: number;
   hasFired: boolean;
   weaponHeat: number;
+  weaponCharge?: number;
   turns: number;
   actions: number;
   phase: NonNullable<DamageTarget['phase']>;
@@ -59,6 +60,7 @@ export function startEncounter(scenario: Scenario): Encounter {
 interface ShotEffect {
   source: Exclude<Round, 'copy' | SupportRound> | null;
   bonus: number;
+  chargeGrant?: number;
 }
 export interface Shot extends ShotEffect {
   index: number;
@@ -70,6 +72,10 @@ export interface Shot extends ShotEffect {
   applied: boolean;
   heatBefore: number;
   heatAfter: number;
+  chargeBefore?: number;
+  chargeAfter?: number;
+  shockDamage?: number;
+  shockAllocation?: DamageInstance;
   before: number;
   after: number;
   removed: number;
@@ -118,7 +124,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   const support = new SupportEffects(bank, !revised);
   let previousOrigin: number | undefined;
   let previousDamage = 0;
-  let previousFamily: AmmoFamily | undefined;
+  let previousFamily: AmmoFamily | 'SHOCK' | undefined;
   let setupBefore = false;
   let previousRound: Round | undefined;
   let firedDirectHitThisTurn = false;
@@ -141,7 +147,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   }
 
   function fire<T extends DamageTarget>(formation: readonly T[], origin: number, index: number,
-    weapon: { weaponHeat: number; hasFired: boolean }, affectedIndices?: readonly number[], secondary?: number,
+    weapon: { weaponHeat: number; weaponCharge?: number; hasFired: boolean }, affectedIndices?: readonly number[], secondary?: number,
     shareWith?: (formation: readonly T[], target: T) => T | undefined, threatens?: (target: T) => boolean) {
     const round = locked[index]!;
     if (isSupport(round)) throw new Error('지원탄에는 공격 표적을 지정할 수 없습니다.');
@@ -170,6 +176,9 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
         bonus = Math.min(24, Math.floor(previousDamage * ratio / 100));
       }
       effect = { source: round, bonus };
+      const definition = ammo[round];
+      if ('charge' in definition) effect.chargeGrant = 'lastCharge' in definition && index === locked.length - 1
+        ? definition.lastCharge : definition.charge;
       if (round === 'linked_round') effect.linkedHits = Math.min(2, support.activated.size);
       if (round === 'pursuit_round' && previousFamily !== undefined && previousFamily !== ammo[round].family) {
         effect.pursuitDamage = ammo[round].pursuitDamage;
@@ -187,6 +196,11 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     let percent = source ? state.vulnerable?.percent ?? 0 : 0;
     if (source === 'pain') percent *= ammo.pain.bonusFactor;
     const definition = source ? ammo[source] : undefined;
+    const chargeBefore = era === 'current' ? weapon.weaponCharge ?? 0 : 0;
+    const chargeGrant = effect.chargeGrant ?? 0;
+    const releasing = !!source && definition?.family !== 'SHOCK' && chargeBefore > 0;
+    const shockDamage = releasing ? Math.round(chargeBefore * heatDamagePercent(heatBefore) * (100 + percent) / 10_000) : 0;
+    const chargeAfter = releasing ? 0 : chargeBefore + chargeGrant;
     const base = definition?.base ?? 0;
     const hitCount = definition && 'hits' in definition ? definition.hits : 1;
     const baseHits: number[] = base > 0 ? Array(hitCount).fill(base) : [];
@@ -228,11 +242,11 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified }
       : isV13OrLater(era) && source === 'pain' ? { stack: 0, vulnerabilityFactor: ammo.pain.bonusFactor } : undefined;
     const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices, lanes,
-      conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith, era === 'current' ? 'current' : revised ? 'v15' : legacyDetonation ? 'pre-detonation-fix' : 'v11');
+      conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith, isV16OrLater(era) ? 'current' : revised ? 'v15' : legacyDetonation ? 'pre-detonation-fix' : 'v11', shockDamage);
     state = impact.formation[origin]!;
-    const { hits, explosion, attemptedHits } = impact;
+    const { hits, explosion, attemptedHits, shockAllocation } = impact;
     const baseDamage = baseHits.slice(0, attemptedHits).reduce((sum, value) => sum + value, 0);
-    const damage = hits.reduce((sum, hit) => sum + hit.damage, 0) + (explosion?.hits.find(entry => entry.lane === origin)?.hit.damage ?? 0);
+    const damage = hits.reduce((sum, hit) => sum + hit.damage, 0) + (shockAllocation?.damage ?? 0) + (explosion?.hits.find(entry => entry.lane === origin)?.hit.damage ?? 0);
     previousDamage = hits.reduce((sum, hit) => sum + hit.modifiedDamage, 0);
     const after = state.hp;
     const applied = source === 'vulnerability' && after > 0;
@@ -252,7 +266,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     previousOrigin = origin;
     previousFamily = ammo[round].family;
     const echoPower = after > 0 && definition && 'echoDamage' in definition ? definition.echoDamage : undefined;
-    const convertedStack = era === 'current' && !state.hp ? 0
+    const convertedStack = isV16OrLater(era) && !state.hp ? 0
       : equipment.stackGrant(state, converted * (historical ? 2 : 3) * (revised ? amplified : 1), origin, activations);
     if (convertedStack) impact.stackGrants.push({ lane: origin, amount: convertedStack });
     impact.formation[origin] = { ...state, shotsThisTurn: state.shotsThisTurn + 1, wound: state.wound + woundApplied, explosionStack: state.explosionStack + convertedStack, vulnerable };
@@ -269,7 +283,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     support.consumeAttack();
     const shot: Shot = {
       index, round, stackGrants: impact.stackGrants, supportUses, preserved, bankUsed, spentHeat: vent, convertedWound: converted, convertedStack, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
-      hits, woundApplied, source, bonus, explosion, appliedVulnerability, ...(revised && { vulnerabilityTurns }), activations, directBases,
+      hits, woundApplied, source, bonus, explosion, ...(era === 'current' && { chargeBefore, chargeAfter, chargeGrant, shockDamage, ...(shockAllocation && { shockAllocation }) }), appliedVulnerability, ...(revised && { vulnerabilityTurns }), activations, directBases,
     };
     // 사망 처리로 지워지기 전의 상처와 이번 기폭에서 소모하고 남은 양만 복사한다.
     const divisor = historical || after > 0 ? 2 : 1;
@@ -278,7 +292,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const inheritance = source === 'bequest_round' && (wound || explosionStack)
       && (!historical || hits.some(h => h.lane === origin && h.after === 0)) ? { wound, explosionStack } : undefined;
     // 이번 공격의 직접·분담·기폭 피해만 본다. 사망 처리나 파열을 다시 실행하지 않는다.
-    if (equipment.killChain) killPending = hits.some(lethalHit) || !!explosion?.hits.some(({ hit }) => lethalHit(hit));
+    if (equipment.killChain) killPending = hits.some(lethalHit) || !!(shockAllocation && lethalHit(shockAllocation)) || !!explosion?.hits.some(({ hit }) => lethalHit(hit));
     return { formation: impact.formation, shot, echoPower, inheritance };
   }
 
@@ -327,7 +341,7 @@ export function tickVulnerability<T extends DamageTarget>(target: T): T {
 /** Original single-target diagnostic adapter, including its passive adjacent dummy. */
 export function* resolveVolley(start: Encounter, locked: readonly Round[], loadout: LoadoutSnapshot = {}, era: BalanceEra = 'current'): Generator<Frame, void> {
   if (start.phase !== 'planning' || !locked.every(r => isRoundForEra(r, era))) return;
-  let state: Encounter = { ...start, phase: 'firing' };
+  let state: Encounter = { ...start, phase: 'firing', ...(era === 'current' && { weaponCharge: start.weaponCharge ?? 0 }) };
   const magazine = magazineResolution(locked, loadout, start.bank, era);
   // 단일 표적 진단은 첫 탄창을 받을 때 장비가 정해진다. 게시한 프레임과 원본은 건드리지 않는다.
   const equipment = new AttachmentEffects(loadout, era);
@@ -363,7 +377,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
       next[1] = { ...next[1] };
       magazine.inherit(shot, 1, next[1], inheritance);
     }
-    state = { ...next[0]!, adjacentTarget: next[1], hasFired: true, weaponHeat: shot.heatAfter };
+    state = { ...next[0]!, adjacentTarget: next[1], hasFired: true, weaponHeat: shot.heatAfter, ...(era === 'current' && { weaponCharge: shot.chargeAfter }) };
     if (echoPower) echoes.push({ shotIndex: index, power: echoPower, heat: shot.heatBefore });
     yield { kind: 'shot', state, shot };
   }
@@ -377,13 +391,13 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
   state = { ...magazine.endTurn(state), bank: magazine.support.prepared, turns: state.turns + 1, weaponHeat: state.weaponHeat - cooling };
   yield { kind: 'turn', state, cooling, activations };
   if (!state.hp) {
-    yield { kind: 'victory', state: { ...state, phase: 'victory', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial } };
+    yield { kind: 'victory', state: { ...state, phase: 'victory', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial, ...(era === 'current' && { weaponCharge: 0 }) } };
     return;
   }
   state = { ...state, phase: 'approach', actions: state.actions + 1, distance: Math.max(0, state.distance - state.approach * magazine.movementPercent / 100) };
   yield { kind: 'approach', state };
   if (!state.distance) {
-    yield { kind: 'defeat', state: { ...state, phase: 'defeat', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial } };
+    yield { kind: 'defeat', state: { ...state, phase: 'defeat', bank: 0, weaponHeat: WEAPON_HEAT_BALANCE.initial, ...(era === 'current' && { weaponCharge: 0 }) } };
     return;
   }
   state = { ...tickVulnerability(state), phase: 'planning' };

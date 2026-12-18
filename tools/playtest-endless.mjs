@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
 // 정해진 우선순위로 상점의 실제 재고만 구매한다. 테스트 도중 시드, 전투 수치, 승패를 주입하지 않는다.
-const preferred = ['reinforced', 'follow_up', 'finisher', 'wounding_round', 'serrated_round', 'split_round'];
+const preferred = ['reinforced', 'follow_up', 'finisher', 'wounding_round', 'serrated_round', 'split_round', 'shock_round', 'pulse_shock_round', 'reserve_shock_round'];
 
 export function playStep(game, entry) {
   const id = game.currentEncounter(entry).id;

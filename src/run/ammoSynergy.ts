@@ -1,10 +1,11 @@
 import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
 import type { AttachmentId } from '../data/attachmentDefinitions';
-import { v11Ammo as ammo, isRoundForEra, isSupport, type Round } from '../prototype/ammoCatalog';
+import { v11Ammo, shockAmmo, isRoundForEra, isSupport, type Round } from '../prototype/ammoCatalog';
 import { expandedRounds, roundsForEra } from './ammoGeneration';
 import type { CarriedGear } from './inventory';
 
+const ammo = { ...v11Ammo, ...shockAmmo };
 type Group = readonly Round[];
 const wound = expandedRounds.filter(r => 'wound' in ammo[r]);
 const charge = expandedRounds.filter(r => {
@@ -87,6 +88,13 @@ export function synergyScores({ ownedAmmo, attachments }: Pick<CarriedGear, 'own
     scores.set(r, Math.max(scores.get(r) ?? 0, Math.min(1, value)));
   }
   const owned = roundsForEra(era).filter(r => (ownedAmmo[r] ?? 0) > 0);
+  if (era === 'current') {
+    const charging = Object.keys(shockAmmo) as Round[];
+    const hasCharge = owned.some(r => charging.includes(r));
+    if (hasCharge || ownedAmmo.copy || ownedAmmo.vulnerability || ownedAmmo.pain) for (const r of charging) boost(r, .7);
+    if (hasCharge) for (const r of ['copy', 'vulnerability', 'pain', 'preserve_round', 'insulate_round'] as const) boost(r, .8);
+    if (ownedAmmo.serrated_round || ownedAmmo.wounding_round || attachments.barrel === 'matchBarrel') boost('pulse_shock_round', 1);
+  }
   for (const r of owned) {
     pairs.get(r)?.forEach((score, other) => boost(other, score));
     if (ownedAmmo[r]! >= 2) boost('resonance', .5);

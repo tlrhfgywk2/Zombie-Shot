@@ -9,6 +9,7 @@ const categories = {
   vulnerability: '취약', pain: '취약',
   wounding_round: '상처 피해', serrated_round: '상처 피해',
   explosive: '폭발 피해', highExplosive: '폭발 피해', dispersal: '폭발 피해', residual: '폭발 피해',
+  shock_round: '충격', pulse_shock_round: '충격', reserve_shock_round: '충격',
   copy: '복제',
   vent_round: '열 소모', transmute_round: '상처 전환',
   amplify_round: '지원', lead_round: '지원', overheat_round: '지원', insulate_round: '지원', preserve_round: '지원',
@@ -51,7 +52,7 @@ export function mountAmmoSort(tabList: HTMLElement, panel: HTMLElement, isOwned:
     }
 
     const content = document.createDocumentFragment();
-    const ownedRounds = rounds.filter(r => isOwned(r) && (!filter.value || ammo[r].role === filter.value));
+    const ownedRounds = rounds.filter(r => cards.has(r) && isOwned(r) && (!filter.value || ammo[r].role === filter.value));
     if (active === 'category') {
       let previous = '';
       ownedRounds.sort((a, b) => categoryOrder.indexOf(categories[a]) - categoryOrder.indexOf(categories[b]));

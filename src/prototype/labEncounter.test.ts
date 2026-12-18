@@ -4,7 +4,7 @@ import { DEFAULT_ARENA, type Archetype, type EnemySetup } from './labArena';
 import { runThreatForecast } from './labMonsters';
 import { enemyThreat, enemyIntent, enemyPrepared, frameDelayMs, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from './labEncounter';
 import { canReserve, normalizeReservations, restoreStock, type AmmoStock } from './labStock';
-import { resolveVolley, startEncounter, isRound, type Round } from './rules';
+import { resolveVolley, startEncounter, isRound, isRoundForEra, type Round } from './rules';
 import { BUILDS } from './labPresets';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import type { StagePreset } from './labPresets';
@@ -25,7 +25,7 @@ function fire(state: LabEncounter, slots: Round[] = standard, loadout: LoadoutSn
 }
 
 describe('탄 경계, 표적 순서와 공간 판정', () => {
-  it.each(BUILDS)('$id 단일 적의 기존 탄환·반향·부착물 수치와 일치한다', build => {
+  it.each(BUILDS.filter(b => b.magazine.every(r => isRoundForEra(r, 'v15'))))('$id 단일 적의 기존 탄환·반향·부착물 수치와 일치한다', build => {
     const fixture = enemy(0, 1000, 'remnant', { position: { x: 0, z: 8 }, initialVulnerability: 25, initialExplosion: 6 });
     const state = start([fixture], build.ownedAmmo);
     state.enemies[0]!.wound = 3;

@@ -5,6 +5,7 @@ import { combatIcon, type CombatIcon } from './CombatIcons';
 import { ammo, isRound, isClassicRound, resolveVolley, startEncounter, defaultScenario, type Round } from './rules';
 
 const specialStats = {
+  shock_round: [['shock', '+12']], pulse_shock_round: [['shock', '+8']], reserve_shock_round: [['shock', '+8/18']],
   standard: [], reinforced: [], split_round: [], wedge_round: [],
   follow_up: [['followUp', '50%']], finisher: [['finisher', '×2']], execution: [['execution', '×3.5']],
   vulnerability: [['vulnerability', '+25%'], ['turns', '2턴']], pain: [['vulnerability', '×2']],
@@ -29,7 +30,7 @@ describe('탄약 능력치', () => {
     const damage = 'secondHit' in d ? `${d.base}→${d.secondHit}` : 'hits' in d ? `${d.base}×${d.hits}` : String(d.base);
     const expected = [
       ...(round === 'copy' ? [] : [['damage', damage]]),
-      ['heat', '+' + d.heat], ...(isClassicRound(round) ? specialStats[round] : []),
+      ['heat', '+' + d.heat], ...(isClassicRound(round) ? specialStats[round] : round in specialStats ? specialStats[round as keyof typeof specialStats] : []),
     ];
     const stats = [...markup.matchAll(/data-ammo-stat="([^"]+)"[^>]*>(.*?)<\/span>(?:<b>(.*?)<\/b>)?/g)];
     expect(stats.map(([, id,, value]) => [id, value ?? ''])).toEqual(expected);

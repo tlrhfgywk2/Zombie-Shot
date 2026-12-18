@@ -46,11 +46,12 @@ export interface DamageInstance extends DamageAllocation {
   appliedTransferBps: number;
   modifiedDamage: number;
   woundDamage: number;
-  /** 분배·흡수·초과 피해 차감 전 원 타격. 충격 이력에 그대로 사용한다. */
+  shockDamage?: number;
+  /** 분배·흡수·초과 피해 차감 전 피해량. 방출이 있으면 직접 타격과 방출의 합계. */
   damage: number;
 }
 
-type DamageSource = Round | 'echo' | 'playerEffect' | 'environment' | 'explosion' | 'burst';
+type DamageSource = Round | 'echo' | 'playerEffect' | 'environment' | 'explosion' | 'burst' | 'shock';
 type DamagePower = number | { base: number; heatPercent: number; vulnerabilityPercent: number };
 
 /** 분담분은 수치만 적용한다. 새로운 타격, 보정, 전이 이력을 만들지 않는다. */
@@ -71,8 +72,8 @@ function allocate<T extends DamageTarget>(state: T, assigned: number) {
 }
 
 // 독립 타격 한 건을 계산한다. 상처·전이 성분은 새 타격을 예약하지 않는다.
-export function resolveDamage<T extends DamageTarget>(state: T, source: DamageSource, power: DamagePower, ownTransferBps = 0,
-  effects?: AttachmentEffects, log: Activation[] = [], hitIndex?: number, shareLane?: number, legacyExplosionWounds = false) {
+export function resolveDamage<T extends DamageTarget>(state: T, source: Exclude<DamageSource, 'shock'>, power: DamagePower, ownTransferBps = 0,
+  effects?: AttachmentEffects, log: Activation[] = [], hitIndex?: number, shareLane?: number, legacyExplosionWounds = false, shockDamage = 0) {
   const percent = typeof power === 'number' ? state.vulnerable?.percent ?? 0 : power.vulnerabilityPercent;
   // 직접·반향 피해의 열과 취약은 한 번에 반올림한다. 다른 피해에는 표적의 취약만 적용한다.
   const amplify = (value: number) => percent ? Math.round(value * (100 + percent) / 100) : value;
@@ -94,9 +95,9 @@ export function resolveDamage<T extends DamageTarget>(state: T, source: DamageSo
   const woundDamage = source === 'explosion' && !legacyExplosionWounds ? 0 : amplify(state.wound);
   const damage = modified + woundDamage + impactBonus;
   const forwarded = shareLane === undefined ? 0 : Math.floor(damage * MUTATION_TUNING.share / 100);
-  const { next, allocation } = allocate(state, damage - forwarded);
+  const { next, allocation } = allocate(state, damage - forwarded + shockDamage);
   const hit: DamageInstance = { source, modifiedDamage: modified, ownTransferBps, appliedTransferBps, impactBonus,
-    woundDamage, damage, ...allocation };
+    woundDamage, damage: damage + shockDamage, ...(shockDamage > 0 && { shockDamage }), ...allocation };
   if (next.hp > 0 && qualifies) {
     next.previousQualifyingHit = { finalDamage: damage, ownTransferBps };
     next.qualifyingHitCount++;
@@ -126,20 +127,30 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   directDamage: readonly (number | ((target: T) => DamagePower))[], transferBps = 0, payload?: ExplosionPayload,
   effects?: AttachmentEffects, log: Activation[] = [], affectedIndices?: readonly number[],
   hitLanes: readonly number[] = [], firstTransfer = transferBps, shareWith?: (formation: readonly T[], target: T) => T | undefined,
-  rule: ImpactRules = 'current') {
+  rule: ImpactRules = 'current', shockDamage = 0) {
   const formation = [...start];
   const target = formation[origin];
   const hits: DamageInstance[] = [];
   const stackGrants: { lane: number; amount: number }[] = [];
   let attemptedHits = 0;
+  let shockAllocation: DamageInstance | undefined;
   let explosion: ExplosionEvent | null = null;
   if (!round || !target || target.hp <= 0 || target.phase === 'victory' || target.phase === 'defeat') {
-    return { formation, hits, attemptedHits, explosion, stackGrants, remainingAtOrigin: 0 };
+    return { formation, hits, attemptedHits, explosion, stackGrants, remainingAtOrigin: 0, shockAllocation };
   }
 
   const area = affectedIndices ?? formation.flatMap((enemy, lane) =>
     enemy.hp > 0 && Math.abs(lane - origin) <= EXPLOSION_BALANCE.diagnosticLaneRadius ? [lane] : []);
   const power = target.explosionStack;
+  function releaseAlone() {
+    if (!shockDamage) return;
+    const { next, allocation } = allocate(formation[origin]!, shockDamage);
+    shockAllocation = { source: 'shock', lane: origin, modifiedDamage: 0, woundDamage: 0, impactBonus: 0,
+      ownTransferBps: 0, appliedTransferBps: 0, damage: shockDamage, shockDamage, ...allocation };
+    formation[origin] = next;
+    shockDamage = 0;
+  }
+  if (!directDamage.length) releaseAlone();
   for (const [index, value] of directDamage.entries()) {
     const lane = hitLanes[index] ?? origin;
     const enemy = formation[lane]!;
@@ -147,8 +158,12 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     attemptedHits++;
     const neighbor = shareWith?.(formation, enemy);
     const shareLane = neighbor && formation.indexOf(neighbor);
-    const result = resolveDamage(enemy, round, typeof value === 'number' ? value : value(enemy), index === 0 ? firstTransfer : transferBps, effects, log, index, shareLane);
-    if (!result) continue;
+    const result = resolveDamage(enemy, round, typeof value === 'number' ? value : value(enemy), index === 0 ? firstTransfer : transferBps, effects, log, index, shareLane, false, lane === origin ? shockDamage : 0);
+    if (!result) {
+      if (index === 0) releaseAlone();
+      continue;
+    }
+    if (lane === origin) shockDamage = 0;
     if (result.forwarded && neighbor && shareLane !== undefined) {
       const { next, allocation } = allocate(neighbor, result.forwarded);
       formation[shareLane] = next;
@@ -159,6 +174,7 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
       ...((rule === 'current' || rule === 'v15') && { hasDirectHit: true }) };
   }
 
+  releaseAlone();
   let remainingAtOrigin = power;
   // 개편 전 일부 원장은 양의 직접 피해가 있어야 기폭했다.
   if (power > 0 && (rule !== 'v11' || hits.some(hit => hit.lane === origin))) {
@@ -191,5 +207,5 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     const explosionStack = remaining + amount;
     if (explosionStack !== enemy.explosionStack) formation[lane] = { ...enemy, explosionStack };
   }
-  return { formation, hits, attemptedHits, explosion, stackGrants, remainingAtOrigin };
+  return { formation, hits, attemptedHits, explosion, stackGrants, remainingAtOrigin, shockAllocation };
 }

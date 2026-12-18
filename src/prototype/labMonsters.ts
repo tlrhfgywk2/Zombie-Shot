@@ -1,3 +1,4 @@
+import { isV16OrLater } from '../data/previousAttachmentBalance';
 import { floorHp } from './floorHealth';
 import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { movementDistance, MUTATION_TUNING as T, onRealDeath, rangedDamage, regenerate, restoreShield, spawnVitals, type MutationId } from './mutations';
@@ -61,7 +62,7 @@ interface Battlefield {
 
 const reserved = (e: LabEnemy) => e.hp > 0 || e.revivalPending;
 const radius = (e: Pick<LabEnemy, 'position'>) => Math.hypot(e.position.x, e.position.z);
-export const burstSacDanger = (enemy: LabEnemy) => enemy.era === 'current' && enemy.archetype === 'burstSac'
+export const burstSacDanger = (enemy: LabEnemy) => isV16OrLater(enemy.era) && enemy.archetype === 'burstSac'
   && radius(enemy) <= BURST_SAC.radiusMeters;
 
 export function hasOpposition(field: Battlefield) {
@@ -109,7 +110,7 @@ export function settleDeaths(field: Battlefield, onDeath?: (living: LabEnemy[]) 
     deaths.push(dead);
     events.push({ type: 'death', enemyId: dead.id });
     if (dead.archetype !== 'burstSac') continue;
-    if (dead.era === 'current') {
+    if (isV16OrLater(dead.era)) {
       events.push({ type: 'rupture', enemyId: dead.id, damage: burstSacDanger(dead) ? onRupture?.() ?? 0 : 0 });
       continue;
     }
@@ -216,7 +217,7 @@ export function enemyThreat(enemy: LabEnemy, action = nextAction(enemy), movemen
   if (enemy.hp <= 0) return;
   if (action === 'ranged') {
     const cause = enemy.bossPhase === 2 ? 'shockwave' : 'artillery';
-    return { kind: 'ranged', cause, damage: rangedDamage(enemy, (enemy.era === 'current' ? RUN_RANGED_DAMAGE : LEGACY_RANGED_DAMAGE)[cause]) };
+    return { kind: 'ranged', cause, damage: rangedDamage(enemy, (isV16OrLater(enemy.era) ? RUN_RANGED_DAMAGE : LEGACY_RANGED_DAMAGE)[cause]) };
   }
   const distance = Math.hypot(enemy.position.x, enemy.position.z);
   const step = movement(enemy, action, movementPercent);

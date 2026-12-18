@@ -84,7 +84,7 @@ function score(g, s, end, policy) {
   const survival = (end.phase === 'defeat' ? -10000 : end.phase === 'victory' ? 500 : 0)
     - 3 * (s.playerHp - end.playerHp) * healthScale - danger + 7 * (end.stats.kills - s.stats.kills);
   if (policy === 'threat') return survival + removed;
-  const future = end.weaponHeat * .36 + (end.bank ?? 0) + living(end).reduce((n, e) =>
+  const future = end.weaponHeat * .36 + (end.weaponCharge ?? 0) + (end.bank ?? 0) + living(end).reduce((n, e) =>
     n + Math.min(e.hp, e.wound * 3 + e.explosionStack * 1.4 + (e.vulnerable?.percent ?? 0) * .45), 0);
   const scarcity = policy === 'resource' ? 6 : policy === 'synergy' ? 0 : 2;
   return survival + removed + future * (policy === 'synergy' ? 1.4 : 1) - spent * scarcity;

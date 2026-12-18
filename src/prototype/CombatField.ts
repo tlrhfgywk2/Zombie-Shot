@@ -1,3 +1,4 @@
+import { isV16OrLater } from '../data/previousAttachmentBalance';
 import type { GamePresentation } from '../presentation/GamePresentation';
 import type { CombatController } from './CombatController';
 import { combatIcon } from './CombatIcons';
@@ -21,7 +22,7 @@ const phaseNames = {
   defeat: '패배',
 };
 
-export const combatField = `<div class="run-scene-dock"></div><div class="lab-targets" aria-label="표적 순서"></div><div class="lab-heat"><div>${combatIcon('heat')} 무기 열 <b data-weapon-heat></b></div><div>피해 배율 <b data-heat-multiplier></b></div><div>완료 턴 <b data-turns></b></div></div>`;
+export const combatField = `<div class="run-scene-dock"></div><div class="lab-targets" aria-label="표적 순서"></div><div class="lab-heat"><div>${combatIcon('heat')} 무기 열 <b data-weapon-heat></b></div><div data-shock-hud hidden>${combatIcon('shock')} 충격 <b data-weapon-charge></b></div><div>피해 배율 <b data-heat-multiplier></b></div><div>완료 턴 <b data-turns></b></div></div>`;
 
 export function renderCombatField(root: HTMLElement, scene: GamePresentation, game: CombatController, kind?: LabFrame['kind'] | 'reset', preview: LabFrame[] = []) {
   const el = (selector: string) => root.querySelector<HTMLElement>(selector)!;
@@ -48,6 +49,8 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   );
   scene.setWeaponHeat(state.weaponHeat, kind === 'reset' || kind === 'victory' || kind === 'defeat');
   el('[data-weapon-heat]').textContent = format.format(state.weaponHeat);
+  el('[data-shock-hud]').hidden = game.era !== 'current';
+  el('[data-weapon-charge]').textContent = format.format(state.weaponCharge ?? 0);
   el('[data-heat-multiplier]').textContent = '×' + heatDamageMultiplier(state.weaponHeat).toFixed(2);
   el('[data-turns]').textContent = String(state.turns);
   const restoredShields = new Map(last?.events.flatMap(event =>
@@ -75,7 +78,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
         const attack = threat.kind === 'contact' ? '접촉 즉사' : `피해 ${threat.damage}${fatal ? ' · 치명' : ''}`;
         warning = `<span class="threat-forecast" data-threat-turn="${inTurns}"><span>${inTurns === 1 ? '이번 턴' : '다음 턴'} 예상</span> <strong${fatal && inTurns === 1 ? ' class="fatal-intent"' : ''}>${attack}</strong></span>`;
       }
-      const currentSac = e.archetype === 'burstSac' && game.era === 'current';
+      const currentSac = e.archetype === 'burstSac' && isV16OrLater(game.era);
       const distance = currentSac ? stepFormat.format(Math.hypot(e.position.x, e.position.z)) + '\u00a0m' : distanceLabel(e.position).replace(' m', '\u00a0m');
       if (burstSacDanger(e)) warning += `<span class="threat-forecast" data-rupture-warning><strong class="fatal-intent">사망 파열 · ${state.playerHp === undefined ? '작전 ' : ''}${BURST_SAC.damage} 피해${state.playerHp === 1 ? ' · 치명' : ''}</strong></span>`;
       const statuses = [
@@ -85,7 +88,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
         e.ownerId ? '<span>새끼</span>' : '',
         e.wound ? `<span>${combatIcon('wound')} 상처 ${e.wound}</span>` : '',
         e.vulnerable ? `<span>${combatIcon('vulnerability')} 취약 +${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴</span>` : '',
-        e.explosionStack ? `<span title="${game.era === 'current' ? '기폭 시 현재 폭발치만큼 피해 · 중심 폭발치 1 소모 · 턴 종료 시 유지' : '기존 폭발치만큼 기폭'}">${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
+        e.explosionStack ? `<span title="${isV16OrLater(game.era) ? '기폭 시 현재 폭발치만큼 피해 · 중심 폭발치 1 소모 · 턴 종료 시 유지' : '기존 폭발치만큼 기폭'}">${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
       ].filter(Boolean);
       const recovered = restoredShields.get(e.id);
       const shield = e.maxShield ? `<span class="enemy-shield">${combatIcon('shield')} 보호막 ${e.shield} / ${e.maxShield}</span>

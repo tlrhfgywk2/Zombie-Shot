@@ -39,7 +39,7 @@ type Action = { type: 'enter'; encounterId: string; count: number; appliedMutati
   | { type: AmmoRemovalMode; round: Round; quantity: number };
 
 export interface RunState extends Inventory {
-  version: typeof RUN_VERSION | 15 | 14 | 13;
+  version: typeof RUN_VERSION | 16 | 15 | 14 | 13;
   generation: typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
   upgradesUsed?: number;
@@ -68,7 +68,7 @@ export interface RunState extends Inventory {
 }
 
 export const isEndless = (run: RunState) => run.scheduleGeneration === RUN_GENERATION;
-export const runEra = (run: RunState): BalanceEra => !isEndless(run) ? 'v13' : run.version === 14 ? 'v14' : run.version === 15 ? 'v15' : 'current';
+export const runEra = (run: RunState): BalanceEra => !isEndless(run) ? 'v13' : run.version === 14 ? 'v14' : run.version === 15 ? 'v15' : run.version === 16 ? 'v16' : 'current';
 export const currentEncounter = (run: RunState) => run.schedule[(isEndless(run) ? positionAt(run.depth) : run.depth) - 1]!;
 export function combatLoadout(run: RunState): LoadoutSnapshot {
   if (!isEndless(run)) return { ...run.attachments };
@@ -81,9 +81,9 @@ export function combatLoadout(run: RunState): LoadoutSnapshot {
 }
 
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, scheduleGeneration: ScheduleGeneration = RUN_GENERATION,
-  endlessVersion: 14 | 15 | typeof RUN_VERSION = RUN_VERSION): RunState {
+  endlessVersion: 14 | 15 | 16 | typeof RUN_VERSION = RUN_VERSION): RunState {
   const endless = scheduleGeneration === RUN_GENERATION;
-  const hp = playerMaxHp(endless && endlessVersion === RUN_VERSION ? 'current' : 'v15');
+  const hp = playerMaxHp(endless && endlessVersion >= 16 ? 'current' : 'v15');
   return { version: endless ? endlessVersion : 13, generation: endless ? RUN_GENERATION : LINEAR_GENERATION,
     ...(endless && { attachmentLevels: {}, upgradesUsed: 0 }), scheduleGeneration, resultsSince: 0, detonationSince: 0, ammoRevisionSince: 0, placementSince: 0,
     seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
