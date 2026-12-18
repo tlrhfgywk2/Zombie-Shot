@@ -1,6 +1,6 @@
 import { v11Attachment } from '../../../data/attachmentDefinitions';
 import { seededRandom } from '../../../exploration/ExplorationRun';
-import { v11Ammo as ammo } from '../../../prototype/rules';
+import { v11Ammo, type LegacyRound } from '../../../prototype/rules';
 import { combatCredits, LEGACY_EVENT_IDS, LEGACY_TUNING as L, RUN_TUNING as T, type EventId } from './content';
 import { afterRounds, ammoSample, attachmentOffer, capacity, healingItems, itemOffer, legacyHealing, offer, rarityItem, unavailable,
   type MaterialBag, type Materials, type RunOffer } from './economy';
@@ -128,8 +128,8 @@ export function eventOffers(id: EventId, seed: string, bag: MaterialBag, materia
       return id === 'vehicle' ? [credits(L.foundCredits), search] : [search];
     }
     case 'lab': {
-      const family = ammo[specialRounds[Math.floor(seededRandom(seed + ':family-kind')() * specialRounds.length)]!].family;
-      return [...ammoSample(seed + ':family', specialRounds.filter(r => ammo[r].family === family), T.doubleAmmo, version), credits(L.foundCredits)];
+      const family = v11Ammo[specialRounds[Math.floor(seededRandom(seed + ':family-kind')() * specialRounds.length)]! as LegacyRound].family;
+      return [...ammoSample(seed + ':family', specialRounds.filter(r => v11Ammo[r as LegacyRound].family === family), T.doubleAmmo, version), credits(L.foundCredits)];
     }
     case 'keepsake': return [itemOffer('map'), ammoSample(seed, specialRounds, T.ammoReward, version)[0]!];
     case 'tuner': return [exchangeOffer(bag, materials, seed)];

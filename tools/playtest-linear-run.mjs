@@ -44,7 +44,7 @@ export function playFight(g, run, opening, priorities = []) {
 }
 
 const favorites = ['vent_round', 'highExplosive', 'wounding_round',
-  'serrated_round', 'split_round', 'reinforced', 'finisher', 'explosive', 'follow_up'];
+  'serrated_round', 'split_round', 'reinforced', 'finisher', 'explosive', 'follow_up', 'shock_round', 'pulse_shock_round', 'reserve_shock_round'];
 const gear = ['extendedBarrel', 'extendedMagazine', 'texturedGrip', 'reflexSight', 'matchBarrel', 'openingSight'];
 function gearScore(id) { return gear.includes(id) ? 80 - gear.indexOf(id) : 6; }
 function choice(g, run, saveForGear) {

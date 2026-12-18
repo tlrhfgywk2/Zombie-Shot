@@ -154,7 +154,7 @@ export function mountCombat(root: HTMLElement) {
             ? '포격 · 패배'
             : '접촉 · 패배';
       result.innerHTML = `<div class="section-title"><h2>${outcome}</h2><button data-result-json>결과 JSON</button></div>
-        <div class="result-values"><span>사격 <b>${state.turns}회</b></span><span>활성화 <b>${stats.cartridges}발</b></span><span>체력 감소 <b>${format.format(stats.hpRemoved)}</b></span><span>처치 <b>${stats.kills}</b></span><span>소환 <b>${stats.summons}</b></span></div>
+        <div class="result-values"><span>사격 <b>${state.turns}회</b></span><span>활성화 <b>${stats.cartridges}발</b></span><span>체력 감소 <b>${format.format(stats.hpRemoved)}</b></span>${stats.damage.shock ? `<span>충격 방출 피해 <b>${format.format(stats.damage.shock)}</b></span>` : ''}<span>처치 <b>${stats.kills}</b></span><span>소환 <b>${stats.summons}</b></span></div>
         <details><summary>탄종별 활성화</summary><p>${Object.entries(stats.usedAmmo)
           .flatMap(([r, n]) => (isRound(r) ? [`${ammo[r].name} ${n}발`] : []))
           .join(' · ')}</p></details>`;

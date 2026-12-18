@@ -48,7 +48,7 @@ try {
     const channels = await q('[data-channel]').evaluateAll(els => els.map(e => [
       e.dataset.channel, Number(e.querySelector('b').textContent.replaceAll(',','')),
       e.querySelector('.damage-share').textContent, parseFloat(e.querySelector('i i').style.width)]));
-    assert.deepEqual(channels.map(c => c[0]),Object.keys(stats.damage).filter(k => !['echo','impact'].includes(k) || stats.damage[k]));
+    assert.deepEqual(channels.map(c => c[0]),Object.keys(stats.damage).filter(k => !['echo','impact','shock', ...(g.runEra(run) === 'current' || g.runEra(run) === 'v16' ? ['burst'] : [])].includes(k) || stats.damage[k]));
     for (const [key,n,share,width] of channels) {
       assert.equal(n,stats.damage[key]);
       const ratio = total ? 100*n/total : 0;

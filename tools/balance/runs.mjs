@@ -19,11 +19,19 @@ export function trace(g, start, play, m, items) {
     }
     if (f.kind === 'turn') {
       inc(m, 'cooled', f.cooling);
-      if (end.phase === 'planning') inc(m, 'carried', f.state.weaponHeat);
+      if (end.phase === 'planning') {
+        inc(m, 'carried', f.state.weaponHeat);
+        if (f.state.weaponCharge) inc(m, 'chargeCarried', f.state.weaponCharge);
+      }
     }
     if (f.kind === 'shot') {
       const a = f.shot;
       inc(m, 'attacks');
+      if (a.chargeGrant) inc(m, 'chargeGained', a.chargeGrant);
+      if (a.shockDamage) {
+        inc(m, 'chargeSpent', a.chargeBefore);
+        inc(m, 'shockDamage', a.shockDamage);
+      }
       heatUsed += a.spentHeat;
       inc(m, 'preserved', Number(a.preserved));
       inc(m, 'woundApplied', a.woundApplied);

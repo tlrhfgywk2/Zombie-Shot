@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { v11Attachment, V11_ATTACHMENT_ORDER as ATTACHMENT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
-import { v11Ammo as ammo, type Round } from '../prototype/rules';
+import { v11Ammo, type LegacyRound, type Round } from '../prototype/rules';
 import { createRun, currentOffers, currentStage, declinePending, enterNode, finishFight, leaveNode, openPack, readRun,
   removeOwnedAmmo, routeChoices, selectMaterials, setEquipment, stockSize, takeOffer, transactionId, useInjector,
   useMap, useRope, writeRun, type RunState } from './legacy/branching/campaign';
@@ -210,7 +210,7 @@ describe('반복 없는 열두 이벤트', () => {
     }
     const lab = event('lab');
     const rounds = lab.offers.flatMap(o => o.effect.kind === 'ammo' ? [o.effect.round] : []);
-    expect(new Set(rounds.map(r => ammo[r].family)).size).toBe(1);
+    expect(new Set(rounds.map(r => v11Ammo[r as LegacyRound].family)).size).toBe(1);
     expect(stockSize(take(lab, lab.offers[0]!.id).ownedAmmo)).toBe(stockSize(lab.ownedAmmo) + 2);
     expect(take(lab, 'credits').credits).toBe(lab.credits + 2);
     const keepsake = event('keepsake');

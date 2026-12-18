@@ -15,6 +15,7 @@ const icons = {
   explosive: ['표적 폭발치', `<path d="${burst}"/>`, explosionColor],
   spread: ['주변 폭발치', `<path d="${burst}" transform="translate(0 3.6) scale(.66)"/><path d="M15 12h2l4-6m-4 0h4v4m-4 2 4 6m-4 0h4v-4"/>`, explosionColor],
   consumption: ['기폭 소모', `<path d="${burst}" transform="translate(4 0) scale(.68)"/><path d="M12 16v6m-4-4 4 4 4-4"/>`, explosionColor],
+  shock: ['충격', '<path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z"/>', 'shock'],
   transfer: ['충격 전이율', `<path d="${shock}" transform="translate(0 5.1) scale(.56)"/><path d="M14 12h8m-4-4 4 4-4 4"/>`, 'impact'],
   vulnerability: ['취약', '<path d="m12 2 8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5Z"/><path d="m12 2-2 7 5 2-5 4 2 7"/>', 'vulnerability'],
   turns: ['지속 시간', '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>'],

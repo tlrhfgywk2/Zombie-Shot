@@ -8,14 +8,14 @@ import { combatIcon } from './CombatIcons';
 import { mountAmmoSort } from './AmmoSort';
 import type { LabFrame } from './labEncounter';
 import type { CombatController } from './CombatController';
-import { ammo as activeAmmo, knownAmmo as ammo, isRound, isSupport, type DamageInstance, type EchoHit, type Round, type Shot } from './rules';
+import { ammo as activeAmmo, knownAmmo as ammo, isRound, isRoundForEra, isSupport, type DamageInstance, type EchoHit, type Round, type Shot } from './rules';
 import type { DamageAllocation } from './shotImpact';
 import { MONSTERS } from './labArena';
 import { availableAmmo, canReserve } from './labStock';
 
 const heatFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
 const multiplierFormat = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const familyNames = { SUPPORT: '지원', HEALTH: '체력', WOUND: '상처', IMPACT: '충격', EXPLOSION: '폭발' };
+const familyNames = { SUPPORT: '지원', HEALTH: '체력', WOUND: '상처', IMPACT: '충격 전이', SHOCK: '충격', EXPLOSION: '폭발' };
 const damageFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 });
 
 function shotNote(shot: Shot) {
@@ -37,16 +37,18 @@ function shotNote(shot: Shot) {
   return parts.join(' · ');
 }
 
-function resourceNote(shot: Shot, labels: string[], showStacks = true) {
+function resourceNote(shot: Shot, labels: string[], showDamageEffects = true) {
   const parts = [];
   if (shot.source === 'vent_round' && !shot.spentHeat) parts.push('사용할 열 없음');
   if (shot.spentHeat) parts.push('열 ' + (shot.heatBefore + shot.spentHeat) + ' → ' + shot.heatBefore);
-  if (shot.convertedWound) parts.push('상처 −' + shot.convertedWound + (showStacks ? ' · 폭발치 +' + shot.convertedStack : ''));
+  if (shot.convertedWound) parts.push('상처 −' + shot.convertedWound + (showDamageEffects ? ' · 폭발치 +' + shot.convertedStack : ''));
   if (shot.bankUsed) parts.push('축적 +' + shot.bankUsed + (shot.hits.length ? ' 사용' : ' · 타격 없이 소모'));
   if (shot.inheritance) {
     const { lane, wound, explosionStack } = shot.inheritance;
     parts.push(labels[lane] + ' 상태 전파 · 상처 +' + wound + ' · 폭발치 +' + explosionStack);
   }
+  if (showDamageEffects && shot.chargeGrant) parts.push('충격 +' + shot.chargeGrant);
+  if (showDamageEffects && shot.shockDamage) parts.push(`충격 ${shot.chargeBefore} → 0 · 방출 피해 ${shot.shockDamage}`);
   if (shot.preserved) parts.push('재고 보존');
   return parts.join(' · ');
 }
@@ -66,7 +68,7 @@ function allocationText(hit: DamageInstance, labels: string[], showHp = false) {
 function damageIndicator(hit: DamageInstance, label: string): string {
   const wound = hit.woundDamage ? ` <small>${combatIcon('wound')} 상처 +${hit.woundDamage}</small>` : '';
   const impact = hit.impactBonus ? ` <small>${combatIcon('transfer')} 전이 +${hit.impactBonus}</small>` : '';
-  return `<span class="lab-hit"><span>${label}</span> <b data-hit-damage>${hit.damage}</b>${wound}${impact}</span>`;
+  return `<span class="lab-hit"><span>${label}</span> <b data-hit-damage>${hit.damage - (hit.shockDamage ?? 0)}</b>${wound}${impact}${hit.shockDamage ? ` <small>${combatIcon('shock')} 방출 +${hit.shockDamage}</small>` : ''}</span>`;
 }
 
 const eventNames: Record<Activation['kind'], string> = {
@@ -101,7 +103,7 @@ function shotRecord(shot: Shot, target: string, labels: string[]): string {
     ? `체력 ${shot.before} → ${shot.after}${shot.damage !== shot.removed ? ` · 실제 감소 ${shot.removed}` : ''}`
     : '';
   const bonus = chainBonus(shot);
-  const detail = [bonus && `경량 총열 +${bonus} 적용`, shotNote(shot), resourceNote(shot, labels), health, ...shot.hits.map(hit => allocationText(hit, labels))].filter(Boolean).join(' · ');
+  const detail = [bonus && `경량 총열 +${bonus} 적용`, shotNote(shot), resourceNote(shot, labels), health, ...shot.hits.map(hit => allocationText(hit, labels)), shot.shockAllocation && allocationText(shot.shockAllocation, labels, true)].filter(Boolean).join(' · ');
   const blast =
     shot.explosion?.hits
       .map(
@@ -109,7 +111,7 @@ function shotRecord(shot: Shot, target: string, labels: string[]): string {
           `<span class="lab-hit lab-blast-hit">${combatIcon('explosive')} ${labels[lane]} 폭발 <b data-blast-damage>${hit.modifiedDamage}</b>${hit.woundDamage ? ` <small>${combatIcon('wound')} 상처 +${hit.woundDamage}</small>` : ''}</span>`,
       )
       .join('') ?? '';
-  const directDamage = shot.hits.reduce((sum, hit) => sum + hit.damage, 0);
+  const directDamage = shot.hits.reduce((sum, hit) => sum + hit.damage - (hit.shockDamage ?? 0), 0);
   const hits =
     blast || shot.hits.length > 1 || shot.hits.some((hit) => hit.woundDamage || hit.impactBonus)
       ? `<div class="lab-hits">${shot.hits.map((hit) => damageIndicator(hit, `${labels[hit.lane ?? 0]} · ${hit.directIndex! + 1}타`)).join('')}${blast}</div>`
@@ -122,7 +124,10 @@ function shotRecord(shot: Shot, target: string, labels: string[]): string {
     </div>
     ${detail ? `<small>${detail}</small>` : ''}${hits}
     <details class="lab-shot-detail"><summary>판정 상세 · ${target} · 열 ${heatFormat.format(shot.heatBefore)} → ${heatFormat.format(shot.heatAfter)}</summary>
-    <div>${shot.directBases.map(({ original, adjusted }, i) => `<span>${i + 1}타 · 기본 ${original} → ${damageFormat.format(adjusted)} · 최종 ${shot.hits.find((h) => h.directIndex === i)?.damage ?? 0}</span>`).join('')}
+    <div>${shot.directBases.map(({ original, adjusted }, i) => {
+      const hit = shot.hits.find(h => h.directIndex === i);
+      return `<span>${i + 1}타 · 기본 ${original} → ${damageFormat.format(adjusted)} · 최종 ${hit ? hit.damage - (hit.shockDamage ?? 0) : 0}</span>`;
+    }).join('')}
     ${shot.activations.map((a) => `<span>${activationText(a)}</span>`).join('')}</div></details></li>`;
 }
 
@@ -132,7 +137,7 @@ function shotPreview(frame: Extract<LabFrame, { kind: 'shot' }>, targetName: (id
   const parts = [ammo[shot.round].name + ' → ' + targetName(frame.targetId), combatIcon('damage') + ' 피해 ' + shot.damage];
   const bonus = chainBonus(shot);
   if (bonus) parts.push(`경량 총열 +${bonus} 예상`);
-  const shares = shot.hits.map(hit => allocationText(hit, labels, !!state.enemies[hit.lane ?? 0]?.maxShield)).filter(Boolean);
+  const shares = [...shot.hits, ...(shot.shockAllocation ? [shot.shockAllocation] : [])].map(hit => allocationText(hit, labels, !!state.enemies[hit.lane ?? 0]?.maxShield)).filter(Boolean);
   if (shot.source === 'fork_round' && !shot.hits.some(h => h.shared)) {
     parts.push(...shot.hits.map(h => labels[h.lane!] + ' 직접 ' + h.damage));
   }
@@ -156,7 +161,7 @@ function echoRecord({ shotIndex, hit, activations }: EchoHit, target: string): s
 export function mountCombatPlanner(root: HTMLElement, game: CombatController, active: () => boolean,
   mode: 'laboratory' | 'extraction' = 'laboratory') {
   const laboratory = mode === 'laboratory';
-  const rounds = Object.keys(activeAmmo).filter(isRound);
+  const rounds = Object.keys(activeAmmo).filter(isRound).filter(r => isRoundForEra(r, game.era));
   root.innerHTML = `<div class="planner-head"><h2>P220 <small>탄창</small></h2><span data-grip-name data-ammo-info tabindex="0" role="group" hidden></span><span data-selected></span></div>
     <div class="lab-slots" aria-label="발사 순서"></div>
     <output class="volley-effects" aria-live="polite"></output>
@@ -287,6 +292,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     if (state.bank) notices.push('이번 턴 첫 공격 +' + state.bank);
     if (planning && cells.length && game.slots.every(r => !r || isSupport(r))) notices.push('지원탄만 장전 · 적 행동 진행');
     const outcome = preview.at(-1)?.state;
+    if (planning && outcome?.phase === 'planning' && outcome.weaponCharge) notices.push('다음 턴 충격 ' + outcome.weaponCharge + ' 유지');
     if (planning && predicted.length < cells.length) notices.push('표적 소진 · 남은 탄 미사용');
     if (!laboratory && outcome?.phase === 'defeat') notices.push('사망 예상');
     const turn = preview.find(f => f.kind === 'turn');
@@ -335,6 +341,8 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const badge = !unfired && feedback.badge(i);
         const possible = feedback.possible(i);
         const status = unfired ? (planning ? '미발사 예상' : '미발사') : '';
+        const charge = shot?.chargeGrant ? `<span class="slot-shock">충격 +${shot.chargeGrant}</span>`
+          : shot?.shockDamage ? `<span class="slot-shock">충격 ${shot.chargeBefore}→0<br>방출 피해 ${shot.shockDamage}</span>` : '';
         const relationship = recipient && r
           ? '<span class="slot-recipient">' + combatIcon('support') + '<span class="sr-only">지원 대상</span></span>'
           : warning ? '<span aria-hidden="true">⚠</span><span class="sr-only">효과 없음</span>' : '';
@@ -345,7 +353,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
           <small>${i + 1}<span class="sr-only">번 칸</span>${relationship}</small>
           <i class="round-mark"></i><b>${r ? ammo[r].name : '빈 칸'}</b>
           <span class="slot-value">${status || (r ? ammoDamage(r, effects, shot) + chainBadge(shot, planning) : '—')}</span>
-          ${badge || ''}${possible ? '<em class="grip-cue">' + combatIcon('grip') + '</em>' : ''}
+          ${!unfired ? charge : ''}${badge || ''}${possible ? '<em class="grip-cue">' + combatIcon('grip') + '</em>' : ''}
           ${r ? `<template data-ammo-details>${status ? ammoStat('stock', '', status) : detail}</template>` : ''}</button>`;
       })
       .join('');

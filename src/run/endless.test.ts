@@ -140,15 +140,15 @@ describe('상점과 층 전환의 원장', () => {
     const shop = reward(confirm(result));
     expect(offersScreen(shop, 'upgrade')).toContain('첫 타격 피해 +6 → +9');
     const upgraded = roundTrip(improve(shop));
-    expect(upgraded).toMatchObject({ version: 16, credits: shop.credits - 3, attachmentLevels: { lightweightBarrel: 1 } });
+    expect(upgraded).toMatchObject({ version: 17, credits: shop.credits - 3, attachmentLevels: { lightweightBarrel: 1 } });
     const stored = roundTrip(setEquipment(upgraded, upgraded.revision, 'barrel', null));
     expect(offersScreen(stored, 'upgrade')).toContain('첫 타격 피해 +9');
     expect(combatLoadout(stored).levels).toEqual({});
     const back = roundTrip(setEquipment(stored, stored.revision, 'barrel', 'lightweightBarrel'));
     expect(combatLoadout(back).levels).toEqual({ lightweightBarrel: 1 });
-    const final = roundTrip(play(enter(step(back)), false, 2));
+    const final = roundTrip(play(enter(step(back)), false, 1));
     expect(final.phase).toBe('death');
-    expect(final.log.at(-1)).toMatchObject({ type: 'fight', result: { details: { damage: { direct: 269 } } } });
+    expect(final.log.at(-1)).toMatchObject({ type: 'fight', result: { details: { damage: { direct: 259 } } } });
   });
 
   it('기존 키의 압축 원장·장비·단계를 보존하고 새 작전에서만 판본을 바꾼다', () => {

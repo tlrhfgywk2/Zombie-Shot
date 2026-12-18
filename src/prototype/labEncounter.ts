@@ -26,8 +26,8 @@ export interface LabStats {
   overkill: number;
   kills: number;
   summons: number;
-  /** Attempted damage, including overkill. The six channels partition total attempted damage. */
-  damage: Record<'direct' | 'echo' | 'wound' | 'impact' | 'explosion' | 'burst', number>;
+  /** Attempted damage, including overkill. The damage channels partition total attempted damage. */
+  damage: Record<'direct' | 'echo' | 'wound' | 'impact' | 'explosion' | 'burst', number> & { shock?: number };
   activations: Partial<Record<AttachmentId, number>>;
 }
 
@@ -41,6 +41,7 @@ export interface LabEncounter {
   arena: Arena;
   turns: number;
   weaponHeat: number;
+  weaponCharge?: number;
   bank?: number;
   effects?: SupportActivation[];
   hasFired: boolean;
@@ -74,10 +75,10 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
   const state: LabEncounter = {
     arena: { ...stage.arena }, enemies, playerHp, mutations, divisionQueue: [],
     targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',
-    weaponHeat: stage.initialHeat ?? 0, hasFired: false, turns: 0, phase: 'planning',
+    weaponHeat: stage.initialHeat ?? 0, ...(era === 'current' && { weaponCharge: 0 }), hasFired: false, turns: 0, phase: 'planning',
     ownedAmmo: { ...ownedAmmo }, remainingAmmo: restoreStock(ownedAmmo, era),
     stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0,
-      damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0 }, activations: {} },
+      damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0, ...(era === 'current' && { shock: 0 }) }, activations: {} },
   };
   applyPlanningEffects(state, loadout, era);
   return state;
@@ -131,8 +132,9 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
   return { ...result, events };
 }
 
-function recordHit(stats: LabStats, hit: DamageInstance) {
-  stats.hits++;
+function recordDamage(stats: LabStats, hit: DamageInstance) {
+  if (hit.source !== 'shock') stats.hits++;
+  if (hit.shockDamage) stats.damage.shock = (stats.damage.shock ?? 0) + hit.shockDamage;
   const removed = hit.removed + (hit.shared?.removed ?? 0);
   const absorbed = hit.absorbed + (hit.shared?.absorbed ?? 0);
   stats.hpRemoved += removed;
@@ -152,7 +154,7 @@ function recordEvents(stats: LabStats, events: readonly LabEvent[]) {
   for (const event of events) {
     if (event.type === 'death') stats.kills++;
     if (event.type === 'spawn') stats.summons++;
-    if (event.type === 'burst') for (const { hit } of event.hits) recordHit(stats, hit);
+    if (event.type === 'burst') for (const { hit } of event.hits) recordDamage(stats, hit);
   }
 }
 
@@ -178,6 +180,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     state.finalStock = { ...state.remainingAmmo };
     state.remainingAmmo = restoreStock(state.ownedAmmo, era);
     state.weaponHeat = 0;
+    if (era === 'current') state.weaponCharge = 0;
     return frame({ kind: outcome });
   }
   for (const [index, round] of locked.entries()) {
@@ -199,10 +202,12 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     if (!shot.preserved) state.remainingAmmo = spendRound(state.remainingAmmo, round);
     state.effects = [...magazine.support.pending.values()];
     state.bank = magazine.support.bank;
-    for (const hit of shot.hits) recordHit(state.stats, hit);
-    for (const { hit } of shot.explosion?.hits ?? []) recordHit(state.stats, hit);
+    for (const hit of shot.hits) recordDamage(state.stats, hit);
+    if (shot.shockAllocation) recordDamage(state.stats, shot.shockAllocation);
+    for (const { hit } of shot.explosion?.hits ?? []) recordDamage(state.stats, hit);
     recordActivations(state.stats, shot.activations);
     state.weaponHeat = shot.heatAfter;
+    if (era === 'current') state.weaponCharge = shot.chargeAfter;
     state.hasFired = true;
     if (echoPower) echoes.push({ shotIndex: index, targetId, power: echoPower, heat: shot.heatBefore });
     recordEvents(state.stats, events);
@@ -218,7 +223,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     if (!result) continue;
     Object.assign(target, result.state);
     const echo = { shotIndex: pending.shotIndex, hit: result.hit, activations: result.activations };
-    recordHit(state.stats, result.hit);
+    recordDamage(state.stats, result.hit);
     const events = settleDeaths(state, living => magazine.flash(living, result.activations),
       () => damagePlayer(state, 'rupture', BURST_SAC.damage));
     recordActivations(state.stats, result.activations);

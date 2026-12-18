@@ -46,7 +46,7 @@ function play(run: RunState) {
 describe('v16 작전 체력·정산·저장', () => {
   it('새 작전은 정수 체력 5/5이고 실제 전투 결과와 저장 원장을 재생한다', () => {
     const run = createRun('무한-46');
-    expect(run).toMatchObject({ version: 16, hp: 5, maxHp: 5 });
+    expect(run).toMatchObject({ version: 17, hp: 5, maxHp: 5 });
     expect(statusStrip(run)).toContain('max="5" value="5"');
     expect(readRun({ getItem: () => JSON.stringify({ ...run, hp: 6, maxHp: 6 }) })).toBeNull();
     const activeRun = enterEncounter(run, currentEncounter(run).id, 0, run.revision);
@@ -115,7 +115,7 @@ describe('v16 작전 체력·정산·저장', () => {
     expect(store.getItem(V15_SAVE_KEY)).toBe(raw);
     expect(JSON.parse(store.getItem(RUN_SAVE_KEY)!).version).toBe(15);
     expect(writeRun(createRun('새 작전'), store)).toBe(true);
-    expect(readRun(store)).toMatchObject({ version: 16, hp: 5, maxHp: 5 });
+    expect(readRun(store)).toMatchObject({ version: 17, hp: 5, maxHp: 5 });
     expect(store.getItem(V15_SAVE_KEY)).toBe(raw);
   });
 

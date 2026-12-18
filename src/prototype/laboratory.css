@@ -26,7 +26,7 @@
 .recipe-strip,.editor-magazine {display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:6px;margin:12px 0}
 .recipe-strip span {display:flex;align-items:baseline;gap:8px;padding:8px;border:1px solid #3e4a3e;border-top:2px solid var(--ammo-tint,#b8c9a9);background:#222923;border-radius:4px;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
 .recipe-strip small {color:#a8b4a3;font:12px ui-monospace,monospace}
-[data-family=HEALTH] {--ammo-tint:#c1d7ab} [data-family=WOUND] {--ammo-tint:#f49bac} [data-family=IMPACT] {--ammo-tint:#7fd6c9} [data-family=EXPLOSION] {--ammo-tint:#edb16f}
+[data-family=HEALTH] {--ammo-tint:#c1d7ab} [data-family=WOUND] {--ammo-tint:#f49bac} [data-family=IMPACT] {--ammo-tint:#7fd6c9} [data-family=SHOCK] {--ammo-tint:#a9d8ff} [data-family=EXPLOSION] {--ammo-tint:#edb16f}
 .start-recommended {width:100%;display:flex;justify-content:space-between;align-items:center}
 .scenario-secondary,.lab-recipes {margin-top:9px}
 .scenario-secondary button,.lab-recipes button,.run-tools button {font-size:.88rem}

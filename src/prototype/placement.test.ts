@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
-import { currentRounds } from '../run/ammoGeneration';
+import { currentRounds, roundsForEra } from '../run/ammoGeneration';
 import { CombatController } from './CombatController';
 import { type LabFrame, resolveLabVolley, startLabEncounter } from './labEncounter';
 import { resolveVolley, startEncounter } from './rules';
@@ -201,7 +201,7 @@ describe('전술 레일의 부여·갱신·감쇠 순서', () => {
 
   it('이전 작전에서 장비 전환과 반복 예측으로 개전 효과가 누적되지 않는다', () => {
     vi.useFakeTimers();
-    const game = new CombatController(setup({ rail: 'highIntensityFlashlight' }), () => {}, undefined, [], 'v13');
+    const game = new CombatController(labTestSetup({ hp: 500, distance: 8, ownedAmmo: Object.fromEntries(roundsForEra('v13').map(r => [r, 4])), attachments: { rail: 'highIntensityFlashlight' } }), () => {}, undefined, [], 'v13');
     game.equip('magazine', 'lightweightMagazine');
     game.equip('rail', 'tacticalFlashlight');
     game.equip('rail', 'highIntensityFlashlight');

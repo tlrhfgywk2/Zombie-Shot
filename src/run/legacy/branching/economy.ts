@@ -2,7 +2,7 @@ import { getMagazineCapacity } from '../../../combat/AttachmentLoadout';
 import { v11Attachment, V11_ATTACHMENT_ORDER as ATTACHMENT_ORDER, isAttachmentCompatible as checkAttachment, type AttachmentId, type AttachmentRarity, type AttachmentSlots } from '../../../data/attachmentDefinitions';
 import { seededRandom } from '../../../exploration/ExplorationRun';
 import type { AmmoStock } from '../../../prototype/labStock';
-import { v11Ammo as ammo, isKnownRound as isRound, type Round } from '../../../prototype/rules';
+import { v11Ammo, type LegacyRound, isLegacyRound as isRound, type Round } from '../../../prototype/rules';
 import { LEGACY_TUNING as L, RUN_TUNING as T, shuffle, type RunNode } from './content';
 import type { EventUnlock } from './events';
 import type { RunPhase } from './campaign';
@@ -86,7 +86,7 @@ export function offer(id: string, effect: RunEffect, name: string, detail: strin
   return { id, effect, name, detail, price, hpCost };
 }
 const ammoOffer = (slot: number, round: Round, amount = T.ammoReward, price = 0) =>
-  offer('ammo-' + (slot + 1), { kind: 'ammo', round, amount }, ammo[round].name, '조우당 보유량 +' + amount + '발', price);
+  offer('ammo-' + (slot + 1), { kind: 'ammo', round, amount }, v11Ammo[round as LegacyRound].name, '조우당 보유량 +' + amount + '발', price);
 export const attachmentOffer = (id: string, item: AttachmentId, price = 0) =>
   offer(id, { kind: 'attachment', item }, v11Attachment(item).name,
     PREVIOUS_ATTACHMENT_BALANCE[item]?.summary ?? EXPANDED_ATTACHMENT_BALANCE[item]?.summary ?? v11Attachment(item).summary, price);
@@ -155,7 +155,7 @@ export function offerPreview(run: Inventory & { purchased: string[] }, o: RunOff
   if (o.price) costs.push('보급권 ' + o.price + '장');
   if (o.hpCost) costs.push('체력 ' + o.hpCost);
   if (o.ropeCost) costs.push('등반 로프 ' + o.ropeCost + '개');
-  if (o.roundCost) costs.push('보유 특수탄 ' + o.roundCost.map(r => ammo[r].name).join(' + '));
+  if (o.roundCost) costs.push('보유 특수탄 ' + o.roundCost.map(r => v11Ammo[r as LegacyRound].name).join(' + '));
   if (o.healingCost) costs.push(itemInfo[o.healingCost.item].name + ' ' + o.healingCost.amount + '개');
   if (o.itemCost) costs.push(v11Attachment(o.itemCost).name + ' 반납');
   const left = afterRounds(run.ownedAmmo, o.roundCost ?? []);

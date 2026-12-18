@@ -4,7 +4,7 @@ import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE } from '../../
 import { seededRandom } from '../../exploration/ExplorationRun';
 import { generateAttachmentReward } from '../../progression/AttachmentRewards';
 import type { AmmoStock } from '../../prototype/labStock';
-import { v11Ammo as ammo, isClassicRound as isRound, type Round } from '../../prototype/rules';
+import { v11Ammo, type LegacyRound, isClassicRound as isRound, type Round } from '../../prototype/rules';
 import { RUN_TUNING as T, type RunNode } from './content';
 import type { RunPhase } from './campaign';
 
@@ -44,7 +44,7 @@ const needsAmmo: Partial<Record<AttachmentId, (owned: AmmoStock) => boolean>> = 
 };
 function hasMultiHit(owned: AmmoStock) {
   return !!(owned.split_round || owned.pulse_round || owned.wedge_round || (owned.pursuit_round &&
-    Object.entries(owned).some(([r, n]) => n && isRound(r) && ammo[r].family !== 'HEALTH')));
+    Object.entries(owned).some(([r, n]) => n && isRound(r) && v11Ammo[r as LegacyRound].family !== 'HEALTH')));
 }
 export function eligibleRunAttachment(bag: Inventory, id: AttachmentId, legacy = false) {
   return checkAttachment(id, 'p220', undefined, 'v11') && !Object.values(bag.attachments).includes(id)
@@ -74,7 +74,7 @@ function offer(effect: RunEffect, name: string, detail: string, price = 0, hpCos
   return { id, effect, name, detail, price, hpCost };
 }
 const ammoOffer = (round: Round, price = 0, hpCost = 0) =>
-  offer({ kind: 'ammo', round }, ammo[round].name, '조우당 보유량 +1발', price, hpCost);
+  offer({ kind: 'ammo', round }, v11Ammo[round as LegacyRound].name, '조우당 보유량 +1발', price, hpCost);
 const attachmentOffer = (item: AttachmentId, price = 0) =>
   offer({ kind: 'attachment', item }, v11Attachment(item).name,
     PREVIOUS_ATTACHMENT_BALANCE[item]?.summary ?? EXPANDED_ATTACHMENT_BALANCE[item]?.summary ?? v11Attachment(item).summary, price);

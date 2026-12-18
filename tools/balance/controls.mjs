@@ -45,7 +45,7 @@ function finish(g, stage, gear, row, heat, ids, stock = stockOf(row), targetId) 
   let { play, s } = opening(g, stage, gear, row, heat, ids, stock, targetId);
   const m = { first: play.end.stats.hpRemoved, firstDirect: play.end.stats.damage.direct,
     firstUnused: row.length - play.end.stats.cartridges, firstSpent: g.stockSize(stock) - g.stockSize(play.end.finalStock ?? play.end.remainingAmmo),
-    firstHeat: play.end.weaponHeat, firstImpact: play.end.stats.damage.impact, firstBlast: play.end.stats.damage.explosion,
+    firstHeat: play.end.weaponHeat, firstImpact: play.end.stats.damage.impact, firstShock: play.end.stats.damage.shock ?? 0, firstBlast: play.end.stats.damage.explosion,
     firstWound: play.end.stats.damage.wound, firstActions: play.frames.filter(f => f.kind === 'approach').length };
   trace(g, s, play, m);
   s = play.end;

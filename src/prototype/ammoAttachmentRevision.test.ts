@@ -56,6 +56,9 @@ describe('현행 탄약·부착물 목록', () => {
       ['overheat_round', '과열탄', 0, 0, 0, 'support'],
       ['insulate_round', '축열탄', 0, 0, 0, 'support'],
       ['preserve_round', '보존탄', 0, 0, 0, 'support'],
+      ['shock_round', '충격탄', 4, 1, 5, 'attack'],
+      ['pulse_shock_round', '맥동 충격탄', 3, 2, 5, 'attack'],
+      ['reserve_shock_round', '축전탄', 2, 1, 5, 'attack'],
     ]);
     expect(new Set(rewardPool({ ownedAmmo: owned, ownedAttachments: [], attachments: {} }).map(r => r.round)))
       .toEqual(new Set(Object.keys(ammo).filter(r => r !== 'standard')));
