@@ -31,7 +31,7 @@ async function inspect(viewport, base) {
       ['standard', 'reinforced']);
     assert.equal(await loc('[data-round="standard"] [data-stock]').textContent(), '∞');
     assert.equal(await loc('[data-round="reinforced"] [data-stock]').textContent(), '2');
-    for (const [id, base] of [['standard', '8'], ['reinforced', '16']])
+    for (const [id, base] of [['standard', '6'], ['reinforced', '16']])
       assert.equal(await loc(`[data-round="${id}"] [data-ammo-stat="damage"] b`).textContent(), base);
     await page.keyboard.press('r');
     assert.equal(await loc('[data-turns]').textContent(), '0');

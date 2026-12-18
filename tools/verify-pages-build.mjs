@@ -21,10 +21,12 @@ async function verifyMutationEntry(page) {
   const reinforced = loc('.lab-choices [data-round="reinforced"]');
   assert.equal(await standard.locator('[data-stock]').innerText(), '∞');
   assert.equal(await reinforced.locator('[data-stock]').innerText(), '2');
-  for (const [card, damage] of [[standard, '8'], [reinforced, '16']]) {
+  for (const [card, damage] of [[standard, '6'], [reinforced, '16']]) {
     assert.equal(await card.locator('[data-ammo-stat="damage"] b').innerText(), damage);
   }
   await page.getByRole('button', { name: '표준탄 채우기', exact: true }).click();
+  await click('[data-fire]');
+  await loc('.run-content[data-phase="planning"] [data-fire]:enabled').waitFor();
   await click('[data-fire]');
   await loc('.run-content[data-phase="planning"] [data-fire]:enabled').waitFor();
   await click('[data-fire]');
