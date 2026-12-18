@@ -1,4 +1,4 @@
-import { isV16OrLater, isV15OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV17OrLater, isV16OrLater, isV15OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AmmoFamily } from '../combat/types';
 
 export const classicAmmo = {
@@ -80,9 +80,11 @@ export type Round = LegacyRound | ShockRound;
 export const DEFERRED_ROUNDS = [
   'stickyCharge', 'bequest_round', 'linked_round', 'conduit_round', 'pulse_round', 'convergence_round', 'conduct_round',
 ] as const;
-export const RETIRED_ROUNDS = [...retiredBeforeV12, ...DEFERRED_ROUNDS] as const;
+const retiredAfterV17 = ['residual'] as const;
+export const RETIRED_ROUNDS = [...retiredBeforeV12, ...DEFERRED_ROUNDS, ...retiredAfterV17] as const;
 type V12Round = Exclude<LegacyRound, (typeof retiredBeforeV12)[number]>;
-export type CurrentRound = Exclude<V12Round, (typeof DEFERRED_ROUNDS)[number]> | ShockRound;
+export type V17Round = Exclude<V12Round, (typeof DEFERRED_ROUNDS)[number]> | ShockRound;
+export type CurrentRound = Exclude<V17Round, (typeof retiredAfterV17)[number]>;
 export const v12Ammo = {
   standard: v11Ammo.standard,
   reinforced: v11Ammo.reinforced,
@@ -120,21 +122,24 @@ export const v12Ammo = {
 const v15Ammo = { ...v12Ammo, standard: { ...v12Ammo.standard, base: 6 } } as const;
 const v16Ammo = { ...v15Ammo, residual: { role: 'attack', name: '잔류탄', family: 'EXPLOSION', base: 8, heat: 5, stack: 0, stackCost: 0 } } as const;
 const v16ActiveAmmo = Object.fromEntries(Object.entries(v16Ammo).filter(([id]) => !DEFERRED_ROUNDS.some(round => round === id)));
-const currentAmmo = { ...v16Ammo, ...shockAmmo };
-export const ammo = Object.fromEntries(Object.entries(currentAmmo).filter(([id]) =>
-  !DEFERRED_ROUNDS.some(round => round === id))) as Pick<typeof currentAmmo, CurrentRound>;
+const v17Ammo = { ...v16Ammo, ...shockAmmo };
+const v17ActiveAmmo = Object.fromEntries(Object.entries(v17Ammo).filter(([id]) =>
+  !DEFERRED_ROUNDS.some(round => round === id))) as Pick<typeof v17Ammo, V17Round>;
+export const ammo = Object.fromEntries(Object.entries(v17ActiveAmmo).filter(([id]) =>
+  !retiredAfterV17.some(round => round === id))) as Pick<typeof v17Ammo, CurrentRound>;
 const historicalAmmo = { ...v11Ammo, ...v12Ammo };
 const knownV15Ammo = { ...historicalAmmo, ...v15Ammo };
 const knownV16Ammo = { ...historicalAmmo, ...v16Ammo };
-export const knownAmmo = { ...historicalAmmo, ...ammo };
+export const knownAmmo = { ...historicalAmmo, ...v17ActiveAmmo };
 export const ammoForEra = (era: BalanceEra) => {
-  const catalog = era === 'current' ? knownAmmo : isV16OrLater(era) ? knownV16Ammo
+  const catalog = isV17OrLater(era) ? knownAmmo : isV16OrLater(era) ? knownV16Ammo
     : isV15OrLater(era) ? knownV15Ammo : isV12OrLater(era) ? historicalAmmo : era === 'v11' ? v11Ammo : previousAmmo;
   // 조회하는 탄종은 isRoundForEra로 확인한다. 이전 판본의 목록에는 신규 탄종이 없다.
   return catalog as typeof catalog & typeof shockAmmo;
 };
 export function isRoundForEra(value: unknown, era: BalanceEra): value is Round {
   if (era === 'current') return isRound(value);
+  if (era === 'v17') return isKnownRound(value) && Object.hasOwn(v17ActiveAmmo, value);
   if (isV13OrLater(era)) return isLegacyRound(value) && Object.hasOwn(v16ActiveAmmo, value);
   return isLegacyRound(value) && (era !== 'v12' || Object.hasOwn(v12Ammo, value));
 }

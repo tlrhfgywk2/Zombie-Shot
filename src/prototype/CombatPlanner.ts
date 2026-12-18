@@ -8,7 +8,7 @@ import { combatIcon } from './CombatIcons';
 import { mountAmmoSort } from './AmmoSort';
 import type { LabFrame } from './labEncounter';
 import type { CombatController } from './CombatController';
-import { ammo as activeAmmo, knownAmmo as ammo, isRound, isRoundForEra, isSupport, type DamageInstance, type EchoHit, type Round, type Shot } from './rules';
+import { knownAmmo as ammo, isRoundForEra, isSupport, type DamageInstance, type EchoHit, type Round, type Shot } from './rules';
 import type { DamageAllocation } from './shotImpact';
 import { MONSTERS } from './labArena';
 import { availableAmmo, canReserve } from './labStock';
@@ -161,7 +161,7 @@ function echoRecord({ shotIndex, hit, activations }: EchoHit, target: string): s
 export function mountCombatPlanner(root: HTMLElement, game: CombatController, active: () => boolean,
   mode: 'laboratory' | 'extraction' = 'laboratory') {
   const laboratory = mode === 'laboratory';
-  const rounds = Object.keys(activeAmmo).filter(isRound).filter(r => isRoundForEra(r, game.era));
+  const rounds = Object.keys(ammo).filter(r => isRoundForEra(r, 'v17') && isRoundForEra(r, game.era));
   root.innerHTML = `<div class="planner-head"><h2>P220 <small>탄창</small></h2><span data-grip-name data-ammo-info tabindex="0" role="group" hidden></span><span data-selected></span></div>
     <div class="lab-slots" aria-label="발사 순서"></div>
     <output class="volley-effects" aria-live="polite"></output>
@@ -206,7 +206,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     }
     if (slot !== undefined) {
       selected = Number(slot);
-    } else if (isRound(round)) {
+    } else if (isRoundForEra(round, game.era)) {
       if (game.edit(selected, round)) selected = (selected + 1) % game.slots.length;
     } else if (shift) {
       const dest = selected + Number(shift);
@@ -383,7 +383,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     el('.lab-recipes').innerHTML = options
       .map(
         ({ label, rounds }, i) =>
-          `<button data-recipe="${i}" ${planning && rounds.length <= game.slots.length ? '' : 'disabled'}>${label}${rounds.length > game.slots.length ? ' · 용량 불일치' : canReserve(state.remainingAmmo, rounds) ? '' : ' · 부족'}</button>`,
+          `<button data-recipe="${i}" ${planning && rounds.length <= game.slots.length ? '' : 'disabled'}>${label}${rounds.length > game.slots.length ? ' · 용량 불일치' : canReserve(state.remainingAmmo, rounds, game.era) ? '' : ' · 부족'}</button>`,
       )
       .join('');
     if (focusedRecipe !== undefined && planning) root.querySelector<HTMLElement>(`[data-recipe="${focusedRecipe}"]`)?.focus({ preventScroll: true });

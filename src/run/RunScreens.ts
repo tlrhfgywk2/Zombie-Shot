@@ -11,7 +11,7 @@ import { stockSize } from './inventory';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoStock, ammoStats } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
-import { knownAmmo as ammo, isRound } from '../prototype/rules';
+import { knownAmmo as ammo, isRoundForEra } from '../prototype/rules';
 import { isEndless, runEra, combatLoadout, ammoRemovalPreview, canManageAttachments, currentEncounter, mutationLimit, offerPreview, type RunState } from './campaign';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
@@ -63,7 +63,7 @@ export function entryScreen(run: RunState) {
     </section></div>`;
 }
 
-const carriedRounds = (run: RunState) => Object.keys(run.ownedAmmo).filter(isRound).filter(r => r !== 'standard' && (run.ownedAmmo[r] ?? 0) > 0);
+const carriedRounds = (run: RunState) => Object.keys(run.ownedAmmo).filter(r => isRoundForEra(r, runEra(run))).filter(r => r !== 'standard' && (run.ownedAmmo[r] ?? 0) > 0);
 
 export function kit(run: RunState) {
   const effects = new AttachmentEffects(combatLoadout(run), runEra(run));
@@ -140,7 +140,7 @@ function settlementCredits(run: RunState) {
 }
 
 export function settlementScreen(run: RunState) {
-  const rewards = ammoOptions(run);
+  const rewards = ammoOptions(run, runEra(run));
   if (rewards.length) return `<section class="run-panel reward-panel" data-inventory-revision="${run.revision}">
     <div class="reward-heading"><div><span class="sector-label">${location(run)} · ${html(currentEncounter(run).stage.name)}</span>
       <h1>교전 보상</h1></div>${settlementCredits(run)}</div>
@@ -163,7 +163,7 @@ function duplicationUsed(run: RunState) {
 }
 
 function duplicationPanel(run: RunState, selection?: string) {
-  const options = ammoOptions(run);
+  const options = ammoOptions(run, runEra(run));
   const done = duplicationUsed(run);
   const selected = done ? options.find(o => run.log.some(a => a.type === 'duplicate' && a.offerId === o.id))
     : options.find(o => o.id === (run.pending?.offerId ?? selection)) ?? options[0];
@@ -224,7 +224,7 @@ export function summaryScreen(run: RunState, compact = false, best = 0) {
   const cause = result.deathCause;
   const causeText = cause && { contact: '근접 접촉 · 즉사', artillery: '포격체의 포격 · 체력 소진', shockwave: '성채수의 충격파 · 체력 소진', rupture: '파열낭의 사망 파열 · 체력 소진' }[cause];
   const gear = Object.values(run.attachments).map(id => ATTACHMENT_DEFINITIONS[id].name);
-  const rounds = Object.keys(run.ownedAmmo).filter(isRound).sort((a,b) => (run.ownedAmmo[b] ?? 0) - (run.ownedAmmo[a] ?? 0)).slice(0, 3);
+  const rounds = Object.keys(run.ownedAmmo).filter(r => isRoundForEra(r, runEra(run))).sort((a,b) => (run.ownedAmmo[b] ?? 0) - (run.ownedAmmo[a] ?? 0)).slice(0, 3);
   const status = run.phase === 'death' ? '교전 패배' : '교전 승리';
   return `<section class="run-panel outcome ${run.phase === 'death' ? 'fallen' : 'extracted'}" data-inventory-revision="${run.revision}" aria-label="교전 결과">
     <div class="outcome-grid"><div class="fight-summary">

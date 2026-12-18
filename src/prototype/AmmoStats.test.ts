@@ -67,7 +67,7 @@ describe('탄약 능력치', () => {
 
   it('툴팁 문구에 조건과 수치를 함께 표시한다', () => {
     expect(ammoStats('execution')).toContain(`남은 체력이 ${ammo.execution.threshold}% 이하`);
-    expect(ammoStats('residual')).toContain('중심 폭발치 유지');
+    expect(ammoStats('residual', false, new AttachmentEffects({}, 'v17'))).toContain('중심 폭발치 유지');
     expect(ammoStats('residual', false, new AttachmentEffects({}, 'v15'))).toContain('폭발치 37.5% 소모');
     expect(ammoStats('finisher')).toContain('탄창의 마지막 탄일 때');
     expect(ammoStats('pursuit_round')).toContain('직전 탄의 계열이 다를 때');

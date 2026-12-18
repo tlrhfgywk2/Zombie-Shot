@@ -1,8 +1,9 @@
 import type { AttachmentId, AttachmentModifier, AttachmentRarity } from './attachmentDefinitions';
 
-export type BalanceEra = 'original' | 'expanded' | 'v11' | 'v12' | 'v13' | 'v14' | 'v15' | 'v16' | 'current';
+export type BalanceEra = 'original' | 'expanded' | 'v11' | 'v12' | 'v13' | 'v14' | 'v15' | 'v16' | 'v17' | 'current';
 
-export const isV16OrLater = (era: BalanceEra) => era === 'current' || era === 'v16';
+export const isV17OrLater = (era: BalanceEra) => era === 'current' || era === 'v17';
+export const isV16OrLater = (era: BalanceEra) => isV17OrLater(era) || era === 'v16';
 export const isV15OrLater = (era: BalanceEra) => isV16OrLater(era) || era === 'v15';
 export const isV14OrLater = (era: BalanceEra) => isV15OrLater(era) || era === 'v14';
 export const isV13OrLater = (era: BalanceEra) => isV14OrLater(era) || era === 'v13';

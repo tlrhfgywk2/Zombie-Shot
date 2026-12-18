@@ -7,7 +7,7 @@ import type { MutationId } from './mutations';
 import { canReserve } from './labStock';
 import { validateSetup } from './labStorage';
 import { MagazinePlan } from './MagazinePlan';
-import { isRound, type Round } from './rules';
+import { isRoundForEra, type Round } from './rules';
 
 export class CombatController {
   private starting: LabSetup;
@@ -35,7 +35,7 @@ export class CombatController {
 
   get shots() { return this.frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []); }
   get echoes() { return this.frames.flatMap(f => f.kind === 'echo' ? [f.echo] : []); }
-  get canFire() { return this.state.phase === 'planning' && this.slots.some(isRound) && canReserve(this.state.remainingAmmo, this.slots); }
+  get canFire() { return this.state.phase === 'planning' && this.slots.some(r => isRoundForEra(r, this.era)) && canReserve(this.state.remainingAmmo, this.slots, this.era); }
 
   // 자동으로 비워진 칸이 있으면 직전에 의도한 완성 탄창을 다른 시험의 시작 레시피로 사용한다.
   currentBuild(): BuildPreset | undefined {
@@ -113,16 +113,16 @@ export class CombatController {
     if (this.state.phase !== 'planning') return;
     const slots = this.plan.candidate(index, round, this.state.remainingAmmo);
     if (!slots) return;
-    return { slots, frames: [...resolveLabVolley(this.state, slots.filter(isRound), this.loadout, this.era)] };
+    return { slots, frames: [...resolveLabVolley(this.state, slots.filter(r => isRoundForEra(r, this.era)), this.loadout, this.era)] };
   }
 
   preview() {
-    const locked = this.slots.filter(isRound);
+    const locked = this.slots.filter(r => isRoundForEra(r, this.era));
     return this.canFire ? [...resolveLabVolley(this.state, locked, this.loadout, this.era)] : [];
   }
 
   fire() {
-    const locked = this.slots.filter(isRound);
+    const locked = this.slots.filter(r => isRoundForEra(r, this.era));
     if (!this.canFire) return false;
     const volley = resolveLabVolley(this.state, locked, { ...this.loadout }, this.era);
     const action = { targetId:this.state.targetId, magazine:[...locked], attachments:{...this.loadout}, fired:[] as {targetId:string; round:Round; damage:number}[] };

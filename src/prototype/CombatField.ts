@@ -1,4 +1,4 @@
-import { isV16OrLater } from '../data/previousAttachmentBalance';
+import { isV17OrLater, isV16OrLater } from '../data/previousAttachmentBalance';
 import type { GamePresentation } from '../presentation/GamePresentation';
 import type { CombatController } from './CombatController';
 import { combatIcon } from './CombatIcons';
@@ -49,7 +49,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   );
   scene.setWeaponHeat(state.weaponHeat, kind === 'reset' || kind === 'victory' || kind === 'defeat');
   el('[data-weapon-heat]').textContent = format.format(state.weaponHeat);
-  el('[data-shock-hud]').hidden = game.era !== 'current';
+  el('[data-shock-hud]').hidden = !isV17OrLater(game.era);
   el('[data-weapon-charge]').textContent = format.format(state.weaponCharge ?? 0);
   el('[data-heat-multiplier]').textContent = '×' + heatDamageMultiplier(state.weaponHeat).toFixed(2);
   el('[data-turns]').textContent = String(state.turns);

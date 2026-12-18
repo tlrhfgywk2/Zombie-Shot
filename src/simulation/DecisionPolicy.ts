@@ -1,11 +1,11 @@
-import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isV17OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { magazineMovementPercent } from '../prototype/attachmentEffects';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { arenaNeighbors } from '../prototype/labArena';
 import { enemyIntent, enemyThreat, type LabEncounter } from '../prototype/labEncounter';
 import { availableAmmo, type AmmoStock } from '../prototype/labStock';
-import { shockAmmo, type Round } from '../prototype/rules';
+import { isRoundForEra, shockAmmo, type Round } from '../prototype/rules';
 import { offerPreview, type RunState } from '../run/legacy/branching/campaign';
 
 export const decisionPolicies = ['P0', 'P1', 'P2', 'P3', 'P4', 'P5'] as const;
@@ -41,7 +41,7 @@ const direct: Round[] = ['reinforced', 'execution', 'mixed', 'resonance'];
 export function decisionMagazine(state: LabEncounter, loadout: LoadoutSnapshot, policy: DecisionPolicy, era: BalanceEra = 'current'): Round[] {
   const count = getMagazineCapacity(loadout, undefined, 'p220', era, state.turns);
   const slots: Round[] = [];
-  const add = (options: Round[]) => slots.push(options.find(r => availableAmmo(state.remainingAmmo, r, slots) > 0) ?? 'standard');
+  const add = (options: Round[]) => slots.push(options.find(r => isRoundForEra(r, era) && availableAmmo(state.remainingAmmo, r, slots) > 0) ?? 'standard');
   if (policy !== 'P5') {
     while (slots.length < count) add(policy === 'P4' && !state.turns && opener[slots.length] ? [opener[slots.length]!] : []);
     return slots;
@@ -49,7 +49,7 @@ export function decisionMagazine(state: LabEncounter, loadout: LoadoutSnapshot, 
   const target = state.enemies.find(e => e.id === state.targetId)!;
   const adjacent = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, state.arena.neighborRadius).length > 0;
   const chargeRounds: Round[] = target.wound ? ['pulse_shock_round', 'shock_round', 'reserve_shock_round'] : ['shock_round', 'pulse_shock_round', 'reserve_shock_round'];
-  const canCharge = era === 'current' && count > 1 && !state.weaponCharge && chargeRounds.some(r => availableAmmo(state.remainingAmmo, r) > 0);
+  const canCharge = isV17OrLater(era) && count > 1 && !state.weaponCharge && chargeRounds.some(r => availableAmmo(state.remainingAmmo, r) > 0);
   if (canCharge) add(chargeRounds);
   else if (adjacent && payload.some(r => availableAmmo(state.remainingAmmo, r) > 0)) add(payload);
   else if (target.hp >= 60 && target.wound === 0 && wound.some(r => availableAmmo(state.remainingAmmo, r) > 0)) add(wound);
@@ -61,7 +61,7 @@ export function decisionMagazine(state: LabEncounter, loadout: LoadoutSnapshot, 
       add(['copy']);
       continue;
     }
-    if (era === 'current' && last && (!canCharge || slots.slice(1).some(r => r !== 'copy' && !Object.hasOwn(shockAmmo, r)))
+    if (isV17OrLater(era) && last && (!canCharge || slots.slice(1).some(r => r !== 'copy' && !Object.hasOwn(shockAmmo, r)))
       && availableAmmo(state.remainingAmmo, 'reserve_shock_round', slots) > 0) {
       add(['reserve_shock_round']);
       continue;
@@ -69,7 +69,7 @@ export function decisionMagazine(state: LabEncounter, loadout: LoadoutSnapshot, 
     const follow: Round[] = previous === 'reinforced' || previous === 'conduit_round' || previous === 'standard' ? ['follow_up'] : [];
     const finish: Round[] = last ? ['convergence_round', 'finisher'] : [];
     const wounded = target.wound > 0 || slots.some(r => wound.includes(r));
-    const splash = adjacent && (target.explosionStack || slots.some(r => payload.includes(r))) ? ['residual', ...payload] as Round[] : [];
+    const splash = adjacent && (target.explosionStack || slots.some(r => payload.includes(r))) ? (isRoundForEra('residual', era) ? ['residual', ...payload] : payload) as Round[] : [];
     add([...finish, ...splash, ...(wounded ? multi : []), ...follow, ...direct, 'conduit_round', ...multi]);
   }
   return slots;

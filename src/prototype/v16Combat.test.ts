@@ -16,7 +16,7 @@ function unit(order = 1, partial: Partial<EnemySetup> = {}): EnemySetup {
 }
 function start(enemies = [unit()], hp = PLAYER_MAX_HP, mutations: MutationId[] = [], gear: LoadoutSnapshot = {}) {
   return startLabEncounter({ version: 1, id: 'v16', name: '전투 검증', purpose: '', seed: 0,
-    arena: { ...DEFAULT_ARENA }, enemies }, stock, undefined, hp, mutations, 'current', gear);
+    arena: { ...DEFAULT_ARENA }, enemies }, stock, undefined, hp, mutations, 'v16', gear);
 }
 function fire(state: LabEncounter, magazine: Round[], gear: LoadoutSnapshot = {}) {
   const frames = [...resolveLabVolley(state, magazine, gear)];
@@ -35,7 +35,7 @@ describe('v16 폭발치와 직접 타격', () => {
     expect(result.shots.map(f => f.shot.explosion?.hits[0]?.hit.damage ?? 0)).toEqual(powers);
     expect(result.end.stats.damage.explosion).toBe(total);
     expect(result.end.enemies[0]!.explosionStack).toBe(remaining);
-    const diagnostic = [...resolveVolley(startEncounter({ maxHp: 500, distance: 8, approach: 1 }), rounds)];
+    const diagnostic = [...resolveVolley(startEncounter({ maxHp: 500, distance: 8, approach: 1 }), rounds, {}, 'v16')];
     expect(diagnostic.filter(f => f.kind === 'shot').map(f => f.shot.explosion?.power ?? 0)).toEqual(powers);
     expect(diagnostic.at(-1)!.state.explosionStack).toBe(remaining);
   });
@@ -198,7 +198,7 @@ describe('v16 생존과 사망 사건', () => {
     try {
       const setup = labTestSetup({ ownedAmmo: stock, magazine: [] });
       setup.stage.enemies = [unit(1, { archetype: 'burstSac', hp: 1, position: { x: 0, z: 2.5 } })];
-      const game = new CombatController(setup, () => {}, 1);
+      const game = new CombatController(setup, () => {}, 1, [], 'v16');
       expect(game.loadRecipe(['standard', 'reinforced', 'standard', 'standard'])).toBe(true);
       const before = structuredClone(game.state);
       const preview = game.preview();

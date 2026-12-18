@@ -1,4 +1,4 @@
-import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isV17OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
 import type { AttachmentId } from '../data/attachmentDefinitions';
 import { v11Ammo, shockAmmo, isRoundForEra, isSupport, type Round } from '../prototype/ammoCatalog';
@@ -88,7 +88,7 @@ export function synergyScores({ ownedAmmo, attachments }: Pick<CarriedGear, 'own
     scores.set(r, Math.max(scores.get(r) ?? 0, Math.min(1, value)));
   }
   const owned = roundsForEra(era).filter(r => (ownedAmmo[r] ?? 0) > 0);
-  if (era === 'current') {
+  if (isV17OrLater(era)) {
     const charging = Object.keys(shockAmmo) as Round[];
     const hasCharge = owned.some(r => charging.includes(r));
     if (hasCharge || ownedAmmo.copy || ownedAmmo.vulnerability || ownedAmmo.pain) for (const r of charging) boost(r, .7);

@@ -29,7 +29,7 @@ describe('현행 작전의 탄약 보상', () => {
     const cases: [Round, Round[]][] = [
       ['serrated_round', ['split_round','amplify_round','transmute_round']],
       ['reinforced', ['follow_up','copy']],
-      ['highExplosive', ['dispersal','residual','amplify_round']],
+      ['highExplosive', ['dispersal','amplify_round']],
       ['vulnerability', ['pain','reinforced','execution']],
       ['overheat_round', ['vent_round','insulate_round']],
       ['lead_round', ['reinforced','follow_up']],
@@ -38,6 +38,8 @@ describe('현행 작전의 탄약 보상', () => {
       const scores = synergyScores({ ownedAmmo: { [round]: 1 }, attachments: {} });
       for (const target of targets) expect(scores.get(target)).toBeGreaterThanOrEqual(.5);
     }
+    expect(synergyScores({ ownedAmmo: { highExplosive: 1 }, attachments: {} }, 'v17').get('residual')).toBe(1);
+    expect(synergyScores({ ownedAmmo: { highExplosive: 1 }, attachments: {} }).has('residual')).toBe(false);
     const scores = synergyScores({ ownedAmmo: {}, attachments: {
       barrel: 'heavyBarrel', magazine: 'extendedMagazine', rail: 'highIntensityFlashlight',
     } });
