@@ -196,6 +196,7 @@ export function simulate(g, { seed, policy, goal, variant }) {
     run = g.enterEncounter(run, id, mutations, run.revision);
     const owned = goal === 'standard' ? {} : run.ownedAmmo;
     const gear = run.attachments;
+    const capacity = run.capacity;
     let s = g.startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, g.currentEncounter(run).appliedMutationIds, 'current', gear);
     const m = { mutations, peakHeat: 0, stock: g.stockSize(run.ownedAmmo), gear: Object.keys(gear).length, credits: run.credits };
     if (variant) {
@@ -252,7 +253,7 @@ export function simulate(g, { seed, policy, goal, variant }) {
     }
     assert.equal(run.hp, s.playerHp + (run.log.at(-1).result.healing ?? 0));
     assert.equal(run.phase === 'death', s.phase === 'defeat');
-    entries.push({ stage: stage.id, depth: run.depth, lost: +(run.phase === 'death'), hp: run.hp, pieces, fitted: +fitted, complete: +(complete && fitted), ...m });
+    entries.push({ stage: stage.id, depth: run.depth, capacity, lost: +(run.phase === 'death'), hp: run.hp, pieces, fitted: +fitted, complete: +(complete && fitted), ...m });
     add(metrics, m);
     metrics.peakHeat = Math.max(...entries.map(e => e.peakHeat));
     if (run.phase === 'results') run = g.acknowledgeResults(run, run.revision);

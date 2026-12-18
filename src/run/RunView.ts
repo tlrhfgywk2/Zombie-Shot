@@ -3,14 +3,14 @@ import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
 import { isRoundForEra } from '../prototype/rules';
-import { runEra, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
+import { runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
   type RunState } from './campaign';
 import { mountEquipment } from './RunEquipment';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
 import { entryScreen, kit, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
 import { type AttachmentId, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
-import { bestPosition, V17_SAVE_KEY, V16_SAVE_KEY, V15_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
+import { bestPosition, V18_SAVE_KEY, V17_SAVE_KEY, V16_SAVE_KEY, V15_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
 import '../prototype/combat.css';
 import '../prototype/laboratory.css';
 import './run.css';
@@ -51,6 +51,8 @@ export function mountRun(root: HTMLElement) {
   let upgradeChoice: string | undefined;
   const transaction = mountAmmoTransaction(main, () => menu ? null : save, (revision, mode, round, quantity) => {
     if (save && !menu) commit(removeOwnedAmmo(save, revision, mode, round, quantity));
+  }, revision => {
+    if (save && !menu) commit(expandCapacity(save, revision));
   });
   const equipment = mountEquipment(main, (revision, slot, item) => {
     if (save && !menu) commit(setEquipment(save, revision, slot, item));
@@ -78,7 +80,7 @@ export function mountRun(root: HTMLElement) {
     persistedMs = save?.activeMs ?? 0;
     const raw = stored = localStorage.getItem(RUN_SAVE_KEY);
     if (!save && raw) notice.textContent = '저장된 작전을 읽을 수 없습니다. 새 작전을 시작하면 기존 기록을 복구용으로 보관합니다.';
-    else if (!save && (hasLegacyRun(localStorage, V17_SAVE_KEY) || hasLegacyRun(localStorage, V16_SAVE_KEY) || hasLegacyRun(localStorage, V15_SAVE_KEY) || hasLegacyRun(localStorage, V14_SAVE_KEY) || hasLegacyRun(localStorage, V13_SAVE_KEY) || hasLegacyRun(localStorage, V12_SAVE_KEY) || hasLegacyRun(localStorage, V11_SAVE_KEY)))
+    else if (!save && (hasLegacyRun(localStorage, V18_SAVE_KEY) || hasLegacyRun(localStorage, V17_SAVE_KEY) || hasLegacyRun(localStorage, V16_SAVE_KEY) || hasLegacyRun(localStorage, V15_SAVE_KEY) || hasLegacyRun(localStorage, V14_SAVE_KEY) || hasLegacyRun(localStorage, V13_SAVE_KEY) || hasLegacyRun(localStorage, V12_SAVE_KEY) || hasLegacyRun(localStorage, V11_SAVE_KEY)))
       notice.textContent = '이전 작전은 탄약·부착물 규칙이 달라 이어할 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
     else if (!save && hasLegacyRun(localStorage, PREVIOUS_AMMO_SAVE_KEY))
       notice.textContent = '탄약 규칙이 바뀌어 이전 작전을 이어갈 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
@@ -321,7 +323,8 @@ export function mountRun(root: HTMLElement) {
         }
       } else if (d.upgrade && shopTab === 'upgrade') {
         commit(upgradeAttachment(save, d.upgrade as AttachmentId, Number(shown)));
-      } else if (isRoundForEra(d.openDiscard, runEra(save))) transaction.open('discard', d.openDiscard);
+      } else if ('expandCapacity' in d) transaction.openExpansion();
+      else if (isRoundForEra(d.openDiscard, runEra(save))) transaction.open('discard', d.openDiscard);
       else if (isRoundForEra(d.openSell, runEra(save))) transaction.open('sell', d.openSell);
       else if ('manage' in d) equipment.show(save);
       else if (d.offer) {
