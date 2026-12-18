@@ -43,7 +43,7 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
   });
 
   it('중간 순번을 골라 다단탄의 잔여 타격을 멈추고 다음 탄부터 순번을 순환한다', () => {
-    const state = start([enemy(2, 8), enemy(0, 60), enemy(1, 1)], { split_round: 1 }, 'e1');
+    const state = start([enemy(2, 6), enemy(0, 60), enemy(1, 1)], { split_round: 1 }, 'e1');
     const result = fire(state, ['split_round', 'standard', 'standard', 'standard']);
     expect(result.shots.map(f => f.targetId)).toEqual(['e1', 'e2', 'e0', 'e0']);
     expect(result.shots[0]!.shot.hits).toHaveLength(1);
@@ -64,14 +64,14 @@ describe('탄 경계, 표적 순서와 공간 판정', () => {
     expect(result.end.stats).toMatchObject({ kills: 2, damage: { explosion: 20 } });
   });
 
-  it('공간 반경의 중앙·양옆 예시 피해 26을 재현하고 순번과 외형을 바꿔도 유지한다', () => {
+  it('공간 반경의 중앙·양옆 예시 피해 24를 재현하고 순번과 외형을 바꿔도 유지한다', () => {
     const target = enemy(1, 500, 'remnant', { initialExplosion: 6, position: { x: 0, z: 8 } });
     const left = enemy(2, 100, 'colossus', { position: { x: -2.8, z: 8 } });
     const right = enemy(0, 100, 'remnant', { position: { x: 2.8, z: 8 } });
     for (const pair of [[left, right], [{ ...left, order: 0, archetype: 'remnant' as const }, { ...right, order: 2 }]]) {
       const opening = fire(start([target, ...pair], {}, target.id)).shots[0]!;
-      expect(opening.state.stats.hpRemoved).toBe(26);
-      expect(opening.state.enemies.find(e => e.id === target.id)?.hp).toBe(486);
+      expect(opening.state.stats.hpRemoved).toBe(24);
+      expect(opening.state.enemies.find(e => e.id === target.id)?.hp).toBe(488);
       expect(opening.shot.explosion?.hits).toHaveLength(3);
     }
   });
@@ -134,7 +134,7 @@ describe('연쇄 사망과 적 행동', () => {
   it('표준 탄창 두 개가 필요한 표적은 첫 사격 결정부터 접촉을 예고한다', () => {
     const state = start([
       enemy(0, 500, 'artillery'),
-      enemy(1, 74, 'remnant', { position: { x: 0, z: 2 } }),
+      enemy(1, 60, 'remnant', { position: { x: 0, z: 2 } }),
     ], {}, 'e0', 100);
     expect(runThreatForecast(state.arena, state.enemies).get('e1')?.inTurns).toBe(2);
     const early = fire(selectStartingTarget(state, 'e1')).end;
@@ -146,7 +146,7 @@ describe('연쇄 사망과 적 행동', () => {
 
   it('두 턴보다 먼 접촉과 죽은 적은 예고에서 제외하고, 보스 단계 전환 후에 다시 계산한다', () => {
     const state = start([enemy(0, 500, 'remnant', { position: { x: 0, z: 2.01 } }),
-      enemy(1, 200, 'colossus', { initialHp: 108, position: { x: 0, z: 8 } })], {}, 'e1', 100);
+      enemy(1, 200, 'colossus', { initialHp: 106, position: { x: 0, z: 8 } })], {}, 'e1', 100);
     expect(runThreatForecast(state.arena, state.enemies).size).toBe(0);
     const first = fire(state, ['standard']);
     const forecast = runThreatForecast(first.end.arena, first.end.enemies);
@@ -194,7 +194,7 @@ describe('연쇄 사망과 적 행동', () => {
   });
 
   it('런 보스는 절반에서 새 공격을 예고하고 체력을 회복하지 않는다', () => {
-    const state = start([enemy(0, 200, 'colossus', { initialHp: 108 })], {}, undefined, 100);
+    const state = start([enemy(0, 200, 'colossus', { initialHp: 106 })], {}, undefined, 100);
     const half = fire(state, ['standard']);
     expect(half.shots[0]?.state.enemies[0]).toMatchObject({ hp: 100, bossPhase: 2, aiStep: 0 });
     expect(half.actions[0]).toMatchObject({ action: 'windup', damage: 0 });
@@ -273,7 +273,7 @@ describe('연쇄 사망과 적 행동', () => {
     expect(result.events.map(e => [e.type, e.enemyId])).toEqual([
       ['death', 'e0'], ['burst', 'e0'], ['death', 'e1'], ['burst', 'e1'], ['death', 'e2'],
     ]);
-    expect(result.end).toMatchObject({ phase: 'planning', targetId: child.id, stats: { hpRemoved: 58, overkill: 14, kills: 3, damage: { burst: 64 } } });
+    expect(result.end).toMatchObject({ phase: 'planning', targetId: child.id, stats: { hpRemoved: 58, overkill: 12, kills: 3, damage: { burst: 64 } } });
     expect(result.end.enemies[3]).toMatchObject({ hp: 35, ownerId: mother.id });
     expect(result.actions.map(a => a.actorId)).toEqual([child.id]);
   });
@@ -326,7 +326,7 @@ describe('연쇄 사망과 적 행동', () => {
       expect(second.end).toMatchObject({ phase: 'planning', targetId: child.id });
       expect(second.end.enemies[1]).toMatchObject({ hp: child.hp, ownerId: mother.id, aiStep: 1 });
       expect(second.actions.map(a => a.actorId)).toEqual([child.id]);
-      expect(fire(second.end, ['standard']).end).toMatchObject({ phase: 'victory', stats: { kills: 2, summons: 1 } });
+      expect(fire(second.end, ['standard', 'standard']).end).toMatchObject({ phase: 'victory', stats: { kills: 2, summons: 1 } });
     }
   });
 

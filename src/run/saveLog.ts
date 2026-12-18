@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzlibSync, zlibSync } from 'fflate';
 import type { RunState } from './campaign';
-import { RUN_VERSION } from './content';
+import { isEndlessVersion } from './content';
 
 type Log = RunState['log'];
 const blockSize = 256;
@@ -15,7 +15,7 @@ function sealAction(value: unknown) {
 
 // 완료 구간만 압축한다. 기존 원장의 모든 필드를 보존하고 한 저장 키에 원자적으로 교체한다.
 export function serializeRun(run: RunState) {
-  if (run.version !== RUN_VERSION || run.log.length < blockSize) return JSON.stringify(run);
+  if (!isEndlessVersion(run.version) || run.log.length < blockSize) return JSON.stringify(run);
   const blocksV1: string[] = [];
   let offset = 0;
   while (offset + blockSize <= run.log.length) {
@@ -38,7 +38,7 @@ export function serializeRun(run: RunState) {
 export function parseRun(raw: string) {
   const data = JSON.parse(raw);
   if (data?.blocksV1 === undefined) return data;
-  if (data.version !== RUN_VERSION || !Array.isArray(data.blocksV1) || !Array.isArray(data.log)
+  if (!isEndlessVersion(data.version) || !Array.isArray(data.blocksV1) || !Array.isArray(data.log)
     || data.log.length >= blockSize || data.blocksV1.length * blockSize + data.log.length !== data.revision) return null;
   const log: Log = [];
   for (const value of data.blocksV1) {

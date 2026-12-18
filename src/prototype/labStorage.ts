@@ -1,6 +1,6 @@
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
-import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isV14OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { ATTACHMENT_SLOT_ORDER, canUpgrade, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { MAX_LIVING, MONSTERS, usableArena, validPlacement, type EnemySetup, type MonsterStats } from './labArena';
 import type { BuildPreset, LabSetup, StagePreset } from './labPresets';
@@ -47,7 +47,7 @@ function checkBuild(value: unknown, manualEntry: boolean, era: BalanceEra = 'cur
     || !header(value) || value.weapon !== 'p220' || !record(value.ownedAmmo) || !record(value.attachments)) return false;
   if (!Object.entries(value.ownedAmmo).every(([id, qty]) => isRound(id) && id !== 'standard' && integer(qty))
     || !Object.entries(value.attachments).every(([slot, id]) => slot === 'levels'
-      ? era === 'current' && record(id) && Object.entries(id).every(([item, level]) => canUpgrade(item) && integer(level))
+      ? isV14OrLater(era) && record(id) && Object.entries(id).every(([item, level]) => canUpgrade(item) && integer(level))
       : ATTACHMENT_SLOT_ORDER.includes(slot as AttachmentSlot)
       && typeof id === 'string' && isAttachmentCompatible(id as AttachmentId, 'p220', slot as AttachmentSlot, era))) return false;
   const capacity = getMagazineCapacity(value.attachments as LoadoutSnapshot, undefined, 'p220', era);

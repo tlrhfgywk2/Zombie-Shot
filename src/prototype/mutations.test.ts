@@ -247,7 +247,7 @@ describe('자리 예약과 행동 예고', () => {
     baby.hp = 1;
     summoned.enemies[0]!.hp = 1;
     summoned.enemies[0]!.summonsRemaining = 0;
-    const pending = fire(selectStartingTarget(summoned, baby.id), ['standard', 'standard']);
+    const pending = fire(selectStartingTarget(summoned, baby.id), ['reinforced', 'reinforced']);
     expect(pending.events.map(e => e.type)).toEqual(['death', 'death', 'spawn', 'revive', 'revive']);
     expect(pending.end.enemies[2]).toMatchObject({ hp: 1, life: 2, revivalPending: false, splitSpent: false });
     expect(pending.end.enemies[0]).toMatchObject({ hp: 1, aiStep: 1, summonsRemaining: 0, hiveStacks: 1, shield: 0 });

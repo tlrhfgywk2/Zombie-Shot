@@ -1,13 +1,14 @@
 import { parseRun, serializeRun } from './saveLog';
-import { upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
+import { runEra, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { ammoOptions, isCurrentOffer } from './economy';
-import { LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION } from './content';
+import { isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION } from './content';
 import { EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import { attachmentDefinition, v11Attachment } from '../data/attachmentDefinitions';
 
 import { knownAmmo, isRoundForEra } from '../prototype/ammoCatalog';
 
 export const RUN_SAVE_KEY = `zombie-shot.extraction.linear.v${RUN_VERSION}`;
+export const V14_SAVE_KEY = 'zombie-shot.extraction.linear.v14';
 export const V13_SAVE_KEY = 'zombie-shot.extraction.linear.v13';
 export const BEST_KEY = 'zombie-shot.endless.best';
 export const V12_SAVE_KEY = 'zombie-shot.extraction.linear.v12';
@@ -84,7 +85,7 @@ function upgradeAmmoRevision(run: RunState, era: 'v12' | 'v13'): RunState | null
 /** 확정 진입·종료된 전투·거래만 재생한다. 진행 중인 전투는 확정된 조우 입구부터 재개한다. */
 export function readRun(storage: Reader = localStorage, includeFinished = false): RunState | null {
   try {
-    return replaySavedRun(storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V13_SAVE_KEY) ?? storage.getItem(V12_SAVE_KEY) ?? storage.getItem(V11_SAVE_KEY), includeFinished, true);
+    return replaySavedRun(storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V14_SAVE_KEY) ?? storage.getItem(V13_SAVE_KEY) ?? storage.getItem(V12_SAVE_KEY) ?? storage.getItem(V11_SAVE_KEY), includeFinished, true);
   } catch { return null; }
 }
 
@@ -104,7 +105,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
     const v11 = data?.version === 11;
     const v12 = data?.version === 12;
     if (mode !== true && data?.version !== mode) return null;
-    const endless = data?.version === RUN_VERSION;
+    const endless = isEndlessVersion(data?.version);
     if ((!v11 && !v12 && !endless && data?.version !== 13) || data.generation !== (endless ? RUN_GENERATION : LINEAR_GENERATION) || typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
         !Number.isFinite(data.activeMs) || data.activeMs < 0 || !Array.isArray(data.log) || data.log.length !== data.revision ||
         (!includeFinished && ['death', 'victory'].includes(data.phase))) return null;
@@ -122,6 +123,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       data.resultsSince !== 0 || data.detonationSince !== 0 || data.ammoRevisionSince !== 0 || data.placementSince !== 0)) return null;
     if (!endless && !legacy && (since === undefined || (data.scheduleGeneration !== 'linear-7' && data.scheduleGeneration !== 'linear-12'))) return null;
     let run = createRun(data.seed, data.buildId, data.instanceId, legacy ? 'linear-7' : data.scheduleGeneration);
+    if (data.version === 14) run.version = 14;
     if (legacy && data.resultsSince !== undefined) return null;
     const resultsSince = legacy ? data.revision : data.resultsSince;
     if (!Number.isSafeInteger(resultsSince) || resultsSince < (since ?? 0) || resultsSince > data.revision ||
@@ -162,7 +164,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       if (i === data.log.length) break;
       const era = run.attachmentBalanceRevision === undefined ? 'original'
         : run.contentBalanceRevision === undefined ? 'expanded' : i < ammoRevisionSince ? 'v11'
-        : i < placementSince ? 'v12' : endless ? 'current' : 'v13';
+        : i < placementSince ? 'v12' : runEra(run);
       const next = replay(run, data.log[i], era);
       if (next === run) return null;
       verified.push(next.log[0]!);
@@ -199,7 +201,7 @@ export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem
   let reached = run.generation === RUN_GENERATION ? run.depth : 0;
   try {
     if (run.revision === 0) {
-      const raw = storage.getItem(RUN_SAVE_KEY);
+      const raw = storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V14_SAVE_KEY);
       if (raw) {
         const prior = readRun(storage, true);
         if (!prior) storage.setItem(RUN_SAVE_KEY + '.recovery', raw);

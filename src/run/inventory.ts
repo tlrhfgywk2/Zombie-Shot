@@ -1,4 +1,4 @@
-import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isV14OrLater, isV13OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { attachmentOrder, isAttachmentCompatible, type AttachmentId, type AttachmentSlots } from '../data/attachmentDefinitions';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import { v11Ammo as ammo, isSupport, isKnownRound, type Round } from '../prototype/rules';
@@ -24,8 +24,8 @@ function hasMultiHit(owned: AmmoStock) {
     Object.entries(owned).some(([r, n]) => n && isKnownRound(r) && !isSupport(r) && ammo[r].family !== 'HEALTH')));
 }
 export function supportsAttachment(stock: AmmoStock, id: AttachmentId, era: BalanceEra = 'current') {
-  if (era === 'current' && id === 'matchBarrel') return !!stock.split_round;
-  if (era === 'current' || era === 'v13') {
+  if (isV14OrLater(era) && id === 'matchBarrel') return !!stock.split_round;
+  if (isV13OrLater(era)) {
     const wound = !!(stock.wounding_round || stock.serrated_round);
     if (id === 'highPowerLaserSight') return !!stock.vulnerability;
     if (era === 'v13' && id === 'uvFlashlight') return !!stock.vulnerability && wound;

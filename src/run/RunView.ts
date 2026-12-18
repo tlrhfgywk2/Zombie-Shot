@@ -10,7 +10,7 @@ import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
 import { entryScreen, kit, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
 import { type AttachmentId, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
-import { bestPosition, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
+import { bestPosition, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
 import '../prototype/combat.css';
 import '../prototype/laboratory.css';
 import './run.css';
@@ -78,7 +78,7 @@ export function mountRun(root: HTMLElement) {
     persistedMs = save?.activeMs ?? 0;
     const raw = stored = localStorage.getItem(RUN_SAVE_KEY);
     if (!save && raw) notice.textContent = '저장된 작전을 읽을 수 없습니다. 새 작전을 시작하면 기존 기록을 복구용으로 보관합니다.';
-    else if (!save && (hasLegacyRun(localStorage, V13_SAVE_KEY) || hasLegacyRun(localStorage, V12_SAVE_KEY) || hasLegacyRun(localStorage, V11_SAVE_KEY)))
+    else if (!save && (hasLegacyRun(localStorage, V14_SAVE_KEY) || hasLegacyRun(localStorage, V13_SAVE_KEY) || hasLegacyRun(localStorage, V12_SAVE_KEY) || hasLegacyRun(localStorage, V11_SAVE_KEY)))
       notice.textContent = '이전 작전은 탄약·부착물 규칙이 달라 이어할 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
     else if (!save && hasLegacyRun(localStorage, PREVIOUS_AMMO_SAVE_KEY))
       notice.textContent = '탄약 규칙이 바뀌어 이전 작전을 이어갈 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';

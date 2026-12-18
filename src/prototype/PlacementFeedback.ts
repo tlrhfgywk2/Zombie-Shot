@@ -3,6 +3,7 @@ import { ammoDamage } from './AmmoStats';
 import type { AttachmentEffects } from './attachmentEffects';
 import { combatIcon } from './CombatIcons';
 import type { CombatController } from './CombatController';
+import type { Shot } from './rules';
 import type { LabFrame } from './labEncounter';
 import { knownAmmo as ammo, isRound, isSupport } from './ammoCatalog';
 import { duplicateCells, gripRule, placementBonuses, placementMatches, placementReasons } from './placement';
@@ -10,6 +11,16 @@ import { duplicateCells, gripRule, placementBonuses, placementMatches, placement
 const ordinal = (index: number) => ['첫', '두 번째', '세 번째', '네 번째', '다섯 번째', '여섯 번째'][index] + ' 발';
 const cellName = (cell: number) => (cell + 1) + '번 칸';
 const position = (cell: number, index: number) => cellName(cell) + ' · ' + ordinal(index);
+
+export function chainBonus(shot?: Shot) {
+  const event = shot?.activations.find(a => a.afterKill);
+  return event && event.after - event.before;
+}
+
+export function chainBadge(shot: Shot | undefined, planning: boolean) {
+  const bonus = chainBonus(shot);
+  return bonus ? `<em class="chain-badge" data-chain="${planning ? 'preview' : 'applied'}"><span class="sr-only">경량 총열 </span>${planning ? '예상' : '적용'} +${bonus}</em>` : '';
+}
 
 export function placementFeedback(root: HTMLElement, game: CombatController, selected: number,
   frames: readonly LabFrame[], cells: readonly number[], effects: AttachmentEffects) {
@@ -119,7 +130,8 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
           title.textContent = ammo[id].name;
           slot.toggleAttribute('data-recipient', false);
           slot.toggleAttribute('data-unfired', !frame);
-          value.innerHTML = frame ? ammoDamage(id, effects, frame.kind === 'shot' ? frame.shot : undefined) : '미발사 예상';
+          const shot = frame?.kind === 'shot' ? frame.shot : undefined;
+          value.innerHTML = frame ? ammoDamage(id, effects, shot) + chainBadge(shot, true) : '미발사 예상';
           if (bonuses.has(i) === shown.has(i)) return;
           const gain = shown.has(i);
           slot.dataset.change = gain ? 'gain' : 'loss';

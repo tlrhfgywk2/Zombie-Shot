@@ -2,7 +2,7 @@ import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
 import { html } from './labDom';
 import { AttachmentEffects, highestDirectHit } from './attachmentEffects';
 import { explosionConsumptionPercent, heatDamageMultiplier } from './combatBalance';
-import { knownAmmo as ammo, type DamageInstance, type Round, type Shot } from './rules';
+import { ammoForEra, knownAmmo as ammo, type DamageInstance, type Round, type Shot } from './rules';
 
 export function ammoStat(icon: CombatIcon, value: string | number, description?: string) {
   const label = combatIconLabel(icon);
@@ -24,7 +24,7 @@ function damageHits(bases: readonly number[], label: string, detail?: string) {
 }
 
 export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot?: Shot) {
-  const d = ammo[shot?.source ?? round];
+  const d = ammoForEra(effects.era)[shot?.source ?? round];
   const detail = d === ammo.relay_round ? d.detail.replace('75%', effects.adjust('inheritancePercent', 75, []) + '%')
     : 'detail' in d ? d.detail : undefined;
   if (shot?.directBases.length) {
@@ -48,7 +48,7 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
 export function ammoStats(round: Round, insideButton = false, effects = new AttachmentEffects(),
   context?: { shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; echo?: DamageInstance }) {
   const shot = context?.shot;
-  const d = ammo[shot?.source ?? round];
+  const d = ammoForEra(effects.era)[shot?.source ?? round];
   const stats: string[] = [];
   if (d.role === 'support') stats.push(ammoStat('support', d.scope + ' · ' + d.summary,
     context?.supportDetail ? `${context.supportDetail} · ${d.detail}` : d.detail));
@@ -58,6 +58,10 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     stats.push(ammoStat('heat', '+' + number(heat), shot
       ? `발열 +${number(heat)} · 타격 시 열 ${number(shot.heatBefore)} (피해 ×${number(heatDamageMultiplier(shot.heatBefore))})`
       : undefined));
+  }
+  if (!shot && effects.killChain && (d.base || round === 'copy')) {
+    const condition = effects.killChain.name + ' · ' + effects.killChain.summary;
+    stats.push(`<span hidden data-ammo-stat="damage" data-ammo-description="${html(condition)}"></span>`);
   }
   if (round === 'copy') stats.push(shot?.source
     ? ammoStat('copy', '', `${ammo[shot.source].name} 복제`) : copy());

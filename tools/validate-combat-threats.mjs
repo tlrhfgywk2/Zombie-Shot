@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 
 const output = process.env.RUN_CAPTURE_DIR || 'docs/validation/demo-run';
-const seed = '동굴-12';
+const seed = '동굴-18'; // 두 번째 교전이 포격체가 있는 검문 승강장이다.
 const springSeed = '동굴-4';
 const server = await createServer({ logLevel: 'error', server: { host: '127.0.0.1', port: 0, hmr: false } });
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
@@ -31,7 +31,7 @@ async function inspect(viewport, base) {
       ['standard', 'reinforced']);
     assert.equal(await loc('[data-round="standard"] [data-stock]').textContent(), '∞');
     assert.equal(await loc('[data-round="reinforced"] [data-stock]').textContent(), '2');
-    for (const [id, base] of [['standard', '8'], ['reinforced', '16']])
+    for (const [id, base] of [['standard', '6'], ['reinforced', '16']])
       assert.equal(await loc(`[data-round="${id}"] [data-ammo-stat="damage"] b`).textContent(), base);
     await page.keyboard.press('r');
     assert.equal(await loc('[data-turns]').textContent(), '0');
@@ -125,7 +125,7 @@ async function inspect(viewport, base) {
     assert.deepEqual(errors, []);
     return { 화면: viewport.width + '×' + viewport.height, 조작: touch ? '터치' : '마우스',
       접촉직전체력: 100, 접촉후체력: 0, 사인: '근접 접촉 · 즉사', 포격전후체력: [100, 88],
-      첫탄창: '빈 4칸', 수동부분사격: '후속탄 1발', 실험실추천탄창: '강화탄·후속탄·종결탄', 콘솔오류: errors.length };
+      첫탄창: '빈 4칸', 수동부분사격: '강화탄 1발', 실험실추천탄창: '강화탄·후속탄·종결탄', 콘솔오류: errors.length };
   } finally { await page.close(); }
 }
 

@@ -46,7 +46,7 @@ export function mountAttachmentPanel(root: HTMLElement, game: CombatController) 
       input.value = String(id && game.loadout.levels?.[id] || 0);
       detail.hidden = !id;
       if (!id) continue;
-      const item = resolvedAttachment(id, game.loadout.levels)!;
+      const item = resolvedAttachment(id, game.loadout.levels, game.era)!;
       rarity.dataset.rarity = item.rarity;
       rarity.textContent = ATTACHMENT_RARITY_NAMES[item.rarity];
       effect.textContent = item.summary;

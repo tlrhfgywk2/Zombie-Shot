@@ -271,7 +271,7 @@ describe('시험장 편집과 실제 발사', () => {
       expect(c.equip('magazine', id)).toBe(true);
       expect(c.slots).toHaveLength(capacity);
       expect(c.loadout.magazine).toBe(id);
-      expect(c.preview()[0]).toMatchObject({ shot: { directBases: [{ adjusted: ammo.standard.base + firstHit }] } });
+      expect(c.preview()[0]).toMatchObject({ shot: { directBases: [{ adjusted: 6 + firstHit }] } });
       if (id === 'extendedMagazine' && c.slots[4] !== 'reinforced') {
         expect(c.edit(4, 'reinforced')).toBe(true);
       }

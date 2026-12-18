@@ -14,8 +14,12 @@ async function checkpoints() {
   const ts = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
   try {
     const g = await loadGame(ts);
+    // 16전 경로는 기존 v14 작전으로 복원하고 새 작전의 강화와 처치 연쇄는 별도로 확인한다.
+    let current = g.createRun('무한-46');
+    for (let i = 0; i < 2; i++) current = playStep(g, current).next;
+    const currentShop = playStep(g, current).before;
     const trace = [];
-    let entry = g.createRun('무한-46');
+    let entry = { ...g.createRun('무한-46'), version: 14 };
     for (let i = 0; i < 16; i++) {
       const turn = playStep(g, entry);
       trace.push({ ...turn, entry });
@@ -29,11 +33,11 @@ async function checkpoints() {
     const weak = g.enterEncounter(entry, encounter.id, 0, entry.revision);
     const kit = g.combatLoadout(weak);
     const inputs = [];
-    let state = g.startLabEncounter(encounter.stage, weak.ownedAmmo, undefined, weak.hp, [], 'current', kit);
+    let state = g.startLabEncounter(encounter.stage, weak.ownedAmmo, undefined, weak.hp, [], g.runEra(weak), kit);
     while (state.phase === 'planning') {
       const magazine = ['standard'];
       inputs.push({ targetId: state.targetId, magazine });
-      state = [...g.resolveLabVolley(state, magazine, kit)].at(-1).state;
+      state = [...g.resolveLabVolley(state, magazine, kit, g.runEra(weak))].at(-1).state;
     }
     const death = g.finishFight(weak, encounter.id, inputs, weak.revision);
     assert.equal(death.phase, 'death');
@@ -44,11 +48,11 @@ async function checkpoints() {
       ownedAttachments: ATTACHMENT_ORDER, attachmentLevels: Object.fromEntries(ATTACHMENT_ORDER.filter(canUpgrade).map(id => [id, 1234])),
       attachments: { ...shop.attachments, muzzle: 'linearCompensator', optic: 'pistolScope', rail: 'highPowerLaserSight', grip: 'lastRoundGrip' } };
     const deep = { hud: statusStrip(fixture), shop: offersScreen(fixture, 'upgrade', 'highPowerLaserSight'), kit: showKit(fixture) };
-    return { trace, withStorage, death, key: g.RUN_SAVE_KEY, deep };
+    return { trace, currentShop, withStorage, death, key: g.RUN_SAVE_KEY, deep };
   } finally { await ts.close(); }
 }
 
-const { trace, withStorage, death, key, deep } = await checkpoints();
+const { trace, currentShop, withStorage, death, key, deep } = await checkpoints();
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const url = 'http://127.0.0.1:' + server.httpServer.address().port + '/Zombie-Shot/';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'] });
@@ -79,7 +83,7 @@ async function inspect(width, height) {
     if (run.phase !== 'death') await click('[data-continue]');
     await phase(run.phase);
   }
-  async function lab(hp) {
+  async function lab(hp, chain = false) {
     await page.goto(url + '?lab=1');
     await click('[data-nav="editor"]');
     const setup = { version: 1, stage: { version: 1, id: 'test', name: '배치 시험', purpose: '', seed: 0,
@@ -91,6 +95,13 @@ async function inspect(width, height) {
         magazine: ['amplify_round', 'transmute_round', 'split_round', 'reinforced', 'serrated_round', 'finisher'],
         attachments: { barrel: 'matchBarrel', muzzle: 'muzzleBrake', magazine: 'openingExtendedMagazine', optic: 'pistolScope',
           grip: 'heavyGrip', rail: 'highIntensityFlashlight', levels: { heavyGrip: 123, pistolScope: 11, matchBarrel: 5 } } } };
+    if (chain) {
+      setup.stage.enemies = [6, 12, 200].map((value, i) => ({ id: 'e' + i, order: i + 1,
+        archetype: 'remnant', hp: value, position: { x: (i - 1) * 2, z: 8 } }));
+      setup.build.attachments = { barrel: 'lightweightBarrel', grip: 'texturedGrip' };
+      setup.build.ownedAmmo.insulate_round = 1;
+      setup.build.magazine = ['standard', 'insulate_round', 'standard', 'standard'];
+    }
     await el('[data-import]').setInputFiles({ name: 'test.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(setup)) });
     await el('.editor-message').filter({ hasText: '가져왔습니다' }).waitFor();
     await click('.editor-build summary');
@@ -103,6 +114,13 @@ async function inspect(width, height) {
     await click('[data-new]');
     await phase('entry');
     await snap('entry');
+    await restore(currentShop);
+    await click('[data-shop-tab="upgrade"]');
+    assert.match(await el('.upgrade-panel').innerText(), /첫 타격 피해 \+6 → \+9/);
+    await snap('chain-upgrade', '.upgrade-panel');
+    await click('[data-upgrade]');
+    await el('[data-upgrade]:disabled').waitFor();
+    assert.match(await el('.upgrade-panel').innerText(), /첫 타격 피해 \+9/);
     await restore(trace[0].shop);
     await click('[data-shop-tab="upgrade"]');
     await snap('empty');
@@ -174,6 +192,30 @@ async function inspect(width, height) {
     await snap('death');
     await click('.mission-summary summary');
     await snap('record', '.mission-summary');
+    await lab(6, true);
+    const recipients = () => el('[data-slot]:has([data-chain="preview"])').evaluateAll(slots => slots.map(s => s.dataset.slot));
+    assert.deepEqual(await recipients(), ['2', '3']);
+    await snap('chain', '.lab-slots');
+    if (mobile) await click('[data-slot="2"]');
+    else await el('[data-slot="2"]').hover();
+    await el('.ammo-stat-tooltip').filter({ hasText: '경량 총열' }).waitFor();
+    await snap('chain-tip');
+    await page.keyboard.press('Escape');
+    await click('[data-slot="0"]');
+    await page.keyboard.press('Escape');
+    await click('[data-clear]');
+    assert.deepEqual(await recipients(), ['3']);
+    await click('[data-slot="2"]');
+    await page.keyboard.press('Escape');
+    await click('[data-clear]');
+    assert.deepEqual(await recipients(), []);
+    await snap('chain-none', '.lab-slots');
+    await click('[data-retry]');
+    assert.deepEqual(await recipients(), ['2', '3']);
+    await click('[data-fire]');
+    await el('main[data-phase="planning"]').waitFor();
+    assert.deepEqual(await recipients(), []);
+    assert.equal(await el('[data-log]').getByText('경량 총열 +6 적용', { exact: false }).count(), 2);
     await lab(3000);
     await snap('full', '.lab-slots');
     if (mobile) await click('[data-slot="3"]');

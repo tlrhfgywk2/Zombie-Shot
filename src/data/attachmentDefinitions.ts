@@ -1,4 +1,4 @@
-import type { BalanceEra } from './previousAttachmentBalance';
+import { isV14OrLater, type BalanceEra } from './previousAttachmentBalance';
 import type { AttachmentSlot } from '../combat/types';
 
 import { WEAPON_ORDER, type WeaponId } from './weaponDefinitions';
@@ -17,7 +17,7 @@ export const ATTACHMENT_SLOT_NAMES: Record<AttachmentSlot, string> = {
 export type HitCondition = 'first' | 'every' | 'single' | 'afterFirst' | 'firstMulti' | 'lastMulti' | 'matchingEnds'
   | 'edge' | 'firstAgainst' | 'repeatedTarget' | 'lowHealth' | 'highHealth' | 'consecutive'
   | 'alternating' | 'afterStatus' | 'copy' | 'firstInEncounter' | 'firstInTurn' | 'threatening' | 'lowHealthEachHit'
-  | 'minimumBase' | 'multi' | 'second' | 'last' | 'odd' | 'even' | 'afterSupport' | 'distinct';
+  | 'afterKill' | 'minimumBase' | 'multi' | 'second' | 'last' | 'odd' | 'even' | 'afterSupport' | 'distinct';
 
 export type AttachmentModifier =
   | { kind: 'baseDamage'; condition: HitCondition; value: number; threshold?: number }
@@ -172,9 +172,11 @@ function scalable<I extends string, R extends AttachmentRarity>(source: { id: I;
   return { ...item(id, englishName, name, slot, rarity, describe(modifier.value), modifier), step, describe };
 }
 const prior = V13_ATTACHMENTS;
+const v14LightweightBarrel = scalable(prior.lightweightBarrel, { kind: 'baseDamage', condition: 'single', value: 2 }, 1,
+  n => `단일 타격 피해 +${n}`);
 export const ATTACHMENT_DEFINITIONS = {
-  lightweightBarrel: scalable(prior.lightweightBarrel, { kind: 'baseDamage', condition: 'single', value: 2 }, 1,
-    n => `단일 타격 피해 +${n}`),
+  lightweightBarrel: scalable(prior.lightweightBarrel, { kind: 'baseDamage', condition: 'afterKill', value: 6 }, 3,
+    n => `공격탄으로 감염체 처치 시(한 발당 1회) 같은 턴의 다음 공격탄 첫 타격 피해 +${n}`),
   extendedBarrel: scalable(prior.extendedBarrel, { kind: 'baseDamage', condition: 'minimumBase', threshold: 10, value: 4 }, 2,
     n => `기본 피해 10 이상인 타격마다 피해 +${n}`),
   matchBarrel: scalable(prior.matchBarrel, { kind: 'baseDamage', condition: 'multi', value: 2 }, 1,
@@ -230,9 +232,13 @@ export function canUpgrade(id: unknown): id is CurrentAttachmentId {
   return isCurrentAttachment(id) && 'step' in ATTACHMENT_DEFINITIONS[id];
 }
 
+function endlessAttachment(id: CurrentAttachmentId, era: BalanceEra) {
+  return era === 'v14' && id === 'lightweightBarrel' ? v14LightweightBarrel : ATTACHMENT_DEFINITIONS[id];
+}
+
 export function resolvedAttachment(id: AttachmentId, levels?: AttachmentLevels, era: BalanceEra = 'current') {
-  if (era !== 'current' || !isCurrentAttachment(id)) return attachmentDefinition(id, era);
-  const base = ATTACHMENT_DEFINITIONS[id];
+  if (!isV14OrLater(era) || !isCurrentAttachment(id)) return attachmentDefinition(id, era);
+  const base = endlessAttachment(id, era);
   const level = levels?.[id] ?? 0;
   if (!('step' in base) || !Number.isSafeInteger(level) || level <= 0) return base;
   const mod = base.modifiers[0]!;
@@ -242,7 +248,7 @@ export function resolvedAttachment(id: AttachmentId, levels?: AttachmentLevels, 
 
 export function equipmentName(id: AttachmentId, levels?: AttachmentLevels, era: BalanceEra = 'current') {
   const name = attachmentDefinition(id, era)!.name;
-  return era === 'current' && canUpgrade(id) ? name + ' +' + (levels?.[id] ?? 0) : name;
+  return isV14OrLater(era) && canUpgrade(id) ? name + ' +' + (levels?.[id] ?? 0) : name;
 }
 export type CurrentAttachmentId = keyof typeof ATTACHMENT_DEFINITIONS;
 export type V11AttachmentId = keyof typeof V11_ATTACHMENTS;
@@ -256,12 +262,12 @@ export const V11_ATTACHMENT_ORDER = Object.keys(V11_ATTACHMENTS) as (keyof typeo
 const v13Order = Object.keys(V13_ATTACHMENTS) as (keyof typeof V13_ATTACHMENTS)[];
 const v12Order = Object.keys(V12_ATTACHMENTS) as (keyof typeof V12_ATTACHMENTS)[];
 export const attachmentOrder = (era: BalanceEra): readonly AttachmentId[] =>
-  era === 'current' ? ATTACHMENT_ORDER : era === 'v13' ? v13Order : era === 'v12' ? v12Order : V11_ATTACHMENT_ORDER;
+  isV14OrLater(era) ? ATTACHMENT_ORDER : era === 'v13' ? v13Order : era === 'v12' ? v12Order : V11_ATTACHMENT_ORDER;
 export const KNOWN_ATTACHMENTS = { ...V11_ATTACHMENTS, ...V12_ATTACHMENTS, ...V13_ATTACHMENTS, ...ATTACHMENT_DEFINITIONS };
 export const isCurrentAttachment = (id: unknown): id is CurrentAttachmentId =>
   typeof id === 'string' && Object.hasOwn(ATTACHMENT_DEFINITIONS, id);
 export function attachmentDefinition(id: AttachmentId, era: BalanceEra = 'current') {
-  if (era === 'current') return isCurrentAttachment(id) ? ATTACHMENT_DEFINITIONS[id] : undefined;
+  if (isV14OrLater(era)) return isCurrentAttachment(id) ? endlessAttachment(id, era) : undefined;
   if (era === 'v13') return Object.hasOwn(V13_ATTACHMENTS, id) ? V13_ATTACHMENTS[id as keyof typeof V13_ATTACHMENTS] : undefined;
   if (era === 'v12') return Object.hasOwn(V12_ATTACHMENTS, id) ? V12_ATTACHMENTS[id as keyof typeof V12_ATTACHMENTS] : undefined;
   return Object.hasOwn(V11_ATTACHMENTS, id) ? V11_ATTACHMENTS[id as keyof typeof V11_ATTACHMENTS] : undefined;

@@ -1,4 +1,4 @@
-import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isV14OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
 import { canUpgrade, isAttachmentCompatible, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
@@ -26,7 +26,7 @@ export class MagazinePlan {
   }
 
   setLevel(id: AttachmentId, level: number) {
-    if (this.era !== 'current' || !canUpgrade(id) || !Number.isSafeInteger(level) || level < 0) return false;
+    if (!isV14OrLater(this.era) || !canUpgrade(id) || !Number.isSafeInteger(level) || level < 0) return false;
     const levels = { ...this.loadout.levels, [id]: level };
     this.loadout = Object.freeze({ ...this.loadout, levels });
     return true;

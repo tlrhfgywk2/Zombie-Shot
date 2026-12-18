@@ -56,7 +56,7 @@ describe('장전 순번과 실제 발사 이력', () => {
     const before = structuredClone(game.state);
     const preview = game.preview();
     expect(bonuses(preview, grip, [0, 2])).toEqual([[2, 5]]);
-    expect(bases(preview)).toEqual([[8], [8, 3, 3]]);
+    expect(bases(preview)).toEqual([[6], [8, 3, 3]]);
     expect(shots(preview)[1]!.hits.map(h => h.damage)).toEqual([9, 3, 3]);
     const candidate = game.previewEdit(1, 'reinforced')!;
     expect(bonuses(candidate.frames, grip)).toEqual([[1, 5]]);
@@ -107,13 +107,13 @@ describe('장전 순번과 실제 발사 이력', () => {
     field.enemies[0]!.hp = 1;
     const gear = { grip: 'texturedGrip' } as const;
     const frames = volley(['standard', 'standard'], gear, start(gear, field));
-    expect(bases(frames)).toEqual([[8], [10]]);
-    expect(bases(volley(['standard'], gear, frames.at(-1)!.state))).toEqual([[8]]);
+    expect(bases(frames)).toEqual([[6], [8]]);
+    expect(bases(volley(['standard'], gear, frames.at(-1)!.state))).toEqual([[6]]);
   });
 
   it('첫 타격만 강화하고 세 번째 공격탄이 고유 열 0이어도 추가 열은 5다', () => {
     const frames = volley(['lead_round', 'split_round', 'standard', 'finisher'], { grip: 'tacticalGrip' });
-    expect(bases(frames)).toEqual([[14, 3, 3], [14], [22]]);
+    expect(bases(frames)).toEqual([[14, 3, 3], [12], [22]]);
     const hot = volley(['overheat_round', 'split_round', 'preserve_round', 'reinforced', 'copy'],
       { muzzle: 'muzzleBrake', magazine: 'extendedMagazine' });
     expect(shots(hot).map(s => s.heatAfter)).toEqual([22, 28, 33]);
@@ -142,7 +142,7 @@ describe('전술 레일의 부여·갱신·감쇠 순서', () => {
     const original = startEncounter({ maxHp: 100, distance: 5, approach: 1, adjacentHp: 60 });
     const all = [...resolveVolley(original, ['standard'], { rail: 'tacticalFlashlight' })];
     expect(original.adjacentTarget?.vulnerable).toBeNull();
-    expect(all[0]?.state).toMatchObject({ hp: 90, adjacentTarget: { vulnerable: { remaining: 1 } } });
+    expect(all[0]?.state).toMatchObject({ hp: 92, adjacentTarget: { vulnerable: { remaining: 1 } } });
     expect(all.at(-1)?.state).toMatchObject({ vulnerable: null, adjacentTarget: { vulnerable: null } });
     const focused = [...resolveVolley(original, ['standard'], { rail: 'focusedFlashlight' })];
     expect(focused.at(-1)?.state).toMatchObject({ vulnerable: { remaining: 1 }, adjacentTarget: { vulnerable: null } });
