@@ -27,7 +27,7 @@ describe('v18 잔류탄 퇴역', () => {
     expect(isRoundForEra('residual', 'current')).toBe(false);
     expect(currentRounds).toEqual(roundsForEra('v17').filter(r => r !== 'residual'));
     const run = createRun('퇴역 검증');
-    expect(run.version).toBe(18);
+    expect(run.version).toBe(19);
     expect(rewardPool(run).some(r => r.round === 'residual')).toBe(false);
     expect(rewardPool(run, 'v17').some(r => r.round === 'residual')).toBe(true);
     const offers = Array.from({ length: 40 }, (_, i) => shopOffers(String(i), 'encounter-1', 0, run)).flat();

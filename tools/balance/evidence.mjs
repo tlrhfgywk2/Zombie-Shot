@@ -58,7 +58,7 @@ function aggregate(name, held, experiments, regression) {
   const encounters = runs.flatMap(r=>r.entries);
   const economy = {
     maxStock: Math.max(...encounters.map(e=>e.stock)),
-    fullStockEntries: encounters.filter(e=>e.stock === catalog.tuning.capacity).length,
+    fullStockEntries: encounters.filter(e=>e.stock === (e.capacity ?? catalog.tuning.capacity)).length,
     duplicateRuns: runs.filter(r=>Object.keys(catalog.ammo).some(id=>r.items[id]?.bought>=2)).length,
     ...Object.fromEntries(['sales','rerollSpend','swaps','catalystSpend','mutations','supportUsed','supportUseful'].map(k=>
       [k,{ runs:runs.filter(r=>r.metrics[k]>0).length, total:sum(runs.map(r=>r.metrics),k) }])),

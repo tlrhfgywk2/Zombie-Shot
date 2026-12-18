@@ -94,6 +94,14 @@
 }
 .shop-toolbar { justify-content: space-between; flex-wrap: wrap; margin: 8px 0 14px; }
 .shop-toolbar > span { color: var(--dim); }.shop-toolbar b { color: #eef2df; }
+.capacity-service { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px;
+  margin: 0 0 14px; padding: 12px 14px; border: 1px solid #53614f; border-radius: 5px; background: #232d24; }
+.capacity-service > div { min-width: 0; }
+.capacity-service h3 { margin: 0 0 5px; font-size: var(--combat-value-prominent); }
+.capacity-service p { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; color: var(--dim); overflow-wrap: anywhere; }
+.capacity-service p b { color: #edf0e8; font-size: var(--combat-value-size); }
+.capacity-service button { min-height: 44px; }
+.capacity-payout { overflow-wrap: anywhere; }
 .shop-tabs { gap: 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
 .shop-tabs button { min-width: 80px; min-height: 42px; border: 0; border-radius: 0; }
 .shop-tabs button[aria-pressed=true] { color: #172110; background: var(--acid); }
@@ -114,9 +122,12 @@
 .quantity-stepper button, .quantity-stepper input { height: 44px; min-width: 44px; }
 .quantity-stepper input { width: 64px; padding: 4px; text-align: center; font-size: var(--combat-value-prominent); }
 [data-transaction-stats] { margin: 6px 0 12px; }
+[data-transaction-stats]:empty { display: none; }
 .trade-preview { margin: 12px 0 18px; }
 .trade-preview div { border-top: 1px solid var(--border); padding: 8px 0; }
 .trade-preview dt { color: var(--dim); }.trade-preview dd { margin: 0; font-weight: 750; font-size: var(--combat-value-prominent); }
+.ammo-transaction:has([data-confirm-capacity]) .trade-preview div { flex-wrap: wrap; }
+.ammo-transaction:has([data-confirm-capacity]) .trade-preview dd { min-width: 0; overflow-wrap: anywhere; }
 .trade-preview .combat-icon { margin-inline-end: 4px; }
 .trade-actions { justify-content: flex-end; }.trade-actions button { min-height: 44px; }
 .trade-actions button:disabled { opacity: .48; }

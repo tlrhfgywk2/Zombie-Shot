@@ -1,12 +1,14 @@
 import { AttachmentEffects } from '../prototype/attachmentEffects';
 import { ammoStats } from '../prototype/AmmoStats';
 import { combatIcon } from '../prototype/CombatIcons';
+import { stockSize } from './inventory';
 import { knownAmmo as ammo, type Round } from '../prototype/rules';
-import { combatLoadout, runEra, ammoRemovalPreview, type AmmoRemovalMode, type RunState } from './campaign';
+import { combatLoadout, runEra, ammoRemovalPreview, capacityExpansionPreview, type AmmoRemovalMode, type RunState } from './campaign';
 
 /** 화면에 표시한 재고와 가격을 확인한 뒤 해당 판본에만 적용한다. */
 export function mountAmmoTransaction(host: HTMLElement, current: () => RunState | null,
-  settle: (revision: number, mode: AmmoRemovalMode, round: Round, quantity: number) => void) {
+  settle: (revision: number, mode: AmmoRemovalMode, round: Round, quantity: number) => void,
+  settleExpansion: (revision: number) => void) {
   const dialog = document.createElement('dialog');
   dialog.className = 'ammo-transaction';
   dialog.setAttribute('aria-labelledby', 'ammo-transaction-title');
@@ -23,11 +25,20 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
   const confirm = find<HTMLButtonElement>('[data-confirm-ammo]');
   const less = find<HTMLButtonElement>('[data-less]');
   const more = find<HTMLButtonElement>('[data-more]');
-  let pending: { run: RunState; mode: AmmoRemovalMode; round: Round } | undefined;
+  let pending: { run: RunState; mode: AmmoRemovalMode; round: Round } | { run: RunState; mode: 'expandCapacity' } | undefined;
   const line = (label: string, value: string) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
 
   function update() {
     if (!pending) return;
+    if (pending.mode === 'expandCapacity') {
+      const p = capacityExpansionPreview(pending.run);
+      const used = stockSize(pending.run.ownedAmmo);
+      confirm.disabled = !p.valid;
+      find('dl').innerHTML = line('특수탄 소지', `${used}/${p.before}발 → ${used}/${p.after}발`) + line('비용', `보급권 ${p.cost}장`)
+        + line('구매 후 보급권', `${p.creditsAfter}장`);
+      confirm.textContent = '확장 확정';
+      return;
+    }
     const { run, mode, round } = pending;
     const qty = field.valueAsNumber;
     const p = ammoRemovalPreview(run, mode, round, qty);
@@ -36,7 +47,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
     confirm.disabled = !p.valid;
     find('dl').innerHTML = p.valid
       ? line('거래 후 남는 탄약', `${combatIcon('stock')}${p.remaining}발`) +
-        (mode === 'sell' ? line('받을 보급권', `+${p.creditsGain}장`) : '')
+        line('전체 소지', `${p.usedAfter}/${run.capacity}발`) + (mode === 'sell' ? line('받을 보급권', `+${p.creditsGain}장`) : '')
       : line('선택 가능 수량', `1~${p.owned}발`);
     confirm.textContent = (p.valid ? qty + '발 ' : '') + (mode === 'sell' ? '판매 확정' : '영구 폐기');
   }
@@ -52,6 +63,12 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
   find<HTMLFormElement>('form').onsubmit = event => {
     event.preventDefault();
     if (!pending || !dialog.open || confirm.disabled) return;
+    if (pending.mode === 'expandCapacity') {
+      const revision = pending.run.revision;
+      close();
+      settleExpansion(revision);
+      return;
+    }
     const { run, mode, round } = pending;
     const qty = field.valueAsNumber;
     close();
@@ -64,6 +81,10 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       const preview = ammoRemovalPreview(run, mode, round, 1);
       if (!preview.valid) return;
       pending = { run, mode, round };
+      find('.quantity-row').hidden = false;
+      field.disabled = false;
+      confirm.removeAttribute('data-confirm-capacity');
+      confirm.setAttribute('data-confirm-ammo', '');
       find('[data-operation]').textContent = mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
       find('h2').textContent = ammo[round].name;
       find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)));
@@ -72,6 +93,22 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       terms.textContent = `1발당 보급권 ${preview.unitPrice}장`;
       field.max = String(preview.owned);
       field.value = '1';
+      update();
+      dialog.showModal();
+      find('[data-cancel]').focus({ preventScroll: true });
+    },
+    openExpansion() {
+      const run = current();
+      if (!run || dialog.open || !capacityExpansionPreview(run).valid) return;
+      pending = { run, mode: 'expandCapacity' };
+      find('[data-operation]').textContent = '상점 서비스';
+      find('h2').textContent = '특수탄 소지 한도 확장';
+      find('[data-transaction-stats]').replaceChildren();
+      find('[data-terms]').hidden = true;
+      find('.quantity-row').hidden = true;
+      field.disabled = true;
+      confirm.removeAttribute('data-confirm-ammo');
+      confirm.setAttribute('data-confirm-capacity', '');
       update();
       dialog.showModal();
       find('[data-cancel]').focus({ preventScroll: true });

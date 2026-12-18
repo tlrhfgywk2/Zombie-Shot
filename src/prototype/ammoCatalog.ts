@@ -1,4 +1,4 @@
-import { isV17OrLater, isV16OrLater, isV15OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV18OrLater, isV17OrLater, isV16OrLater, isV15OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AmmoFamily } from '../combat/types';
 
 export const classicAmmo = {
@@ -138,7 +138,7 @@ export const ammoForEra = (era: BalanceEra) => {
   return catalog as typeof catalog & typeof shockAmmo;
 };
 export function isRoundForEra(value: unknown, era: BalanceEra): value is Round {
-  if (era === 'current') return isRound(value);
+  if (isV18OrLater(era)) return isRound(value);
   if (era === 'v17') return isKnownRound(value) && Object.hasOwn(v17ActiveAmmo, value);
   if (isV13OrLater(era)) return isLegacyRound(value) && Object.hasOwn(v16ActiveAmmo, value);
   return isLegacyRound(value) && (era !== 'v12' || Object.hasOwn(v12Ammo, value));

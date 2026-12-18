@@ -17,6 +17,7 @@ export const canManageAttachments = (phase: RunState['phase']) => phase !== 'com
 
 export interface FightResult {
   healing?: number;
+  capacityGrowth?: { before: number; after: number; amount: number };
   hp: number;
   damageTaken: number;
   turns: number;
@@ -35,11 +36,12 @@ type Action = { type: 'enter'; encounterId: string; count: number; appliedMutati
   | { type: 'exchange' | 'cancelExchange'; offerId: string }
   | { type: 'take' | 'claimReward' | 'duplicate'; offerId: string; discarded: Round[] }
   | { type: 'upgrade'; visit: string; item: AttachmentId; level: number; cost: number }
+  | { type: 'expandCapacity'; visit: string; cost: number; amount: number }
   | { type: 'equipment'; slot: AttachmentSlot; item: AttachmentId | null }
   | { type: AmmoRemovalMode; round: Round; quantity: number };
 
 export interface RunState extends Inventory {
-  version: typeof RUN_VERSION | 17 | 16 | 15 | 14 | 13;
+  version: typeof RUN_VERSION | 18 | 17 | 16 | 15 | 14 | 13;
   generation: typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
   upgradesUsed?: number;
@@ -68,7 +70,8 @@ export interface RunState extends Inventory {
 }
 
 export const isEndless = (run: RunState) => run.scheduleGeneration === RUN_GENERATION;
-export const runEra = (run: RunState): BalanceEra => !isEndless(run) ? 'v13' : run.version === 14 ? 'v14' : run.version === 15 ? 'v15' : run.version === 16 ? 'v16' : run.version === 17 ? 'v17' : 'current';
+export const runEra = (run: RunState): BalanceEra => !isEndless(run) ? 'v13' : run.version === 14 ? 'v14' : run.version === 15 ? 'v15' : run.version === 16 ? 'v16' : run.version === 17 ? 'v17' : run.version === 18 ? 'v18' : 'current';
+export const hasCapacityGrowth = (run: RunState) => isEndless(run) && run.version >= 19;
 export const currentEncounter = (run: RunState) => run.schedule[(isEndless(run) ? positionAt(run.depth) : run.depth) - 1]!;
 export function combatLoadout(run: RunState): LoadoutSnapshot {
   if (!isEndless(run)) return { ...run.attachments };
@@ -81,7 +84,7 @@ export function combatLoadout(run: RunState): LoadoutSnapshot {
 }
 
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, scheduleGeneration: ScheduleGeneration = RUN_GENERATION,
-  endlessVersion: 14 | 15 | 16 | 17 | typeof RUN_VERSION = RUN_VERSION): RunState {
+  endlessVersion: 14 | 15 | 16 | 17 | 18 | typeof RUN_VERSION = RUN_VERSION): RunState {
   const endless = scheduleGeneration === RUN_GENERATION;
   const hp = playerMaxHp(endless && endlessVersion >= 16 ? 'current' : 'v15');
   return { version: endless ? endlessVersion : 13, generation: endless ? RUN_GENERATION : LINEAR_GENERATION,
@@ -144,12 +147,19 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   if (won && isEndless(run) && encounter.kind === 'boss') {
     result.healing = Math.min(run.maxHp - result.hp, Math.round(run.maxHp * T.bossRecovery));
     result.hp += result.healing;
+    if (hasCapacityGrowth(run) && floorAt(run.depth) === 1) {
+      const amount = T.capacityGrowth.firstFloorBonus;
+      const after = run.capacity + amount;
+      if (!Number.isSafeInteger(run.capacity) || !Number.isSafeInteger(after)) return run;
+      result.capacityGrowth = { before: run.capacity, after, amount };
+    }
   }
   const phase = !won ? 'death' : encounter.kind === 'boss' && !isEndless(run) ? 'victory' : showResults ? 'results' : 'reward';
   const settlement = combatCredits(encounter, won);
   const reward = won && encounter.kind !== 'boss' && run.progression ? ammoReward(run.seed, encounter, run, era) : undefined;
   return record(run, { type: 'fight', encounterId, kind: encounter.kind, volleys, result, settlement, ...(reward && { reward }) }, {
     ...(reward && run.progression && { progression: { ...run.progression, reward: [...reward] } }),
+    ...(result.capacityGrowth && { capacity: result.capacityGrowth.after }),
     phase, hp: result.hp, credits: run.credits + settlement.totalCredits, encounters: run.encounters + Number(won),
   });
 }
@@ -173,6 +183,29 @@ export function advanceRun(run: RunState, revision: number, era: BalanceEra = ru
   const depth = run.depth + 1;
   const schedule = isEndless(run) && positionAt(depth) === 1 ? generateFloor(run.seed, floorAt(depth)) : run.schedule;
   return { ...next, phase: 'entry', depth, schedule, rerolls: 0, offers: [], purchased: [] };
+}
+
+export function capacityExpansionPreview(run: RunState) {
+  const { purchased: amount, price: cost, firstFloorBonus } = T.capacityGrowth;
+  const after = run.capacity + amount;
+  // 아직 1층 보스 보상을 받지 않았다면 해당 고정 증가량도 안전한 정수로 남겨 둔다.
+  const bonusPending = hasCapacityGrowth(run) && run.phase === 'shop' && floorAt(run.depth) === 1 && currentEncounter(run).kind !== 'boss';
+  const safe = Number.isSafeInteger(run.capacity) && run.capacity >= T.capacity
+    && Number.isSafeInteger(after + (bonusPending ? firstFloorBonus : 0))
+    && Number.isSafeInteger(run.revision) && run.revision >= 0 && Number.isSafeInteger(run.revision + 1);
+  const reason = !hasCapacityGrowth(run) || run.phase !== 'shop' ? '확장 불가'
+    : run.pending ? '교환 진행 중' : !safe ? '한도 확장 불가'
+    : !Number.isSafeInteger(run.credits) || run.credits < cost ? '보급권 부족' : '';
+  return { cost, amount, before: run.capacity, after, creditsAfter: run.credits - cost, reason, valid: !reason };
+}
+
+export function expandCapacity(run: RunState, revision: number): RunState {
+  if (run.revision !== revision) return run;
+  const preview = capacityExpansionPreview(run);
+  if (!preview.valid) return run;
+  return record(run, { type: 'expandCapacity', visit: currentEncounter(run).id, cost: preview.cost, amount: preview.amount }, {
+    credits: preview.creditsAfter, capacity: preview.after,
+  });
 }
 
 export function upgradePreview(run: RunState, item: AttachmentId) {

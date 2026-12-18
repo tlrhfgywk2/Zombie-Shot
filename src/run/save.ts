@@ -1,5 +1,5 @@
 import { parseRun, serializeRun } from './saveLog';
-import { runEra, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
+import { runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { ammoOptions, isCurrentOffer } from './economy';
 import { isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION } from './content';
 import { EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
@@ -8,6 +8,7 @@ import { attachmentDefinition, v11Attachment } from '../data/attachmentDefinitio
 import { knownAmmo, isRoundForEra } from '../prototype/ammoCatalog';
 
 export const RUN_SAVE_KEY = `zombie-shot.extraction.linear.v${RUN_VERSION}`;
+export const V18_SAVE_KEY = 'zombie-shot.extraction.linear.v18';
 export const V17_SAVE_KEY = 'zombie-shot.extraction.linear.v17';
 export const V16_SAVE_KEY = 'zombie-shot.extraction.linear.v16';
 export const V15_SAVE_KEY = 'zombie-shot.extraction.linear.v15';
@@ -41,6 +42,7 @@ function replay(run: RunState, action: RunState['log'][number], era: BalanceEra)
     case 'cancelExchange': return cancelExchange(run, action.offerId, rev);
     case 'claimReward': case 'duplicate': case 'take': return takeOffer(run, action.offerId, rev, action.discarded, era);
     case 'discard': case 'sell': return removeOwnedAmmo(run, rev, action.type, action.round, action.quantity, era);
+    case 'expandCapacity': return expandCapacity(run, rev);
     case 'upgrade': return upgradeAttachment(run, action.item, rev);
     case 'equipment': return setEquipment(run, rev, action.slot, action.item, era);
     default: return run;
@@ -88,7 +90,7 @@ function upgradeAmmoRevision(run: RunState, era: 'v12' | 'v13'): RunState | null
 /** 확정 진입·종료된 전투·거래만 재생한다. 진행 중인 전투는 확정된 조우 입구부터 재개한다. */
 export function readRun(storage: Reader = localStorage, includeFinished = false): RunState | null {
   try {
-    return replaySavedRun(storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V17_SAVE_KEY) ?? storage.getItem(V16_SAVE_KEY) ?? storage.getItem(V15_SAVE_KEY) ?? storage.getItem(V14_SAVE_KEY) ?? storage.getItem(V13_SAVE_KEY) ?? storage.getItem(V12_SAVE_KEY) ?? storage.getItem(V11_SAVE_KEY), includeFinished, true);
+    return replaySavedRun(storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V18_SAVE_KEY) ?? storage.getItem(V17_SAVE_KEY) ?? storage.getItem(V16_SAVE_KEY) ?? storage.getItem(V15_SAVE_KEY) ?? storage.getItem(V14_SAVE_KEY) ?? storage.getItem(V13_SAVE_KEY) ?? storage.getItem(V12_SAVE_KEY) ?? storage.getItem(V11_SAVE_KEY), includeFinished, true);
   } catch { return null; }
 }
 
@@ -204,7 +206,7 @@ export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem
   let reached = run.generation === RUN_GENERATION ? run.depth : 0;
   try {
     if (run.revision === 0) {
-      const raw = storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V17_SAVE_KEY) ?? storage.getItem(V16_SAVE_KEY) ?? storage.getItem(V15_SAVE_KEY) ?? storage.getItem(V14_SAVE_KEY);
+      const raw = storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V18_SAVE_KEY) ?? storage.getItem(V17_SAVE_KEY) ?? storage.getItem(V16_SAVE_KEY) ?? storage.getItem(V15_SAVE_KEY) ?? storage.getItem(V14_SAVE_KEY);
       if (raw) {
         const prior = readRun(storage, true);
         if (!prior) storage.setItem(RUN_SAVE_KEY + '.recovery', raw);

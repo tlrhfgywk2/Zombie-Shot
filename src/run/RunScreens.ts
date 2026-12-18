@@ -12,7 +12,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoStock, ammoStats } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
 import { knownAmmo as ammo, isRoundForEra } from '../prototype/rules';
-import { isEndless, runEra, combatLoadout, ammoRemovalPreview, canManageAttachments, currentEncounter, mutationLimit, offerPreview, type RunState } from './campaign';
+import { isEndless, hasCapacityGrowth, capacityExpansionPreview, runEra, combatLoadout, ammoRemovalPreview, canManageAttachments, currentEncounter, mutationLimit, offerPreview, type RunState } from './campaign';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
 
@@ -63,14 +63,14 @@ export function entryScreen(run: RunState) {
     </section></div>`;
 }
 
+const capacityCount = (run: RunState) => `${stockSize(run.ownedAmmo)}/${run.capacity}발`;
 const carriedRounds = (run: RunState) => Object.keys(run.ownedAmmo).filter(r => isRoundForEra(r, runEra(run))).filter(r => r !== 'standard' && (run.ownedAmmo[r] ?? 0) > 0);
 
 export function kit(run: RunState) {
   const effects = new AttachmentEffects(combatLoadout(run), runEra(run));
   const stock = carriedRounds(run);
-  const total = stockSize(run.ownedAmmo);
-  return `<details class="run-kit" data-inventory-revision="${run.revision}"><summary>휴대 장비 <span>P220 · <span data-mag-capacity>${run.phase !== 'combat' && run.attachments.magazine === 'openingExtendedMagazine' ? '6→4' : getMagazineCapacity(run.attachments, undefined, 'p220', runEra(run))}</span>칸</span><span>탄약 ${total}발</span></summary>
-    <div class="kit-grid"><section><h3>휴대 탄약</h3>
+  return `<details class="run-kit" data-inventory-revision="${run.revision}"><summary>휴대 장비 <span>P220 · <span data-mag-capacity>${run.phase !== 'combat' && run.attachments.magazine === 'openingExtendedMagazine' ? '6→4' : getMagazineCapacity(run.attachments, undefined, 'p220', runEra(run))}</span>칸</span><span>특수탄 ${capacityCount(run)}</span></summary>
+    <div class="kit-grid"><section><h3>휴대 탄약 <span>${capacityCount(run)}</span></h3>
     <ul><li data-ammo-info><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard', false, effects)}</span>${ammoStock(Infinity)}</li>
     ${stock.map(r => `<li data-ammo-info><span class="kit-ammo">${ammo[r].name}${ammoStats(r, false, effects)}</span><span class="kit-quantity">${ammoStock(run.ownedAmmo[r] ?? 0, { unit: '발' })}
       ${ammoRemovalPreview(run, 'discard', r, 1).valid ? `<button data-open-discard="${r}" aria-label="${ammo[r].name} 폐기">폐기</button>` : ''}</span></li>`).join('')}</ul></section>
@@ -144,7 +144,7 @@ export function settlementScreen(run: RunState) {
   if (rewards.length) return `<section class="run-panel reward-panel" data-inventory-revision="${run.revision}">
     <div class="reward-heading"><div><span class="sector-label">${location(run)} · ${html(currentEncounter(run).stage.name)}</span>
       <h1>교전 보상</h1></div>${settlementCredits(run)}</div>
-    <div class="panel-heading"><strong>탄약 선택 · 1종</strong><span>휴대 탄약 ${stockSize(run.ownedAmmo)} / ${run.capacity}발</span></div>
+    <div class="panel-heading"><strong>탄약 선택 · 1종</strong><span>특수탄 ${capacityCount(run)}</span></div>
     <div class="offer-grid">${rewards.map(o => offerCard(run, o)).join('')}</div>
     <div class="trade-navigation"><button data-advance ${run.pending ? 'disabled' : ''}>건너뛰기 →</button></div>
   </section>`;
@@ -178,6 +178,15 @@ function duplicationPanel(run: RunState, selection?: string) {
   </div>`;
 }
 
+function capacityService(run: RunState) {
+  if (!hasCapacityGrowth(run)) return '';
+  const p = capacityExpansionPreview(run);
+  return `<section class="capacity-service" aria-label="특수탄 소지 한도 확장">
+    <div><h3>특수탄 소지 한도 확장</h3><p><b data-capacity-preview>한도 ${p.before}${Number.isSafeInteger(p.after) ? ` → ${p.after}` : ''}발</b>
+      <span>${combatIcon('credits')} 보급권 ${p.cost}장${p.valid ? ` · 구매 후 ${p.creditsAfter}장` : ''}</span></p></div>
+    <button data-expand-capacity ${p.valid ? '' : 'disabled'}>${p.reason || '확장'}</button></section>`;
+}
+
 export function offersScreen(run: RunState, shopTab: ShopTab = 'buy', selection?: string) {
   const price = rerollCost(run.rerolls);
   return `<section class="run-panel" data-inventory-revision="${run.revision}"><div class="panel-heading"><div>
@@ -186,7 +195,8 @@ export function offersScreen(run: RunState, shopTab: ShopTab = 'buy', selection?
     <div class="shop-toolbar"><div class="shop-tabs" role="group" aria-label="상점 거래">
       ${Object.entries({ buy: '구매', sell: '판매', duplicate: '탄약 복제', ...(isEndless(run) && { upgrade: '부착물 강화' }) }).map(([tab, name]) =>
         `<button data-shop-tab="${tab}" aria-pressed="${shopTab === tab}" ${run.pending && shopTab !== tab ? 'disabled' : ''}>${name}</button>`).join('')}</div>
-      <span>휴대 탄약 <b>${stockSize(run.ownedAmmo)} / ${run.capacity}발</b></span></div>
+      <span>특수탄 <b data-carry-count>${capacityCount(run)}</b></span></div>
+    ${capacityService(run)}
     ${shopTab === 'upgrade' ? upgradePanel(run, selection) : shopTab === 'duplicate' ? duplicationPanel(run, selection) : shopTab === 'sell' ? saleList(run) : `<div class="offer-grid shop-offers">${run.offers.filter(o => isCurrentOffer(o, runEra(run))).map(o => offerCard(run, o)).join('')}</div>`}
     <div class="trade-navigation">
       ${shopTab === 'buy' ? `<button data-reroll ${run.credits < price || run.pending ? 'disabled' : ''}>진열 교체 · ${price ? `보급권 ${price}장` : '무료'}</button>` : ''}
@@ -233,6 +243,7 @@ export function summaryScreen(run: RunState, compact = false, best = 0) {
       <h2>${html(stage.name)}</h2>
       ${causeText ? `<p class="death-cause">${causeText}</p>` : ''}
       ${floorClear(run) ? `<div class="floor-payout">체력 +${result.healing} · 보급권 +${encounterFight(run)!.settlement.totalCredits}장</div>` : ''}
+      ${result.capacityGrowth ? `<div class="floor-payout capacity-payout" data-capacity-payout>특수탄 소지 한도 +${result.capacityGrowth.amount} · ${result.capacityGrowth.before} → ${result.capacityGrowth.after}발</div>` : ''}
       ${combatStats(result)}
       ${isEndless(run) && (terminal || floorClear(run)) ? campaignSummary(run, best) : terminal ? `<details class="mission-summary" ${compact ? '' : 'open'}>
         <summary><strong>작전 기록</strong> · ${formatTime(run.activeMs)} · 조우 승리 ${run.encounters}회</summary>
