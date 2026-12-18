@@ -1,4 +1,5 @@
 import { EXPLOSION_BALANCE } from './combatBalance';
+import { BURST_SAC } from './runEnemyTuning';
 import {
   MONSTERS,
   MAX_LIVING,
@@ -27,7 +28,7 @@ const relevant: Record<Archetype, (keyof MonsterStats)[]> = {
   remnant: ['approach'],
   pouncer: ['preparation', 'advance'],
   rambeast: ['approach', 'preparation', 'advance'],
-  burstSac: ['approach', 'burstDamage', 'burstRadius'],
+  burstSac: ['approach'],
   artillery: ['preparation'],
   broodmother: ['approach', 'preparation', 'summonHp'],
   colossus: ['approach', 'preparation', 'advance'],
@@ -67,8 +68,7 @@ export function mountArenaEditor(
     const e = getEnemy();
     const { arena, enemies } = stage;
     const stats = e ? enemyStats(e) : null;
-    const burst = e?.archetype === 'burstSac' && stats !== null;
-    const radius = burst ? stats.burstRadius : EXPLOSION_BALANCE.radiusMeters;
+    const radius = EXPLOSION_BALANCE.radiusMeters;
     const neighbors = e ? arenaNeighbors(enemies, e, radius) : [];
     const sorted = [...enemies].sort((a, b) => a.order - b.order);
     root.innerHTML = `<section class="arena-map-panel">
@@ -92,7 +92,8 @@ export function mountArenaEditor(
       e && stats
         ? `<div class="section-title"><h3>${MONSTERS[e.archetype].name}</h3><div><button data-duplicate ${enemies.length >= MAX_LIVING ? 'disabled' : ''}>복제</button> <button data-remove>제거</button></div></div>
     <div class="editor-fields">${field('x', '좌우 X', e.position.x)}${field('z', '앞뒤 Z', e.position.z)}${field('hp', '최대 체력', e.hp, true)}</div>
-    <p class="neighbor-readout">${burst ? '사망 파열' : '인접 폭발'} · 반경 ${rounded(radius)} m · ${neighbors.length ? neighbors.map(n => `${n.order}번 ${MONSTERS[n.archetype].name}`).join(', ') : '인접 표적 없음'}</p>
+    <p class="neighbor-readout">인접 폭발 · 반경 ${rounded(radius)} m · ${neighbors.length ? neighbors.map(n => `${n.order}번 ${MONSTERS[n.archetype].name}`).join(', ') : '인접 표적 없음'}</p>
+    ${e.archetype === 'burstSac' ? `<p class="neighbor-readout">사망 파열 · 플레이어 거리 ${BURST_SAC.radiusMeters} m 이내 · 체력 −${BURST_SAC.damage}</p>` : ''}
     <details data-advanced ${advanced ? 'open' : ''}><summary>행동 · 시작 상태</summary><div class="editor-fields">
     ${field('distance', '시작 거리 (m)', Math.hypot(e.position.x, e.position.z))}
     ${relevant[e.archetype].map((k) => field(k, k === 'preparation' && e.archetype === 'broodmother' ? '소환 사이 이동 횟수' : statLabels[k], stats[k], ['preparation', 'summonHp', 'burstDamage'].includes(k))).join('')}

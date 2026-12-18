@@ -116,7 +116,7 @@ export function samples(g) {
         if (build === '지원') opening.push(['reinforced', 'vent_round', 'follow_up', 'standard']);
         const ownedAmmo = late ? { reinforced: 1, follow_up: 1 } : {};
         for (const r of opening.flat()) if (r !== 'standard') ownedAmmo[r] = (ownedAmmo[r] ?? 0) + 1;
-        const bag = { schedule: [{ stage, appliedMutationIds }], depth: 1, hp: 100, ownedAmmo,
+        const bag = { schedule: [{ stage, appliedMutationIds }], depth: 1, hp: g.RUN_TUNING.hp, ownedAmmo,
           attachments: late ? { grip: 'texturedGrip' } : {} };
         const { turns, hp, shots, cause, closest } = playFight(g, bag, opening);
         rows.push({ id, build, rules: appliedMutationIds.join('+') || '기본', turns, hp, shots, cause, closest });
@@ -131,7 +131,7 @@ function focusTrials(g) {
   const stage = g.RUN_ENCOUNTERS.find(e => e.id === 'furnace');
   return [['division', 'hiveMind'], ['hiveMind', 'frenzy', 'acceleration']].flatMap(appliedMutationIds =>
     [['e3', 'e3', 'e1'], ['e2', 'e3', 'e2']].map(targets => {
-      const bag = { schedule: [{ stage, appliedMutationIds }], depth: 1, hp: 100, ownedAmmo: { reinforced: 2, follow_up: 1 },
+      const bag = { schedule: [{ stage, appliedMutationIds }], depth: 1, hp: g.RUN_TUNING.hp, ownedAmmo: { reinforced: 2, follow_up: 1 },
         attachments: { magazine: 'extendedMagazine', grip: 'texturedGrip' } };
       return { appliedMutationIds, targets, ...playFight(g, bag, [Array(5).fill('standard')], targets) };
     }));

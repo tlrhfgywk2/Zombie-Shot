@@ -70,7 +70,7 @@ describe('경량 총열 · 같은 턴의 다음 공격탄', () => {
     const frames = [...resolveLabVolley(s, standard, barrel)];
     expect(bonuses(frames)).toEqual([0, 6, 0]);
     expect(shots(frames)[0]!.after).toBe(186);
-    expect(shots(frames)[1]!.explosion?.hits.map(h => h.hit.damage)).toEqual([4, 4]);
+    expect(shots(frames)[1]!.explosion?.hits.map(h => h.hit.damage)).toEqual([7, 7]);
     expect(frames.at(-1)!.state.stats).toMatchObject({ kills: 2, activations: { lightweightBarrel: 1 } });
   });
 

@@ -72,7 +72,7 @@ function allocate<T extends DamageTarget>(state: T, assigned: number) {
 
 // 독립 타격 한 건을 계산한다. 상처·전이 성분은 새 타격을 예약하지 않는다.
 export function resolveDamage<T extends DamageTarget>(state: T, source: DamageSource, power: DamagePower, ownTransferBps = 0,
-  effects?: AttachmentEffects, log: Activation[] = [], hitIndex?: number, shareLane?: number) {
+  effects?: AttachmentEffects, log: Activation[] = [], hitIndex?: number, shareLane?: number, legacyExplosionWounds = false) {
   const percent = typeof power === 'number' ? state.vulnerable?.percent ?? 0 : power.vulnerabilityPercent;
   // 직접·반향 피해의 열과 취약은 한 번에 반올림한다. 다른 피해에는 표적의 취약만 적용한다.
   const amplify = (value: number) => percent ? Math.round(value * (100 + percent) / 100) : value;
@@ -91,7 +91,7 @@ export function resolveDamage<T extends DamageTarget>(state: T, source: DamageSo
   const inherited = qualifies && previous
     ? Number(BigInt(previous.finalDamage) * BigInt(appliedTransferBps) / 10_000n) : 0;
   const impactBonus = amplify(inherited);
-  const woundDamage = amplify(state.wound);
+  const woundDamage = source === 'explosion' && !legacyExplosionWounds ? 0 : amplify(state.wound);
   const damage = modified + woundDamage + impactBonus;
   const forwarded = shareLane === undefined ? 0 : Math.floor(damage * MUTATION_TUNING.share / 100);
   const { next, allocation } = allocate(state, damage - forwarded);
@@ -106,13 +106,14 @@ export function resolveDamage<T extends DamageTarget>(state: T, source: DamageSo
 
 interface ExplosionPayload {
   stack: number;
+  stackCost?: number;
   adjacentStack?: number;
   consumption?: number;
   consumptionMultiplier?: number;
   vulnerabilityFactor?: number;
 }
 
-type ImpactRules = 'current' | 'v11' | 'pre-detonation-fix';
+type ImpactRules = 'current' | 'v15' | 'v11' | 'pre-detonation-fix';
 
 export interface ExplosionEvent {
   origin: number;
@@ -155,7 +156,7 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     }
     hits.push({ ...result.hit, directIndex: index, lane });
     formation[lane] = { ...result.state, directHitsThisTurn: enemy.directHitsThisTurn + 1,
-      ...(rule === 'current' && { hasDirectHit: true }) };
+      ...((rule === 'current' || rule === 'v15') && { hasDirectHit: true }) };
   }
 
   let remainingAtOrigin = power;
@@ -166,16 +167,19 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
       const enemy = formation[lane]!;
       const result = resolveDamage(enemy, 'explosion', payload?.vulnerabilityFactor
         ? { base: power, heatPercent: 100, vulnerabilityPercent: (enemy.vulnerable?.percent ?? 0) * payload.vulnerabilityFactor }
-        : power);
+        : power, 0, undefined, [], undefined, undefined, rule !== 'current');
       if (!result) continue;
       explosion.hits.push({ lane, hit: result.hit });
       formation[lane] = result.state;
     }
-    const baseConsumption = explosionConsumptionPercent(payload);
-    const consumption = effects?.adjust('explosionConsumptionPercent', baseConsumption, log, { max: 100 }) ?? baseConsumption;
-    remainingAtOrigin = rule === 'current'
-      ? Number(BigInt(power) * BigInt(10_000 - Math.round(consumption * 100)) / 10_000n)
-      : Math.floor(power * (100 - consumption) / 100);
+    if (rule === 'current') remainingAtOrigin = Math.max(0, power - (payload?.stackCost ?? EXPLOSION_BALANCE.stackCost));
+    else {
+      const baseConsumption = explosionConsumptionPercent(payload);
+      const consumption = effects?.adjust('explosionConsumptionPercent', baseConsumption, log, { max: 100 }) ?? baseConsumption;
+      remainingAtOrigin = rule === 'v15'
+        ? Number(BigInt(power) * BigInt(10_000 - Math.round(consumption * 100)) / 10_000n)
+        : Math.floor(power * (100 - consumption) / 100);
+    }
   }
   for (const lane of area) {
     const enemy = formation[lane]!;

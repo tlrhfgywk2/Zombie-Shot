@@ -18,7 +18,7 @@ describe('실험실의 실제 발사와 새 시험', () => {
   it.each(['extendedMagazine', 'lightweightMagazine', undefined] as const)('탈출 조우는 %s의 정원만 비워 두고 수동으로 예약한 탄만 발사한다', attachment => {
     const setup = labTestSetup({ magazine: [], ownedAmmo: { follow_up: 1, split_round: 2 },
       attachments: attachment ? { magazine: attachment } : {} });
-    const c = new CombatController(setup, () => {}, 100);
+    const c = new CombatController(setup, () => {}, 5);
     const capacity = attachment === 'extendedMagazine' ? 5 : attachment === 'lightweightMagazine' ? 3 : 4;
     expect(c.slots).toEqual(Array(capacity).fill(null));
     expect(c.canFire).toBe(false);

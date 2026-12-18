@@ -2,15 +2,19 @@ import { visualRecoil } from './visualRecoil';
 import { describe, expect, it } from 'vitest';
 import { v12Ammo as ammo, defaultScenario, lockMagazine, resolveDamage, resolveVolley, startEncounter } from './rules';
 import type { Encounter, Round } from './rules';
-import { resolveShotImpact } from './shotImpact';
+import { resolveShotImpact as resolveImpact } from './shotImpact';
 
 const enemy = (explosionStack = 0, wound = 0, hp = 100): Encounter => ({
   ...startEncounter({ ...defaultScenario, maxHp: hp }), explosionStack, wound,
 });
 const stacks = (formation: Encounter[]) => formation.map(e => e.explosionStack);
 const health = (formation: Encounter[]) => formation.map(e => e.hp);
+// v15의 비율 소모와 상처 기폭 원장을 고정한다. v16은 별도의 실전 회귀로 검증한다.
+const resolveShotImpact = (start: Encounter[], origin: number, round: Round, direct: number[], transfer = 0,
+  payload?: { stack: number; adjacentStack?: number }) =>
+  resolveImpact(start, origin, round, direct, transfer, payload, undefined, [], undefined, [], transfer, undefined, 'v15');
 const fire = (start: Encounter, ...rounds: Round[]) => {
-  const frames = [...resolveVolley(start, rounds, {}, rounds.includes('echo_round') ? 'v11' : rounds.includes('stickyCharge') ? 'v12' : 'current')];
+  const frames = [...resolveVolley(start, rounds, {}, rounds.includes('echo_round') ? 'v11' : rounds.includes('stickyCharge') ? 'v12' : 'v15')];
   return { shots: frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []), end: frames.at(-1)!.state, frames };
 };
 

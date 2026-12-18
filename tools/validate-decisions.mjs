@@ -129,7 +129,7 @@ function pickTarget(targets, hp) {
 async function fight(ui, entry, recipe, { captureName, singleRound = false, targetRule = pickTarget } = {}) {
   const { page, click, profile } = ui;
   const encounter = stage(entry);
-  let state = resolver.startLabEncounter(encounter, entry.ownedAmmo, undefined, entry.hp, [], 'current', entry.attachments);
+  let state = resolver.startLabEncounter(encounter, entry.ownedAmmo, undefined, entry.hp, [], 'v15', entry.attachments);
   const turns = [];
   const special = Object.keys(entry.ownedAmmo).filter(r => entry.ownedAmmo[r] > 0);
   assert.equal(Number(await page.locator('[data-turns]').textContent()), 0);

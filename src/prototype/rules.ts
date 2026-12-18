@@ -228,7 +228,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified }
       : isV13OrLater(era) && source === 'pain' ? { stack: 0, vulnerabilityFactor: ammo.pain.bonusFactor } : undefined;
     const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices, lanes,
-      conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith, revised ? 'current' : legacyDetonation ? 'pre-detonation-fix' : 'v11');
+      conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith, era === 'current' ? 'current' : revised ? 'v15' : legacyDetonation ? 'pre-detonation-fix' : 'v11');
     state = impact.formation[origin]!;
     const { hits, explosion, attemptedHits } = impact;
     const baseDamage = baseHits.slice(0, attemptedHits).reduce((sum, value) => sum + value, 0);
@@ -252,7 +252,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     previousOrigin = origin;
     previousFamily = ammo[round].family;
     const echoPower = after > 0 && definition && 'echoDamage' in definition ? definition.echoDamage : undefined;
-    const convertedStack = equipment.stackGrant(state, converted * (historical ? 2 : 3) * (revised ? amplified : 1), origin, activations);
+    const convertedStack = era === 'current' && !state.hp ? 0
+      : equipment.stackGrant(state, converted * (historical ? 2 : 3) * (revised ? amplified : 1), origin, activations);
     if (convertedStack) impact.stackGrants.push({ lane: origin, amount: convertedStack });
     impact.formation[origin] = { ...state, shotsThisTurn: state.shotsThisTurn + 1, wound: state.wound + woundApplied, explosionStack: state.explosionStack + convertedStack, vulnerable };
     const removed = before === Infinity ? 0 : before - after;

@@ -1,6 +1,7 @@
 import { combatIcon, type CombatIcon } from '../prototype/CombatIcons';
 import type { LabStats } from '../prototype/labEncounter';
 import type { FightResult } from './campaign';
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 
 const channels = [
   ['direct', '직접', 'damage'],
@@ -30,14 +31,14 @@ export function combatStats(result: FightResult) {
   </dl>${details ? `<div class="special-usage">${combatIcon('stock')} 특수탄 사용 ${shots - (details.usedAmmo.standard ?? 0)}발 · 소모 ${details.consumedSpecial}발</div>` : ''}`;
 }
 
-export function damageReport({ details }: FightResult) {
+export function damageReport({ details }: FightResult, era: BalanceEra = 'current') {
   if (!details) return '<p>이전 교전의 세부 피해 기록이 없습니다.</p>';
   const { damage, hpRemoved, absorbed, overkill } = details;
   const total = Object.values(damage).reduce((sum, n) => sum + n, 0);
   return `<section class="damage-report${total >= 10000 ? ' wide-values' : ''}" aria-label="피해 유형별 비중">
     <div class="damage-heading"><h2>총 피해량</h2><strong data-stat="total">${number.format(total)}</strong></div>
     <div class="damage-basis">보호막 흡수·초과 피해 포함</div>
-    <ul>${channels.filter(([key]) => damage[key] || (key !== 'impact' && key !== 'echo')).map(([key, label, icon]) => {
+    <ul>${channels.filter(([key]) => damage[key] || (key !== 'impact' && key !== 'echo' && (key !== 'burst' || era !== 'current'))).map(([key, label, icon]) => {
       const value = damage[key];
       const percent = total ? value / total * 100 : 0;
       return `<li data-channel="${key}">

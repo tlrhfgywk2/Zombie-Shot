@@ -79,14 +79,21 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     if ('adjacentStack' in d) stats.push(ammoStat('spread', '+' + d.adjacentStack, '인접한 적에게 폭발치 +' + d.adjacentStack));
   }
   if (d.role === 'attack' && (round !== 'copy' || shot?.source)) {
-    const base = explosionConsumptionPercent('consumptionMultiplier' in d ? d : undefined);
-    const consumption = effects.adjust('explosionConsumptionPercent', base, [], { max: 100 });
-    if ('consumptionMultiplier' in d || consumption !== base) stats.push(ammoStat('consumption', number(consumption) + '%',
-      `기폭할 때 표적의 폭발치 ${number(consumption)}% 소모`));
+    if (effects.era === 'current') {
+      const retained = 'stackCost' in d && d.stackCost === 0;
+      if (retained || shot?.explosion) stats.push(ammoStat('consumption', retained ? '0' : '1',
+        `기폭 시 중심 폭발치 ${retained ? '유지' : '1 소모'} · 기존 폭발치만큼 3 m 이내 피해 · 상처 피해 없음`));
+    } else {
+      const base = explosionConsumptionPercent('consumptionMultiplier' in d || 'consumption' in d ? d : undefined);
+      const consumption = effects.adjust('explosionConsumptionPercent', base, [], { max: 100 });
+      if ('consumptionMultiplier' in d || consumption !== base) stats.push(ammoStat('consumption', number(consumption) + '%',
+        `기폭할 때 표적의 폭발치 ${number(consumption)}% 소모`));
+    }
   }
   if ('wound' in d) {
     const wound = shot?.woundApplied ?? d.wound;
-    stats.push(ammoStat('wound', '+' + wound, shot ? `표적에 적용된 상처 +${wound}` : `생존한 표적에 상처 +${wound}`));
+    stats.push(ammoStat('wound', '+' + wound, (shot ? `표적에 적용된 상처 +${wound}` : `생존한 표적에 상처 +${wound}`)
+      + (effects.era === 'current' ? ' · 직접 타격마다 상처만큼 추가 피해' : '')));
   }
   if ('transferBps' in d) {
     const own = shot?.hits[0]?.ownTransferBps ?? d.transferBps;

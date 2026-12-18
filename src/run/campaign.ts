@@ -10,6 +10,7 @@ import { ammoReward } from './ammoRewards';
 import { ammoOptions, ammoRemovalPreview, combatCredits, offerPreview, paidRerollCost, rerollCost, type Progression, safePhase, shopOffers,
   type AmmoRemovalMode, type Inventory, type RunOffer } from './economy';
 import { afterRounds, stockSize } from './inventory';
+import { playerMaxHp } from '../prototype/runEnemyTuning';
 
 export { ammoRemovalPreview, offerPreview, type AmmoRemovalMode } from './economy';
 export const canManageAttachments = (phase: RunState['phase']) => phase !== 'combat';
@@ -38,7 +39,7 @@ type Action = { type: 'enter'; encounterId: string; count: number; appliedMutati
   | { type: AmmoRemovalMode; round: Round; quantity: number };
 
 export interface RunState extends Inventory {
-  version: typeof RUN_VERSION | 14 | 13;
+  version: typeof RUN_VERSION | 15 | 14 | 13;
   generation: typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
   upgradesUsed?: number;
@@ -67,7 +68,7 @@ export interface RunState extends Inventory {
 }
 
 export const isEndless = (run: RunState) => run.scheduleGeneration === RUN_GENERATION;
-export const runEra = (run: RunState) => !isEndless(run) ? 'v13' : run.version === 14 ? 'v14' : 'current';
+export const runEra = (run: RunState): BalanceEra => !isEndless(run) ? 'v13' : run.version === 14 ? 'v14' : run.version === 15 ? 'v15' : 'current';
 export const currentEncounter = (run: RunState) => run.schedule[(isEndless(run) ? positionAt(run.depth) : run.depth) - 1]!;
 export function combatLoadout(run: RunState): LoadoutSnapshot {
   if (!isEndless(run)) return { ...run.attachments };
@@ -79,14 +80,16 @@ export function combatLoadout(run: RunState): LoadoutSnapshot {
   return { ...run.attachments, levels };
 }
 
-export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, scheduleGeneration: ScheduleGeneration = RUN_GENERATION): RunState {
+export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, scheduleGeneration: ScheduleGeneration = RUN_GENERATION,
+  endlessVersion: 14 | 15 | typeof RUN_VERSION = RUN_VERSION): RunState {
   const endless = scheduleGeneration === RUN_GENERATION;
-  return { version: endless ? RUN_VERSION : 13, generation: endless ? RUN_GENERATION : LINEAR_GENERATION,
+  const hp = playerMaxHp(endless && endlessVersion === RUN_VERSION ? 'current' : 'v15');
+  return { version: endless ? endlessVersion : 13, generation: endless ? RUN_GENERATION : LINEAR_GENERATION,
     ...(endless && { attachmentLevels: {}, upgradesUsed: 0 }), scheduleGeneration, resultsSince: 0, detonationSince: 0, ammoRevisionSince: 0, placementSince: 0,
     seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
     progression: { since: 0, reward: [], duplications: 0 },
     revision: 0, phase: 'entry', depth: 1,
-    schedule: generateEncounters(seed, scheduleGeneration), hp: T.hp, maxHp: T.hp, credits: 0, catalysts: 0, catalystVisit: null, capacity: T.capacity,
+    schedule: generateEncounters(seed, scheduleGeneration), hp, maxHp: hp, credits: 0, catalysts: 0, catalystVisit: null, capacity: T.capacity,
     ownedAmmo: { ...T.startingAmmo }, ownedAttachments: [], attachments: {}, offers: [], purchased: [],
     rerolls: 0, pending: null, encounters: 0, activeMs: 0, log: [] };
 }

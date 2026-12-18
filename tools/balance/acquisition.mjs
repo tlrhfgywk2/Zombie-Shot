@@ -28,7 +28,7 @@ export function acquire(g, run, policy, goal, variant, metrics) {
       const e = o.effect;
       if (p.disabled || (goal === 'standard' && e.kind === 'ammo')) continue;
       if (e.kind === 'catalyst') {
-        if (adaptive && run.depth <= 3 && run.hp >= 75 && !run.catalysts) choices.push({ o, score: 1.9 });
+        if (adaptive && run.depth <= 3 && run.hp >= run.maxHp * .75 && !run.catalysts) choices.push({ o, score: 1.9 });
       } else if (e.kind === 'attachment') {
         const next = value(equip(g, e.item, gear), bag);
         choices.push({ o, score: 1 + (next - base) * 2.4 / o.price });

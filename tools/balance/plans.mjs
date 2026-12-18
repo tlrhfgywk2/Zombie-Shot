@@ -75,13 +75,14 @@ function score(g, s, end, policy) {
   const removed = end.stats.hpRemoved - s.stats.hpRemoved;
   const spent = g.stockSize(s.remainingAmmo) - g.stockSize(end.finalStock ?? end.remainingAmmo);
   if (policy === 'immediate') return removed - 0.001 * spent;
+  const healthScale = 100 / g.RUN_TUNING.hp;
   const danger = living(end).reduce((sum, e) => {
     const threat = g.enemyThreat(e);
-    return sum + (threat?.kind === 'contact' ? 40 + e.hp * .52 : threat ? threat.damage * .6 : 0)
+    return sum + (threat?.kind === 'contact' ? 40 + e.hp * .52 : threat ? threat.damage * healthScale * .6 : 0)
       + Math.max(0, 4 - Math.hypot(e.position.x, e.position.z)) * 4;
   }, 0);
   const survival = (end.phase === 'defeat' ? -10000 : end.phase === 'victory' ? 500 : 0)
-    - 3 * (s.playerHp - end.playerHp) - danger + 7 * (end.stats.kills - s.stats.kills);
+    - 3 * (s.playerHp - end.playerHp) * healthScale - danger + 7 * (end.stats.kills - s.stats.kills);
   if (policy === 'threat') return survival + removed;
   const future = end.weaponHeat * .36 + (end.bank ?? 0) + living(end).reduce((n, e) =>
     n + Math.min(e.hp, e.wound * 3 + e.explosionStack * 1.4 + (e.vulnerable?.percent ?? 0) * .45), 0);
@@ -90,7 +91,7 @@ function score(g, s, end, policy) {
 }
 
 export function choose(g, s, gear, policy, rng) {
-  const size = g.getMagazineCapacity(gear);
+  const size = g.getMagazineCapacity(gear, undefined, 'p220', s.enemies[0]?.era ?? 'current', s.turns);
   const targets = living(s).map(e => e.id);
   if (policy === 'random') {
     const left = { ...s.remainingAmmo };
@@ -129,8 +130,9 @@ export function choose(g, s, gear, policy, rng) {
 // 이미 본 전장의 입구에서 현재 보유 조합을 재평가한다. 미래 조우·상점은 조회하지 않는다.
 export function appraisal(g, run, gear, owned, policy, seed) {
   const stage = g.currentEncounter(run).stage;
-  const s = g.startLabEncounter(stage, owned, undefined, run.maxHp, g.currentEncounter(run).appliedMutationIds, 'current', gear);
-  const size = g.getMagazineCapacity(gear);
+  const era = g.runEra?.(run) ?? 'current';
+  const s = g.startLabEncounter(stage, owned, undefined, run.maxHp, g.currentEncounter(run).appliedMutationIds, era, gear);
+  const size = g.getMagazineCapacity(gear, undefined, 'p220', era, s.turns);
   const rows = magazines(owned, size, 12, g.seededRandom(seed));
   const scores = rows.map(row => {
     const { end } = resolve(g, s, gear, row);

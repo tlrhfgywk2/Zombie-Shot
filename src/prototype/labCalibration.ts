@@ -3,10 +3,11 @@ import { startLabEncounter, resolveLabVolley, selectStartingTarget } from './lab
 import { canReserve } from './labStock';
 import type { BuildPreset, StagePreset } from './labPresets';
 import type { Round } from './rules';
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 
 export type CalibratePolicy = 'recipe' | 'free-summon-slot';
-export function calibrate(stage: StagePreset, build: BuildPreset, policy: CalibratePolicy = 'recipe', actionLimit = 40) {
-  let state = startLabEncounter(stage, build.ownedAmmo, undefined, undefined, [], 'current', build.attachments);
+export function calibrate(stage: StagePreset, build: BuildPreset, policy: CalibratePolicy = 'recipe', actionLimit = 40, era: BalanceEra = 'current') {
+  let state = startLabEncounter(stage, build.ownedAmmo, undefined, undefined, [], era, build.attachments);
   const startingTarget = state.targetId;
   let actions = 0, fallbackActions = 0, firstFallbackAction: number | null = null, skippedSummons = 0;
   const actionTargets: string[][] = [];
@@ -21,12 +22,12 @@ export function calibrate(stage: StagePreset, build: BuildPreset, policy: Calibr
       const mother = state.enemies.find(e => e.hp > 0 && e.archetype === 'broodmother');
       if (mother) state = selectStartingTarget(state, mother.id);
     }
-    const count = getMagazineCapacity(build.attachments, undefined, 'p220', 'current', state.turns);
+    const count = getMagazineCapacity(build.attachments, undefined, 'p220', era, state.turns);
     const standard = Array<Round>(count).fill('standard');
-    const useRecipe = build.magazine.length <= count && canReserve(state.remainingAmmo, build.magazine);
+    const useRecipe = build.magazine.length <= count && canReserve(state.remainingAmmo, build.magazine, era);
     const targetIds: string[] = [];
     const priorCartridges = state.stats.cartridges;
-    for (const frame of resolveLabVolley(state, useRecipe ? build.magazine : standard, build.attachments)) {
+    for (const frame of resolveLabVolley(state, useRecipe ? build.magazine : standard, build.attachments, era)) {
       state = frame.state;
       if (frame.kind === 'shot') targetIds.push(frame.targetId);
       if (frame.kind === 'approach') {

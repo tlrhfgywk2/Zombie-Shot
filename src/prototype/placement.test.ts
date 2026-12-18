@@ -12,7 +12,7 @@ const stock = Object.fromEntries(currentRounds.map(id => [id, 4]));
 const stage = () => labTestSetup({ hp: 500, distance: 8 }).stage;
 const setup = (attachments: LoadoutSnapshot) => labTestSetup({ hp: 500, distance: 8, ownedAmmo: stock, attachments });
 const start = (gear: LoadoutSnapshot = {}, field = stage(), id?: string) =>
-  startLabEncounter(field, stock, id, 100, [], 'current', gear);
+  startLabEncounter(field, stock, id, 5, [], 'current', gear);
 const shots = (frames: LabFrame[]) => frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []);
 const volley = (rounds: Round[], gear: LoadoutSnapshot, state = start(gear)) => [...resolveLabVolley(state, rounds, gear)];
 const bonuses = (frames: LabFrame[], grip: AttachmentId, cells = [0, 1, 2, 3, 4]) => [...placementBonuses(frames, cells, grip)];

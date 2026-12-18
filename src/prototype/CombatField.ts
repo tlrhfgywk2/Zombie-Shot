@@ -5,7 +5,8 @@ import { magazineMovementPercent } from './attachmentEffects';
 import { EXPLOSION_BALANCE, heatDamageMultiplier } from './combatBalance';
 import { MONSTERS, arenaNeighbors, distanceLabel } from './labArena';
 import { enemyIntent, enemyPrepared, type LabFrame } from './labEncounter';
-import { movement, runThreatForecast } from './labMonsters';
+import { burstSacDanger, movement, runThreatForecast } from './labMonsters';
+import { BURST_SAC } from './runEnemyTuning';
 import { html } from './labDom';
 import { knownAmmo as ammo } from './rules';
 import { hasHeavyKick } from './visualRecoil';
@@ -39,7 +40,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
     );
   if (kind === 'approach' && last?.kind === 'approach') scene.showLabAction(last.actorId, last.action);
   if (kind && last?.kind === kind)
-    for (const event of last.events) if (event.type === 'burst') scene.showLabBurst(event.enemyId);
+    for (const event of last.events) if (event.type === 'burst' || event.type === 'rupture') scene.showLabBurst(event.enemyId);
   scene.setLabEnemies(
     state.enemies.map((e) => ({ ...e, ...e.position, small: e.origin === 'division', prepared: enemyPrepared(e) })),
     state.targetId,
@@ -53,7 +54,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
     event.type === 'shieldRestore' ? [[event.enemyId, event.amount] as const] : []));
   const projected = preview.find(f => f.kind === 'turn')?.state;
   const movementPercent = magazineMovementPercent(game.loadout, game.era);
-  const forecasts = state.playerHp !== undefined && state.phase === 'planning'
+  const forecasts = state.playerHp !== undefined && state.phase === 'planning' && projected?.playerHp !== 0
     ? runThreatForecast(state.arena, projected?.enemies ?? state.enemies, movementPercent) : undefined;
   el('.lab-targets').innerHTML = state.enemies
     .filter((e) => e.hp > 0 || e.revivalPending)
@@ -64,23 +65,27 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       const step = movement(after, undefined, movementPercent);
       const intent = after.hp <= 0 ? (after.revivalPending ? '↻ 부활 예정' : '처치 예상') :
         e.awaitingPlanning ? '분열 직후 · 대기' : enemyIntent(after) +
-          (step && state.playerHp !== undefined ? ' ' + stepFormat.format(step) + ' m' : '');
+          (step && state.playerHp !== undefined ? ' ' + stepFormat.format(step) + '\u00a0m' : '');
       const neighbors = state.playerHp === undefined ? [] : arenaNeighbors(state.enemies.filter(other => other.hp > 0), e, EXPLOSION_BALANCE.radiusMeters);
       const forecast = forecasts?.get(e.id);
       let warning = '';
       if (forecast) {
         const { inTurns, threat } = forecast;
-        const fatal = threat.kind === 'contact' || state.playerHp! <= threat.damage;
+        const fatal = threat.kind === 'contact' || (projected?.playerHp ?? state.playerHp!) <= threat.damage;
         const attack = threat.kind === 'contact' ? '접촉 즉사' : `피해 ${threat.damage}${fatal ? ' · 치명' : ''}`;
         warning = `<span class="threat-forecast" data-threat-turn="${inTurns}"><span>${inTurns === 1 ? '이번 턴' : '다음 턴'} 예상</span> <strong${fatal && inTurns === 1 ? ' class="fatal-intent"' : ''}>${attack}</strong></span>`;
       }
+      const currentSac = e.archetype === 'burstSac' && game.era === 'current';
+      const distance = currentSac ? stepFormat.format(Math.hypot(e.position.x, e.position.z)) + '\u00a0m' : distanceLabel(e.position).replace(' m', '\u00a0m');
+      if (burstSacDanger(e)) warning += `<span class="threat-forecast" data-rupture-warning><strong class="fatal-intent">사망 파열 · ${state.playerHp === undefined ? '작전 ' : ''}${BURST_SAC.damage} 피해${state.playerHp === 1 ? ' · 치명' : ''}</strong></span>`;
       const statuses = [
         neighbors.length ? `<span>인접 ${neighbors.map(n => n.order + '번').join('·')}</span>` : '',
         e.hiveStacks ? `<span>군체 ×${e.hiveStacks}</span>` : '',
+        currentSac && !burstSacDanger(e) ? `<span>사망 파열 ${BURST_SAC.radiusMeters} m 이내</span>` : '',
         e.ownerId ? '<span>새끼</span>' : '',
         e.wound ? `<span>${combatIcon('wound')} 상처 ${e.wound}</span>` : '',
         e.vulnerable ? `<span>${combatIcon('vulnerability')} 취약 +${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴</span>` : '',
-        e.explosionStack ? `<span>${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
+        e.explosionStack ? `<span title="${game.era === 'current' ? '기폭 시 현재 폭발치만큼 피해 · 중심 폭발치 1 소모 · 턴 종료 시 유지' : '기존 폭발치만큼 기폭'}">${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
       ].filter(Boolean);
       const recovered = restoredShields.get(e.id);
       const shield = e.maxShield ? `<span class="enemy-shield">${combatIcon('shield')} 보호막 ${e.shield} / ${e.maxShield}</span>
@@ -89,7 +94,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${state.targetId === e.id}" ${state.phase === 'planning' ? '' : 'disabled'}>
         <strong>${e.order} · ${name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} 체력</b>
         <i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i>
-        ${shield}<span>${distanceLabel(e.position)} · ${intent}</span>${warning}
+        ${shield}<span>${distance} · ${intent}</span>${warning}
         ${statuses.length ? `<em class="lab-target-statuses">${statuses.join('')}</em>` : ''}</button>`;
     })
     .join('') + (state.divisionQueue.length ? `<span class="spawn-queue">분열 대기 ${state.divisionQueue.length}마리</span>` : '');

@@ -1,11 +1,13 @@
 import { floorHp } from './floorHealth';
+import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { movementDistance, MUTATION_TUNING as T, onRealDeath, rangedDamage, regenerate, restoreShield, spawnVitals, type MutationId } from './mutations';
 import { ammo } from './rules';
 import { arenaNeighbors, contactDistance, enemyStats, MAX_LIVING, nearbyPosition, nextTargetOrder, spawnPosition, type Arena, type EnemySetup } from './labArena';
 import { resolveDamage, type DamageInstance, type DamageTarget } from './shotImpact';
-import { BOSS_PHASE_TWO_HP_RATIO, RUN_RANGED_DAMAGE, RUN_SUMMON_LIMIT } from './runEnemyTuning';
+import { BOSS_PHASE_TWO_HP_RATIO, BURST_SAC, LEGACY_RANGED_DAMAGE, RUN_RANGED_DAMAGE, RUN_SUMMON_LIMIT } from './runEnemyTuning';
 
 export interface LabEnemy extends EnemySetup, DamageTarget {
+  era: BalanceEra;
   maxHp: number;
   aiStep: number;
   shield: number;
@@ -26,12 +28,13 @@ export interface LabEnemy extends EnemySetup, DamageTarget {
 export type LabEvent =
   | { type: 'death' | 'spawn' | 'revive'; enemyId: string; ownerId?: string }
   | { type: 'shieldRestore'; enemyId: string; amount: number; max: number }
+  | { type: 'rupture'; enemyId: string; damage: number }
   | { type: 'burst'; enemyId: string; hits: { targetId: string; hit: DamageInstance }[] };
 
 export function createLabEnemy(spec: EnemySetup, run = false, mutations: readonly MutationId[] = [],
-  origin: LabEnemy['origin'] = 'initial'): LabEnemy {
+  origin: LabEnemy['origin'] = 'initial', era: BalanceEra = 'current'): LabEnemy {
   return {
-    ...structuredClone(spec), ...spawnVitals(spec, mutations), mutations, origin, aiStep: 0,
+    ...structuredClone(spec), ...spawnVitals(spec, mutations), mutations, origin, era, aiStep: 0,
     life: 1, settledLife: 0, revivalSpent: false, revivalPending: false, splitSpent: false,
     hiveStacks: 0, awaitingPlanning: origin === 'division',
     shotsThisTurn: 0, directHitsThisTurn: 0, previousQualifyingHit: null, qualifyingHitCount: 0,
@@ -44,12 +47,12 @@ export function createLabEnemy(spec: EnemySetup, run = false, mutations: readonl
   };
 }
 
-export function initialEnemies(specs: readonly EnemySetup[], run: boolean, mutations: readonly MutationId[]): LabEnemy[] {
-  return specs.map(e => createLabEnemy(e, run, mutations)).sort((a, b) => a.order - b.order);
+export function initialEnemies(specs: readonly EnemySetup[], run: boolean, mutations: readonly MutationId[], era: BalanceEra): LabEnemy[] {
+  return specs.map(e => createLabEnemy(e, run, mutations, 'initial', era)).sort((a, b) => a.order - b.order);
 }
 
 // 대기 중 원본이 부활해 움직여도 분열 기준점은 첫 사망 위치로 유지한다.
-export type DivisionSpawn = Pick<LabEnemy, 'id' | 'position' | 'mutations' | 'floor'>;
+export type DivisionSpawn = Pick<LabEnemy, 'id' | 'position' | 'mutations' | 'floor' | 'era'>;
 interface Battlefield {
   arena: Arena;
   enemies: LabEnemy[];
@@ -58,6 +61,8 @@ interface Battlefield {
 
 const reserved = (e: LabEnemy) => e.hp > 0 || e.revivalPending;
 const radius = (e: Pick<LabEnemy, 'position'>) => Math.hypot(e.position.x, e.position.z);
+export const burstSacDanger = (enemy: LabEnemy) => enemy.era === 'current' && enemy.archetype === 'burstSac'
+  && radius(enemy) <= BURST_SAC.radiusMeters;
 
 export function hasOpposition(field: Battlefield) {
   return field.enemies.some(reserved) || field.divisionQueue.length > 0;
@@ -72,7 +77,7 @@ function drainDivision({ arena, enemies, divisionQueue }: Battlefield, events: L
     while (enemies.some(e => e.id === spec.id)) spec.id += '-';
     const position = nearbyPosition(arena, occupied, spec, radius(parent));
     if (!position) continue;
-    const child = createLabEnemy({ ...spec, position, order: nextTargetOrder(enemies) }, true, parent.mutations, 'division');
+    const child = createLabEnemy({ ...spec, position, order: nextTargetOrder(enemies) }, true, parent.mutations, 'division', parent.era);
     enemies.push(child);
     occupied.push(child);
     divisionQueue.splice(divisionQueue.indexOf(parent), 1);
@@ -92,7 +97,8 @@ function updateBossPhase(enemy: LabEnemy) {
 }
 
 /** 고정 표적 순서로 파열을 먼저 끝낸다. 한 묶음의 모든 사망은 같은 생존자 명단을 사용한다. */
-export function settleDeaths(field: Battlefield, onDeath?: (living: LabEnemy[]) => void): LabEvent[] {
+export function settleDeaths(field: Battlefield, onDeath?: (living: LabEnemy[]) => void,
+  onRupture?: () => number): LabEvent[] {
   const { enemies, divisionQueue } = field;
   const events: LabEvent[] = [];
   const deaths: LabEnemy[] = [];
@@ -103,6 +109,10 @@ export function settleDeaths(field: Battlefield, onDeath?: (living: LabEnemy[]) 
     deaths.push(dead);
     events.push({ type: 'death', enemyId: dead.id });
     if (dead.archetype !== 'burstSac') continue;
+    if (dead.era === 'current') {
+      events.push({ type: 'rupture', enemyId: dead.id, damage: burstSacDanger(dead) ? onRupture?.() ?? 0 : 0 });
+      continue;
+    }
     const { burstDamage, burstRadius } = enemyStats(dead);
     const hits: { targetId: string; hit: DamageInstance }[] = [];
     for (const neighbor of arenaNeighbors(enemies, dead, burstRadius)) {
@@ -117,7 +127,7 @@ export function settleDeaths(field: Battlefield, onDeath?: (living: LabEnemy[]) 
   living.forEach(updateBossPhase);
   for (const dead of deaths) {
     onDeath?.(living);
-    if (onRealDeath(dead, living)) divisionQueue.push({ id: dead.id, floor: dead.floor, position: { ...dead.position }, mutations: dead.mutations });
+    if (onRealDeath(dead, living)) divisionQueue.push({ id: dead.id, floor: dead.floor, position: { ...dead.position }, mutations: dead.mutations, era: dead.era });
   }
   drainDivision(field, events);
   return events;
@@ -198,7 +208,7 @@ export function movement(enemy: LabEnemy, action = nextAction(enemy), movementPe
   return 0;
 }
 
-export type DeathCause = 'contact' | keyof typeof RUN_RANGED_DAMAGE;
+export type DeathCause = 'contact' | 'rupture' | keyof typeof RUN_RANGED_DAMAGE;
 type AttackThreat = { kind: 'contact' } | { kind: 'ranged'; cause: keyof typeof RUN_RANGED_DAMAGE; damage: number };
 
 /** 적 의도와 실제 행동 모두 이번 움직임으로 접촉점에 도달하는지 확인한다. */
@@ -206,7 +216,7 @@ export function enemyThreat(enemy: LabEnemy, action = nextAction(enemy), movemen
   if (enemy.hp <= 0) return;
   if (action === 'ranged') {
     const cause = enemy.bossPhase === 2 ? 'shockwave' : 'artillery';
-    return { kind: 'ranged', cause, damage: rangedDamage(enemy, RUN_RANGED_DAMAGE[cause]) };
+    return { kind: 'ranged', cause, damage: rangedDamage(enemy, (enemy.era === 'current' ? RUN_RANGED_DAMAGE : LEGACY_RANGED_DAMAGE)[cause]) };
   }
   const distance = Math.hypot(enemy.position.x, enemy.position.z);
   const step = movement(enemy, action, movementPercent);
@@ -237,7 +247,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
         action = 'skipSummon';
         break;
       }
-      enemies.push(createLabEnemy({ ...spawn, position, order: nextTargetOrder(enemies) }, run, enemy.mutations, 'summon'));
+      enemies.push(createLabEnemy({ ...spawn, position, order: nextTargetOrder(enemies) }, run, enemy.mutations, 'summon', enemy.era));
       if (enemy.summonsRemaining !== undefined) enemy.summonsRemaining--;
       events.push({ type: 'spawn', enemyId: spawn.id, ownerId: enemy.id });
       break;

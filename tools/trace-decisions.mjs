@@ -33,7 +33,7 @@ async function loadModule(contents, revision) {
     }] : [],
   });
   const source = bundle.outputFiles[0].text;
-  return { hash: sha256(source), module: await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64')) };
+  return { hash: sha256(source), module: { ...await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64')), legacyEra: revision ? 'current' : 'v15' } };
 }
 const target = await loadModule("export { decisionTarget } from './src/simulation/DecisionPolicy'");
 const gameExports = [
@@ -88,7 +88,7 @@ function selectTarget(g, state, policy) {
 }
 
 function encounter(g, stage, stock, hp, policy, recipeForTurn, record = false) {
-  let state = g.startLabEncounter(stage, stock, undefined, hp);
+  let state = g.startLabEncounter(stage, stock, undefined, hp, [], g.legacyEra);
   const actions = {}, impacts = { artillery: 0, shockwave: 0, contact: 0 };
   const followUps = [], volleys = [];
   let adjacentHits = 0, chosenTargetChanges = 0, firstWarning, firstDamage;

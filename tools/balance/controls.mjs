@@ -37,7 +37,7 @@ function* permutations(row) {
 }
 
 function opening(g, stage, gear, row, heat, ids, stock, targetId) {
-  const s = g.startLabEncounter({ ...stage, initialHeat: heat }, stock, targetId, 100, ids, 'current', gear);
+  const s = g.startLabEncounter({ ...stage, initialHeat: heat }, stock, targetId, g.RUN_TUNING.hp, ids, 'current', gear);
   const play = resolve(g, s, gear, row);
   return { play, s };
 }

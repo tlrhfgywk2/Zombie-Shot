@@ -252,7 +252,7 @@ describe('특수탄 영구 폐기와 상점 판매', () => {
     const bought = takeOffer(sold, node, order.id, undefined, sold.revision);
     expect(totals(bought)).toEqual([8, 12, 6]);
     const next = { ...firstVisit('normal'), ownedAmmo: bought.ownedAmmo };
-    const encounter = startLabEncounter(currentNode(next)!.stage!, next.ownedAmmo, undefined, next.hp);
+    const encounter = startLabEncounter(currentNode(next)!.stage!, next.ownedAmmo, undefined, next.hp, [], 'v15');
     expect(encounter.remainingAmmo).toEqual(bought.ownedAmmo);
     expect(availableAmmo(encounter.remainingAmmo, 'standard')).toBe(Infinity);
     const purchasedRound = order.effect.kind === 'ammo' ? order.effect.round : undefined;

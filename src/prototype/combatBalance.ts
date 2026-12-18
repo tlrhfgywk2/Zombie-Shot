@@ -8,7 +8,7 @@ export const WEAPON_HEAT_BALANCE = {
 export const EXPLOSION_BALANCE = {
   diagnosticLaneRadius: 1,
   radiusMeters: 3,
-  consumption: 0.5,
+  stackCost: 1,
 } as const;
 
 export function heatDamagePercent(heat: number): number {
@@ -20,5 +20,5 @@ export function heatDamageMultiplier(heat: number): number {
 }
 
 export function explosionConsumptionPercent(payload?: { consumption?: number; consumptionMultiplier?: number }): number {
-  return ((payload?.consumption ?? EXPLOSION_BALANCE.consumption) * (payload?.consumptionMultiplier ?? 1)) * 100;
+  return ((payload?.consumption ?? 0.5) * (payload?.consumptionMultiplier ?? 1)) * 100;
 }

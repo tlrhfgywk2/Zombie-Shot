@@ -5,13 +5,14 @@ import { compatibleMutations, mutationIds, type MutationId } from '../prototype/
 import type { StagePreset } from '../prototype/labPresets';
 import { boss, cluster, crossfire, danger, introductions, late, middle, singles } from './encounters';
 import { shuffle } from './random';
+import { PLAYER_MAX_HP } from '../prototype/runEnemyTuning';
 
-export const RUN_VERSION = 15;
-export const isEndlessVersion = (version: unknown) => version === 14 || version === RUN_VERSION;
+export const RUN_VERSION = 16;
+export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === RUN_VERSION;
 export const RUN_GENERATION = 'endless-v1';
 export const LINEAR_GENERATION = 'linear-ammo-v5';
 export const RUN_TUNING = {
-  hp: 100, capacity: 12, bossRecovery: 0.4, upgradesPerShop: 1,
+  hp: PLAYER_MAX_HP, capacity: 12, bossRecovery: 0.4, upgradesPerShop: 1,
   startingAmmo: { reinforced: 2 },
   rewardStrength: { normal: 1, danger: 3 },
   victoryCredits: { normal: 2, danger: 3, boss: 4 },

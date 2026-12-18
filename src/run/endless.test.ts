@@ -16,6 +16,7 @@ import { eligibleRunAttachment } from './inventory';
 import { offersScreen, summaryScreen } from './RunScreens';
 
 const newRun = () => createRun('무한-46', 'LOCAL', '작전-검증');
+const oldRun = (version: 14 | 15) => createRun('무한-46', 'LOCAL', '작전-검증', undefined, version);
 const step = (r: RunState) => advanceRun(r, r.revision);
 const enter = (r: RunState) => enterEncounter(r, currentEncounter(r).id, 0, r.revision);
 const reroll = (r: RunState) => rerollShop(r, r.revision);
@@ -96,7 +97,7 @@ describe('무한 층 생성', () => {
   it('체력 보정은 변이 전에 한 번만 적용하고 소환·분열은 자기 기본 체력을 쓴다', () => {
     const stage = generateFloor('자식', 3)[0]!.stage;
     stage.enemies = [{ ...stage.enemies[0]!, position: { x: 0, z: 8 }, hp: 140, archetype: 'broodmother' }];
-    const state = startLabEncounter(stage, {}, undefined, 100, ['carapace', 'overgrowth', 'division', 'undying']);
+    const state = startLabEncounter(stage, {}, undefined, 5, ['carapace', 'overgrowth', 'division', 'undying']);
     expect(state.enemies[0]).toMatchObject({ hp: 175, maxHp: 175, shield: 8 });
     const turn = [...resolveLabVolley(state, ['standard'])].at(-1)!.state;
     expect(turn.enemies[1]).toMatchObject({ origin: 'summon', hp: 61, maxHp: 61, shield: 8 });
@@ -139,7 +140,7 @@ describe('상점과 층 전환의 원장', () => {
     const shop = reward(confirm(result));
     expect(offersScreen(shop, 'upgrade')).toContain('첫 타격 피해 +6 → +9');
     const upgraded = roundTrip(improve(shop));
-    expect(upgraded).toMatchObject({ version: 15, credits: shop.credits - 3, attachmentLevels: { lightweightBarrel: 1 } });
+    expect(upgraded).toMatchObject({ version: 16, credits: shop.credits - 3, attachmentLevels: { lightweightBarrel: 1 } });
     const stored = roundTrip(setEquipment(upgraded, upgraded.revision, 'barrel', null));
     expect(offersScreen(stored, 'upgrade')).toContain('첫 타격 피해 +9');
     expect(combatLoadout(stored).levels).toEqual({});
@@ -151,7 +152,7 @@ describe('상점과 층 전환의 원장', () => {
   });
 
   it('기존 키의 압축 원장·장비·단계를 보존하고 새 작전에서만 판본을 바꾼다', () => {
-    let run = shopping(reward(confirm(play(enter({ ...newRun(), version: 14 })))));
+    let run = shopping(reward(confirm(play(enter(oldRun(14))))));
     for (let i = 0; i < 256; i++) run = setEquipment(run, run.revision, 'barrel', i % 2 ? 'lightweightBarrel' : null);
     for (let i = 0; i < 2; i++) run = shopping(reward(confirm(play(enter(step(run))))));
     const old = storage();
@@ -173,7 +174,7 @@ describe('상점과 층 전환의 원장', () => {
   });
 
   it('v14의 1-8과 2-8 정산을 한 번씩 재생하고 보스 상점의 강화와 초동 탄창을 다음 교전에 적용한다', () => {
-    let run: RunState = { ...newRun(), version: 14, activeMs: 32541 };
+    let run: RunState = { ...oldRun(14), activeMs: 32541 };
     for (let depth = 1; depth <= 16; depth++) {
       const entry = run;
       expect(entry).toMatchObject({ depth, phase: 'entry', instanceId: '작전-검증', seed: '무한-46', activeMs: 32541 });
@@ -246,8 +247,8 @@ describe('상점과 층 전환의 원장', () => {
     expect(readRun(store)).toMatchObject({ attachmentLevels: {}, credits: 0, upgradesUsed: 0, depth: 1, encounters: 0 });
   });
 
-  it.each([[35,75], [85,100], [100,100]])('보스 승리 체력 %i → %i, 패배는 보상과 회복 없음', (hp, expected) => {
-    const run = newRun();
+  it.each([[35,75], [85,100], [100,100]])('v15 보스 승리 체력 %i → %i, 패배는 보상과 회복 없음', (hp, expected) => {
+    const run = oldRun(15);
     run.depth = 8;
     run.hp = hp;
     run.credits = 11;
@@ -266,7 +267,7 @@ describe('상점과 층 전환의 원장', () => {
   });
 
   it('v14의 교체·취소·보관·재장착·다음 방문 및 중복 제출을 검사한다', () => {
-    let run: RunState = { ...newRun(), version: 14 };
+    let run: RunState = oldRun(14);
     for (let i = 1; i < 8; i++) run = step(shopping(reward(confirm(play(enter(run))))));
     const shop = confirm(play(enter(run)));
     expect(shop.credits).toBe(5);
