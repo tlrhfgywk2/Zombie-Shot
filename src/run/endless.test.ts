@@ -6,12 +6,12 @@ import { validStage } from '../prototype/labStorage';
 import { currentRounds } from './ammoGeneration';
 import { ATTACHMENT_ORDER, type AttachmentId } from '../data/attachmentDefinitions';
 import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
-import { acknowledgeResults, advanceRun, combatLoadout, createRun, currentEncounter, enterEncounter, finishFight,
+import { runEra, acknowledgeResults, advanceRun, combatLoadout, createRun, currentEncounter, enterEncounter, finishFight,
   removeOwnedAmmo, rerollShop, setEquipment, takeOffer, upgradeAttachment, upgradePreview, type RunState, type VolleyInput } from './campaign';
 import { ammoOptions, combatCredits, shopOffers } from './economy';
 import { boss, singles } from './encounters';
 import { chooseStage, floorAt, generateFloor, positionAt, positionLabel } from './content';
-import { BEST_KEY, bestPosition, readRun, RUN_SAVE_KEY, V13_SAVE_KEY, writeRun } from './save';
+import { BEST_KEY, bestPosition, readRun, RUN_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, writeRun } from './save';
 import { eligibleRunAttachment } from './inventory';
 import { offersScreen, summaryScreen } from './RunScreens';
 
@@ -35,18 +35,19 @@ function roundTrip(run: RunState) {
   return restored;
 }
 
-function play(run: RunState, weak = false) {
+function play(run: RunState, weak = false, expectedTriggers?: number) {
   const { id, stage, appliedMutationIds } = currentEncounter(run);
   const kit = combatLoadout(run);
-  let state = startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, appliedMutationIds, 'current', kit);
+  let state = startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, appliedMutationIds, runEra(run), kit);
   const inputs: VolleyInput[] = [];
   while (state.phase === 'planning' && inputs.length < 50) {
-    const targetId = weak ? state.targetId : decisionTarget(state, 'P2', kit);
+    const targetId = weak ? state.targetId : decisionTarget(state, 'P2', kit, runEra(run));
     const targeted = selectStartingTarget(state, targetId);
-    const magazine: VolleyInput['magazine'] = weak ? ['standard'] : decisionMagazine(targeted, kit, 'P5');
+    const magazine: VolleyInput['magazine'] = weak ? ['standard'] : decisionMagazine(targeted, kit, 'P5', runEra(run));
     inputs.push({ targetId, magazine });
-    state = [...resolveLabVolley(targeted, magazine, kit)].at(-1)!.state;
+    state = [...resolveLabVolley(targeted, magazine, kit, runEra(run))].at(-1)!.state;
   }
+  if (expectedTriggers !== undefined) expect(state.stats.activations.lightweightBarrel).toBe(expectedTriggers);
   return finishFight(run, id, inputs, run.revision);
 }
 
@@ -125,8 +126,54 @@ describe('무한 층 생성', () => {
 });
 
 describe('상점과 층 전환의 원장', () => {
-  it('1-8과 2-8 정산을 한 번씩 재생하고 보스 상점의 강화와 초동 탄창을 다음 교전에 적용한다', () => {
-    let run = { ...newRun(), activeMs: 32541 };
+  it('새 작전의 경량 총열 진열·구매·강화와 교전 재생에 같은 판본을 사용한다', () => {
+    const first = reward(confirm(play(enter(newRun()))));
+    expect(first.offers[2]).toMatchObject({ price: 3, name: '경량 총열', effect: { item: 'lightweightBarrel' } });
+    expect(first.offers[2]!.detail).toContain('다음 공격탄 첫 타격 피해 +6');
+    const bought = roundTrip(gear(sell(first)));
+    const second = reward(confirm(play(enter(step(bought)))));
+    const active = roundTrip(enter(step(second)));
+    const result = roundTrip(play(active));
+    expect(result.log.at(-1)).toMatchObject({ type: 'fight', result: { details: { damage: { direct: 187 } } } });
+    expect(readRun({ getItem: () => JSON.stringify({ ...result, version: 14 }) })).toBeNull();
+    const shop = reward(confirm(result));
+    expect(offersScreen(shop, 'upgrade')).toContain('첫 타격 피해 +6 → +9');
+    const upgraded = roundTrip(improve(shop));
+    expect(upgraded).toMatchObject({ version: 15, credits: shop.credits - 3, attachmentLevels: { lightweightBarrel: 1 } });
+    const stored = roundTrip(setEquipment(upgraded, upgraded.revision, 'barrel', null));
+    expect(offersScreen(stored, 'upgrade')).toContain('첫 타격 피해 +9');
+    expect(combatLoadout(stored).levels).toEqual({});
+    const back = roundTrip(setEquipment(stored, stored.revision, 'barrel', 'lightweightBarrel'));
+    expect(combatLoadout(back).levels).toEqual({ lightweightBarrel: 1 });
+    const final = roundTrip(play(enter(step(back)), false, 2));
+    expect(final.phase).toBe('death');
+    expect(final.log.at(-1)).toMatchObject({ type: 'fight', result: { details: { damage: { direct: 269 } } } });
+  });
+
+  it('기존 키의 압축 원장·장비·단계를 보존하고 새 작전에서만 판본을 바꾼다', () => {
+    let run = shopping(reward(confirm(play(enter({ ...newRun(), version: 14 })))));
+    for (let i = 0; i < 256; i++) run = setEquipment(run, run.revision, 'barrel', i % 2 ? 'lightweightBarrel' : null);
+    for (let i = 0; i < 2; i++) run = shopping(reward(confirm(play(enter(step(run))))));
+    const old = storage();
+    expect(writeRun(run, old)).toBe(true);
+    const raw = old.getItem(RUN_SAVE_KEY)!;
+    expect(JSON.parse(raw).blocksV1).toHaveLength(1);
+    const store = storage();
+    store.setItem(V14_SAVE_KEY, raw);
+    const restored = readRun(store)!;
+    expect(restored).toEqual(run);
+    expect(offersScreen(restored, 'upgrade')).toContain('단일 타격 피해 +3');
+    const next = enter(step(restored));
+    expect(writeRun(next, store)).toBe(true);
+    expect(readRun(store)).toEqual(next);
+    expect(runEra(next)).toBe('v14');
+    expect(writeRun(newRun(), store)).toBe(true);
+    expect(runEra(readRun(store)!)).toBe('current');
+    expect(store.getItem(V14_SAVE_KEY)).toBe(raw);
+  });
+
+  it('v14의 1-8과 2-8 정산을 한 번씩 재생하고 보스 상점의 강화와 초동 탄창을 다음 교전에 적용한다', () => {
+    let run: RunState = { ...newRun(), version: 14, activeMs: 32541 };
     for (let depth = 1; depth <= 16; depth++) {
       const entry = run;
       expect(entry).toMatchObject({ depth, phase: 'entry', instanceId: '작전-검증', seed: '무한-46', activeMs: 32541 });
@@ -168,7 +215,7 @@ describe('상점과 층 전환의 원장', () => {
       const kit = combatLoadout(next);
       const stage = currentEncounter(next).stage;
       const game = new CombatController({ version: 1, stage, build: { version: 1, id: 'run', name: '작전', purpose: '',
-        weapon: 'p220', ownedAmmo: next.ownedAmmo, magazine: [], attachments: kit } }, () => {}, next.hp);
+        weapon: 'p220', ownedAmmo: next.ownedAmmo, magazine: [], attachments: kit } }, () => {}, next.hp, [], runEra(next));
       expect(game.slots).toHaveLength(6);
       expect(game.state).toMatchObject({ weaponHeat: 0, remainingAmmo: next.ownedAmmo, turns: 0 });
       expect(game.setLevel('lightweightBarrel', 99)).toBe(false);
@@ -205,9 +252,9 @@ describe('상점과 층 전환의 원장', () => {
     run.hp = hp;
     run.credits = 11;
     run.catalysts = 3;
-    run.ownedAttachments = ['lightweightBarrel'];
-    run.attachments = { barrel: 'lightweightBarrel' };
-    run.attachmentLevels = { lightweightBarrel: 500 };
+    run.ownedAttachments = ['pistolScope'];
+    run.attachments = { optic: 'pistolScope' };
+    run.attachmentLevels = { pistolScope: 500 };
     const won = play(enter(run));
     expect(won).toMatchObject({ hp: expected, credits: 15, phase: 'results' });
     expect(step(confirm(won))).toMatchObject({ hp: expected, catalysts: 3, credits: 15, depth: 9 });
@@ -218,8 +265,8 @@ describe('상점과 층 전환의 원장', () => {
     expect(confirm(lost)).toBe(lost);
   });
 
-  it('교체·취소·보관·재장착·다음 방문 및 중복 제출을 검사한다', () => {
-    let run = newRun();
+  it('v14의 교체·취소·보관·재장착·다음 방문 및 중복 제출을 검사한다', () => {
+    let run: RunState = { ...newRun(), version: 14 };
     for (let i = 1; i < 8; i++) run = step(shopping(reward(confirm(play(enter(run))))));
     const shop = confirm(play(enter(run)));
     expect(shop.credits).toBe(5);

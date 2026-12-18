@@ -1,6 +1,6 @@
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
 import { resolvedAttachment } from '../data/attachmentDefinitions';
-import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
+import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, isV14OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AttachmentId, AttachmentModifier, HitCondition, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { ammo, isSupport, type Round } from './ammoCatalog';
 import { placementMatches, placementReasons, type Placement } from './placement';
@@ -13,6 +13,7 @@ export interface Activation {
   after: number;
   hit?: number;
   lane?: number;
+  afterKill?: boolean;
 }
 
 interface HitShape {
@@ -33,6 +34,7 @@ interface HitContext extends HitShape {
   setupBefore: boolean;
   previousRound?: Round;
   firedDirectHitThisTurn: boolean;
+  afterKill: boolean;
   threatens?: (target: DamageTarget) => boolean;
   target: DamageTarget;
 }
@@ -51,6 +53,7 @@ const hitConditions: Partial<Record<HitCondition, (c: HitShape) => boolean>> = {
 };
 
 const conditions: Partial<Record<HitCondition, (c: HitContext, threshold: number) => boolean>> = {
+  afterKill: c => first(c) && c.afterKill,
   matchingEnds: c => first(c) && lastSlot(c) && c.magazine[0] === c.magazine[c.slot],
   edge: c => first(c) && (c.slot === 0 || lastSlot(c)),
   firstAgainst: c => c.target.directHitsThisTurn === 0,
@@ -87,13 +90,18 @@ export function decayVulnerability(status: Vulnerability | null) {
 /** Immutable loadout for one resolution. Each adjustment changes the event's input, never emits another hit. */
 export class AttachmentEffects {
   private readonly modifiers;
+  readonly killChain?: { name: string; summary: string };
 
-  constructor(loadout: LoadoutSnapshot = {}, private readonly era: BalanceEra = 'current') {
+  constructor(loadout: LoadoutSnapshot = {}, readonly era: BalanceEra = 'current') {
     this.modifiers = getEnabledAttachmentIds(loadout, undefined, 'p220', era).flatMap(id => {
       const previous = (era === 'original' ? PREVIOUS_ATTACHMENT_BALANCE[id]?.directModifiers : undefined)
         ?? ((era === 'original' || era === 'expanded') ? EXPANDED_ATTACHMENT_BALANCE[id]?.directModifiers : undefined);
       return (previous ?? resolvedAttachment(id, loadout.levels, era)!.modifiers).map(mod => ({ mod, id }));
     });
+    const chain = this.modifiers.find(({ mod }) => mod.kind === 'baseDamage' && mod.condition === 'afterKill');
+    if (chain) {
+      this.killChain = resolvedAttachment(chain.id, loadout.levels, era);
+    }
   }
 
   direct(base: number, context: HitShape | HitContext, log: Activation[] = []): number {
@@ -108,7 +116,7 @@ export class AttachmentEffects {
       } else if (mod.kind === 'baseDamage') {
         if (mod.condition === 'matchingEnds' && this.era === 'v11' && 'magazine' in context && context.magazine.length < 2) continue;
         const applies = mod.condition === 'minimumBase' ? context.originalBase >= mod.threshold!
-          : (this.era === 'current' || this.era === 'v13' || this.era === 'v12') && Object.hasOwn(placementReasons, mod.condition) && 'magazine' in context
+          : isV12OrLater(this.era) && Object.hasOwn(placementReasons, mod.condition) && 'magazine' in context
           ? first(context) && placementMatches(mod.condition as Placement, context.slot, context.magazine.length, context.previousRound, context.magazine)
           : hitConditions[mod.condition]?.(context)
           ?? ('target' in context && conditions[mod.condition]?.(context, mod.threshold ?? 0));
@@ -116,7 +124,8 @@ export class AttachmentEffects {
         bonus = mod.value;
       } else continue;
       const after = Math.max(0, power + bonus);
-      log.push({ id, kind: 'baseDamage', before: power, after, hit: context.hit });
+      log.push({ id, kind: 'baseDamage', before: power, after, hit: context.hit,
+        ...(mod.kind === 'baseDamage' && mod.condition === 'afterKill' && { afterKill: true }) });
       power = after;
     }
     return power;
@@ -127,7 +136,7 @@ export class AttachmentEffects {
     const remaining = this.adjust('vulnerabilityTurns', turns, log);
     if (!previous) return { percent, remaining };
     if (this.era === 'v13') return { percent: Math.max(previous.percent, percent), remaining: Math.max(previous.remaining, remaining) };
-    if (this.era !== 'current') return { percent, remaining };
+    if (!isV14OrLater(this.era)) return { percent, remaining };
     const increment = this.adjust('reapplyPercent', 0, log);
     const streak = increment ? (previous.streak ?? 0) + 1 : 0;
     const grants = previous.grants ?? [previous];

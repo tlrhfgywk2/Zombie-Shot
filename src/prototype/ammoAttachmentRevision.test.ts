@@ -32,7 +32,7 @@ const bases = (result: ReturnType<typeof volley>) => result.shots.map(s => s.dir
 describe('현행 탄약·부착물 목록', () => {
   it('탄약 ID, 한글 명칭, 기본 타격, 고유 발열, 공격·지원 역할을 고정한다', () => {
     expect(Object.entries(ammo).map(([id, d]) => [id, d.name, d.base, 'hits' in d ? d.hits : d.base ? 1 : 0, d.heat, d.role])).toEqual([
-      ['standard', '표준탄', 8, 1, 14, 'attack'],
+      ['standard', '표준탄', 6, 1, 14, 'attack'],
       ['reinforced', '강화탄', 16, 1, 3, 'attack'],
       ['split_round', '분열탄', 3, 3, 5, 'attack'],
       ['follow_up', '후속탄', 8, 1, 5, 'attack'],
@@ -141,7 +141,7 @@ describe('장전 순서와 사격 이력', () => {
     expect(lead.shots[0]!.hits.map(h => h.ownTransferBps)).toEqual([5000, 5000, 5000]);
     expect(bases(v12Volley(['amplify_round', 'amplify_round', 'linked_round']))).toEqual([[6, 6]]);
     expect(bases(v12Volley(['lead_round', 'conduct_round', 'overheat_round', 'linked_round']))).toEqual([[12, 6, 6]]);
-    expect(bases(volley(['preserve_round', 'standard', 'reinforced']))).toEqual([[8], [16]]);
+    expect(bases(volley(['preserve_round', 'standard', 'reinforced']))).toEqual([[6], [16]]);
     const useless = volley(['preserve_round', 'copy', 'reinforced']);
     expect(useless.shots.map(s => s.preserved)).toEqual([false, false]);
     expect(useless.end.remainingAmmo.copy).toBe(4);
@@ -163,7 +163,7 @@ describe('장전 순서와 사격 이력', () => {
     expect(kill.end.weaponHeat).toBe(0);
     expect(bases(volley(['resonance', 'lead_round', 'lead_round', 'standard']))[0]).toEqual([14]);
     expect(bases(volley(['mixed', 'lead_round', 'overheat_round', 'standard']))[0]).toEqual([16]);
-    expect(bases(volley(['standard', 'finisher']))).toEqual([[8], [16]]);
+    expect(bases(volley(['standard', 'finisher']))).toEqual([[6], [16]]);
   });
 
   it('현재 체력, 직전 보정 직접 피해, 연속 복제 원본을 독립적으로 사용한다', () => {
@@ -260,10 +260,10 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     expect(resolveDamage(target, 'standard', 8, 0, new AttachmentEffects({ rail: 'laserLightModule' }, 'v12'))!.hit.impactBonus).toBe(0);
   });
 
-  it('총열의 단일·다단 범위, 중량 총열 동률, 연사 그립의 실제 탄종을 구분한다', () => {
-    expect(bases(volley(['standard', 'split_round'], { barrel: 'lightweightBarrel' }))).toEqual([[10], [3, 3, 3]]);
-    expect(bases(volley(['standard', 'split_round'], { barrel: 'extendedBarrel' }))).toEqual([[8], [3, 3, 3]]);
-    expect(bases(volley(['standard', 'split_round'], { barrel: 'matchBarrel' }))).toEqual([[8], [5, 5, 5]]);
+  it('총열의 처치·다단 범위, 중량 총열 동률, 연사 그립의 실제 탄종을 구분한다', () => {
+    expect(bases(volley(['standard', 'split_round'], { barrel: 'lightweightBarrel' }))).toEqual([[6], [3, 3, 3]]);
+    expect(bases(volley(['standard', 'split_round'], { barrel: 'extendedBarrel' }))).toEqual([[6], [3, 3, 3]]);
+    expect(bases(volley(['standard', 'split_round'], { barrel: 'matchBarrel' }))).toEqual([[6], [5, 5, 5]]);
     expect(bases(volley(['split_round', 'vulnerability'], { barrel: 'heavyBarrel' }))).toEqual([[3, 3, 3], []]);
     expect(highestDirectHit([2, 8, 8])).toBe(1);
     expect(bases(v12Volley(['lead_round', 'linked_round'], { barrel: 'heavyBarrel' }))).toEqual([[18, 6]]);
@@ -280,7 +280,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     const s = splash();
     s.enemies[0]!.hp = 1;
     const scope = volley(['standard', 'split_round'], { optic: 'pistolScope' }, s);
-    expect(bases(scope)).toEqual([[11], [3, 3, 3]]);
+    expect(bases(scope)).toEqual([[9], [3, 3, 3]]);
     expect(bases(volley(['split_round'], { optic: 'pistolScope' }, scope.end))).toEqual([[6, 3, 3]]);
     expect(volley(['vulnerability'], { rail: 'laserSight', magazine: 'lightweightMagazine' }).shots[0])
       .toMatchObject({ appliedVulnerability: 35, vulnerabilityTurns: 2 });

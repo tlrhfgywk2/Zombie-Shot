@@ -2,7 +2,7 @@ import { AttachmentEffects } from '../prototype/attachmentEffects';
 import { ammoStats } from '../prototype/AmmoStats';
 import { combatIcon } from '../prototype/CombatIcons';
 import { knownAmmo as ammo, type Round } from '../prototype/rules';
-import { ammoRemovalPreview, type AmmoRemovalMode, type RunState } from './campaign';
+import { combatLoadout, runEra, ammoRemovalPreview, type AmmoRemovalMode, type RunState } from './campaign';
 
 /** 화면에 표시한 재고와 가격을 확인한 뒤 해당 판본에만 적용한다. */
 export function mountAmmoTransaction(host: HTMLElement, current: () => RunState | null,
@@ -66,7 +66,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       pending = { run, mode, round };
       find('[data-operation]').textContent = mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
       find('h2').textContent = ammo[round].name;
-      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(run.attachments));
+      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)));
       const terms = find('[data-terms]');
       terms.hidden = mode !== 'sell';
       terms.textContent = `1발당 보급권 ${preview.unitPrice}장`;

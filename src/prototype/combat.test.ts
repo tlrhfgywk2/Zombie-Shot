@@ -19,19 +19,19 @@ function volley(slots: readonly Round[], start: Encounter = healthy) {
 
 describe('탄 순서와 한 번의 최종 반올림', () => {
   const cases: [Round[], number[]][] = [
-    [['standard', 'reinforced', 'follow_up', 'finisher'], [8, 18, 20, 20]],
-    [['standard', 'follow_up', 'follow_up', 'follow_up'], [8, 14, 18, 21]],
+    [['standard', 'reinforced', 'follow_up', 'finisher'], [6, 18, 20, 20]],
+    [['standard', 'follow_up', 'follow_up', 'follow_up'], [6, 13, 17, 20]],
     [['vulnerability', 'reinforced', 'follow_up', 'finisher'], [0, 21, 25, 23]],
-    [['vulnerability', 'standard', 'follow_up', 'reinforced'], [0, 11, 20, 25]],
+    [['vulnerability', 'standard', 'follow_up', 'reinforced'], [0, 8, 18, 25]],
     [['vulnerability', 'pain', 'follow_up', 'finisher'], [0, 16, 22, 23]],
-    [['reinforced', 'vulnerability', 'follow_up', 'standard'], [16, 0, 11, 11]],
-    [['resonance', 'standard', 'standard', 'standard'], [18, 8, 9, 11]],
+    [['reinforced', 'vulnerability', 'follow_up', 'standard'], [16, 0, 11, 8]],
+    [['resonance', 'standard', 'standard', 'standard'], [18, 6, 7, 8]],
     [['mixed', 'resonance', 'resonance', 'mixed'], [12, 15, 15, 14]],
     [['mixed', 'mixed', 'mixed', 'mixed'], [10, 11, 11, 12]],
     [['resonance', 'mixed', 'copy', 'follow_up'], [10, 17, 18, 19]],
     [['vulnerability', 'pain', 'copy', 'copy'], [0, 16, 17, 17]],
     [['reinforced', 'follow_up', 'copy', 'follow_up'], [16, 16, 17, 18]],
-    [['standard', 'standard', 'finisher', 'copy'], [8, 9, 10, 11]],
+    [['standard', 'standard', 'finisher', 'copy'], [6, 7, 10, 11]],
   ];
   it.each(cases)('%j 순서의 피해', (slots, expected) => {
     expect(volley(slots).damage).toEqual(expected);
@@ -56,7 +56,7 @@ describe('탄 순서와 한 번의 최종 반올림', () => {
   it('첫 칸과 그 직후의 복제탄에는 이전 탄창의 피해나 효과가 남지 않는다', () => {
     const start = volley(['standard', 'standard', 'standard', 'vulnerability']).end;
     const result = volley(['copy', 'copy', 'standard', 'copy'], start);
-    expect(result.damage).toEqual([0, 0, 12, 14]);
+    expect(result.damage).toEqual([0, 0, 9, 10]);
     expect(result.shots[1]).toMatchObject({ source: null, applied: false });
     expect(result.end.vulnerable).toBeNull();
   });
@@ -67,16 +67,16 @@ describe('탄 순서와 한 번의 최종 반올림', () => {
   });
   it('앞선 강화탄이 최대 체력 200의 처형 조건을 연다', () => {
     const result = volley(['reinforced', 'execution', 'standard', 'standard'], { ...healthy, maxHp: 200, hp: 76 });
-    expect(result.damage).toEqual([16, 22, 9, 10]);
-    expect(result.end.hp).toBe(19);
+    expect(result.damage).toEqual([16, 22, 7, 8]);
+    expect(result.end.hp).toBe(23);
   });
   it('종결탄은 잠긴 다섯 칸 중 마지막에서만 발동한다', () => {
     expect(P220.capacity).toBe(4);
-    expect(volley(['standard', 'standard', 'standard', 'finisher', 'finisher']).damage).toEqual([8, 9, 10, 11, 25]);
+    expect(volley(['standard', 'standard', 'standard', 'finisher', 'finisher']).damage).toEqual([6, 7, 8, 11, 25]);
   });
   it('두 번째 칸에서 처치하면 미발사 슬롯을 건너뛰고 턴만 한 번 기록한다', () => {
-    const result = volley(['standard', 'finisher', 'standard', 'standard'], { ...healthy, hp: 15 });
-    expect(result.damage).toEqual([8, 9]);
+    const result = volley(['standard', 'finisher', 'standard', 'standard'], { ...healthy, hp: 13 });
+    expect(result.damage).toEqual([6, 9]);
     expect(result.shots[1]?.removed).toBe(7);
     expect(result.frames.map(frame => frame.kind)).toEqual(['shot', 'shot', 'turn', 'victory']);
     expect(result.frames[2]?.state.weaponHeat).toBe(13);
@@ -88,7 +88,7 @@ describe('취약과 접근 순서', () => {
   it('적용 턴과 다음 턴에만 취약이 남는다', () => {
     const first = volley(['vulnerability', 'standard', 'standard', 'standard']);
     const second = volley(ordinary, first.end);
-    expect(first.damage).toEqual([0, 11, 12, 13]);
+    expect(first.damage).toEqual([0, 8, 9, 10]);
     expect(first.end.vulnerable).toEqual(vulnerable);
     expect(second.shots.map(shot => shot.percent)).toEqual([25, 25, 25, 25]);
     expect(second.end.vulnerable).toBeNull();
@@ -96,21 +96,21 @@ describe('취약과 접근 순서', () => {
   });
   it('마지막 칸의 취약은 다음 탄창에 적용된다', () => {
     const first = volley(['standard', 'standard', 'standard', 'vulnerability']);
-    expect(first.damage).toEqual([8, 9, 10, 0]);
+    expect(first.damage).toEqual([6, 7, 8, 0]);
     const next = volley(ordinary, first.end);
     expect(next.shots.map(shot => shot.percent)).toEqual([25, 25, 25, 25]);
     expect(next.end.vulnerable).toBeNull();
   });
   it('취약 재적용은 두 턴으로 갱신하고 강도를 유지한다', () => {
     const result = volley(['vulnerability', 'vulnerability', 'standard', 'standard'], { ...healthy, vulnerable });
-    expect(result.damage).toEqual([0, 0, 11, 12]);
+    expect(result.damage).toEqual([0, 0, 8, 9]);
     for (const frame of result.frames.slice(0, 2)) expect(frame.state.vulnerable).toEqual({ percent: 25, remaining: 2 });
     expect(result.end.vulnerable).toEqual(vulnerable);
   });
-  it('접촉 직전 체력 38은 승리, 39는 즉시 패배한다', () => {
-    expect(volley(ordinary, { ...healthy, distance: 1, hp: 38 }).end).toMatchObject({ phase: 'victory', distance: 1, actions: 0, turns: 1 });
+  it('접촉 직전 체력 30은 승리, 31은 즉시 패배한다', () => {
+    expect(volley(ordinary, { ...healthy, distance: 1, hp: 30 }).end).toMatchObject({ phase: 'victory', distance: 1, actions: 0, turns: 1 });
     for (const approach of [1, 3]) {
-      expect(volley(ordinary, { ...healthy, distance: 1, hp: 39, approach }).end)
+      expect(volley(ordinary, { ...healthy, distance: 1, hp: 31, approach }).end)
         .toMatchObject({ phase: 'defeat', hp: 1, distance: 0, actions: 1, turns: 1, weaponHeat: 0 });
     }
   });
@@ -140,9 +140,9 @@ describe('상처와 독립 타격', () => {
     const first = volley(['copy', 'vulnerability', 'standard'], { ...healthy, wound: 5 });
     expect(first.shots.slice(0, 2).map(shot => shot.hits)).toEqual([[], []]);
     expect(first.frames.slice(0, 3).map(frame => frame.state.wound)).toEqual([5, 5, 5]);
-    expect(first.shots[2]).toMatchObject({ damage: 17, hits: [{ modifiedDamage: 11, woundDamage: 6, damage: 17 }] });
+    expect(first.shots[2]).toMatchObject({ damage: 14, hits: [{ modifiedDamage: 8, woundDamage: 6, damage: 14 }] });
     const next = volley(['standard', 'follow_up'], { ...healthy, wound: 5 });
-    expect(next.shots[1]).toMatchObject({ bonus: 4, hits: [{ damage: 19, woundDamage: 5 }] });
+    expect(next.shots[1]).toMatchObject({ bonus: 3, hits: [{ damage: 18, woundDamage: 5 }] });
   });
 
   it('한 턴에 한 번씩 상처가 7 → 3 → 1 → 0으로 줄어든다', () => {
@@ -335,7 +335,7 @@ describe('무기 열', () => {
     const result = volley(ordinary);
     expect(result.shots.map(shot => shot.heatBefore)).toEqual([0, 14, 28, 42]);
     expect(result.shots.map(shot => shot.heatAfter)).toEqual([14, 28, 42, 56]);
-    expect(result.damage).toEqual([8, 9, 10, 11]);
+    expect(result.damage).toEqual([6, 7, 8, 9]);
     expect(result.frames.slice(4).map(frame => [frame.kind, frame.state.weaponHeat]))
       .toEqual([['turn', 28], ['approach', 28], ['cleanup', 28]]);
     expect(healthy.weaponHeat).toBe(0);
@@ -356,7 +356,7 @@ describe('무기 열', () => {
   it('표준탄으로 쌓은 열이 뒤의 강화탄을 증폭하고 무사격 턴도 냉각한다', () => {
     const mixed = volley(['standard', 'standard', 'reinforced', 'reinforced']);
     expect(mixed.shots.map(shot => shot.heatBefore)).toEqual([0, 14, 28, 31]);
-    expect(mixed.damage).toEqual([8, 9, 20, 21]);
+    expect(mixed.damage).toEqual([6, 7, 20, 21]);
     expect(mixed.shots.at(-1)?.heatAfter).toBe(34);
     expect(mixed.end.weaponHeat).toBe(17);
     const idle = [...resolveVolley(mixed.end, [])];
@@ -387,15 +387,15 @@ describe('무기 열', () => {
   });
 
   it('취약과 열의 곱이 13.5인 경우 최종 피해는 14다', () => {
-    expect(volley(['standard'], { ...healthy, vulnerable, weaponHeat: 35 }).damage).toEqual([14]);
+    expect(volley(['standard'], { ...healthy, vulnerable, weaponHeat: 80 }).damage).toEqual([14]);
   });
 
   it('연속 복제는 취약과 현재 열을 한 번씩 적용하고 원본 탄의 열은 복제하지 않는다', () => {
     const basic = volley(['standard', 'copy']);
-    expect(basic.damage).toEqual([8, 9]);
+    expect(basic.damage).toEqual([6, 7]);
     expect(basic.shots.map(shot => shot.heatAfter)).toEqual([14, 14]);
     const boosted = volley(['standard', 'copy', 'copy'], { ...healthy, vulnerable, weaponHeat: 50 });
-    expect(boosted.damage).toEqual([15, 16, 16]);
+    expect(boosted.damage).toEqual([11, 12, 12]);
     expect(boosted.shots.map(shot => shot.heatAfter)).toEqual([64, 64, 64]);
   });
 
@@ -414,7 +414,7 @@ describe('무기 열', () => {
     vi.useFakeTimers();
     try {
       const onChange = vi.fn();
-      const controller = new CombatController(labTestSetup({ hp: 83 }), onChange);
+      const controller = new CombatController(labTestSetup({ hp: 64 }), onChange);
       controller.fire();
       vi.runAllTimers();
       expect(controller.state.weaponHeat).toBe(28);

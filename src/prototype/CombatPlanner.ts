@@ -1,4 +1,4 @@
-import { placementFeedback } from './PlacementFeedback';
+import { chainBadge, chainBonus, placementFeedback } from './PlacementFeedback';
 import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
 import { mountAttachmentPanel } from './AttachmentPanel';
 import { AttachmentEffects, type Activation } from './attachmentEffects';
@@ -100,7 +100,8 @@ function shotRecord(shot: Shot, target: string, labels: string[]): string {
   const health = Number.isFinite(shot.before)
     ? `체력 ${shot.before} → ${shot.after}${shot.damage !== shot.removed ? ` · 실제 감소 ${shot.removed}` : ''}`
     : '';
-  const detail = [shotNote(shot), resourceNote(shot, labels), health, ...shot.hits.map(hit => allocationText(hit, labels))].filter(Boolean).join(' · ');
+  const bonus = chainBonus(shot);
+  const detail = [bonus && `경량 총열 +${bonus} 적용`, shotNote(shot), resourceNote(shot, labels), health, ...shot.hits.map(hit => allocationText(hit, labels))].filter(Boolean).join(' · ');
   const blast =
     shot.explosion?.hits
       .map(
@@ -129,6 +130,8 @@ function shotPreview(frame: Extract<LabFrame, { kind: 'shot' }>, targetName: (id
   const { shot, state } = frame;
   const labels = state.enemies.map(e => targetName(e.id));
   const parts = [ammo[shot.round].name + ' → ' + targetName(frame.targetId), combatIcon('damage') + ' 피해 ' + shot.damage];
+  const bonus = chainBonus(shot);
+  if (bonus) parts.push(`경량 총열 +${bonus} 예상`);
   const shares = shot.hits.map(hit => allocationText(hit, labels, !!state.enemies[hit.lane ?? 0]?.maxShield)).filter(Boolean);
   if (shot.source === 'fork_round' && !shot.hits.some(h => h.shared)) {
     parts.push(...shot.hits.map(h => labels[h.lane!] + ' 직접 ' + h.damage));
@@ -172,7 +175,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
   const el = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const allCards = [...root.querySelectorAll<HTMLButtonElement>('[data-round]')];
   const refreshAmmoChoices = mountAmmoSort(el('.lab-sort-tabs'), el('.lab-choices'), (round) =>
-    availableAmmo(game.state.ownedAmmo, round) > 0,
+    availableAmmo(game.state.ownedAmmo, round) > 0, game.era,
   );
   const refreshEquipment = laboratory ? mountAttachmentPanel(el('.lab-equipment'), game) : undefined;
   let selected = 0;
@@ -316,7 +319,9 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const supportDetail = (planning ? forecasts : records).get(shotIndex)?.text;
         const detail = r ? ammoStats(r, true, effects, {
           shot, labels: frame?.state.enemies.map(e => targetName(e.id)), supportDetail,
-          modifiers: shot?.activations.filter(a => a.kind === 'baseDamage' && a.id !== game.loadout.grip).map(activationText), echo: echo?.kind === 'echo' ? echo.echo.hit : undefined,
+          modifiers: shot?.activations.filter(a => a.kind === 'baseDamage' && a.id !== game.loadout.grip)
+            .map(a => a.afterKill ? `경량 총열 · 처치 후 첫 타격 +${chainBonus(shot)} ${planning ? '예상' : '적용'}` : activationText(a)),
+          echo: echo?.kind === 'echo' ? echo.echo.hit : undefined,
           resourceDetail: shot && frame ? resourceNote(shot, frame.state.enemies.map(enemy => targetName(enemy.id)), false) : undefined,
         }) : '';
         const unfired = r !== null && (
@@ -339,7 +344,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
           ${unfired ? 'data-unfired' : ''} ${possible ? 'data-grip-possible' : ''}>
           <small>${i + 1}<span class="sr-only">번 칸</span>${relationship}</small>
           <i class="round-mark"></i><b>${r ? ammo[r].name : '빈 칸'}</b>
-          <span class="slot-value">${status || (r ? ammoDamage(r, effects, shot) : '—')}</span>
+          <span class="slot-value">${status || (r ? ammoDamage(r, effects, shot) + chainBadge(shot, planning) : '—')}</span>
           ${badge || ''}${possible ? '<em class="grip-cue">' + combatIcon('grip') + '</em>' : ''}
           ${r ? `<template data-ammo-details>${status ? ammoStat('stock', '', status) : detail}</template>` : ''}</button>`;
       })

@@ -1,6 +1,6 @@
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { attachmentDefinition, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
-import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
+import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { knownAmmo, v11Ammo, isRoundForEra, type Round } from '../prototype/rules';
 import { roundsForEra, sampleRounds, usableSupport } from './ammoGeneration';
@@ -33,7 +33,7 @@ export interface RunOffer {
   price: number;
 }
 const ammoOffer = (id: string, round: Round, price: number, era: BalanceEra): RunOffer => ({
-  id, name: ((era === 'current' || era === 'v13') || era === 'v12' ? knownAmmo : v11Ammo)[round].name, detail: '조우당 보유량 +1발', effect: { kind: 'ammo', round, amount: 1 }, price,
+  id, name: (isV12OrLater(era) ? knownAmmo : v11Ammo)[round].name, detail: '조우당 보유량 +1발', effect: { kind: 'ammo', round, amount: 1 }, price,
 });
 // 진열과 별도로 제공한다. 복제 목록은 판매·구매 후의 현재 재고에서 다시 만든다.
 export function ammoOptions(run: Inventory & { phase: string; depth: number; progression?: Progression }, era: BalanceEra = 'current'): RunOffer[] {
@@ -65,7 +65,7 @@ export function shopOffers(seed: string, encounterId: string, rerolls: number, b
   const key = seed + ':' + setId;
   const rounds = sampleRounds(key + ':ammo', roundsForEra(era)).slice(0, 2);
   // 중첩 증폭탄이 먼저 나왔다면 두 번째 상품까지 포함해 실제로 증폭할 수 있도록 한다.
-  if (((era === 'current' || era === 'v13') || era === 'v12' || era === 'v11') && rounds.includes('amplify_round') && !usableSupport('amplify_round', bag.ownedAmmo, false, era)) {
+  if ((isV12OrLater(era) || era === 'v11') && rounds.includes('amplify_round') && !usableSupport('amplify_round', bag.ownedAmmo, false, era)) {
     const slot = rounds[0] === 'amplify_round' ? 1 : 0;
     const pool = roundsForEra(era).filter(id => usableSupport('amplify_round', { [id]: 1 }, false, era));
     if (!pool.includes(rounds[slot]!)) rounds[slot] = pool[Math.floor(seededRandom(key + ':pair')() * pool.length)]!;

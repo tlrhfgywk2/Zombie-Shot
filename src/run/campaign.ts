@@ -1,4 +1,4 @@
-import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AttachmentSlot } from '../combat/types';
 import { canUpgrade, type LoadoutSnapshot, type AttachmentLevels, attachmentDefinition, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter, type LabStats } from '../prototype/labEncounter';
@@ -38,7 +38,7 @@ type Action = { type: 'enter'; encounterId: string; count: number; appliedMutati
   | { type: AmmoRemovalMode; round: Round; quantity: number };
 
 export interface RunState extends Inventory {
-  version: typeof RUN_VERSION | 13;
+  version: typeof RUN_VERSION | 14 | 13;
   generation: typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
   upgradesUsed?: number;
@@ -67,7 +67,7 @@ export interface RunState extends Inventory {
 }
 
 export const isEndless = (run: RunState) => run.scheduleGeneration === RUN_GENERATION;
-export const runEra = (run: RunState) => isEndless(run) ? 'current' : 'v13';
+export const runEra = (run: RunState) => !isEndless(run) ? 'v13' : run.version === 14 ? 'v14' : 'current';
 export const currentEncounter = (run: RunState) => run.schedule[(isEndless(run) ? positionAt(run.depth) : run.depth) - 1]!;
 export function combatLoadout(run: RunState): LoadoutSnapshot {
   if (!isEndless(run)) return { ...run.attachments };
@@ -240,7 +240,7 @@ export function takeOffer(run: RunState, offerId: string, revision: number, disc
     const slot = attachmentDefinition(effect.item, era)!.slot;
     if (!next.attachments[slot]) next.attachments = { ...next.attachments, [slot]: effect.item };
   }
-  if (type === 'claimReward') return openShop(next, (era === 'current' || era === 'v13') || era === 'v12' ? era : 'v11');
+  if (type === 'claimReward') return openShop(next, isV12OrLater(era) ? era : 'v11');
   if (type === 'duplicate' && run.progression) {
     next.progression = { ...run.progression, duplications: run.progression.duplications + 1 };
   }

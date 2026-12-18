@@ -12,7 +12,7 @@ import { currentRounds } from '../run/ammoGeneration';
 
 // 기획서의 +0, +1, +5, +10과 상한 밖 +11을 독립적인 기대값으로 고정한다.
 const cases = [
-  ['lightweightBarrel', 2, 3, 7, 12, 13],
+  ['lightweightBarrel', 6, 9, 21, 36, 39],
   ['extendedBarrel', 4, 6, 14, 24, 26],
   ['matchBarrel', 2, 3, 7, 12, 13],
   ['heavyBarrel', 100, 110, 150, 200, 210],
@@ -119,15 +119,15 @@ describe('부착물 강화 판정', () => {
 
   it('지원·고유 보너스 뒤의 10 경계와 전체 장전 공격탄 수를 확인한다', () => {
     const extended = { ...gear('extendedBarrel'), optic: 'pistolScope' as const };
-    expect(volley(extended, ['standard', 'reinforced']).bases).toEqual([[11], [30]]);
-    expect(volley(gear('extendedBarrel'), ['lead_round', 'split_round', 'standard']).bases).toEqual([[9, 3, 3], [28]]);
+    expect(volley(extended, ['standard', 'reinforced']).bases).toEqual([[9], [30]]);
+    expect(volley(gear('extendedBarrel'), ['lead_round', 'split_round', 'standard']).bases).toEqual([[9, 3, 3], [26]]);
     const effects = new AttachmentEffects(gear('extendedBarrel'));
     expect([9, 10].map(originalBase => effects.direct(originalBase, { hit: 0, hits: 1, originalBase, highestHit: 0 }))).toEqual([9, 24]);
     const heavy = gear('heavyBarrel');
     expect(volley(heavy, ['lead_round', 'overheat_round', 'split_round']).bases).toEqual([[22.5, 3, 3]]);
     expect(volley(heavy, ['reinforced', 'copy'], start(heavy, 1)).bases).toEqual([[16]]);
     expect(volley(heavy, ['reinforced']).bases).toEqual([[40]]);
-    expect(volley(gear('matchBarrel'), ['standard', 'split_round']).bases).toEqual([[8], [10, 10, 10]]);
+    expect(volley(gear('matchBarrel'), ['standard', 'split_round']).bases).toEqual([[6], [10, 10, 10]]);
   });
   it('선제 조준기는 타격 사이 성채수가 충격파 준비로 바뀌면 추가 피해를 멈춘다', () => {
     const kit = gear('openingSight');
@@ -150,20 +150,20 @@ describe('부착물 강화 판정', () => {
     expect(volley(warm, ['standard'], first.end).shots[0]!.heatBefore).toBe(82);
   });
   it.each([
-    ['secondRoundGrip', [8, 28, 8, 8]], ['lastRoundGrip', [8, 8, 8, 27]],
-    ['heavyGrip', [8, 16, 8, 16]], ['lightweightGrip', [16, 8, 16, 8]], ['texturedGrip', [8, 15, 15, 15]],
+    ['secondRoundGrip', [6, 26, 6, 6]], ['lastRoundGrip', [6, 6, 6, 25]],
+    ['heavyGrip', [6, 14, 6, 14]], ['lightweightGrip', [14, 6, 14, 6]], ['texturedGrip', [6, 13, 13, 13]],
   ] as const)('%s +5의 네 발 비교', (id, expected) => {
     expect(volley(gear(id), Array(4).fill('standard')).bases.flat()).toEqual(expected);
   });
   it('지원탄·타격 없는 탄약은 순번을 소비한다. 복제·후속은 원래 계승 규칙을 지킨다', () => {
     for (const second of ['overheat_round', 'vulnerability'] as const) {
       const { bases } = volley(gear('secondRoundGrip'), ['standard', second, 'standard']);
-      expect(bases.at(-1)).toEqual([8]);
+      expect(bases.at(-1)).toEqual([6]);
     }
     expect(volley(gear('tacticalGrip'), ['lead_round', 'split_round']).bases).toEqual([[29, 3, 3]]);
-    expect(volley(gear('customGrip'), ['insulate_round', 'standard', 'split_round']).bases).toEqual([[17], [12, 3, 3]]);
-    expect(volley(gear('customGrip'), ['standard', 'copy', 'copy']).bases).toEqual([[8], [8], [8]]);
-    expect(volley(gear('secondRoundGrip'), ['standard', 'copy', 'follow_up']).shots[2]!.bonus).toBe(16);
+    expect(volley(gear('customGrip'), ['insulate_round', 'standard', 'split_round']).bases).toEqual([[15], [12, 3, 3]]);
+    expect(volley(gear('customGrip'), ['standard', 'copy', 'copy']).bases).toEqual([[6], [6], [6]]);
+    expect(volley(gear('secondRoundGrip'), ['standard', 'copy', 'follow_up']).shots[2]!.bonus).toBe(15);
   });
 });
 
@@ -178,7 +178,7 @@ describe('취약 부여별 수명', () => {
     target.wound = 4;
     target.explosionStack = 8;
     const second = volley(kit, ['standard'], first.end);
-    expect(second.shots[0]!.hits[0]).toMatchObject({ modifiedDamage: 10, woundDamage: 5 });
+    expect(second.shots[0]!.hits[0]).toMatchObject({ modifiedDamage: 8, woundDamage: 5 });
     expect(second.shots[0]!.explosion!.hits[0]!.hit).toMatchObject({ modifiedDamage: 10, woundDamage: 5 });
     expect(second.end.enemies[0]!.vulnerable).toBeNull();
   });

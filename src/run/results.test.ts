@@ -4,7 +4,7 @@ import { resolveLabVolley, selectStartingTarget, startLabEncounter, type LabStat
 import type { AmmoStock } from '../prototype/labStock';
 import { isRound, type Round } from '../prototype/rules';
 import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
-import { acknowledgeResults, advanceRun, canManageAttachments, createRun, currentEncounter, enterEncounter, finishFight,
+import { runEra, acknowledgeResults, advanceRun, canManageAttachments, createRun, currentEncounter, enterEncounter, finishFight,
   removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState, type VolleyInput } from './campaign';
 import { ammoOptions } from './economy';
 import { introductions, middle, singles } from './encounters';
@@ -37,13 +37,13 @@ function fire(magazine: Round[], gear: LoadoutSnapshot = {}, stage = singles[0]!
 
 describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
   it.each<[Round[], number, Partial<LabStats['damage']>]>([
-    [['standard'], 1, { direct:8 }],
+    [['standard'], 1, { direct:6 }],
     [['split_round'], 3, { direct:9 }],
     [['echo_round'], 2, { direct:5, echo:5 }],
     [['wounding_round','conduit_round','echo_round'], 4, { direct:19, echo:6, wound:9, impact:7 }],
     [['stickyCharge','standard'], 3, { direct:9, explosion:8 }],
     [['vulnerability','reinforced'], 1, { direct:21 }],
-    [['standard','standard'], 2, { direct:17 }],
+    [['standard','standard'], 2, { direct:13 }],
     [['reinforced','copy','follow_up'], 3, { direct:48 }],
     [['repeat_round','reinforced'], 2, { direct:32 }],
     [['lead_round'], 0, {}],
@@ -52,7 +52,7 @@ describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
   });
 
   it('장비 보정과 상속량 자체를 별도 피해로 더하지 않는다', () => {
-    expect(fire(['standard'], { barrel:'lightweightBarrel' }).damage.direct).toBe(10);
+    expect(fire(['standard'], { barrel:'lightweightBarrel' }).damage.direct).toBe(6);
     expect(fire(['serrated_round','bequest_round','standard'],{},introductions[0]!).damage)
       .toEqual({ ...empty,direct:23,wound:12 });
   });
@@ -62,8 +62,8 @@ describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
     const sac = stage.enemies[0]!;
     sac.hp = 1;
     stage.enemies.push({ ...sac, id:'e3', order:3, position:{x:0,z:6} });
-    expect(fire(['standard'],{},stage)).toMatchObject({ damage:{ ...empty,direct:8,burst:96 },
-      hpRemoved:66, overkill:38, kills:2, hits:4 });
+    expect(fire(['standard'],{},stage)).toMatchObject({ damage:{ ...empty,direct:6,burst:96 },
+      hpRemoved:66, overkill:36, kills:2, hits:4 });
   });
 
   it('공생 분담은 타격을 늘리지 않고 양쪽 보호막과 체력을 각각 반영한다', () => {
@@ -74,11 +74,11 @@ describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
   });
 
   it('소환과 분열로 나온 적의 처치도 실제 사망 사건으로 센다', () => {
-    const start = startLabEncounter(middle[3]!,{},undefined,100);
+    const start = startLabEncounter(middle[3]!,{ reinforced: 1 },undefined,100);
     const summoned = [...resolveLabVolley(start,['standard'])].at(-1)!.state;
     expect(summoned.stats.summons).toBe(1);
     const child = summoned.enemies.find(e => e.origin === 'summon')!;
-    const after = [...resolveLabVolley(selectStartingTarget(summoned, child.id),Array(4).fill('standard'))].at(-1)!.state;
+    const after = [...resolveLabVolley(selectStartingTarget(summoned, child.id),['reinforced','standard','standard','standard'])].at(-1)!.state;
     expect(after.stats.kills).toBe(1);
     accounting(after.stats);
     const stage = structuredClone(singles[0]!);
@@ -103,7 +103,7 @@ describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
 
 function finish(active: RunState, lose = false) {
   const { id, stage, appliedMutationIds } = currentEncounter(active);
-  let s = startLabEncounter(stage, active.ownedAmmo, undefined, active.hp, appliedMutationIds);
+  let s = startLabEncounter(stage, active.ownedAmmo, undefined, active.hp, appliedMutationIds, runEra(active));
   expect(s.stats.damage).toEqual(empty);
   const volleys: VolleyInput[] = [];
   while (s.phase === 'planning') {
@@ -111,7 +111,7 @@ function finish(active: RunState, lose = false) {
     s = selectStartingTarget(s,targetId);
     const magazine: Round[] = lose ? ['standard'] : decisionMagazine(s,active.attachments,'P5');
     volleys.push({ targetId,magazine });
-    s = [...resolveLabVolley(s,magazine,active.attachments)].at(-1)!.state;
+    s = [...resolveLabVolley(s,magazine,active.attachments,runEra(active))].at(-1)!.state;
   }
   const run = finishFight(active,id,volleys,active.revision);
   accounting(s.stats);

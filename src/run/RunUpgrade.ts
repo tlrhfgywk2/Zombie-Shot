@@ -1,5 +1,5 @@
 import { ATTACHMENT_SLOT_NAMES, canUpgrade, resolvedAttachment, type AttachmentId } from '../data/attachmentDefinitions';
-import { upgradePreview, type RunState } from './campaign';
+import { runEra, upgradePreview, type RunState } from './campaign';
 import { RUN_TUNING } from './content';
 
 export function upgradePanel(run: RunState, choice?: string) {
@@ -19,12 +19,15 @@ export function upgradePanel(run: RunState, choice?: string) {
   if (!selected) return `<section class="upgrade-panel"><div><span class="sector-label">${terms}</span>
     <h2>강화할 부착물 없음</h2>${run.ownedAttachments.length ? '<p>탄창은 강화할 수 없습니다.</p>' : ''}</div></section>`;
   const { level, reason, remaining } = upgradePreview(run, selected);
-  const item = resolvedAttachment(selected, run.attachmentLevels)!;
-  const next = resolvedAttachment(selected, { [selected]: level + 1 })!;
+  const item = resolvedAttachment(selected, run.attachmentLevels, runEra(run))!;
+  const next = resolvedAttachment(selected, { [selected]: level + 1 }, runEra(run))!;
   const source = equipped(selected) ? '장착 중' : '보관';
   const { kind, value } = next.modifiers[0]!;
   const nextValue = kind === 'cooling' ? -value + ' 감소' : kind.endsWith('FlashPercent') ? value + '% 1턴'
     : '+' + value + (kind === 'soloAttackPercent' ? '%' : kind.endsWith('Percent') ? '%p' : '');
+  const chain = item.modifiers[0]!;
+  const step = chain.kind === 'baseDamage' && chain.condition === 'afterKill'
+    ? `<small>강화할 때마다 추가 피해 +${value - chain.value}</small>` : '';
   const effect = remaining ? item.summary + ' → ' + nextValue : item.summary;
   return `<section class="upgrade-panel">
     <div><span class="sector-label">이번 상점 · ${remaining}회 남음</span>
@@ -33,7 +36,7 @@ export function upgradePanel(run: RunState, choice?: string) {
     <article class="offer-card" data-rarity="${item.rarity}">
       <span class="sector-label">${ATTACHMENT_SLOT_NAMES[item.slot]} · ${source}</span>
       <h2>${item.name} <strong>+${level}${remaining ? ' → +' + (level + 1) : ''}</strong></h2>
-      <p>${effect}</p>
+      <p>${effect}</p>${step}
       <button class="primary" data-upgrade="${selected}" ${reason ? 'disabled' : ''}>${reason || '강화 확정 · 보급권 ' + cost + '장'}</button>
     </article>
   </section>`;

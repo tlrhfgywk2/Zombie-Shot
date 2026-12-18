@@ -131,6 +131,13 @@
 .lab-slots button>small { display:flex; align-items:center; gap:3px; }
 .lab-slots .slot-recipient { display:flex; color:#89ddd4; }
 .lab-slots button>span.slot-value { font-size:var(--combat-value-size); min-height:1.25em; }
+.lab-slots button:has(.chain-badge) { background-color:#163d36; }
+.lab-slots button>span.slot-value:has(.chain-badge) { flex-direction:column; align-items:flex-start; gap:3px; }
+.lab-slots .chain-badge {
+  font-size:inherit; font-weight:700; font-style:normal; color:#99f0d2;
+  border-bottom:1px dashed currentColor; word-break:keep-all; overflow-wrap:anywhere;
+}
+.lab-slots .chain-badge[data-chain="applied"] { border-bottom-style:solid; color:#fff; }
 .lab-slots .slot-value .ammo-stat { min-width:0; white-space:normal; }
 .lab-slots [data-trial] .round-mark { opacity:1; }
 .lab-slots [data-trial] small>span { visibility:hidden; }

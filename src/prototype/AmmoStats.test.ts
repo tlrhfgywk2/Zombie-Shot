@@ -36,6 +36,16 @@ describe('탄약 능력치', () => {
     expect(stats.every(([, id, svg]) => svg?.includes(combatIcon(id as CombatIcon)) && /class="sr-only">[가-힣]/.test(svg))).toBe(true);
   });
 
+  it('경량 총열 장착 시 발사 순서가 없는 탄약 카드는 조건만 알리고 기본 피해를 유지한다', () => {
+    const kit = { barrel: 'lightweightBarrel', levels: { lightweightBarrel: 5 } } as const;
+    const effects = new AttachmentEffects(kit);
+    expect(ammoStats('standard', false, effects)).toContain('다음 공격탄 첫 타격 피해 +21');
+    expect(ammoDamage('standard', effects)).toContain('<b>6</b>');
+    expect(ammoStats('insulate_round', false, effects)).not.toContain('경량 총열');
+    expect(ammoDamage('standard', new AttachmentEffects(kit, 'v14'))).toContain('<b>15</b>');
+    expect(ammoDamage('standard', new AttachmentEffects(kit, 'v13'))).toContain('<b>9</b>');
+  });
+
   it('일곱 조건부 효과가 각자 구별되는 아이콘을 사용한다', () => {
     const ids = [
       'follow_up', 'finisher', 'execution', 'resonance', 'mixed', 'convergence_round', 'pursuit_round',
@@ -71,7 +81,7 @@ describe('탄약 능력치', () => {
     expect(ammoStats('split_round', false, setup)).toContain('1타 5 · 2타 5 · 3타 5');
     const heavy = new AttachmentEffects({ barrel: 'heavyBarrel', magazine: 'extendedMagazine' });
     expect(ammoStats('split_round', false, heavy)).toContain('3×3');
-    expect(ammoStats('standard', false, heavy)).toContain('<b>8</b>');
+    expect(ammoStats('standard', false, heavy)).toContain('<b>6</b>');
 
     const infrared = new AttachmentEffects({ rail: 'infraredAimingModule' }, 'v12');
     expect(ammoStats('residual', false, infrared)).toContain('폭발치 17.5% 소모');

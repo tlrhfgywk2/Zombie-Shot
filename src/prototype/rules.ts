@@ -1,4 +1,4 @@
-import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { AttachmentEffects, decayVulnerability, highestDirectHit, type Activation } from './attachmentEffects';
 import type { AmmoFamily } from '../combat/types';
@@ -13,7 +13,7 @@ import { SupportEffects, type SupportActivation } from './supportEffects';
 export const P220 = { name: 'P220', capacity: WEAPON_DEFINITIONS.p220.baseMagazineCapacity } as const;
 
 export * from './ammoCatalog';
-import { ammo as activeAmmo, knownAmmo, previousAmmo, v11Ammo, isRoundForEra, isSupport, type Round, type SupportRound } from './ammoCatalog';
+import { ammo as activeAmmo, ammoForEra, isRoundForEra, isSupport, type Round, type SupportRound } from './ammoCatalog';
 export interface Scenario {
   maxHp: number;
   distance: number;
@@ -100,13 +100,17 @@ export function lockMagazine(slots: readonly (Round | null)[], capacity: number,
 type Event = { kind: 'support'; support: SupportActivation } | { kind: 'shot'; shot: Shot } | { kind: 'echo'; echo: EchoHit } | { kind: 'turn'; cooling: number; activations: Activation[] } | { kind: 'approach' | 'cleanup' | 'victory' | 'defeat' };
 export type Frame = Event & { state: Encounter };
 
+function lethalHit(hit: DamageInstance) {
+  return (hit.before > 0 && hit.after === 0) || (hit.shared && hit.shared.before > 0 && hit.shared.after === 0);
+}
+
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
   legacyDetonation = false) {
   if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
-  const revised = (era === 'current' || era === 'v13') || era === 'v12';
+  const revised = isV12OrLater(era);
   const historical = era === 'original' || era === 'expanded';
-  const ammo = revised ? knownAmmo : historical ? previousAmmo : v11Ammo;
+  const ammo = ammoForEra(era);
   const counts = new Map<Round, number>();
   for (const round of locked) counts.set(round, (counts.get(round) ?? 0) + 1);
   const largestGroup = Math.max(0, ...counts.values());
@@ -118,6 +122,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   let setupBefore = false;
   let previousRound: Round | undefined;
   let firedDirectHitThisTurn = false;
+  let killPending = false;
   const equipment = new AttachmentEffects(loadout, era);
 
   function activate(round: SupportRound, index: number, weapon: { weaponHeat: number; hasFired: boolean }) {
@@ -140,6 +145,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     shareWith?: (formation: readonly T[], target: T) => T | undefined, threatens?: (target: T) => boolean) {
     const round = locked[index]!;
     if (isSupport(round)) throw new Error('지원탄에는 공격 표적을 지정할 수 없습니다.');
+    const afterKill = killPending;
+    killPending = false;
     let state = formation[origin]!;
     const pending = support.pending;
     const activations: Activation[] = [];
@@ -210,7 +217,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const powers = baseHits.map((baseHit, hit) => (target: T) => {
       const adjusted = equipment.direct(rawBases[hit]!, {
         magazine: locked, slot: index, hit, hits: baseHits.length, originalBase: equipmentBases[hit]!, highestHit, setupBefore, target,
-        previousRound, firedDirectHitThisTurn: firedDirectHitThisTurn || hit > 0, threatens: threatens && (() => threatens(target)),
+        afterKill, previousRound, firedDirectHitThisTurn: firedDirectHitThisTurn || hit > 0, threatens: threatens && (() => threatens(target)),
       }, activations);
       directBases.push({ original: baseHit, adjusted });
       const vulnerabilityPercent = lanes[hit] === undefined ? percent : target.vulnerable?.percent ?? 0;
@@ -219,7 +226,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     });
     const payload = definition && 'stack' in definition ? { ...definition, stack: definition.stack * amplified,
       adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified }
-      : (era === 'current' || era === 'v13') && source === 'pain' ? { stack: 0, vulnerabilityFactor: ammo.pain.bonusFactor } : undefined;
+      : isV13OrLater(era) && source === 'pain' ? { stack: 0, vulnerabilityFactor: ammo.pain.bonusFactor } : undefined;
     const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices, lanes,
       conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith, revised ? 'current' : legacyDetonation ? 'pre-detonation-fix' : 'v11');
     state = impact.formation[origin]!;
@@ -269,6 +276,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const explosionStack = Math.floor(impact.remainingAtOrigin / divisor);
     const inheritance = source === 'bequest_round' && (wound || explosionStack)
       && (!historical || hits.some(h => h.lane === origin && h.after === 0)) ? { wound, explosionStack } : undefined;
+    // 이번 공격의 직접·분담·기폭 피해만 본다. 사망 처리나 파열을 다시 실행하지 않는다.
+    if (equipment.killChain) killPending = hits.some(lethalHit) || !!explosion?.hits.some(({ hit }) => lethalHit(hit));
     return { formation: impact.formation, shot, echoPower, inheritance };
   }
 
@@ -325,7 +334,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     const adjacent = target.adjacentTarget;
     equipment.applyPlanningVulnerability(adjacent ? [target, adjacent] : [target], target.turns, enemy => enemy.distance);
   }
-  if ((era === 'current' || era === 'v13') && !start.turns && loadout.rail) {
+  if (isV13OrLater(era) && !start.turns && loadout.rail) {
     if (state.adjacentTarget) state.adjacentTarget = { ...state.adjacentTarget };
     prepare(state);
   }
@@ -341,7 +350,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     const formation = state.adjacentTarget ? [state, state.adjacentTarget] : [state];
     const { formation: next, shot, echoPower, inheritance } = magazine.fire(formation, 0, index, state, undefined, state.adjacentTarget && state.adjacentTarget.hp > 0 ? 1 : undefined,
       undefined, target => target.distance <= target.approach * magazine.movementPercent / 100);
-    if (era === 'current' && loadout.rail === 'highIntensityFlashlight') {
+    if (isV14OrLater(era) && loadout.rail === 'highIntensityFlashlight') {
       const deaths = next.filter((enemy, lane) => !enemy.hp && formation[lane]!.hp).length;
       if (deaths) next.forEach((enemy, lane) => {
         if (enemy.hp) next[lane] = { ...enemy };
@@ -377,7 +386,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     return;
   }
   state = { ...tickVulnerability(state), phase: 'planning' };
-  if ((era === 'current' || era === 'v13') && state.adjacentTarget) state.adjacentTarget = tickVulnerability(magazine.endTurn(state.adjacentTarget));
-  if ((era === 'current' || era === 'v13') && loadout.rail) prepare(state);
+  if (isV13OrLater(era) && state.adjacentTarget) state.adjacentTarget = tickVulnerability(magazine.endTurn(state.adjacentTarget));
+  if (isV13OrLater(era) && loadout.rail) prepare(state);
   yield { kind: 'cleanup', state };
 }

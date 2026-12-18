@@ -6,7 +6,8 @@ import type { StagePreset } from '../prototype/labPresets';
 import { boss, cluster, crossfire, danger, introductions, late, middle, singles } from './encounters';
 import { shuffle } from './random';
 
-export const RUN_VERSION = 14;
+export const RUN_VERSION = 15;
+export const isEndlessVersion = (version: unknown) => version === 14 || version === RUN_VERSION;
 export const RUN_GENERATION = 'endless-v1';
 export const LINEAR_GENERATION = 'linear-ammo-v5';
 export const RUN_TUNING = {

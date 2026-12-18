@@ -1,4 +1,4 @@
-import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { EXPLOSION_BALANCE } from './combatBalance';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
@@ -59,7 +59,7 @@ export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 
 // 준비 단계 진입 시에만 호출한다. 대상 선택과 탄창 미리보기는 이 상태를 읽기만 한다.
 function applyPlanningEffects(state: LabEncounter, loadout: LoadoutSnapshot, era: BalanceEra) {
-  if ((era !== 'current' && era !== 'v13') || !loadout.rail) return;
+  if (!isV13OrLater(era) || !loadout.rail) return;
   const effects = new AttachmentEffects(loadout, era);
   recordActivations(state.stats, effects.applyPlanningVulnerability(state.enemies, state.turns,
     enemy => Math.hypot(enemy.position.x, enemy.position.z)));
@@ -100,14 +100,14 @@ type Magazine = ReturnType<typeof magazineResolution>;
 function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, era: BalanceEra) {
   const target = state.enemies.find(e => e.id === state.targetId)!;
   const origin = state.enemies.indexOf(target);
-  const revised = (era === 'current' || era === 'v13') || era === 'v12';
+  const revised = isV12OrLater(era);
   const radius = revised ? EXPLOSION_BALANCE.radiusMeters : state.arena.neighborRadius;
   const neighbors = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, radius);
   const affected = state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : []);
   const secondary = nearestLiving(neighbors, target);
   const result = magazine.fire(state.enemies, origin, index, state, affected, secondary && state.enemies.indexOf(secondary),
     state.mutations.includes('symbiosis') ? nearestLiving : undefined,
-    enemy => !enemy.awaitingPlanning && !(era === 'current' && entersSecondPhase(enemy))
+    enemy => !enemy.awaitingPlanning && !(isV14OrLater(era) && entersSecondPhase(enemy))
       && !!enemyThreat(enemy, undefined, magazine.movementPercent));
   state.enemies = result.formation;
   const events = settleDeaths(state, living => magazine.flash(living, result.shot.activations));

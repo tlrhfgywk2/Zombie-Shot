@@ -1,4 +1,5 @@
-import { ammo, isRound, type CurrentRound as Round } from './ammoCatalog';
+import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { ammoForEra, isRound, type CurrentRound as Round } from './ammoCatalog';
 
 // 문서의 탄종과 수록 순서. 전투 판정에 쓰는 계열과는 독립적이다.
 const categories = {
@@ -17,7 +18,8 @@ const sortLabels = { category: '탄종별', base: '피해량', heat: '발열' } 
 type SortKey = keyof typeof sortLabels;
 const sortKeys: readonly SortKey[] = ['category', 'base', 'heat'];
 
-export function mountAmmoSort(tabList: HTMLElement, panel: HTMLElement, isOwned: (round: Round) => boolean) {
+export function mountAmmoSort(tabList: HTMLElement, panel: HTMLElement, isOwned: (round: Round) => boolean, era: BalanceEra) {
+  const ammo = ammoForEra(era);
   const cards = new Map<Round, HTMLButtonElement>();
   for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-round]')) {
     if (isRound(button.dataset.round)) cards.set(button.dataset.round, button);
