@@ -1,7 +1,7 @@
 import { parseRun, serializeRun } from './saveLog';
-import { runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
+import { firstAid, runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { ammoOptions, isCurrentOffer } from './economy';
-import { floorAt, generateFloor, shiftStartingPositions, isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION, type AmmoMode } from './content';
+import { tuneFirstFloor, floorAt, generateFloor, shiftStartingPositions, isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION, type AmmoMode } from './content';
 import { EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import { attachmentDefinition, v11Attachment } from '../data/attachmentDefinitions';
 
@@ -48,6 +48,7 @@ function replay(run: RunState, action: RunState['log'][number], era: BalanceEra)
     case 'cancelExchange': return cancelExchange(run, action.offerId, rev);
     case 'claimReward': case 'duplicate': case 'take': return takeOffer(run, action.offerId, rev, action.discarded, era);
     case 'discard': case 'sell': return removeOwnedAmmo(run, rev, action.type, action.round, action.quantity, era);
+    case 'firstAid': return firstAid(run, action.visit, rev);
     case 'expandCapacity': return expandCapacity(run, rev);
     case 'upgrade': return upgradeAttachment(run, action.item, rev);
     case 'equipment': return setEquipment(run, rev, action.slot, action.item, era);
@@ -182,17 +183,31 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       // 기존 원장은 저장된 층 배치까지 대조한 뒤에만 미완료 교전을 뒤로 옮긴다.
       const from = data.setbackFromDepth;
       if (from !== undefined && (!Number.isSafeInteger(from) || from < 1 || from > data.encounters + 1)) return null;
-      if (from !== 1) {
-        run.setbackFromDepth = from;
-        run.schedule = generateFloor(run.seed, 1, from ?? Infinity);
+      const boundary = data.recoverySince;
+      if (boundary !== undefined && (!Number.isSafeInteger(boundary) || boundary < 0 || boundary > data.revision)) return null;
+      if (boundary === undefined && data.firstAidVisit !== undefined) return null;
+      if (boundary !== 0) {
+        delete run.recoverySince;
+        delete run.firstAidVisit;
       }
-    } else if (data.manualShockRuleSince !== undefined || data.meleeDamageSince !== undefined || data.setbackFromDepth !== undefined) {
+      if (from !== 1 || boundary !== 0) {
+        run.setbackFromDepth = from;
+        run.schedule = generateFloor(run.seed, 1, from ?? Infinity, boundary === 0 ? 1 : Infinity);
+      }
+    } else if (data.recoverySince !== undefined || data.firstAidVisit !== undefined || data.manualShockRuleSince !== undefined || data.meleeDamageSince !== undefined || data.setbackFromDepth !== undefined) {
       return null;
     }
     if (since !== 0) delete run.progression;
     if (content !== 0) delete run.contentBalanceRevision;
     if (balanceRevision !== 0) delete run.attachmentBalanceRevision;
+    // 저장된 전체 층을 구 규칙으로 검증한다. 경계에서 확정 전투 수로 미완료 조우를 판별한다.
+    function enableRecovery(state: RunState) {
+      state.recoverySince = state.revision;
+      state.firstAidVisit = null;
+      tuneFirstFloor(state.schedule, floorAt(state.depth), state.encounters + 1);
+    }
     function crossBoundary(state: RunState) {
+      if (state.revision > 0 && data.recoverySince === state.revision) enableRecovery(state);
       if (balanceRevision === state.revision && balanceRevision > 0) state = migrate(state, 'expanded');
       if (content === state.revision && content > 0) state = migrate(state, 'v11');
       if (since === state.revision && since > 0) state = migrateProgression(state);
@@ -238,6 +253,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       run.setbackFromDepth = run.encounters + 1;
       shiftStartingPositions(run.schedule, floorAt(run.depth), run.setbackFromDepth);
     }
+    if (run.version >= 19 && run.recoverySince === undefined && run.phase !== 'death') enableRecovery(run);
     if (balanceRevision === undefined) run = migrate(run, 'expanded');
     if (content === undefined) run = migrate(run, 'v11');
     if (since === undefined) run = migrateProgression(run);

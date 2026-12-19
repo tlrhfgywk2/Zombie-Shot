@@ -361,3 +361,8 @@
   .shop-tabs:not(:has([data-shop-tab=upgrade])) { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .upgrade-panel { grid-template-columns:minmax(0,1fr); gap:10px; margin-top:8px; }
 }
+
+.shop-services { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 10px; margin-block: 12px; }
+.shop-services .capacity-service { margin: 0; }
+.aid-service button { min-width: 6em; }
+.floor-payout { overflow-wrap: anywhere; line-height: 1.5; }

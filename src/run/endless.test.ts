@@ -100,7 +100,7 @@ describe('무한 층 생성', () => {
       const floor = i % 2 + 1;
       const seed = '거리-' + i;
       const original = generateFloor(seed, floor, Infinity);
-      const shifted = generateFloor(seed, floor);
+      const shifted = generateFloor(seed, floor, 1, Infinity);
       for (const { stage } of original) {
         seen.add(stage.id);
         for (const enemy of stage.enemies) enemy.position.z += 2;
@@ -166,7 +166,7 @@ describe('상점과 층 전환의 원장', () => {
     expect(combatLoadout(back).levels).toEqual({ lightweightBarrel: 1 });
     const final = roundTrip(play(enter(step(back)), false, 1));
     expect(final.phase).toBe('death');
-    expect(final.log.at(-1)).toMatchObject({ type: 'fight', result: { details: { damage: { direct: 259 } } } });
+    expect(final.log.at(-1)).toMatchObject({ type: 'fight', result: { details: { damage: { direct: 301 } } } });
   });
 
   it('기존 키의 압축 원장·장비·단계를 보존하고 새 작전에서만 판본을 바꾼다', () => {

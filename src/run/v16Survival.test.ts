@@ -61,13 +61,14 @@ describe('v16 작전 체력·정산·저장', () => {
     expect(next).toMatchObject({ phase: 'entry', hp: won.hp, maxHp: 5, depth: 2 });
   });
 
-  it.each(['normal', 'danger'] as const)('%s 승리는 회복 없이 실제 남은 체력만 유지한다', kind => {
+  it.each(['normal', 'danger'] as const)('%s 승리의 실제 체력과 위험 회복을 구분한다', kind => {
     const run = active(kind, 1, [unit('e1')]);
     const result = finish(run, [{ targetId: 'e1', magazine: ['standard'] }]);
-    expect(result).toMatchObject({ hp: 1, phase: 'results', credits: kind === 'normal' ? 2 : 3 });
+    expect(result).toMatchObject({ hp: kind === 'danger' ? 2 : 1, phase: 'results', credits: kind === 'normal' ? 2 : 3 });
     const action = result.log.at(-1)!;
     if (action.type !== 'fight') throw Error('정산 누락');
-    expect(action.result.healing).toBeUndefined();
+    expect(action.result.combatHp).toBe(1);
+    expect(action.result.healing).toBe(kind === 'danger' ? 1 : undefined);
   });
 
   it.each([[1, 3], [4, 5], [5, 5]])('보스와 호위 전멸 후 체력 %i → %i, 다음 층까지 유지', (hp, healed) => {

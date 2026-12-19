@@ -1,6 +1,7 @@
 import oldWitness from './v18-floor-one.json';
 import { acknowledgeResults, advanceRun, createRun, enterEncounter, expandCapacity, finishFight, rerollShop,
   takeOffer, type RunState } from '../campaign';
+import { generateFloor } from '../content';
 import { readRun } from '../save';
 
 /** v18의 실제 입력으로 수동 방출 도입 직전 v19 한도 확장 원장을 구성한다. */
@@ -8,6 +9,9 @@ export function capacityWitness(purchaseBeforeBoss = false) {
   const baseline = readRun({ getItem: () => JSON.stringify(oldWitness) }, true);
   if (!baseline) throw new Error('v18 검증 원장 복구 실패');
   let run = createRun(baseline.seed, baseline.buildId, baseline.instanceId);
+  run.schedule = generateFloor(run.seed, 1, 1, Infinity);
+  delete run.recoverySince;
+  delete run.firstAidVisit;
   let firstShop: RunState | undefined;
   let preBossShop: RunState | undefined;
   let bossEntry: RunState | undefined;
@@ -42,5 +46,7 @@ export function capacityWitness(purchaseBeforeBoss = false) {
     if (run === previous) throw new Error('검증 원장 진행 실패: ' + action.type);
   }
   if (!firstShop || !preBossShop || !bossEntry || !bossActive || run.phase !== 'results') throw new Error('보스 검증 누락');
-  return { firstShop, preBossShop, bossEntry, bossActive, result: run };
+  const resume = (saved: RunState) => readRun({ getItem: () => JSON.stringify(saved) }, true)!;
+  return { firstShop: resume(firstShop), preBossShop: resume(preBossShop), bossEntry: resume(bossEntry),
+    bossActive: resume(bossActive), result: resume(run) };
 }

@@ -4,8 +4,8 @@ import { upgradePanel } from './RunUpgrade';
 import { MUTATIONS } from '../prototype/mutations';
 import { equipmentName, resolvedAttachment, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { MONSTERS } from '../prototype/labArena';
-import { FLOOR_SIZE, positionAt, floorAt, positionLabel, RUN_TUNING, type AmmoMode } from './content';
-import { ammoOptions, isCurrentOffer, rerollCost, type RunOffer } from './economy';
+import { mutationOrder, FLOOR_SIZE, positionAt, floorAt, positionLabel, RUN_TUNING, type AmmoMode } from './content';
+import { combatCredits, ammoOptions, isCurrentOffer, rerollCost, type RunOffer } from './economy';
 import { combatIcon } from '../prototype/CombatIcons';
 import { combatStats, damageReport } from './CombatResults';
 import { stockSize } from './inventory';
@@ -13,7 +13,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoStock, ammoStats } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
 import { knownAmmo as ammo, isRoundForEra } from '../prototype/rules';
-import { isEndless, hasCapacityGrowth, capacityExpansionPreview, runEra, combatLoadout, ammoRemovalPreview, canManageAttachments, currentEncounter, mutationLimit, offerPreview, type RunState } from './campaign';
+import { firstAidPreview, hasRecovery, isEndless, hasCapacityGrowth, capacityExpansionPreview, runEra, combatLoadout, ammoRemovalPreview, canManageAttachments, currentEncounter, mutationLimit, offerPreview, type RunState } from './campaign';
 import type { RunRecord } from './save';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
@@ -66,6 +66,16 @@ export function statusStrip(run: RunState) {
 
 const encounterLabel = { normal: '일반 교전', danger: '위험 교전', boss: '보스 교전' };
 
+function creditText({ baseVictoryCredits, mutationBonus, dangerBonus, totalCredits }: ReturnType<typeof combatCredits>) {
+  return `${totalCredits}장 · 기본 ${baseVictoryCredits} + 변이 ${mutationBonus}` + (dangerBonus === undefined ? '' : ` + 위험 ${dangerBonus}`);
+}
+
+export function entryCredits(run: RunState, count: number) {
+  const encounter = currentEncounter(run);
+  const appliedMutationIds = mutationOrder(run.seed, encounter).slice(0, count);
+  return creditText(combatCredits({ ...encounter, appliedMutationIds }, true, hasRecovery(run)));
+}
+
 export function entryScreen(run: RunState) {
   const { stage, kind, id } = currentEncounter(run);
   const limit = mutationLimit(run);
@@ -81,7 +91,8 @@ export function entryScreen(run: RunState) {
       <span class="sector-label">${combatIcon('mutation')} 변이 촉진제 ${run.catalysts}개</span>
       <label>변이 수 <select data-count ${!limit ? 'disabled' : ''}>${options}</select> / 최대 ${limit}개</label>
       <p>${limit ? '진입하면 변이가 공개되고 고정됩니다.' : '상점에서 촉진제를 사면 변이를 선택할 수 있습니다.'}</p>
-      <div class="entry-credits">${combatIcon('credits')} 승리 보급권 <b>기본 ${RUN_TUNING.victoryCredits[kind]} + 변이 <output data-bonus>0</output>장</b></div>
+      <div class="entry-credits">${combatIcon('credits')} 승리 보급권 <b><output data-bonus>${entryCredits(run, 0)}</output></b>
+        ${kind === 'danger' && hasRecovery(run) ? '<span>체력 +1 (최대 체력까지)</span>' : ''}</div>
       <button class="primary" data-enter="${id}">전투 진입 →</button>
     </section></div>`;
 }
@@ -155,11 +166,12 @@ function encounterFight(run: RunState) {
 function settlementCredits(run: RunState) {
   const fight = encounterFight(run);
   if (!fight) return '';
-  const { baseVictoryCredits, mutationBonus, totalCredits } = fight.settlement;
+  const { baseVictoryCredits, mutationBonus, dangerBonus, totalCredits } = fight.settlement;
   const row = (label: string, credits: number) => `<div><dt>${label}</dt><dd>+${credits}</dd></div>`;
   return `<dl class="settlement-credits">
     ${row(encounterLabel[fight.kind] + ' 승리', baseVictoryCredits)}
     ${row('변이 ' + mutationBonus + '개', mutationBonus)}
+    ${dangerBonus === undefined ? '' : row('위험 변이 추가', dangerBonus)}
     <div class="settlement-total"><dt>합계</dt><dd>${combatIcon('credits')}+${totalCredits}</dd></div>
   </dl>`;
 }
@@ -212,6 +224,14 @@ function capacityService(run: RunState) {
     <button data-expand-capacity ${p.valid ? '' : 'disabled'}>${p.reason || '확장'}</button></section>`;
 }
 
+function aidService(run: RunState) {
+  if (!hasRecovery(run)) return '';
+  const { visit, reason, cost, healing } = firstAidPreview(run);
+  return `<section class="capacity-service aid-service" aria-label="응급처치">
+    <div><h3>응급처치 · 방문당 1회</h3><p><b>체력 +${healing}</b><span>보급권 ${cost}장</span></p></div>
+    <button data-first-aid="${visit}" ${reason ? 'disabled' : ''}>${reason || '치료'}</button></section>`;
+}
+
 export function offersScreen(run: RunState, shopTab: ShopTab = 'buy', selection?: string) {
   const price = rerollCost(run.rerolls);
   return `<section class="run-panel" data-inventory-revision="${run.revision}"><div class="panel-heading"><div>
@@ -221,7 +241,7 @@ export function offersScreen(run: RunState, shopTab: ShopTab = 'buy', selection?
       ${Object.entries({ buy: '구매', sell: '판매', duplicate: '탄약 복제', ...(isEndless(run) && { upgrade: '부착물 강화' }) }).map(([tab, name]) =>
         `<button data-shop-tab="${tab}" aria-pressed="${shopTab === tab}" ${run.pending && shopTab !== tab ? 'disabled' : ''}>${name}</button>`).join('')}</div>
       <span>${deckCount(run)}특수탄 <b data-carry-count>${capacityCount(run)}</b></span></div>
-    ${capacityService(run)}
+    <div class="shop-services">${aidService(run)}${capacityService(run)}</div>
     ${shopTab === 'upgrade' ? upgradePanel(run, selection) : shopTab === 'duplicate' ? duplicationPanel(run, selection) : shopTab === 'sell' ? saleList(run) : `<div class="offer-grid shop-offers">${run.offers.filter(o => isCurrentOffer(o, runEra(run))).map(o => offerCard(run, o)).join('')}</div>`}
     <div class="trade-navigation">
       ${shopTab === 'buy' ? `<button data-reroll ${run.credits < price || run.pending ? 'disabled' : ''}>진열 교체 · ${price ? `보급권 ${price}장` : '무료'}</button>` : ''}
@@ -245,6 +265,8 @@ function campaignSummary(run: RunState, best: number) {
     <details class="mission-summary"><summary>작전 기록 · ${formatTime(run.activeMs)}</summary>
     <p>완료한 층 ${cleared}개</p><p>이번 층 · ${totals(floor)}</p><p>누적 · ${totals(fights)}</p>
     <p>체력 ${run.hp}/${run.maxHp} · 보급권 ${run.credits}장 · 변이 촉진제 ${run.catalysts}개</p>
+    ${run.log.map(a => a.type === 'firstAid' ? `<p>${positionLabel(Number(a.visit.slice(10)))} 응급처치 · 체력 +${a.healing} → ${a.hp} · 보급권 −${a.cost}장</p>`
+      : a.type === 'fight' && a.result.healing !== undefined ? `<p>${positionLabel(Number(a.encounterId.slice(10)))} ${encounterLabel[a.kind]} · 체력 +${a.result.healing} → ${a.result.hp} · 보급권 ${creditText(a.settlement)}</p>` : '').join('')}
     <p>선택 변이 · ${[...mutations].map(id => MUTATIONS[id].name).join(' · ') || '없음'}</p>
     <p>${carriedRounds(run).map(r => ammo[r].name + ' ' + run.ownedAmmo[r] + '발').join(' · ') || '표준탄'}</p>
     <p>${run.ownedAttachments.map(id => equipmentName(id, run.attachmentLevels)
@@ -267,7 +289,7 @@ export function summaryScreen(run: RunState, compact = false, best = 0) {
       <h1>${terminal ? victory ? '탈출 성공' : '작전 중 사망' : floorClear(run) ? floorAt(run.depth) + '층 클리어' : status}</h1>
       <h2>${html(stage.name)}</h2>
       ${causeText ? `<p class="death-cause">${causeText}</p>` : ''}
-      ${floorClear(run) ? `<div class="floor-payout">체력 +${result.healing} · 보급권 +${encounterFight(run)!.settlement.totalCredits}장</div>` : ''}
+      ${!terminal ? `<div class="floor-payout">${result.healing === undefined ? '' : `체력 +${result.healing} → ${result.hp}/${run.maxHp} · `}보급권 +${creditText(encounterFight(run)!.settlement)}</div>` : ''}
       ${result.capacityGrowth ? `<div class="floor-payout capacity-payout" data-capacity-payout>특수탄 소지 한도 +${result.capacityGrowth.amount} · ${result.capacityGrowth.before} → ${result.capacityGrowth.after}발</div>` : ''}
       ${combatStats(result, !!run.ammoMode)}
       ${isEndless(run) && (terminal || floorClear(run)) ? campaignSummary(run, best) : terminal ? `<details class="mission-summary" ${compact ? '' : 'open'}>

@@ -18,6 +18,7 @@ export const canManageAttachments = (phase: RunState['phase']) => phase !== 'com
 
 export interface FightResult {
   healing?: number;
+  combatHp?: number;
   capacityGrowth?: { before: number; after: number; amount: number };
   hp: number;
   damageTaken: number;
@@ -44,6 +45,7 @@ type Action = { type: 'enter'; encounterId: string; count: number; appliedMutati
   | { type: 'exchange' | 'cancelExchange'; offerId: string }
   | { type: 'take' | 'claimReward' | 'duplicate'; offerId: string; discarded: Round[] }
   | { type: 'upgrade'; visit: string; item: AttachmentId; level: number; cost: number }
+  | { type: 'firstAid'; visit: string; cost: number; healing: number; hp: number }
   | { type: 'expandCapacity'; visit: string; cost: number; amount: number }
   | { type: 'equipment'; slot: AttachmentSlot; item: AttachmentId | null }
   | { type: AmmoRemovalMode; round: Round; quantity: number };
@@ -65,6 +67,8 @@ export interface RunState extends Inventory {
   manualShockRuleSince?: number;
   meleeDamageSince?: number;
   setbackFromDepth?: number;
+  recoverySince?: number;
+  firstAidVisit?: string | null;
   seed: string;
   instanceId: string;
   buildId: string;
@@ -86,6 +90,7 @@ export interface RunState extends Inventory {
 
 export const isEndless = (run: RunState) => run.scheduleGeneration === RUN_GENERATION;
 export const runEra = (run: RunState): BalanceEra => !isEndless(run) ? 'v13' : run.version === 14 ? 'v14' : run.version === 15 ? 'v15' : run.version === 16 ? 'v16' : run.version === 17 ? 'v17' : run.version === 18 ? 'v18' : 'current';
+export const hasRecovery = (run: RunState) => isEndless(run) && run.recoverySince !== undefined && run.revision >= run.recoverySince;
 export const hasCapacityGrowth = (run: RunState) => isEndless(run) && run.version >= 19;
 export const currentEncounter = (run: RunState) => run.schedule[(isEndless(run) ? positionAt(run.depth) : run.depth) - 1]!;
 export function combatLoadout(run: RunState): LoadoutSnapshot {
@@ -119,7 +124,7 @@ export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, sc
   return { version: endless ? endlessVersion : 13, generation: endless ? RUN_GENERATION : LINEAR_GENERATION,
     ...(endless && { attachmentLevels: {}, upgradesUsed: 0 }), scheduleGeneration, resultsSince: 0, detonationSince: 0, ammoRevisionSince: 0, placementSince: 0,
     ...(endless && endlessVersion >= 17 && { shockRuleSince: 0 }),
-    ...(endless && endlessVersion >= 19 && { carryoverWoundRuleSince: 0, manualShockRuleSince: 0, meleeDamageSince: 0, setbackFromDepth }),
+    ...(endless && endlessVersion >= 19 && { carryoverWoundRuleSince: 0, manualShockRuleSince: 0, meleeDamageSince: 0, setbackFromDepth, recoverySince: 0, firstAidVisit: null }),
     seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
     progression: { since: 0, reward: [], duplications: 0 },
     revision: 0, phase: 'entry', depth: 1,
@@ -156,6 +161,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   const loadout = combatLoadout(run);
   let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, era, loadout, encounterDeckSeed(run));
   const replayRules = {
+    legacyGrants: !hasRecovery(run),
     legacyDetonation: revision < run.detonationSince,
     legacyShockHeat: revision < (run.shockRuleSince ?? 0),
     legacyCarryoverWounds: revision < (run.carryoverWoundRuleSince ?? 0),
@@ -186,7 +192,14 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
     ...(showResults && { details: { damage, hpRemoved, absorbed, overkill, kills, usedAmmo,
       consumedSpecial: state.deck ? stockSize(usedAmmo) : stockSize(state.ownedAmmo) - stockSize(state.finalStock!) } }),
   };
-  const won = state.phase === 'victory';
+  const won = state.phase === 'victory' && result.hp > 0;
+  if (hasRecovery(run)) {
+    result.combatHp = result.hp;
+    if (won && encounter.kind === 'danger') {
+      result.healing = Math.min(1, run.maxHp - result.hp);
+      result.hp += result.healing;
+    }
+  }
   if (won && isEndless(run) && encounter.kind === 'boss') {
     result.healing = Math.min(run.maxHp - result.hp, Math.round(run.maxHp * T.bossRecovery));
     result.hp += result.healing;
@@ -198,7 +211,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
     }
   }
   const phase = !won ? 'death' : encounter.kind === 'boss' && !isEndless(run) ? 'victory' : showResults ? 'results' : 'reward';
-  const settlement = combatCredits(encounter, won);
+  const settlement = combatCredits(encounter, won, hasRecovery(run));
   const reward = won && encounter.kind !== 'boss' && run.progression ? ammoReward(run.seed, encounter, run, era) : undefined;
   return record(run, { type: 'fight', encounterId, kind: encounter.kind, volleys, result, settlement, ...(reward && { reward }) }, {
     ...(reward && run.progression && { progression: { ...run.progression, reward: [...reward] } }),
@@ -227,6 +240,25 @@ export function advanceRun(run: RunState, revision: number, era: BalanceEra = ru
   const schedule = isEndless(run) && positionAt(depth) === 1
     ? generateFloor(run.seed, floorAt(depth), run.setbackFromDepth ?? Infinity) : run.schedule;
   return { ...next, phase: 'entry', depth, schedule, rerolls: 0, offers: [], purchased: [] };
+}
+
+export function firstAidPreview(run: RunState) {
+  const visit = currentEncounter(run).id;
+  const reason = !hasRecovery(run) || run.phase !== 'shop' || !Number.isSafeInteger(run.hp) || run.hp <= 0 ? '치료 불가'
+    : run.pending ? '교환 진행 중' : run.firstAidVisit === visit ? '사용 완료'
+    : run.hp >= run.maxHp ? '체력 가득' : !Number.isSafeInteger(run.credits) || run.credits < 1 ? '보급권 부족' : '';
+  return { visit, reason, cost: 1, healing: 1 };
+}
+
+export function firstAid(run: RunState, visit: string, revision: number): RunState {
+  if (run.revision !== revision) return run;
+  const preview = firstAidPreview(run);
+  if (visit !== preview.visit || preview.reason) return run;
+  const { cost, healing } = preview;
+  const hp = run.hp + healing;
+  return record(run, { type: 'firstAid', visit, cost, healing, hp }, {
+    hp, credits: run.credits - cost, firstAidVisit: visit,
+  });
 }
 
 export function capacityExpansionPreview(run: RunState) {

@@ -65,6 +65,8 @@ describe('5발 작전 원장', () => {
   it('기존 접촉 사망은 보존하고 재개한 교전부터 근접 피해로 정산한다', () => {
     const old = createOperation('melee-1');
     delete old.setbackFromDepth;
+    delete old.recoverySince;
+    delete old.firstAidVisit;
     old.schedule = generateFloor(old.seed, 1, Infinity);
     const active = enter(old);
     expect(currentEncounter(active).stage.enemies[0]!.position.z).toBe(5);
@@ -91,6 +93,8 @@ describe('5발 작전 원장', () => {
   it('구 저장의 완료 교전은 보존하고 다음 교전부터 한 번만 후퇴시킨다', () => {
     const old = createOperation(seed);
     delete old.setbackFromDepth;
+    delete old.recoverySince;
+    delete old.firstAidVisit;
     old.schedule = generateFloor(seed, 1, Infinity);
     const { settled } = play(enter(old));
     const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true, 'deck');

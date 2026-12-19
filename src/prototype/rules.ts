@@ -119,13 +119,14 @@ export interface ReplayRules {
   legacyCarryoverWounds?: boolean;
   legacyAutoDischarge?: boolean;
   legacyInstantContact?: boolean;
+  legacyGrants?: boolean;
   /** 빈 칸을 제외하고 지원탄은 포함한 발사 순서 (0부터). */
   dischargeIndex?: number;
 }
 
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
-  { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyAutoDischarge, dischargeIndex }: ReplayRules = {},
+  { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyAutoDischarge, legacyGrants, dischargeIndex }: ReplayRules = {},
   startCharge: Charge = 0, deckMode = false) {
   if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
   const revised = isV12OrLater(era);
@@ -134,7 +135,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   const manual = era === 'current' && !legacyAutoDischarge;
   const validSelection = dischargeIndex === undefined ||
     (manual && rawCharge(startCharge) > 0n && dischargeEligible(locked, dischargeIndex));
-  const ammo = ammoForEra(era === 'current' && legacyCarryoverWounds ? 'v18' : era);
+  const ammo = ammoForEra(era === 'current' && legacyCarryoverWounds ? 'v18' : era, legacyGrants);
   const grants = ammoForEra(manual ? 'current' : 'v18');
   const counts = new Map<Round, number>();
   for (const round of locked) counts.set(round, (counts.get(round) ?? 0) + 1);

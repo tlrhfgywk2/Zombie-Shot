@@ -3,12 +3,12 @@ import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
 import { isRoundForEra } from '../prototype/rules';
-import { runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
+import { firstAid, runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
   type RunState } from './campaign';
 import { mountEquipment } from './RunEquipment';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
-import { entryScreen, kit, newOperationScreen, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
+import { entryCredits, entryScreen, kit, newOperationScreen, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
 import { type AttachmentId, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
 import { bestPosition, V18_SAVE_KEY, V17_SAVE_KEY, V16_SAVE_KEY, V15_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, readRunHistory, storageKeys, writeRun } from './save';
 import '../prototype/combat.css';
@@ -347,7 +347,8 @@ export function mountRun(root: HTMLElement) {
         }
       } else if (d.upgrade && shopTab === 'upgrade') {
         commit(upgradeAttachment(save, d.upgrade as AttachmentId, Number(shown)));
-      } else if ('expandCapacity' in d) transaction.openExpansion();
+      } else if (d.firstAid) commit(firstAid(save, d.firstAid, Number(shown)));
+      else if ('expandCapacity' in d) transaction.openExpansion();
       else if (isRoundForEra(d.openDiscard, runEra(save))) transaction.open('discard', d.openDiscard);
       else if (isRoundForEra(d.openSell, runEra(save))) transaction.open('sell', d.openSell);
       else if ('manage' in d) equipment.show(save);
@@ -369,7 +370,7 @@ export function mountRun(root: HTMLElement) {
     const select = event.target;
     if (!(select instanceof HTMLSelectElement)) return;
     if (select.matches('[data-count]') && save?.phase === 'entry') {
-      el('[data-bonus]').textContent = select.value;
+      el('[data-bonus]').textContent = entryCredits(save, Number(select.value));
       return;
     }
     if (select.matches('[data-upgrade-choice]') && save?.phase === 'shop' && !save.pending && !menu) {
