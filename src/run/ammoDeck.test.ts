@@ -61,6 +61,27 @@ describe('5발 작전 원장', () => {
     expect(restore({ ...active, openingDrawSince: active.revision + 1 })).toBeNull();
   });
 
+  it('기존 접촉 사망은 보존하고 재개한 교전부터 근접 피해로 정산한다', () => {
+    const active = enter(createOperation('melee-1'));
+    const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true, 'deck');
+    delete active.meleeDamageSince;
+    const resumed = restore(active)!;
+    expect(resumed.meleeDamageSince).toBe(active.revision);
+    const { game, settled } = play(resumed, 1);
+    expect(game.history.length).toBeGreaterThan(5);
+    expect(restore(settled)).toEqual(settled);
+
+    // 잔존자가 5턴에 처음 닿았을 때 끝났던 원장을 재현한다.
+    const prior = finishFight({ ...active, meleeDamageSince: active.revision + 1 },
+      currentEncounter(active).id, game.history.slice(0, 5), active.revision);
+    expect(prior).toMatchObject({ phase: 'death', hp: 0 });
+    delete prior.meleeDamageSince;
+    expect(restore(prior)).toEqual({ ...prior, meleeDamageSince: prior.revision });
+    for (const meleeDamageSince of [-1, 0, 0.5, prior.revision + 1]) {
+      expect(restore({ ...prior, meleeDamageSince })).toBeNull();
+    }
+  });
+
   it('장전한 탄의 종류, 복사본, 수량, 턴, 방출, 리비전과 저장 원장을 다시 검증한다', () => {
     const active = enter(createOperation(seed));
     const snapshot = structuredClone(active);

@@ -175,7 +175,11 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       const manualShockRuleSince = data.manualShockRuleSince === undefined ? data.revision : data.manualShockRuleSince;
       if (!Number.isSafeInteger(manualShockRuleSince) || manualShockRuleSince < carryoverWoundRuleSince || manualShockRuleSince > data.revision) return null;
       run.manualShockRuleSince = manualShockRuleSince;
-    } else if (data.manualShockRuleSince !== undefined) {
+      // 구 저장의 확정 교전만 접촉 즉사로 재생한다. 이어 하는 교전은 새 피해를 적용한다.
+      const meleeSince = data.meleeDamageSince === undefined ? data.revision : data.meleeDamageSince;
+      if (!Number.isSafeInteger(meleeSince) || meleeSince < 0 || meleeSince > data.revision) return null;
+      run.meleeDamageSince = meleeSince;
+    } else if (data.manualShockRuleSince !== undefined || data.meleeDamageSince !== undefined) {
       return null;
     }
     if (since !== 0) delete run.progression;
@@ -218,6 +222,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       if (k === 'openingDrawSince' && data.openingDrawSince === undefined) continue;
       if (k === 'shockRuleSince' && data.shockRuleSince === undefined) continue;
       if (k === 'carryoverWoundRuleSince' && data.carryoverWoundRuleSince === undefined) continue;
+      if (k === 'meleeDamageSince' && data.meleeDamageSince === undefined) continue;
       if (k === 'manualShockRuleSince' && data.manualShockRuleSince === undefined) continue;
       if (k === 'detonationSince' && data.detonationSince === undefined) continue;
       if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;

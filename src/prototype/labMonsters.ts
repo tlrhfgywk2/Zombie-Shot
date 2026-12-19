@@ -5,7 +5,7 @@ import { movementDistance, MUTATION_TUNING as T, onRealDeath, rangedDamage, rege
 import { ammo } from './rules';
 import { arenaNeighbors, contactDistance, enemyStats, MAX_LIVING, nearbyPosition, nextTargetOrder, spawnPosition, type Arena, type EnemySetup } from './labArena';
 import { resolveDamage, type DamageInstance, type DamageTarget } from './shotImpact';
-import { BOSS_PHASE_TWO_HP_RATIO, BURST_SAC, LEGACY_RANGED_DAMAGE, RUN_RANGED_DAMAGE, RUN_SUMMON_LIMIT } from './runEnemyTuning';
+import { BOSS_PHASE_TWO_HP_RATIO, BURST_SAC, LEGACY_RANGED_DAMAGE, RUN_MELEE_DAMAGE, RUN_RANGED_DAMAGE, RUN_SUMMON_LIMIT } from './runEnemyTuning';
 
 export interface LabEnemy extends EnemySetup, DamageTarget {
   era: BalanceEra;
@@ -194,7 +194,7 @@ export function enemyIntent(enemy: LabEnemy): string {
   if (enemy.bossPhase === 2) return action === 'windup' ? '2단계 · 충격파 준비' : '2단계 · 충격파';
   const { preparation } = enemyStats(enemy);
   const labels: Record<EnemyAction, string> = {
-    move: '접근', prepare: '도약 준비', leap: '도약', brace: '돌진 준비', charge: '돌진',
+    move: radius(enemy) === 0 ? '근접 공격' : '접근', prepare: '도약 준비', leap: '도약', brace: '돌진 준비', charge: '돌진',
     aim: '포격 준비', ranged: '포격', summon: '소환', skipSummon: '소환 대기', windup: '강습 준비', heavyAdvance: '강습',
   };
   const label = action === 'aim' ? `포격 준비 ${enemy.aiStep + 1}/${preparation}` : labels[action];
@@ -210,7 +210,7 @@ export function movement(enemy: LabEnemy, action = nextAction(enemy), movementPe
 }
 
 export type DeathCause = 'contact' | 'rupture' | keyof typeof RUN_RANGED_DAMAGE;
-type AttackThreat = { kind: 'contact' } | { kind: 'ranged'; cause: keyof typeof RUN_RANGED_DAMAGE; damage: number };
+type AttackThreat = { kind: 'contact'; damage?: number } | { kind: 'ranged'; cause: keyof typeof RUN_RANGED_DAMAGE; damage: number };
 
 /** 적 의도와 실제 행동 모두 이번 움직임으로 접촉점에 도달하는지 확인한다. */
 export function enemyThreat(enemy: LabEnemy, action = nextAction(enemy), movementPercent = 100): AttackThreat | undefined {
@@ -222,7 +222,11 @@ export function enemyThreat(enemy: LabEnemy, action = nextAction(enemy), movemen
   const distance = Math.hypot(enemy.position.x, enemy.position.z);
   const step = movement(enemy, action, movementPercent);
   const contact = step > 0 && Math.max(0, distance - step) <= contactDistance(enemy);
-  if (contact) return { kind: 'contact' };
+  if (!contact) return;
+  if (enemy.era !== 'current') return { kind: 'contact' };
+  if (action === 'move' || action === 'leap' || action === 'charge' || action === 'heavyAdvance') {
+    return { kind: 'contact', damage: RUN_MELEE_DAMAGE[action] };
+  }
 }
 
 /** Each survivor gets exactly one action. A blocked summon still advances the scheduled cycle. */
