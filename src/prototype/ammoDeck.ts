@@ -5,35 +5,41 @@ import type { AmmoStock } from './labStock';
 
 export const BASE_STANDARDS = 8;
 export const HAND_SIZE = 5;
-export type DeckSeed = { seed: string; depth: number; encounterId: string; stageId: string };
+export const OPENING_DRAW_BONUS = 2;
+export type DeckSeed = { legacyOpeningHand?: boolean; seed: string; depth: number; encounterId: string; stageId: string };
 export type Cartridge = { readonly id: number; readonly round: Round };
 export interface AmmoDeck {
   key: string;
+  drawPerTurn: number;
   shuffleIndex: number;
   reshuffled: number;
+  lastDiscarded: number;
   draw: Cartridge[];
   hand: Cartridge[];
   discard: Cartridge[];
 }
 
 // 이 객체는 판정기의 비공개 전투 복사본에 속한다. 탄창은 원래 손의 순서를 바꾸지 않는다.
-export function startDeck(owned: AmmoStock, { seed, depth, encounterId, stageId }: DeckSeed): AmmoDeck {
+export function startDeck(owned: AmmoStock, { seed, depth, encounterId, stageId, legacyOpeningHand }: DeckSeed,
+  { drawPerTurn = HAND_SIZE, openingMagazine = false } = {}): AmmoDeck {
   const key = JSON.stringify(['ammo-v1', seed, depth, encounterId, stageId]);
   const copies: Cartridge[] = [];
   const counts = { ...owned, standard: BASE_STANDARDS };
   for (const round of Object.keys(counts).filter(isRound).sort()) {
     for (let i = 0; i < counts[round]!; i++) copies.push({ id: copies.length, round });
   }
-  const deck = { key, shuffleIndex: 0, reshuffled: 0,
+  const deck = { key, drawPerTurn, shuffleIndex: 0, reshuffled: 0, lastDiscarded: 0,
     draw: shuffle(copies, seededRandom(key + ':0')), hand: [], discard: [] };
-  dealHand(deck);
+  dealHand(deck, openingMagazine && !legacyOpeningHand ? OPENING_DRAW_BONUS : 0);
   return deck;
 }
 
-export function dealHand(deck: AmmoDeck) {
+export function dealHand(deck: AmmoDeck, bonus = 0) {
   if (deck.hand.length) return;
   deck.reshuffled = 0;
-  while (deck.hand.length < HAND_SIZE) {
+  // 뽑기 수가 남은 실탄보다 커도 현재 손에 들어간 탄은 다시 뽑지 않는다.
+  const size = Math.min(deck.drawPerTurn + bonus, deck.draw.length + deck.discard.length);
+  while (deck.hand.length < size) {
     if (!deck.draw.length) {
       deck.reshuffled = deck.discard.length;
       deck.draw = shuffle(deck.discard, seededRandom(deck.key + ':' + ++deck.shuffleIndex));
@@ -44,6 +50,8 @@ export function dealHand(deck: AmmoDeck) {
 }
 
 export function discardHand(deck: AmmoDeck) {
+  if (!deck.hand.length) return;
+  deck.lastDiscarded = deck.hand.length;
   deck.discard.push(...deck.hand);
   deck.hand = [];
 }

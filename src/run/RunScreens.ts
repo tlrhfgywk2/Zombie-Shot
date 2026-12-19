@@ -1,4 +1,4 @@
-import { BASE_STANDARDS } from '../prototype/ammoDeck';
+import { BASE_STANDARDS, OPENING_DRAW_BONUS } from '../prototype/ammoDeck';
 import { AttachmentEffects } from '../prototype/attachmentEffects';
 import { upgradePanel } from './RunUpgrade';
 import { MUTATIONS } from '../prototype/mutations';
@@ -137,7 +137,7 @@ function offerCard(run: RunState, o: RunOffer) {
         ? `조우당 보유량 ${owned}발${done ? '' : ` → ${owned + 1}발`}` : reward ? '' : `조우당 보유량 +${effect.amount}발`}</small>`
       : `${item ? `<span class="sector-label">${ATTACHMENT_SLOT_NAMES[item.slot]} · ${ATTACHMENT_RARITY_NAMES[item.rarity]}</span>` : effect.kind === 'catalyst'
         ? `<span class="sector-label">${combatIcon('mutation')} 방문당 1개 · 보유 ${run.catalysts}개</span>` : ''}
-        <h2>${html(o.name)}</h2><p>${html(p.detail)}${run.ammoMode && effect.kind === 'attachment' && effect.item === 'openingExtendedMagazine' ? ' · 최대 5발 장전' : ''}</p>`}
+        <h2>${html(o.name)}</h2><p>${html(p.detail)}${run.ammoMode && effect.kind === 'attachment' && effect.item === 'openingExtendedMagazine' ? ` · 첫 턴 뽑기 +${OPENING_DRAW_BONUS}발` : ''}</p>`}
     ${effect.kind === 'unavailable' ? '' : `<div class="offer-control">
       ${exchanging ? `<label>보유 한도 초과 · ${run.ammoMode ? '덱에서 제거할' : '폐기할'} 탄약 1발<select data-exchange><option value="">탄종 선택</option>
         ${p.discardOptions.map(r => `<option value="${r}">${ammo[r].name} (${run.ownedAmmo[r]}발) −1발</option>`).join('')}</select></label>
