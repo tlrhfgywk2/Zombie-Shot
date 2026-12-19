@@ -6,11 +6,18 @@ Zombie Shot is a TypeScript, Vite, and Three.js browser/WebGL game supporting de
 
 Preserve presentation diagnostics. Markers, anchors, bounds, effect diagnostics, and labels must remain behind an explicit option such as `?presentationDebug=1` and must never appear in ordinary play.
 
-Keep visible UI copy minimal. Prefer icons, values, bars, disabled states, and direct manipulation over explanatory sentences or action logs. Add text only when the player cannot reasonably infer a mechanic or make a meaningful choice without it; avoid restating animations, previews, button labels, or immediately visible results.
-
 플레이어의 손·손가락·팔 모델은 게임에 표시하지 않는다. 총기와 탄창의 조작은 해당 물체의 움직임으로만 표현한다.
 
 PC의 전투 의사결정 정보는 한눈에 읽혀야 한다. 체력, 화력, 방어 파괴, 충격, 행동 중단 임계치, 거리와 같은 핵심 수치에 작은 보조 텍스트 크기를 사용하지 않는다. 새 전투 UI는 `--combat-value-size`와 `--combat-value-prominent` 같은 공용 전투 수치 토큰을 우선 사용하고, 기존의 읽기 쉬운 전투 수치 또는 용어 툴팁을 최소 가독성 기준으로 삼는다.
+
+## UI Information Minimalism
+
+Apply this constraint to every Zombie Shot gameplay UI change. Keep the interface clean, readable and information-dense by prioritizing the usefulness of each element.
+
+- Add text only when players would otherwise struggle to understand a mechanic, weigh a meaningful choice or perform an essential action. Avoid commentary, redundant status messages and explanations of what the interface already shows.
+- Prefer concise numbers, intuitive icons and established indicators. Keep secondary explanations in existing tooltips or help.
+- Keep simulation state and implementation details private unless players need them to decide. An internal condition alone does not warrant a label.
+- Preserve readability in mobile portrait layouts. Before adding an element, ask whether removing it would materially impair understanding or play. Omit it if players can do just as well without it.
 
 ## Branch and deployment policy
 
