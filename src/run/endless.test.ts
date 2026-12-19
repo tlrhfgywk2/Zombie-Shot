@@ -392,10 +392,13 @@ describe('상점과 층 전환의 원장', () => {
     expect(death).toMatchObject({ phase: 'death', depth: 4, encounters: 3 });
     const store = storage();
     const legacy = { instanceId: '이전 작전', seed: '이전 시드', floor: 2 };
-    store.setItem(RUN_HISTORY_KEY, JSON.stringify([legacy]));
+    const older = Array.from({ length: 10 }, (_, i) => ({ instanceId: `과거-${i}`, seed: '과거 시드', floor: 1 }));
+    store.setItem(RUN_HISTORY_KEY, JSON.stringify([legacy, ...older]));
+    expect(readRunHistory(null, store)).toEqual([legacy, ...older.slice(0, 9)]);
     expect(writeRun(death, store)).toBe(true);
     const records = readRunHistory(readRun(store, true), store);
-    expect(records).toEqual([{ instanceId: death.instanceId, seed: death.seed, clearedDepth: 3 }, legacy]);
+    expect(records).toEqual([{ instanceId: death.instanceId, seed: death.seed, clearedDepth: 3 }, legacy, ...older.slice(0, 8)]);
+    expect(JSON.parse(store.getItem(RUN_HISTORY_KEY)!)).toEqual(records);
     const screen = newOperationScreen(false, '', records);
     expect(screen).toContain('<strong>1-3</strong>');
     expect(screen).toContain('<strong>2층 도달</strong>');
@@ -404,6 +407,24 @@ describe('상점과 층 전환의 원장', () => {
     expect(readRunHistory(readRun(store), store)).toEqual(records);
     expect(writeRun(createRun('세 번째 시드'), store)).toBe(true);
     expect(newOperationScreen(false, '', readRunHistory(readRun(store), store))).toContain('<strong>1-0</strong>');
+  });
+
+  it('새 작전을 반복해도 최근 10개만 저장하고 가장 최근의 기록부터 순번을 부여한다', () => {
+    const store = storage();
+    for (let i = 1; i <= 12; i++) expect(writeRun(createRun('반복 시드', 'LOCAL', `작전-${i}`), store)).toBe(true);
+    const records = readRunHistory(readRun(store), store);
+    expect(records.map(record => record.instanceId)).toEqual(Array.from({ length: 10 }, (_, i) => `작전-${11 - i}`));
+    expect(JSON.parse(store.getItem(RUN_HISTORY_KEY)!)).toEqual(records);
+    const failedReplacement = { ...store, setItem(key: string, value: string) {
+      if (key === RUN_SAVE_KEY) throw Error('작전 저장 실패');
+      store.setItem(key, value);
+    } };
+    expect(writeRun(createRun('실패한 작전'), failedReplacement)).toBe(false);
+    expect(readRunHistory(readRun(store), store)).toEqual(records);
+    expect(JSON.parse(store.getItem(RUN_HISTORY_KEY)!)).toEqual(records);
+    const screen = newOperationScreen(false, '', records);
+    expect([...screen.matchAll(/class="history-order">(\d+)</g)].map(match => Number(match[1])))
+      .toEqual(Array.from({ length: 10 }, (_, i) => i + 1));
   });
 
   it('연속 저장 시 완료한 구간은 직렬화하지 않고 변경된 구간만 다시 검증한다', () => {

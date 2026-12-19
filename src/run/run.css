@@ -45,9 +45,10 @@
 .operation-history { margin-top: 28px; }
 .operation-history h3 { margin: 0 0 10px; font-size: 1rem; }
 .operation-history p { margin: 0; }
-.operation-history-heading, .operation-history li button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; text-align: left; }
+.operation-history-heading, .operation-history li button { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 10px 12px; text-align: left; }
 .operation-history-heading { color: var(--dim); font-size: .85rem; }
-.operation-history ul { margin: 0; padding: 0; list-style: none; max-height: 190px; overflow-y: auto; }
+.operation-history-heading span:first-child, .operation-history .history-order { text-align: center; font-variant-numeric: tabular-nums; color: var(--dim); }
+.operation-history ol { margin: 0; padding: 0; list-style: none; max-height: 190px; overflow-y: auto; }
 .operation-history li + li { margin-top: 4px; }
 .operation-history li button { width: 100%; min-height: 44px; }
 .operation-history li button span { overflow-wrap: anywhere; }

@@ -49,8 +49,8 @@ export function newOperationScreen(replacing: boolean, seed: string, history: re
       </form>
       <section class="operation-history" aria-label="이전 작전">
         <h3>이전 작전</h3>
-        ${history.length ? `<div class="operation-history-heading"><span>시드</span><span>최종 클리어</span></div>
-          <ul>${history.map(record => `<li><button type="button" data-use-seed="${html(record.seed)}" title="이 시드 사용"><span>${html(record.seed)}</span><strong>${'clearedDepth' in record ? (record.clearedDepth ? positionLabel(record.clearedDepth) : '1-0') : `${record.floor}층 도달`}</strong></button></li>`).join('')}</ul>` : '<p>기록된 작전이 없습니다.</p>'}
+        ${history.length ? `<div class="operation-history-heading"><span>최근순</span><span>시드</span><span>최종 클리어</span></div>
+          <ol>${history.map((record, index) => `<li><button type="button" data-use-seed="${html(record.seed)}" title="이 시드 사용"><span class="history-order">${index + 1}</span><span>${html(record.seed)}</span><strong>${'clearedDepth' in record ? (record.clearedDepth ? positionLabel(record.clearedDepth) : '1-0') : `${record.floor}층 도달`}</strong></button></li>`).join('')}</ol>` : '<p>기록된 작전이 없습니다.</p>'}
       </section>
     </div></section>`;
 }

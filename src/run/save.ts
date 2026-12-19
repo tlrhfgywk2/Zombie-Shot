@@ -16,6 +16,7 @@ export const V14_SAVE_KEY = 'zombie-shot.extraction.linear.v14';
 export const V13_SAVE_KEY = 'zombie-shot.extraction.linear.v13';
 export const BEST_KEY = 'zombie-shot.endless.best';
 export const RUN_HISTORY_KEY = 'zombie-shot.endless.history';
+const RUN_HISTORY_LIMIT = 10;
 export const V12_SAVE_KEY = 'zombie-shot.extraction.linear.v12';
 export const V11_SAVE_KEY = 'zombie-shot.extraction.linear.v11';
 export const PREVIOUS_AMMO_SAVE_KEY = 'zombie-shot.extraction.linear.v10';
@@ -235,16 +236,22 @@ function runRecord(run: RunState): RunRecord {
   return { instanceId: run.instanceId, seed: run.seed, clearedDepth: run.encounters };
 }
 
+function archiveRun(run: RunState, storage: Reader & Pick<Storage, 'setItem'>) {
+  const history = storedHistory(storage).filter(record => record.instanceId !== run.instanceId);
+  storage.setItem(RUN_HISTORY_KEY, JSON.stringify([runRecord(run), ...history].slice(0, RUN_HISTORY_LIMIT)));
+}
+
 export function readRunHistory(current: RunState | null, storage: Reader = localStorage): RunRecord[] {
   const history = storedHistory(storage).filter(record => record.instanceId !== current?.instanceId);
   if (current?.generation === RUN_GENERATION && (current.phase === 'death' || current.phase === 'victory')) {
     history.unshift(runRecord(current));
   }
-  return history;
+  return history.slice(0, RUN_HISTORY_LIMIT);
 }
 
 export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem'> = localStorage) {
   let reached = run.generation === RUN_GENERATION ? run.depth : 0;
+  let previousHistory: string | null | undefined;
   try {
     if (run.revision === 0) {
       const raw = storage.getItem(RUN_SAVE_KEY) ?? storage.getItem(V18_SAVE_KEY) ?? storage.getItem(V17_SAVE_KEY) ?? storage.getItem(V16_SAVE_KEY) ?? storage.getItem(V15_SAVE_KEY) ?? storage.getItem(V14_SAVE_KEY);
@@ -255,17 +262,27 @@ export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem
           reached = Math.max(reached, prior.depth);
           // 새 저장으로 덮기 전에 이전 작전의 기록을 보존한다. 저장을 재시도해도 중복되지 않는다.
           if (prior.instanceId !== run.instanceId) {
-            const history = storedHistory(storage).filter(record => record.instanceId !== prior.instanceId);
-            storage.setItem(RUN_HISTORY_KEY, JSON.stringify([runRecord(prior), ...history]));
+            const history = storage.getItem(RUN_HISTORY_KEY);
+            archiveRun(prior, storage);
+            previousHistory = history;
           }
         }
       }
     }
     storage.setItem(RUN_SAVE_KEY, serializeRun(run));
-  } catch { return false; }
+  } catch {
+    // 교체 저장에 실패하면 10번째 이전 기록도 되돌린다.
+    if (previousHistory !== undefined) {
+      try { storage.setItem(RUN_HISTORY_KEY, previousHistory ?? '[]'); } catch { /* 현재 작전의 원장은 보존된다. */ }
+    }
+    return false;
+  }
   // 작전이 확정된 뒤에만 최고 기록을 갱신한다. 공간 부족 시 다음 저장이나 새 작전 시작 때 재시도한다.
   try {
     if (reached && reached > bestPosition(storage)) storage.setItem(BEST_KEY, String(reached));
   } catch { /* 진행 중인 작전의 저장과 재개는 유지한다. */ }
+  if (run.generation === RUN_GENERATION && (run.phase === 'death' || run.phase === 'victory')) {
+    try { archiveRun(run, storage); } catch { /* 현재 저장에서 기록을 표시하고 새 작전 시작 때 재시도한다. */ }
+  }
   return true;
 }
