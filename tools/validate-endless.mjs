@@ -112,6 +112,7 @@ async function inspect(width, height) {
   try {
     await page.goto(url);
     await click('[data-new]');
+    await click('[data-confirm-new]');
     await phase('entry');
     await snap('entry');
     await restore(currentShop);

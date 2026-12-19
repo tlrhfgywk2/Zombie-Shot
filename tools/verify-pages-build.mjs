@@ -7,6 +7,7 @@ async function verifyMutationEntry(page) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
   await click('[data-new]');
+  await click('[data-confirm-new]');
   await loc('main[data-run-phase="entry"]').waitFor();
   assert.match(await loc('.run-hud').innerText(), /1층\s*·\s*1\s*\/\s*8/);
   assert.match(await loc('.run-hud').innerText(), /체력\s*5\s*\/\s*5/);

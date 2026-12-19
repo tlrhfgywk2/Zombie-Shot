@@ -43,6 +43,7 @@ try {
     await page.reload();
     assert.match(await loc('.save-alert').innerText(), /변이 규칙이 바뀌어/);
     await click('[data-new]');
+    await click('[data-confirm-new]');
     assert.equal(await page.evaluate(k => localStorage.getItem(k), old.key), old.raw);
     await page.evaluate(({ key, entry }) => localStorage.setItem(key, JSON.stringify(entry)), { key: g.RUN_SAVE_KEY, entry });
     await page.reload();

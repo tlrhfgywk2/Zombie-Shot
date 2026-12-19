@@ -13,6 +13,7 @@ import { ammoStock, ammoStats } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
 import { knownAmmo as ammo, isRoundForEra } from '../prototype/rules';
 import { isEndless, hasCapacityGrowth, capacityExpansionPreview, runEra, combatLoadout, ammoRemovalPreview, canManageAttachments, currentEncounter, mutationLimit, offerPreview, type RunState } from './campaign';
+import type { RunRecord } from './save';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
 
@@ -31,8 +32,26 @@ export function titleScreen(save: RunState | null, best = 0) {
       <div class="cover-actions">${save ? `<button class="primary" data-continue>이어하기 <span>→</span></button>
         <small>${progressLabel(save)} · 체력 ${save.hp}/${save.maxHp}${save.phase === 'combat' ? ' · 조우 진입부터 재개' : ''}</small>` : ''}
         <button class="${save ? '' : 'primary'}" data-new>새 작전 <span>↗</span></button>
-      </div><div class="replace-save" hidden><p>현재 작전 기록을 지우고 처음부터 시작합니다.</p>
-        <button data-confirm-new>새 작전 시작</button> <button data-cancel-new>취소</button></div>
+      </div>
+    </div></section>`;
+}
+
+export function newOperationScreen(replacing: boolean, seed: string, history: readonly RunRecord[]) {
+  return `<section class="operation-cover operation-setup">
+    <div class="cover-art"></div>
+    <div class="cover-brief">
+      <h2>새 작전</h2>
+      <form class="operation-form" data-operation-form>
+        ${replacing ? '<p>현재 작전은 종료되고 이전 작전 목록에 기록됩니다.</p>' : ''}
+        <label for="operation-seed">시드</label>
+        <input id="operation-seed" name="seed" type="text" maxlength="96" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="공란이면 자동 생성" value="${html(seed)}">
+        <div class="operation-form-actions"><button class="primary" type="submit" data-confirm-new>새 작전 시작</button><button type="button" data-cancel-new>취소</button></div>
+      </form>
+      <section class="operation-history" aria-label="이전 작전">
+        <h3>이전 작전</h3>
+        ${history.length ? `<div class="operation-history-heading"><span>시드</span><span>도달 층</span></div>
+          <ul>${history.map(record => `<li><button type="button" data-use-seed="${html(record.seed)}" title="이 시드 사용"><span>${html(record.seed)}</span><strong>${record.floor}층</strong></button></li>`).join('')}</ul>` : '<p>기록된 작전이 없습니다.</p>'}
+      </section>
     </div></section>`;
 }
 
