@@ -3,7 +3,7 @@ import { floorHp } from '../prototype/floorHealth';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { compatibleMutations, mutationIds, type MutationId } from '../prototype/mutations';
 import type { StagePreset } from '../prototype/labPresets';
-import { boss, cluster, crossfire, danger, introductions, late, middle, singles } from './encounters';
+import { boss, cluster, crossfire, danger, introductions, late, middle, singles, legacyEncounterLayout } from './encounters';
 import { shuffle } from './random';
 import { PLAYER_MAX_HP } from '../prototype/runEnemyTuning';
 
@@ -93,7 +93,7 @@ export function chooseStage(pool: readonly StagePreset[], seen: Set<string>, key
 }
 
 /** 전 층의 난수나 상점 이력을 순회하지 않는다. 현재 층 한 개만 저장한다. */
-export function generateFloor(seed: string, floor: number): RunEncounter[] {
+export function generateFloor(seed: string, floor: number, furnacePlanC = true): RunEncounter[] {
   if (!Number.isSafeInteger(floor) || floor < 1) throw new RangeError('층 번호를 확인하세요.');
   const seen = new Set<string>();
   return floorSlots.map((slot, i) => {
@@ -104,7 +104,7 @@ export function generateFloor(seed: string, floor: number): RunEncounter[] {
     const template = kind === 'boss' ? escortFormation(key, floor)
       : chooseStage(pool, seen, key, kind === 'danger' ? danger : [...midPool, ...latePool]);
     seen.add(template.id);
-    const stage = structuredClone(template);
+    const stage = structuredClone(furnacePlanC ? template : legacyEncounterLayout(template));
     for (const e of stage.enemies) {
       e.floor = floor;
       e.id = id + '-' + e.id;
@@ -116,8 +116,8 @@ export function generateFloor(seed: string, floor: number): RunEncounter[] {
   });
 }
 
-export function generateEncounters(seed: string, generation: ScheduleGeneration = RUN_GENERATION): RunEncounter[] {
-  if (generation === RUN_GENERATION) return generateFloor(seed, 1);
+export function generateEncounters(seed: string, generation: ScheduleGeneration = RUN_GENERATION, furnacePlanC = generation === RUN_GENERATION): RunEncounter[] {
+  if (generation === RUN_GENERATION) return generateFloor(seed, 1, furnacePlanC);
   const schedule = generation === 'linear-7' ? legacySchedule : ENCOUNTER_SCHEDULE;
   const seen = new Set<string>();
   return schedule.map(({ pool, kind }, i) => {
@@ -129,6 +129,6 @@ export function generateEncounters(seed: string, generation: ScheduleGeneration 
     }
     if (!stage) throw new Error(id + '에 배정할 미사용 전장이 없습니다.');
     seen.add(stage.id);
-    return { id, kind, stage };
+    return { id, kind, stage: legacyEncounterLayout(stage) };
   });
 }

@@ -51,6 +51,7 @@ export interface RunState extends Inventory {
   ammoRevisionSince: number;
   placementSince: number;
   shockRuleSince?: number;
+  furnacePlanC?: true;
   seed: string;
   instanceId: string;
   buildId: string;
@@ -85,16 +86,18 @@ export function combatLoadout(run: RunState): LoadoutSnapshot {
 }
 
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, scheduleGeneration: ScheduleGeneration = RUN_GENERATION,
-  endlessVersion: 14 | 15 | 16 | 17 | 18 | typeof RUN_VERSION = RUN_VERSION): RunState {
+  endlessVersion: 14 | 15 | 16 | 17 | 18 | typeof RUN_VERSION = RUN_VERSION,
+  furnacePlanC = scheduleGeneration === RUN_GENERATION && endlessVersion >= 19): RunState {
   const endless = scheduleGeneration === RUN_GENERATION;
   const hp = playerMaxHp(endless && endlessVersion >= 16 ? 'current' : 'v15');
   return { version: endless ? endlessVersion : 13, generation: endless ? RUN_GENERATION : LINEAR_GENERATION,
     ...(endless && { attachmentLevels: {}, upgradesUsed: 0 }), scheduleGeneration, resultsSince: 0, detonationSince: 0, ammoRevisionSince: 0, placementSince: 0,
     ...(endless && endlessVersion >= 17 && { shockRuleSince: 0 }),
+    ...(furnacePlanC && { furnacePlanC: true as const }),
     seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
     progression: { since: 0, reward: [], duplications: 0 },
     revision: 0, phase: 'entry', depth: 1,
-    schedule: generateEncounters(seed, scheduleGeneration), hp, maxHp: hp, credits: 0, catalysts: 0, catalystVisit: null, capacity: T.capacity,
+    schedule: generateEncounters(seed, scheduleGeneration, furnacePlanC), hp, maxHp: hp, credits: 0, catalysts: 0, catalystVisit: null, capacity: T.capacity,
     ownedAmmo: { ...T.startingAmmo }, ownedAttachments: [], attachments: {}, offers: [], purchased: [],
     rerolls: 0, pending: null, encounters: 0, activeMs: 0, log: [] };
 }
@@ -186,7 +189,7 @@ export function advanceRun(run: RunState, revision: number, era: BalanceEra = ru
   const next = record(run, { type: run.phase === 'reward' && run.progression?.reward.length ? 'skipReward' : 'advance' }, {});
   if (run.phase === 'reward') return openShop(next, era);
   const depth = run.depth + 1;
-  const schedule = isEndless(run) && positionAt(depth) === 1 ? generateFloor(run.seed, floorAt(depth)) : run.schedule;
+  const schedule = isEndless(run) && positionAt(depth) === 1 ? generateFloor(run.seed, floorAt(depth), run.furnacePlanC === true) : run.schedule;
   return { ...next, phase: 'entry', depth, schedule, rerolls: 0, offers: [], purchased: [] };
 }
 

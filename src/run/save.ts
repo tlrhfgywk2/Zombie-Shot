@@ -127,8 +127,9 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
     if (endless && (data.scheduleGeneration !== RUN_GENERATION || balanceRevision !== 0 || content !== 0 || since !== 0 ||
       data.resultsSince !== 0 || data.detonationSince !== 0 || data.ammoRevisionSince !== 0 || data.placementSince !== 0)) return null;
     if (!endless && !legacy && (since === undefined || (data.scheduleGeneration !== 'linear-7' && data.scheduleGeneration !== 'linear-12'))) return null;
+    if (data.furnacePlanC !== undefined && (data.furnacePlanC !== true || !endless || data.version < 19)) return null;
     let run = createRun(data.seed, data.buildId, data.instanceId, legacy ? 'linear-7' : data.scheduleGeneration,
-      endless ? data.version : RUN_VERSION);
+      endless ? data.version : RUN_VERSION, data.furnacePlanC === true);
     if (legacy && data.resultsSince !== undefined) return null;
     const resultsSince = legacy ? data.revision : data.resultsSince;
     if (!Number.isSafeInteger(resultsSince) || resultsSince < (since ?? 0) || resultsSince > data.revision ||

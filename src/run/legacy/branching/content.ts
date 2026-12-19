@@ -1,5 +1,5 @@
 import { seededRandom } from '../../../exploration/ExplorationRun';
-import { singles, introductions, middle, late, danger, crossfire, cluster, boss } from '../../encounters';
+import { singles, introductions, middle, late, danger, crossfire, cluster, boss, legacyEncounterLayout } from '../../encounters';
 export { RUN_ENCOUNTERS } from '../../encounters';
 import { shuffle } from '../../random';
 export { shuffle } from '../../random';
@@ -111,7 +111,7 @@ export function makeNode(seed: string, depth: number, id: string, kind: NodeKind
   }
   const candidates = depth === 1 ? shuffle<Round>(['wounding_round', 'conduit_round', 'explosive'], random)
     : shuffle(tracks, random).map(track => shuffle(track, random)[0]!);
-  return { id, kind, name: stage?.name ?? KIND_NAMES[kind], ...(stage && { stage }),
+  return { id, kind, name: stage?.name ?? KIND_NAMES[kind], ...(stage && { stage: legacyEncounterLayout(stage) }),
     ammo: [...new Set(candidates)], offerSeed: seed + ':goods:' + id };
 }
 

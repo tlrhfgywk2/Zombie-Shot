@@ -32,7 +32,7 @@ export const late = [
 ];
 export const danger = [
   encounter('nest', '위험 구역 · 산란장', '포격을 차단하거나 무덤어미부터 제거할 수 있습니다.', ['artillery', 139, -1.7, 7], ['broodmother', 249, 0.7, 6.5]),
-  encounter('furnace', '위험 구역 · 소각로', '세 방향의 접근 중 파열 연쇄를 시작할 위치를 고르세요.', ['burstSac', 63, 0, 4], ['rambeast', 168, -1.8, 4.6], ['pouncer', 109, 1.6, 4.5], ['remnant', 66, 0, 6]),
+  encounter('furnace', '위험 구역 · 소각로', '세 방향의 접근 중 파열 연쇄를 시작할 위치를 고르세요.', ['burstSac', 63, 0, 5.4], ['rambeast', 168, -1.8, 6], ['pouncer', 109, 1.6, 5.6], ['remnant', 66, 0, 8.1]),
   encounter('bunker', '위험 구역 · 참호', '도약과 돌진의 도달 시점 사이에 포격체가 조준합니다.', ['rambeast', 169, -1, 6.4], ['artillery', 145, 3.3, 6], ['pouncer', 111, 0.8, 5.6]),
 ];
 export const crossfire = encounter('relay-crossfire', '중계기 통로', '가까운 잔존자가 접근하는 동안 먼 포격체가 조준합니다.',
@@ -44,3 +44,10 @@ export const boss = encounter('extraction-gate', '탈출 수문 · 성채수', '
   ['colossus', 460, 0, 8], ['burstSac', 68, -2.2, 8], ['artillery', 112, 2.4, 8.5]);
 
 export const RUN_ENCOUNTERS = [...singles, ...introductions, ...middle, crossfire, ...late, cluster, ...danger, boss];
+
+/** 변경 전 작전은 원장 재생과 이후 층 생성에도 당시의 소각로 배치를 사용한다. */
+export function legacyEncounterLayout(stage: StagePreset): StagePreset {
+  if (stage.id !== 'furnace') return stage;
+  const z = [4, 4.6, 4.5, 6] as const;
+  return { ...stage, enemies: stage.enemies.map((enemy, i) => ({ ...enemy, position: { ...enemy.position, z: z[i]! } })) };
+}
