@@ -3,13 +3,14 @@ import { CombatController } from '../prototype/CombatController';
 import { labTestSetup } from '../prototype/labTestSetup';
 import { resolveLabVolley, startLabEncounter } from '../prototype/labEncounter';
 import { act } from '../prototype/labMonsters';
-import { createRun, currentEncounter, firstAid, enterEncounter, finishFight, acknowledgeResults, advanceRun,
+import { createOperation, createRun, currentEncounter, firstAid, enterEncounter, finishFight, acknowledgeResults, advanceRun,
   removeOwnedAmmo, rerollShop, setEquipment, type RunState } from './campaign';
 import { combatCredits } from './economy';
 import { generateFloor, type RunEncounter } from './content';
 import { entryCredits, offersScreen, summaryScreen, settlementScreen } from './RunScreens';
-import { readRun } from './save';
+import { readPlayableRun, readRun } from './save';
 import { serializeRun } from './saveLog';
+import oldShop from './fixtures/v17-residual.json';
 import oldDanger from './fixtures/v19-danger.json';
 import { capacityWitness } from './fixtures/capacityWitness';
 
@@ -168,4 +169,53 @@ it('구 전투와 새 거래가 섞인 압축 원장은 복원하고 경계 이�
   expect(bytes).toContain('blocksV1');
   expect(readRun({ getItem: () => bytes }, true)).toEqual(run);
   expect(readRun({ getItem: () => serializeRun({ ...run, firstAidVisit: 'encounter-8' }) }, true)).toBeNull();
+});
+
+it('진입 시 잠근 두 변이에 대해서만 위험 보급을 더하고 사망 시에는 지급하지 않는다', () => {
+  for (const depth of [1, 4, 6, 8, 12]) {
+    const run = createRun('확정 변이');
+    Object.assign(run, { depth, catalysts: 8, hp: 1, schedule: generateFloor(run.seed, Math.ceil(depth / 8)) });
+    const encounter = currentEncounter(run);
+    const enemy = { ...encounter.stage.enemies[0]!, archetype: 'remnant' as const, hp: 1, position: { x: 0, z: .5 } };
+    encounter.stage.enemies = [enemy];
+    const active = enterEncounter(run, encounter.id, 2, 0);
+    const locked = currentEncounter(active).appliedMutationIds!;
+    expect(locked).toHaveLength(2);
+    const volley = { targetId: enemy.id, magazine: ['reinforced'] as 'reinforced'[] };
+    const won = finishFight(active, encounter.id, locked.includes('undying') ? [volley, volley] : [volley], 1);
+    const total = encounter.kind === 'danger' ? 7 : encounter.kind === 'boss' ? 6 : 4;
+    expect(won).toMatchObject({ phase: 'results', credits: total });
+    expect(won.log.at(-1)).toMatchObject({ settlement: { totalCredits: total, mutationBonus: 2 } });
+    enemy.hp = 100;
+    const lost = finishFight(active, encounter.id, [volley], 1);
+    expect(lost).toMatchObject({ phase: 'death', hp: 0, credits: 0 });
+    expect(lost.log.at(-1)).toMatchObject({ settlement: { totalCredits: 0, mutationBonus: 0 } });
+  }
+});
+
+it('구 v19 진행 전투의 확정 변이를 지키며 다음 1-2와 참호를 한 번씩만 조정한다', () => {
+  for (let i = 0; i < 50; i++) {
+    const run = createOperation('재개-' + i);
+    const before = generateFloor(run.seed, 1, 1, Infinity);
+    if (before[1]!.stage.id !== 'platform' || !before.some(e => e.stage.id === 'bunker')) continue;
+    const entered = enterEncounter(run, currentEncounter(run).id, 0, 0);
+    const historical = { ...entered, schedule: before };
+    historical.schedule[0]!.appliedMutationIds = [];
+    delete historical.recoverySince;
+    delete historical.firstAidVisit;
+    const restored = restore(historical)!;
+    expect(restored).toEqual({ ...entered, recoverySince: 1 });
+    expect(restore(restored)).toEqual(restored);
+    return;
+  }
+  throw Error('승강장과 참호가 있는 시드 누락');
+});
+
+it('이전 무한 작전의 진열·전투 판본은 보존하고 재개한 상점에도 응급처치를 연다', () => {
+  const reader = { getItem: () => JSON.stringify(oldShop.shop) };
+  const resumed = readPlayableRun(reader, true, 'legacy')!;
+  expect(resumed.version).toBe(17);
+  expect(resumed.log).toEqual(oldShop.shop.log);
+  expect(offersScreen(resumed)).toContain('응급처치');
+  expect(readRun({ getItem: () => JSON.stringify(resumed) }, true)).toEqual(resumed);
 });

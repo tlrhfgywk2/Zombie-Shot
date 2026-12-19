@@ -102,6 +102,15 @@ export function readRun(storage: Reader = localStorage, includeFinished = false,
   } catch { return null; }
 }
 
+// v14~18 원장 열람은 원형을 유지한다. 실제 이어하기에서는 이후 정산과 상점만 새 규칙으로 연다.
+export function readPlayableRun(storage: Reader, includeFinished: boolean, mode: AmmoMode) {
+  const run = readRun(storage, includeFinished, mode);
+  if (run && isEndlessVersion(run.version) && run.recoverySince === undefined && run.phase !== 'death') {
+    return { ...run, recoverySince: run.revision, firstAidVisit: null };
+  }
+  return run;
+}
+
 /** 이어하기와 별개로 이전 판본의 확정 원장을 검증한다. */
 export function readV11Record(raw: string): Readonly<RunState> | null {
   return replaySavedRun(raw, true, 11);
@@ -168,6 +177,9 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       if (!Number.isSafeInteger(shockRuleSince) || shockRuleSince < 0 || shockRuleSince > data.revision) return null;
       run.shockRuleSince = shockRuleSince;
     }
+    const boundary = data.recoverySince;
+    if (boundary !== undefined && (!endless || !Number.isSafeInteger(boundary) || boundary < 0 || boundary > data.revision)) return null;
+    if (boundary === undefined && data.firstAidVisit !== undefined) return null;
     if (run.version >= 19) {
       const carryoverWoundRuleSince = data.carryoverWoundRuleSince === undefined ? data.revision : data.carryoverWoundRuleSince;
       if (!Number.isSafeInteger(carryoverWoundRuleSince) || carryoverWoundRuleSince < run.shockRuleSince! || carryoverWoundRuleSince > data.revision) return null;
@@ -183,9 +195,6 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       // 기존 원장은 저장된 층 배치까지 대조한 뒤에만 미완료 교전을 뒤로 옮긴다.
       const from = data.setbackFromDepth;
       if (from !== undefined && (!Number.isSafeInteger(from) || from < 1 || from > data.encounters + 1)) return null;
-      const boundary = data.recoverySince;
-      if (boundary !== undefined && (!Number.isSafeInteger(boundary) || boundary < 0 || boundary > data.revision)) return null;
-      if (boundary === undefined && data.firstAidVisit !== undefined) return null;
       if (boundary !== 0) {
         delete run.recoverySince;
         delete run.firstAidVisit;
@@ -194,7 +203,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
         run.setbackFromDepth = from;
         run.schedule = generateFloor(run.seed, 1, from ?? Infinity, boundary === 0 ? 1 : Infinity);
       }
-    } else if (data.recoverySince !== undefined || data.firstAidVisit !== undefined || data.manualShockRuleSince !== undefined || data.meleeDamageSince !== undefined || data.setbackFromDepth !== undefined) {
+    } else if (data.manualShockRuleSince !== undefined || data.meleeDamageSince !== undefined || data.setbackFromDepth !== undefined) {
       return null;
     }
     if (since !== 0) delete run.progression;
@@ -204,10 +213,10 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
     function enableRecovery(state: RunState) {
       state.recoverySince = state.revision;
       state.firstAidVisit = null;
-      tuneFirstFloor(state.schedule, floorAt(state.depth), state.encounters + 1);
+      if (state.version >= 19) tuneFirstFloor(state.schedule, floorAt(state.depth), state.encounters + 1);
     }
     function crossBoundary(state: RunState) {
-      if (state.revision > 0 && data.recoverySince === state.revision) enableRecovery(state);
+      if (state.recoverySince === undefined && boundary === state.revision) enableRecovery(state);
       if (balanceRevision === state.revision && balanceRevision > 0) state = migrate(state, 'expanded');
       if (content === state.revision && content > 0) state = migrate(state, 'v11');
       if (since === state.revision && since > 0) state = migrateProgression(state);

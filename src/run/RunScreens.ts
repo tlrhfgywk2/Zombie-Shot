@@ -169,6 +169,7 @@ function settlementCredits(run: RunState) {
   const { baseVictoryCredits, mutationBonus, dangerBonus, totalCredits } = fight.settlement;
   const row = (label: string, credits: number) => `<div><dt>${label}</dt><dd>+${credits}</dd></div>`;
   return `<dl class="settlement-credits">
+    ${fight.result.healing === undefined ? '' : `<div><dt>체력 +${fight.result.healing}</dt><dd>${fight.result.hp}/${run.maxHp}</dd></div>`}
     ${row(encounterLabel[fight.kind] + ' 승리', baseVictoryCredits)}
     ${row('변이 ' + mutationBonus + '개', mutationBonus)}
     ${dangerBonus === undefined ? '' : row('위험 변이 추가', dangerBonus)}

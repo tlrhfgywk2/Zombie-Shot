@@ -141,7 +141,7 @@ try {
     await press('[data-advance]');
     await phase('entry');
     await loc('[data-count]').selectOption('1');
-    assert.equal(await loc('[data-bonus]').innerText(), '1');
+    assert.match(await loc('[data-bonus]').innerText(), /변이 1/);
     assert.equal(await loc('.mutation-strip').count(), 0);
     await press('[data-enter]');
     await phase('combat');
@@ -205,7 +205,7 @@ try {
       await press('[data-item="reflexSight"]');
       await revision(boss.entry.revision + i);
       assert.equal(await loc('[data-count]').inputValue(), '6');
-      assert.equal(await loc('[data-bonus]').textContent(), '6');
+      assert.match(await loc('[data-bonus]').textContent(), /변이 6/);
     }
     await press('.run-equipment [data-close]');
     await page.evaluate(() => { window.Storage.prototype.setItem = () => { throw Error('저장 실패 시험'); }; });
