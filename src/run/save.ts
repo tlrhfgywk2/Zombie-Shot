@@ -1,7 +1,7 @@
 import { parseRun, serializeRun } from './saveLog';
 import { runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { ammoOptions, isCurrentOffer } from './economy';
-import { isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION, type AmmoMode } from './content';
+import { floorAt, generateFloor, shiftStartingPositions, isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION, type AmmoMode } from './content';
 import { EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import { attachmentDefinition, v11Attachment } from '../data/attachmentDefinitions';
 
@@ -179,7 +179,14 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       const meleeSince = data.meleeDamageSince === undefined ? data.revision : data.meleeDamageSince;
       if (!Number.isSafeInteger(meleeSince) || meleeSince < 0 || meleeSince > data.revision) return null;
       run.meleeDamageSince = meleeSince;
-    } else if (data.manualShockRuleSince !== undefined || data.meleeDamageSince !== undefined) {
+      // 기존 원장은 저장된 층 배치까지 대조한 뒤에만 미완료 교전을 뒤로 옮긴다.
+      const from = data.setbackFromDepth;
+      if (from !== undefined && (!Number.isSafeInteger(from) || from < 1 || from > data.encounters + 1)) return null;
+      if (from !== 1) {
+        run.setbackFromDepth = from;
+        run.schedule = generateFloor(run.seed, 1, from ?? Infinity);
+      }
+    } else if (data.manualShockRuleSince !== undefined || data.meleeDamageSince !== undefined || data.setbackFromDepth !== undefined) {
       return null;
     }
     if (since !== 0) delete run.progression;
@@ -226,6 +233,10 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       if (k === 'manualShockRuleSince' && data.manualShockRuleSince === undefined) continue;
       if (k === 'detonationSince' && data.detonationSince === undefined) continue;
       if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;
+    }
+    if (run.version >= 19 && run.setbackFromDepth === undefined && run.phase !== 'death') {
+      run.setbackFromDepth = run.encounters + 1;
+      shiftStartingPositions(run.schedule, floorAt(run.depth), run.setbackFromDepth);
     }
     if (balanceRevision === undefined) run = migrate(run, 'expanded');
     if (content === undefined) run = migrate(run, 'v11');
