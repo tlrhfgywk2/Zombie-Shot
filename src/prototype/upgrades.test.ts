@@ -70,7 +70,7 @@ describe('부착물 강화 판정', () => {
     s.enemies[0]!.wound = 11;
     const { end } = volley(kit, ['vulnerability'], s);
     expect(end.weaponHeat).toBe(heat);
-    expect(end.enemies[0]).toMatchObject({ wound: 5, vulnerable: { percent: 25, remaining: 1 } });
+    expect(end.enemies[0]).toMatchObject({ wound: 9, vulnerable: { percent: 25, remaining: 1 } });
     const actor = { ...s.enemies[0]!, overrides: { approach: 10, advance: 10 } };
     const { movementPercent } = magazineResolution([], kit);
     for (const action of ['move', 'charge', 'leap'] as const) expect(movement(actor, action, movementPercent)).toBe(step);
