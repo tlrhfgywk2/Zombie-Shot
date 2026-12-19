@@ -24,7 +24,7 @@ describe('v11 탄약과 부착물의 경계 판정', () => {
     const gear = { magazine: 'enhancedExtendedMagazine', grip: 'ergonomicGrip', rail: 'laserLightModule' } as const;
     const { end, shots } = fire(row, gear, state);
     expect(shots.slice(1).every(s => s.source === shots[0]!.source && s.bonus === shots[0]!.bonus)).toBe(true);
-    expect(shots.flatMap(s => s.hits).every(h => Number.isSafeInteger(h.damage) && h.damage > 0)).toBe(true);
+    expect(shots.flatMap(s => s.hits).every(h => typeof h.damage === 'number' && Number.isSafeInteger(h.damage) && h.damage > 0)).toBe(true);
     expect(end.remainingAmmo.copy).toBe(r === 'copy' ? 0 : 1);
     expect(end.stats.cartridges).toBe(5);
     expect(end.stats.hpRemoved + end.stats.overkill + end.stats.absorbed).toBe(Object.values(end.stats.damage).reduce((a,b) => a+b));

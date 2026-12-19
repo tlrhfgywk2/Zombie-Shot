@@ -1,7 +1,8 @@
 import { MUTATION_TUNING } from './mutations';
 import { AttachmentEffects, type Activation } from './attachmentEffects';
 import { EXPLOSION_BALANCE, explosionConsumptionPercent } from './combatBalance';
-import type { Round } from './rules';
+import { isSupport, type Round } from './ammoCatalog';
+import { addAmount, exactAmount, rawCharge, type Charge, type ExactAmount } from './weaponCharge';
 
 export type CombatPhase = 'planning' | 'firing' | 'approach' | 'victory' | 'defeat';
 
@@ -14,6 +15,7 @@ export interface Vulnerability extends VulnerabilityGrant {
 }
 
 export interface DamageTarget {
+  revivalPending?: boolean;
   shield?: number;
   hp: number;
   maxHp: number;
@@ -29,7 +31,7 @@ export interface DamageTarget {
 }
 
 export interface DamageAllocation {
-  assigned: number;
+  assigned: ExactAmount;
   absorbed: number;
   before: number;
   after: number;
@@ -46,41 +48,44 @@ export interface DamageInstance extends DamageAllocation {
   appliedTransferBps: number;
   modifiedDamage: number;
   woundDamage: number;
-  shockDamage?: number;
+  shockDamage?: ExactAmount;
   /** 분배·흡수·초과 피해 차감 전 피해량. 방출이 있으면 직접 타격과 방출의 합계. */
-  damage: number;
+  damage: ExactAmount;
 }
 
 type DamageSource = Round | 'echo' | 'playerEffect' | 'environment' | 'explosion' | 'burst' | 'shock';
 type DamagePower = number | { base: number; heatPercent: number; vulnerabilityPercent: number };
 
 interface ShockRelease {
-  charge: number;
+  charge: Charge;
   percent: number;
   legacyFullDamage?: number;
 }
 
 function spendShock({ charge, percent, legacyFullDamage }: ShockRelease, primary: DamageTarget, directDamage: number) {
   if (legacyFullDamage !== undefined) return { chargeSpent: charge, shockDamage: legacyFullDamage };
-  const damage = (raw: number) => Math.round(raw * (100 + percent) / 100);
-  const remaining = Math.max(0, primary.hp + (primary.shield ?? 0) - directDamage);
-  if (!remaining) return { chargeSpent: 0, shockDamage: 0 };
-  const fullDamage = damage(charge);
-  if (fullDamage < remaining) return { chargeSpent: charge, shockDamage: fullDamage };
-  let low = 0, high = charge;
-  while (low < high) {
-    const mid = low + Math.floor((high - low) / 2);
-    if (damage(mid) >= remaining) high = mid;
-    else low = mid + 1;
+  const rate = 100n + BigInt(percent);
+  let spent = rawCharge(charge);
+  if (primary.hp !== Infinity) {
+    const remaining = BigInt(primary.hp) + BigInt(primary.shield ?? 0) - BigInt(directDamage);
+    if (remaining <= 0n) return { chargeSpent: 0, shockDamage: 0 };
+    // 반올림 후 잔여 내구도에 도달하는 최소 정수. 보유량 전체를 부동소수점으로 환산하지 않는다.
+    const needed = (remaining * 100n - 50n + rate - 1n) / rate;
+    if (needed < spent) spent = needed;
   }
-  return { chargeSpent: low, shockDamage: damage(low) };
+  return { chargeSpent: exactAmount(spent), shockDamage: exactAmount((spent * rate + 50n) / 100n) };
 }
 
 /** 분담분은 수치만 적용한다. 새로운 타격, 보정, 전이 이력을 만들지 않는다. */
-function allocate<T extends DamageTarget>(state: T, assigned: number) {
+function allocate<T extends DamageTarget>(state: T, assigned: ExactAmount) {
   const before = state.hp;
-  const absorbed = Math.min(state.shield ?? 0, assigned);
-  const after = Math.max(0, before - (assigned - absorbed));
+  const absorbed = typeof assigned === 'string' ? state.shield ?? 0 : Math.min(state.shield ?? 0, assigned);
+  let after = before;
+  if (typeof assigned === 'number') after = Math.max(0, before - (assigned - absorbed));
+  else if (before !== Infinity) {
+    const remaining = BigInt(before) + BigInt(absorbed) - BigInt(assigned);
+    after = remaining > 0n ? Number(remaining) : 0;
+  }
   const removed = before === Infinity ? 0 : before - after;
   const next = { ...state, hp: after };
   if (absorbed) next.shield = state.shield! - absorbed;
@@ -96,7 +101,7 @@ function allocate<T extends DamageTarget>(state: T, assigned: number) {
 // 독립 타격 한 건을 계산한다. 상처·전이 성분은 새 타격을 예약하지 않는다.
 export function resolveDamage<T extends DamageTarget>(state: T, source: Exclude<DamageSource, 'shock'>, power: DamagePower, ownTransferBps = 0,
   effects?: AttachmentEffects, log: Activation[] = [], hitIndex?: number, shareLane?: number, legacyExplosionWounds = false,
-  releaseShock?: (primaryDamage: number) => number) {
+  releaseShock?: (primaryDamage: number) => ExactAmount) {
   const percent = typeof power === 'number' ? state.vulnerable?.percent ?? 0 : power.vulnerabilityPercent;
   // 직접·반향 피해의 열과 취약은 한 번에 반올림한다. 다른 피해에는 표적의 취약만 적용한다.
   const amplify = (value: number) => percent ? Math.round(value * (100 + percent) / 100) : value;
@@ -120,9 +125,9 @@ export function resolveDamage<T extends DamageTarget>(state: T, source: Exclude<
   const forwarded = shareLane === undefined ? 0 : Math.floor(damage * MUTATION_TUNING.share / 100);
   // 공생 분담을 뺀 주 표적의 피해에서 이번 방출 소모량을 결정한다.
   const shockDamage = releaseShock?.(damage - forwarded) ?? 0;
-  const { next, allocation } = allocate(state, damage - forwarded + shockDamage);
+  const { next, allocation } = allocate(state, addAmount(damage - forwarded, shockDamage));
   const hit: DamageInstance = { source, modifiedDamage: modified, ownTransferBps, appliedTransferBps, impactBonus,
-    woundDamage, damage: damage + shockDamage, ...(shockDamage > 0 && { shockDamage }), ...allocation };
+    woundDamage, damage: addAmount(damage, shockDamage), ...(shockDamage && { shockDamage }), ...allocation };
   if (next.hp > 0 && qualifies) {
     next.previousQualifyingHit = { finalDamage: damage, ownTransferBps };
     next.qualifyingHitCount++;
@@ -139,7 +144,7 @@ interface ExplosionPayload {
   vulnerabilityFactor?: number;
 }
 
-type ImpactRules = 'current' | 'v15' | 'v11' | 'pre-detonation-fix';
+type ImpactRules = 'current' | 'v16' | 'v15' | 'v11' | 'pre-detonation-fix';
 
 export interface ExplosionEvent {
   origin: number;
@@ -147,7 +152,7 @@ export interface ExplosionEvent {
   hits: { lane: number; hit: DamageInstance }[];
 }
 
-/** The arena supplies a spatial query snapshot. Legacy fixed-lane fixtures retain their original default. */
+/** 현재 기폭과 확산은 동일한 전장 스냅샷을 쓴다. 과거 원장만 거리·차선 범위를 적용한다. */
 export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], origin: number, round: Round | null,
   directDamage: readonly (number | ((target: T) => DamagePower))[], transferBps = 0, payload?: ExplosionPayload,
   effects?: AttachmentEffects, log: Activation[] = [], affectedIndices?: readonly number[],
@@ -159,22 +164,24 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   const stackGrants: { lane: number; amount: number }[] = [];
   let attemptedHits = 0;
   let shockAllocation: DamageInstance | undefined;
-  let chargeSpent = 0, shockDamage = 0;
+  const discharge: { chargeSpent: Charge; shockDamage: ExactAmount } = { chargeSpent: 0, shockDamage: 0 };
   const charged = shock?.charge ?? 0;
   let explosion: ExplosionEvent | null = null;
-  if (!round || !target || target.hp <= 0 || target.phase === 'victory' || target.phase === 'defeat') {
+  if (!round || isSupport(round) || !target || target.hp <= 0 || target.revivalPending || target.phase === 'victory' || target.phase === 'defeat') {
     return { formation, hits, attemptedHits, explosion, stackGrants, remainingAtOrigin: 0, shockAllocation,
-      chargeSpent, chargeRemaining: charged, shockDamage };
+      ...discharge, chargeRemaining: charged };
   }
 
-  const area = affectedIndices ?? formation.flatMap((enemy, lane) =>
-    enemy.hp > 0 && Math.abs(lane - origin) <= EXPLOSION_BALANCE.diagnosticLaneRadius ? [lane] : []);
+  const fixedCost = rule === 'current' || rule === 'v16';
+  const area = rule === 'current' ? formation.flatMap((enemy, lane) => enemy.hp > 0 && !enemy.revivalPending ? [lane] : [])
+    : affectedIndices ?? formation.flatMap((enemy, lane) =>
+      enemy.hp > 0 && Math.abs(lane - origin) <= EXPLOSION_BALANCE.diagnosticLaneRadius ? [lane] : []);
   const power = target.explosionStack;
   function release(primaryDamage: number) {
     if (!shock) return 0;
-    ({ chargeSpent, shockDamage } = spendShock(shock, formation[origin]!, primaryDamage));
+    Object.assign(discharge, spendShock(shock, formation[origin]!, primaryDamage));
     shock = undefined;
-    return shockDamage;
+    return discharge.shockDamage;
   }
   function releaseAlone() {
     const damage = release(0);
@@ -204,7 +211,7 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     }
     hits.push({ ...result.hit, directIndex: index, lane });
     formation[lane] = { ...result.state, directHitsThisTurn: enemy.directHitsThisTurn + 1,
-      ...((rule === 'current' || rule === 'v15') && { hasDirectHit: true }) };
+      ...((fixedCost || rule === 'v15') && { hasDirectHit: true }) };
   }
 
   releaseAlone();
@@ -216,12 +223,12 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
       const enemy = formation[lane]!;
       const result = resolveDamage(enemy, 'explosion', payload?.vulnerabilityFactor
         ? { base: power, heatPercent: 100, vulnerabilityPercent: (enemy.vulnerable?.percent ?? 0) * payload.vulnerabilityFactor }
-        : power, 0, undefined, [], undefined, undefined, rule !== 'current');
+        : power, 0, undefined, [], undefined, undefined, !fixedCost);
       if (!result) continue;
       explosion.hits.push({ lane, hit: result.hit });
       formation[lane] = result.state;
     }
-    if (rule === 'current') remainingAtOrigin = Math.max(0, power - (payload?.stackCost ?? EXPLOSION_BALANCE.stackCost));
+    if (fixedCost) remainingAtOrigin = Math.max(0, power - (payload?.stackCost ?? EXPLOSION_BALANCE.stackCost));
     else {
       const baseConsumption = explosionConsumptionPercent(payload);
       const consumption = effects?.adjust('explosionConsumptionPercent', baseConsumption, log, { max: 100 }) ?? baseConsumption;
@@ -241,5 +248,5 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     if (explosionStack !== enemy.explosionStack) formation[lane] = { ...enemy, explosionStack };
   }
   return { formation, hits, attemptedHits, explosion, stackGrants, remainingAtOrigin, shockAllocation,
-    chargeSpent, chargeRemaining: charged - chargeSpent, shockDamage };
+    ...discharge, chargeRemaining: exactAmount(rawCharge(charged) - rawCharge(discharge.chargeSpent)) };
 }

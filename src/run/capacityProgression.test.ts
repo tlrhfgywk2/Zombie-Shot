@@ -41,6 +41,14 @@ function finish(run: RunState, count = 2) {
 const expansion = (run: RunState) => expandCapacity(run, run.revision);
 
 describe('특수탄 소지 한도 확장', () => {
+  it('수동 방출 도입 전 v19 첫 층 기록도 모든 정산을 그대로 복원한다', () => {
+    const historical = structuredClone(cached.result);
+    delete historical.manualShockRuleSince;
+    const restored = readRun({ getItem: () => JSON.stringify(historical) }, true);
+    expect(restored).toEqual({ ...historical, manualShockRuleSince: historical.revision });
+    roundTrip(restored!);
+  });
+
   it('신규 작전과 첫 층 보스의 실제 정산은 12 → 15이며 기존 소유 탄약을 유지한다', () => {
     const run = createRun('새 작전');
     expect(run).toMatchObject({ version: 19, capacity: 12, ownedAmmo: { reinforced: 2 } });
@@ -209,6 +217,8 @@ describe('특수탄 소지 한도 확장', () => {
     reject(r => { r.shockRuleSince = -1; });
     reject(r => { r.shockRuleSince = r.revision + 1; });
     reject(r => { r.shockRuleSince = r.revision; });
+    reject(r => { r.manualShockRuleSince = 0; });
+    reject(r => { r.manualShockRuleSince = r.revision + 1; });
     reject(r => { r.capacity += 3; });
     reject(r => { r.credits++; });
     reject(r => { const action=r.log.at(-1)!; if (action.type==='expandCapacity') action.cost=1; });

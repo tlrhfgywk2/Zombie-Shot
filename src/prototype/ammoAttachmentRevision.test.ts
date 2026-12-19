@@ -193,21 +193,37 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     return startLabEncounter(field, owned);
   }
 
-  it('취약탄은 실제 직접 타격 없이 3 m에서 기폭하고 이후 취약을 갱신한다', () => {
+  it('먼 소환체와 분열체에도 같은 기폭과 확산을 적용하며 사망자와 부활 대기자는 건너뛴다', () => {
+    const s = splash();
+    const [center, summon, split] = s.enemies;
+    Object.assign(summon!, { origin: 'summon', shield: 4, position: { x: -6, z: 13 } });
+    Object.assign(split!, { origin: 'division', vulnerable: { percent: 25, remaining: 2 }, awaitingPlanning: true });
+    s.enemies.push({ ...split!, id: 'pending', order: 4, hp: 0, explosionStack: 0, revivalPending: true, settledLife: 1 });
+    center!.hp = 1;
+    const result = volley(['amplify_round', 'dispersal', 'copy'], {}, s);
+    expect(result.shots[0]!.explosion?.hits.map(({ lane, hit }) => [lane, hit.damage, hit.absorbed])).toEqual([[1, 10, 4], [2, 13, 0]]);
+    expect(result.shots[0]!.stackGrants).toEqual([{ lane: 1, amount: 10 }, { lane: 2, amount: 10 }]);
+    expect(result.attacks[0]!.state.enemies.map(e => e.explosionStack)).toEqual([0, 17, 19, 0]);
+    expect(result.shots[1]!.explosion?.power).toBe(17);
+    expect(result.attacks[1]!.state.enemies.map(e => e.explosionStack)).toEqual([0, 19, 24, 0]);
+    expect(result.end.stats.damage.explosion).toBe(10 + 13 + 17 + 21);
+  });
+
+  it('취약탄은 실제 직접 타격 없이 전장 전체에 기폭하고 이후 취약을 갱신한다', () => {
     const s = splash();
     const result = volley(['vulnerability', 'copy'], {}, s);
     expect(result.shots.map(shot => shot.hits)).toEqual([[], []]);
-    expect(result.shots[0]!.explosion?.hits.map(h => [h.lane, h.hit.damage])).toEqual([[0, 10], [1, 10]]);
+    expect(result.shots[0]!.explosion?.hits.map(h => [h.lane, h.hit.damage])).toEqual([[0, 10], [1, 10], [2, 10]]);
     expect(result.attacks[0]!.state.enemies.map(e => [e.hp, e.explosionStack, e.vulnerable])).toEqual([
-      [490, 9, { percent: 25, remaining: 2 }], [490, 7, null], [500, 9, null],
+      [490, 9, { percent: 25, remaining: 2 }], [490, 7, null], [490, 9, null],
     ]);
-    expect(result.shots[1]!.explosion?.hits.map(h => h.hit.damage)).toEqual([11, 9]);
+    expect(result.shots[1]!.explosion?.hits.map(h => h.hit.damage)).toEqual([11, 9, 9]);
     expect(result.end.enemies[0]!.vulnerable).toEqual({ percent: 25, remaining: 1 });
     expect(volley(['copy', 'amplify_round'], {}, s).end.enemies[0]!.explosionStack).toBe(10);
     s.enemies[0]!.shield = 8;
     expect(volley(['vulnerability'], {}, s).shots[0]!.explosion?.hits[0]?.hit).toMatchObject({ absorbed: 8, removed: 2 });
     s.enemies[0]!.hp = 1;
-    expect(volley(['split_round'], {}, s).shots[0]!.explosion?.hits.map(h => h.lane)).toEqual([1]);
+    expect(volley(['split_round'], {}, s).shots[0]!.explosion?.hits.map(h => h.lane)).toEqual([1, 2]);
   });
 
   it.each([
@@ -246,7 +262,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     expect(vent.shots.map(shot => [shot.spentHeat, shot.heatBefore, shot.directBases[0]!.adjusted]))
       .toEqual([[20, 5, 28], [5, 0, 13], [0, 0, 8]]);
     const spread = volley(['amplify_round', 'dispersal'], {}, s);
-    expect(spread.attacks[0]!.state.enemies.map(e => e.explosionStack)).toEqual([15, 17, 9]);
+    expect(spread.attacks[0]!.state.enemies.map(e => e.explosionStack)).toEqual([15, 17, 19]);
   });
 
   it('유효 타격 수와 전이 이력은 대상별이며 레일은 고유율에 포함되지 않는다', () => {

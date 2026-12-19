@@ -152,10 +152,10 @@ describe('상처와 독립 타격', () => {
 
   it('이전 판정은 절개탄 +3, 비율 감소와 전량 방출을 각각 재생한다', () => {
     const target = { ...healthy, hp: 20, wound: 2, weaponCharge: 40, weaponHeat: 20 };
-    const previous = magazineResolution(['wounding_round'], {}, 0, 'current', { legacyCarryoverWounds: true });
+    const previous = magazineResolution(['wounding_round'], {}, 0, 'current', { legacyAutoDischarge: true, legacyCarryoverWounds: true });
     const old = previous.fire([target], 0, 0, target).shot;
     expect(old).toMatchObject({ chargeSpent: 40, chargeAfter: 0, shockDamage: 40, woundApplied: 0 });
-    const thermal = magazineResolution(['wounding_round'], {}, 0, 'current', { legacyCarryoverWounds: true, legacyShockHeat: true });
+    const thermal = magazineResolution(['wounding_round'], {}, 0, 'current', { legacyAutoDischarge: true, legacyCarryoverWounds: true, legacyShockHeat: true });
     expect(thermal.fire([target], 0, 0, target).shot).toMatchObject({ chargeSpent: 40, shockDamage: 48 });
     const durable = { ...target, hp: 500, weaponCharge: 0 };
     const oldWound = previous.fire([durable], 0, 0, durable);

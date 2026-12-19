@@ -3,7 +3,7 @@ import { acknowledgeResults, advanceRun, createRun, enterEncounter, expandCapaci
   takeOffer, type RunState } from '../campaign';
 import { readRun } from '../save';
 
-/** 배치·재고·전투 결과를 주입하지 않고 v18에서 취득한 실제 원장을 새 판본 판정으로 실행한다. */
+/** v18의 실제 입력으로 수동 방출 도입 직전 v19 한도 확장 원장을 구성한다. */
 export function capacityWitness(purchaseBeforeBoss = false) {
   const baseline = readRun({ getItem: () => JSON.stringify(oldWitness) }, true);
   if (!baseline) throw new Error('v18 검증 원장 복구 실패');
@@ -24,7 +24,14 @@ export function capacityWitness(purchaseBeforeBoss = false) {
     const revision = run.revision;
     switch (action.type) {
       case 'enter': run = enterEncounter(run, action.encounterId, action.count, revision); break;
-      case 'fight': run = finishFight(run, action.encounterId, action.volleys, revision); break;
+      case 'fight': {
+        // 기록된 표적과 턴 수는 당시의 거리 기폭·자동 방출로 확정됐다.
+        const historical = { ...run, manualShockRuleSince: revision + 1 };
+        const settled = finishFight(historical, action.encounterId, action.volleys, revision);
+        if (settled === historical) throw new Error('기존 교전 정산 실패');
+        run = settled;
+        break;
+      }
       case 'acknowledgeResults': run = acknowledgeResults(run, revision); break;
       case 'claimReward': case 'take': case 'duplicate':
         run = takeOffer(run, action.offerId, revision, action.discarded); break;

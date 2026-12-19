@@ -7,12 +7,14 @@ import type { MutationId } from './mutations';
 import { canReserve } from './labStock';
 import { validateSetup } from './labStorage';
 import { MagazinePlan } from './MagazinePlan';
-import { isRoundForEra, type Round } from './rules';
+import { dischargeEligible, isRoundForEra, type Round } from './rules';
+import { rawCharge, type ExactAmount } from './weaponCharge';
 
 export class CombatController {
   private starting: LabSetup;
   state: ReturnType<typeof startLabEncounter>;
   private plan: MagazinePlan;
+  private armedCell?: number;
   get slots() { return this.plan.slots; }
   get loadout() { return this.plan.loadout; }
   get snapshot() { return structuredClone(this.starting); }
@@ -20,7 +22,7 @@ export class CombatController {
   lastMagazine?: readonly Round[];
   private intended?: readonly Round[];
   modified = false;
-  history: { targetId: string; magazine: Round[]; attachments: LoadoutSnapshot; fired: { targetId: string; round: Round; damage: number }[] }[] = [];
+  history: { targetId: string; magazine: Round[]; dischargeIndex?: number; attachments: LoadoutSnapshot; fired: { targetId: string; round: Round; damage: ExactAmount }[] }[] = [];
   frames: LabFrame[] = [];
   private generation = 0;
   private timer?: ReturnType<typeof setTimeout>;
@@ -36,6 +38,19 @@ export class CombatController {
   get shots() { return this.frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []); }
   get echoes() { return this.frames.flatMap(f => f.kind === 'echo' ? [f.echo] : []); }
   get canFire() { return this.state.phase === 'planning' && this.slots.some(r => isRoundForEra(r, this.era)) && canReserve(this.state.remainingAmmo, this.slots, this.era); }
+  get showDischarge() {
+    return this.era === 'current' && this.state.phase === 'planning' && rawCharge(this.state.weaponCharge) > 0n;
+  }
+  get dischargeCell() { return this.armedCell; }
+  canDischarge(cell: number) {
+    return this.showDischarge && (this.armedCell === undefined || this.armedCell === cell) && dischargeEligible(this.slots, cell);
+  }
+  toggleDischarge(cell: number) {
+    if (!this.canDischarge(cell)) return false;
+    this.armedCell = this.armedCell === cell ? undefined : cell;
+    this.onChange();
+    return true;
+  }
 
   // 자동으로 비워진 칸이 있으면 직전에 의도한 완성 탄창을 다른 시험의 시작 레시피로 사용한다.
   currentBuild(): BuildPreset | undefined {
@@ -53,14 +68,13 @@ export class CombatController {
     return build;
   }
 
-  private edited(ok = true, preserveRecipe = false) {
-    if (ok) {
-      this.modified = true;
-      const previous = preserveRecipe && this.intended?.length === this.slots.length ? this.intended : undefined;
-      this.intended = this.plan.locked ?? previous;
-      this.onChange();
-    }
-    return ok;
+  private edited(preserveRecipe = false) {
+    if (this.armedCell !== undefined && !this.canDischarge(this.armedCell)) this.armedCell = undefined;
+    this.modified = true;
+    const previous = preserveRecipe && this.intended?.length === this.slots.length ? this.intended : undefined;
+    this.intended = this.plan.locked ?? previous;
+    this.onChange();
+    return true;
   }
 
   private changedEquipment() {
@@ -69,7 +83,7 @@ export class CombatController {
       this.state = startLabEncounter(this.starting.stage, this.starting.build.ownedAmmo, this.state.targetId,
         this.entryHp, this.mutations, this.era, this.loadout);
     }
-    return this.edited(true, true);
+    return this.edited(true);
   }
   equip(slot: AttachmentSlot, id?: AttachmentId) {
     return this.state.phase === 'planning' && this.plan.equip(slot, id, this.state.remainingAmmo) && this.changedEquipment();
@@ -84,10 +98,15 @@ export class CombatController {
     return this.changedEquipment();
   }
   edit(index: number, round: Round | null) {
-    return this.state.phase === 'planning' && this.edited(this.plan.edit(index, round, this.state.remainingAmmo));
+    if (this.state.phase !== 'planning' || !this.plan.edit(index, round, this.state.remainingAmmo)) return false;
+    if (this.armedCell === index) this.armedCell = undefined;
+    return this.edited();
   }
   swap(a: number, b: number) {
-    return this.state.phase === 'planning' && this.edited(this.plan.swap(a, b));
+    if (this.state.phase !== 'planning' || !this.plan.swap(a, b)) return false;
+    if (this.armedCell === a) this.armedCell = b;
+    else if (this.armedCell === b) this.armedCell = a;
+    return this.edited();
   }
   clearMagazine() {
     if (this.state.phase !== 'planning') return false;
@@ -96,6 +115,7 @@ export class CombatController {
   }
   loadRecipe(rounds: readonly Round[]) {
     if (this.state.phase !== 'planning' || !this.plan.load(rounds, this.state.remainingAmmo)) return false;
+    this.armedCell = undefined;
     this.intended = this.plan.locked ?? undefined;
     if (!this.starting.build.magazine.every((r, i) => r === rounds[i])) this.modified = true;
     this.onChange();
@@ -109,24 +129,33 @@ export class CombatController {
     return true;
   }
 
+  private lockPlan(slots = this.slots, replaced?: number) {
+    const magazine = slots.filter(r => isRoundForEra(r, this.era));
+    const cell = this.armedCell;
+    const armed = this.showDischarge && cell !== undefined && cell !== replaced && dischargeEligible(slots, cell);
+    const cells = slots.flatMap((r, i) => r ? [i] : []);
+    const choice = armed ? { dischargeIndex: cells.indexOf(cell) } : {};
+    const volley = resolveLabVolley(this.state, magazine, { ...this.loadout }, this.era, choice);
+    return { magazine, cells, choice, volley };
+  }
+
   previewEdit(index: number, round: Round | null) {
     if (this.state.phase !== 'planning') return;
     const slots = this.plan.candidate(index, round, this.state.remainingAmmo);
     if (!slots) return;
-    return { slots, frames: [...resolveLabVolley(this.state, slots.filter(r => isRoundForEra(r, this.era)), this.loadout, this.era)] };
+    return { slots, frames: [...this.lockPlan(slots, index).volley] };
   }
 
   preview() {
-    const locked = this.slots.filter(r => isRoundForEra(r, this.era));
-    return this.canFire ? [...resolveLabVolley(this.state, locked, this.loadout, this.era)] : [];
+    return this.canFire ? [...this.lockPlan().volley] : [];
   }
 
   fire() {
-    const locked = this.slots.filter(r => isRoundForEra(r, this.era));
     if (!this.canFire) return false;
-    const volley = resolveLabVolley(this.state, locked, { ...this.loadout }, this.era);
-    const action = { targetId:this.state.targetId, magazine:[...locked], attachments:{...this.loadout}, fired:[] as {targetId:string; round:Round; damage:number}[] };
-    this.committedCells = this.slots.flatMap((r, i) => r ? [i] : []);
+    const { magazine: locked, cells, choice, volley } = this.lockPlan();
+    const action: (typeof this.history)[number] = { targetId: this.state.targetId, magazine: [...locked], ...choice, attachments: { ...this.loadout }, fired: [] };
+    this.armedCell = undefined;
+    this.committedCells = cells;
     this.history.push(action);
     this.intended = this.lastMagazine = locked;
     this.frames = [];
@@ -168,6 +197,7 @@ export class CombatController {
     return true;
   }
   cancel() {
+    this.armedCell = undefined;
     ++this.generation;
     clearTimeout(this.timer);
   }

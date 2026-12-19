@@ -155,6 +155,12 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       const carryoverWoundRuleSince = data.carryoverWoundRuleSince === undefined ? data.revision : data.carryoverWoundRuleSince;
       if (!Number.isSafeInteger(carryoverWoundRuleSince) || carryoverWoundRuleSince < run.shockRuleSince! || carryoverWoundRuleSince > data.revision) return null;
       run.carryoverWoundRuleSince = carryoverWoundRuleSince;
+      // 이 경계 이전의 무표시 탄창만 자동 방출·기존 충전량·거리 기폭을 재현한다.
+      const manualShockRuleSince = data.manualShockRuleSince === undefined ? data.revision : data.manualShockRuleSince;
+      if (!Number.isSafeInteger(manualShockRuleSince) || manualShockRuleSince < carryoverWoundRuleSince || manualShockRuleSince > data.revision) return null;
+      run.manualShockRuleSince = manualShockRuleSince;
+    } else if (data.manualShockRuleSince !== undefined) {
+      return null;
     }
     if (since !== 0) delete run.progression;
     if (content !== 0) delete run.contentBalanceRevision;
@@ -195,6 +201,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       if (legacy && (k === 'scheduleGeneration' || k === 'resultsSince')) continue;
       if (k === 'shockRuleSince' && data.shockRuleSince === undefined) continue;
       if (k === 'carryoverWoundRuleSince' && data.carryoverWoundRuleSince === undefined) continue;
+      if (k === 'manualShockRuleSince' && data.manualShockRuleSince === undefined) continue;
       if (k === 'detonationSince' && data.detonationSince === undefined) continue;
       if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;
     }

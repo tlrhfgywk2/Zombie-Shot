@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
-import { isRoundForEra, shockAmmo } from '../prototype/ammoCatalog';
+import { dischargeEligible, isRoundForEra, shockAmmo } from '../prototype/ammoCatalog';
 import { createRun, currentEncounter, enterEncounter, finishFight, acknowledgeResults, advanceRun, combatLoadout,
   takeOffer, runEra, removeOwnedAmmo, type RunState, type VolleyInput } from './campaign';
 import { ammoOptions, shopOffers, offerPreview } from './economy';
@@ -20,8 +20,10 @@ function play(entry: RunState) {
     const targetId = decisionTarget(state, 'P2', gear, era);
     const targeted = selectStartingTarget(state, targetId);
     const magazine = decisionMagazine(targeted, gear, 'P5', era);
-    volleys.push({ targetId, magazine });
-    state = [...resolveLabVolley(targeted, magazine, gear, era)].at(-1)!.state;
+    const index = magazine.findIndex((_, i) => dischargeEligible(magazine, i));
+    const choice = targeted.weaponCharge && index >= 0 ? { dischargeIndex: index } : {};
+    volleys.push({ targetId, magazine, ...choice });
+    state = [...resolveLabVolley(targeted, magazine, gear, era, choice)].at(-1)!.state;
   }
   const settled = finishFight(active, id, volleys, active.revision);
   expect(settled).not.toBe(active);
@@ -63,11 +65,37 @@ describe('v17 충격 특수탄 획득·원장', () => {
       const store = memory();
       expect(writeRun(settled, store)).toBe(true);
       expect(readRun(store, true)).toEqual(settled);
+      const altered = structuredClone(settled);
+      const fight = altered.log.at(-1)!;
+      if (fight.type !== 'fight') throw new Error('정산 누락');
+      expect(fight.volleys).toEqual(volleys);
+      const marked = fight.volleys.find(v => v.dischargeIndex !== undefined)!;
+      marked.dischargeIndex = marked.magazine.length;
+      expect(readRun({ getItem: () => JSON.stringify(altered) }, true)).toBeNull();
+      for (const volley of fight.volleys) delete volley.dischargeIndex;
+      expect(readRun({ getItem: () => JSON.stringify(altered) }, true)).toBeNull();
       expect(writeRun(active, store)).toBe(true);
       expect(readRun(store)).toEqual(active);
       expect(startLabEncounter(currentEncounter(active).stage, active.ownedAmmo).weaponCharge).toBe(0);
     }
     expect(observed).toEqual(new Set(Object.keys(shockAmmo)));
+  });
+  it('이전 v19 교전에서 새 경계를 복구하고 방출 위치가 잘못된 정산과 저장을 거부한다', () => {
+    const { active, settled, volleys } = play(createRun('수동 방출 원장'));
+    expect(active.manualShockRuleSince).toBe(0);
+    const prior = structuredClone(settled);
+    delete prior.manualShockRuleSince;
+    const read = (value: RunState) => readRun({ getItem: () => JSON.stringify(value) }, true);
+    expect(read(prior)).toEqual({ ...prior, manualShockRuleSince: prior.revision });
+    for (const boundary of [-1, 0.5, prior.revision + 1]) expect(read({ ...prior, manualShockRuleSince: boundary })).toBeNull();
+    for (const value of [null, '0', -1, 0, 0.5, volleys[0]!.magazine.length]) {
+      const forged = structuredClone(settled);
+      const action = forged.log.at(-1)!;
+      if (action.type !== 'fight') throw new Error('정산 누락');
+      Object.assign(action.volleys[0]!, { dischargeIndex: value });
+      expect(finishFight(active, action.encounterId, action.volleys, active.revision)).toBe(active);
+      expect(read(forged)).toBeNull();
+    }
   });
   it('현행 보상·상점·판매·교환에 모두 등장하며 이전 판본에서 제외한다', () => {
     const run = createRun('충격-진열');

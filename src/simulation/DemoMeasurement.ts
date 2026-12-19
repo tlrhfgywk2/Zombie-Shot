@@ -54,7 +54,7 @@ export function measureFight(stage: StagePreset, stock: AmmoStock, attachments: 
       cartridges++;
       const shot = frame.shot;
       hadTransfer ||= shot.hits.some(hit => hit.impactBonus > 0);
-      if (policy === 'direct' && ['reinforced', 'finisher', 'mixed', 'resonance'].includes(shot.round) && shot.damage > 0) combos++;
+      if (policy === 'direct' && ['reinforced', 'finisher', 'mixed', 'resonance'].includes(shot.round) && shot.damage !== 0) combos++;
       if (policy === 'wound' && shot.hits.length >= 2 && shot.hits.some(hit => hit.woundDamage > 0)) combos++;
       if (policy === 'transfer' && hadTransfer && shot.round === 'follow_up' && shot.bonus > 0) combos++;
       if (policy === 'blast' && shot.explosion?.hits.some(hit => hit.lane !== shot.explosion!.origin)) combos++;

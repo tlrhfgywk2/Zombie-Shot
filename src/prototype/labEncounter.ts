@@ -12,6 +12,7 @@ import { AttachmentEffects, type Activation } from './attachmentEffects';
 import { mutationCooling, nearestLiving, type MutationId } from './mutations';
 import type { CombatPhase, DamageInstance } from './shotImpact';
 import { BURST_SAC, playerMaxHp } from './runEnemyTuning';
+import type { Charge } from './weaponCharge';
 
 export { enemyIntent, enemyPrepared, enemyThreat } from './labMonsters';
 export type { LabEnemy, LabEvent, EnemyAction } from './labMonsters';
@@ -41,7 +42,7 @@ export interface LabEncounter {
   arena: Arena;
   turns: number;
   weaponHeat: number;
-  weaponCharge?: number;
+  weaponCharge?: Charge;
   bank?: number;
   effects?: SupportActivation[];
   hasFired: boolean;
@@ -114,7 +115,8 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
   const revised = isV12OrLater(era);
   const radius = revised ? EXPLOSION_BALANCE.radiusMeters : state.arena.neighborRadius;
   const neighbors = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, radius);
-  const affected = state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : []);
+  const affected = magazine.fieldWide ? undefined
+    : state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : []);
   const secondary = nearestLiving(neighbors, target);
   const result = magazine.fire(state.enemies, origin, index, state, affected, secondary && state.enemies.indexOf(secondary),
     state.mutations.includes('symbiosis') ? nearestLiving : undefined,
@@ -134,12 +136,13 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
 
 function recordDamage(stats: LabStats, hit: DamageInstance) {
   if (hit.source !== 'shock') stats.hits++;
-  if (hit.shockDamage) stats.damage.shock = (stats.damage.shock ?? 0) + hit.shockDamage;
+  if (hit.shockDamage) stats.damage.shock = (stats.damage.shock ?? 0) + Number(hit.shockDamage);
   const removed = hit.removed + (hit.shared?.removed ?? 0);
   const absorbed = hit.absorbed + (hit.shared?.absorbed ?? 0);
   stats.hpRemoved += removed;
   stats.absorbed += absorbed;
-  stats.overkill += hit.damage - removed - absorbed;
+  stats.overkill += typeof hit.damage === 'number' ? hit.damage - removed - absorbed
+    : Number(BigInt(hit.damage) - BigInt(removed) - BigInt(absorbed));
   stats.damage.wound += hit.woundDamage;
   stats.damage.impact += hit.impactBonus;
   const channel = hit.source === 'echo' || hit.source === 'explosion' || hit.source === 'burst' ? hit.source : 'direct';
@@ -168,7 +171,8 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   const state = structuredClone(start);
   state.phase = 'firing';
   retarget(state);
-  const magazine = magazineResolution(locked, loadout, start.bank, era, replayRules);
+  const magazine = magazineResolution(locked, loadout, start.bank, era, replayRules, start.weaponCharge);
+  if (!magazine.validSelection) return;
   const echoes: { shotIndex: number; targetId: string; power: number; heat: number }[] = [];
 
   const frame = (step: LabStep, events: LabEvent[] = []): LabFrame => ({ ...step, state: structuredClone(state), events });
@@ -279,6 +283,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   retarget(state);
   applyPlanningEffects(state, loadout, era);
   state.phase = 'planning';
+  magazine.beginNextTurn(state);
   yield frame({ kind: 'cleanup' }, events);
 }
 

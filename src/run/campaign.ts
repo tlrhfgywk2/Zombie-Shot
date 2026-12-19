@@ -26,7 +26,7 @@ export interface FightResult {
   deathCause?: DeathCause;
   details?: Pick<LabStats, 'damage' | 'hpRemoved' | 'absorbed' | 'overkill' | 'kills' | 'usedAmmo'> & { consumedSpecial: number };
 }
-export interface VolleyInput { targetId: string; magazine: Round[] }
+export interface VolleyInput { targetId: string; magazine: Round[]; dischargeIndex?: number }
 type Action = { type: 'enter'; encounterId: string; count: number; appliedMutationIds: readonly MutationId[] }
   | { type: 'fight'; volleys: VolleyInput[]; encounterId: string; kind: RunEncounter['kind']; result: FightResult;
   settlement: ReturnType<typeof combatCredits>; reward?: Round[] }
@@ -52,6 +52,7 @@ export interface RunState extends Inventory {
   placementSince: number;
   shockRuleSince?: number;
   carryoverWoundRuleSince?: number;
+  manualShockRuleSince?: number;
   seed: string;
   instanceId: string;
   buildId: string;
@@ -92,7 +93,7 @@ export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, sc
   return { version: endless ? endlessVersion : 13, generation: endless ? RUN_GENERATION : LINEAR_GENERATION,
     ...(endless && { attachmentLevels: {}, upgradesUsed: 0 }), scheduleGeneration, resultsSince: 0, detonationSince: 0, ammoRevisionSince: 0, placementSince: 0,
     ...(endless && endlessVersion >= 17 && { shockRuleSince: 0 }),
-    ...(endless && endlessVersion >= 19 && { carryoverWoundRuleSince: 0 }),
+    ...(endless && endlessVersion >= 19 && { carryoverWoundRuleSince: 0, manualShockRuleSince: 0 }),
     seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
     progression: { since: 0, reward: [], duplications: 0 },
     revision: 0, phase: 'entry', depth: 1,
@@ -132,15 +133,20 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
     legacyDetonation: revision < run.detonationSince,
     legacyShockHeat: revision < (run.shockRuleSince ?? 0),
     legacyCarryoverWounds: revision < (run.carryoverWoundRuleSince ?? 0),
+    legacyAutoDischarge: revision < (run.manualShockRuleSince ?? 0),
   };
   const volleys: VolleyInput[] = [];
-  for (const { targetId, magazine } of inputs) {
+  for (const input of inputs) {
+    if (!input || typeof input !== 'object') return run;
+    const { targetId, magazine, dischargeIndex } = input;
     const targeted = selectStartingTarget(state, targetId);
     if (targeted === state || !Array.isArray(magazine)) return run;
-    const end = [...resolveLabVolley(targeted, magazine, loadout, era, replayRules)].at(-1);
+    if (Object.hasOwn(input, 'dischargeIndex') && !Number.isSafeInteger(dischargeIndex)) return run;
+    const choice = dischargeIndex === undefined ? {} : { dischargeIndex };
+    const end = [...resolveLabVolley(targeted, magazine, loadout, era, { ...replayRules, ...choice })].at(-1);
     if (!end) return run;
     state = end.state;
-    volleys.push({ targetId, magazine: [...magazine] });
+    volleys.push({ targetId, magazine: [...magazine], ...choice });
   }
   if (state.phase !== 'victory' && state.phase !== 'defeat') return run;
   // 구 원장의 전투에는 확인 단계가 없다. 이관 후 처음 끝낸 교전부터 상세 기록을 남긴다.
