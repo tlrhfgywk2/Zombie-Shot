@@ -110,9 +110,14 @@ function lethalHit(hit: DamageInstance) {
   return (hit.before > 0 && hit.after === 0) || (hit.shared && hit.shared.before > 0 && hit.shared.after === 0);
 }
 
+export interface ReplayRules {
+  legacyDetonation?: boolean;
+  legacyShockHeat?: boolean;
+}
+
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
-  legacyDetonation = false) {
+  { legacyDetonation, legacyShockHeat }: ReplayRules = {}) {
   if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
   const revised = isV12OrLater(era);
   const historical = era === 'original' || era === 'expanded';
@@ -199,7 +204,10 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const chargeBefore = isV17OrLater(era) ? weapon.weaponCharge ?? 0 : 0;
     const chargeGrant = effect.chargeGrant ?? 0;
     const releasing = !!source && definition?.family !== 'SHOCK' && chargeBefore > 0;
-    const shockDamage = releasing ? Math.round(chargeBefore * heatDamagePercent(heatBefore) * (100 + percent) / 10_000) : 0;
+    // 기존 저장에서 이미 정산된 교전만 당시 열 보정을 재현한다.
+    const shockDamage = !releasing ? 0 : legacyShockHeat
+      ? Math.round(chargeBefore * heatDamagePercent(heatBefore) * (100 + percent) / 10_000)
+      : Math.round(chargeBefore * (100 + percent) / 100);
     const chargeAfter = releasing ? 0 : chargeBefore + chargeGrant;
     const base = definition?.base ?? 0;
     const hitCount = definition && 'hits' in definition ? definition.hits : 1;

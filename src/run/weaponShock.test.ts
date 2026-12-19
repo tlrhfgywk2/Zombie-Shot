@@ -56,7 +56,7 @@ describe('v17 충격 특수탄 획득·원장', () => {
       expect(volleys.some(v => v.magazine.includes(round))).toBe(true);
       if (!state.stats.usedAmmo[round] || !state.stats.damage.shock) continue;
       observed.add(round);
-      console.log('실제 자동 작전', entry.seed, round, '발사', state.stats.usedAmmo[round], '방출 피해', state.stats.damage.shock,
+      console.log('실제 자동 작전', entry.seed, round, '발사', state.stats.usedAmmo[round], '충격 피해', state.stats.damage.shock,
         '정산', settled.phase, '탄창', volleys.map(v => v.magazine));
       expect(state.ownedAmmo[round]).toBe(2);
       expect(state.remainingAmmo[round]).toBe(2);

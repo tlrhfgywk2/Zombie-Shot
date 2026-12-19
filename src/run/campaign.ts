@@ -50,6 +50,7 @@ export interface RunState extends Inventory {
   detonationSince: number;
   ammoRevisionSince: number;
   placementSince: number;
+  shockRuleSince?: number;
   seed: string;
   instanceId: string;
   buildId: string;
@@ -89,6 +90,7 @@ export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, sc
   const hp = playerMaxHp(endless && endlessVersion >= 16 ? 'current' : 'v15');
   return { version: endless ? endlessVersion : 13, generation: endless ? RUN_GENERATION : LINEAR_GENERATION,
     ...(endless && { attachmentLevels: {}, upgradesUsed: 0 }), scheduleGeneration, resultsSince: 0, detonationSince: 0, ammoRevisionSince: 0, placementSince: 0,
+    ...(endless && endlessVersion >= 17 && { shockRuleSince: 0 }),
     seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
     progression: { since: 0, reward: [], duplications: 0 },
     revision: 0, phase: 'entry', depth: 1,
@@ -124,12 +126,15 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
       !encounter.appliedMutationIds || !Array.isArray(inputs)) return run;
   const loadout = combatLoadout(run);
   let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, era, loadout);
-  const legacyDetonation = revision < run.detonationSince;
+  const replayRules = {
+    legacyDetonation: revision < run.detonationSince,
+    legacyShockHeat: revision < (run.shockRuleSince ?? 0),
+  };
   const volleys: VolleyInput[] = [];
   for (const { targetId, magazine } of inputs) {
     const targeted = selectStartingTarget(state, targetId);
     if (targeted === state || !Array.isArray(magazine)) return run;
-    const end = [...resolveLabVolley(targeted, magazine, loadout, era, legacyDetonation)].at(-1);
+    const end = [...resolveLabVolley(targeted, magazine, loadout, era, replayRules)].at(-1);
     if (!end) return run;
     state = end.state;
     volleys.push({ targetId, magazine: [...magazine] });

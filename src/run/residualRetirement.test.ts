@@ -50,10 +50,10 @@ describe('v18 잔류탄 퇴역', () => {
       const store = memory(), raw = JSON.stringify(prior);
       store.setItem(V17_SAVE_KEY, raw);
       const resumed = readRun(store, true)!;
-      expect(resumed).toEqual(prior);
+      expect(resumed).toEqual({ ...prior, shockRuleSince: prior.revision });
       expect(runEra(resumed)).toBe('v17');
       expect(writeRun(resumed, store)).toBe(true);
-      expect(readRun(store, true)).toEqual(prior);
+      expect(readRun(store, true)).toEqual(resumed);
       expect(store.getItem(V17_SAVE_KEY)).toBe(raw);
       expect(JSON.parse(store.getItem(RUN_SAVE_KEY)!).version).toBe(17);
     }
@@ -73,7 +73,7 @@ describe('v18 잔류탄 퇴역', () => {
       const preview = game.preview();
       const first = preview.filter(f => f.kind === 'shot');
       expect(first[0]!.shot.chargeAfter).toBe(12);
-      expect(first[1]!.shot).toMatchObject({ round: 'residual', shockDamage: 13, chargeAfter: 0 });
+      expect(first[1]!.shot).toMatchObject({ round: 'residual', shockDamage: 12, chargeAfter: 0 });
       expect(first[1]!.state.enemies[0]!.explosionStack).toBe(2);
       expect(game.fire()).toBe(true);
       vi.runAllTimers();

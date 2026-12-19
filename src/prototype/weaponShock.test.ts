@@ -27,26 +27,54 @@ function fire(magazine: Round[], state: LabEncounter = start(), gear: LoadoutSna
 }
 
 describe('총기 충격 충전·방출', () => {
+  it.each([
+    // 열, 취약, 타격, 상처, 폭발, 충격
+    [0, 0, 6, 5, 7, 8],
+    [56.5, 0, 9, 5, 7, 8],
+    [0, 25, 8, 6, 9, 10],
+    [56.5, 25, 12, 6, 9, 10],
+  ])('열 %s, 취약 %s%%에서 각 피해를 한 번만 보정하고 예측과 사격이 일치한다', (heat, percent, direct, wound, explosion, shock) => {
+    vi.useFakeTimers();
+    try {
+      const game = new CombatController(labTestSetup({ hp: 1000, distance: 8, ownedAmmo: stock }), () => {});
+      game.clearMagazine();
+      game.edit(0, 'standard');
+      game.state.weaponHeat = heat;
+      game.state.weaponCharge = 8;
+      Object.assign(game.state.enemies[0]!, { wound: 5, explosionStack: 7, vulnerable: percent ? { percent, remaining: 2 } : null });
+      const preview = game.preview();
+      const shot = preview.find(f => f.kind === 'shot')!.shot;
+      expect(shot).toMatchObject({ chargeBefore: 8, chargeAfter: 0, shockDamage: shock,
+        hits: [{ modifiedDamage: direct, woundDamage: wound, shockDamage: shock }],
+        damage: direct + wound + explosion + shock });
+      expect(game.fire()).toBe(true);
+      vi.runAllTimers();
+      expect(game.frames).toEqual(preview);
+      expect(game.state.stats.damage).toMatchObject({ direct, wound, explosion, shock });
+      expect(game.state.stats.hpRemoved).toBe(shot.damage);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('충격탄 두 발의 24를 세 번째 탄에서 전량 방출하고 직접 피해를 한 번만 합산한다', () => {
     const { shots, end } = fire(['shock_round', 'shock_round', 'standard', 'standard']);
     expect(shots.map(s => s.chargeAfter)).toEqual([12, 24, 0, 0]);
-    expect(shots[2]).toMatchObject({ heatBefore: 10, shockDamage: 26, damage: 33, hits: [{ modifiedDamage: 7, shockDamage: 26 }] });
+    expect(shots[2]).toMatchObject({ heatBefore: 10, shockDamage: 24, damage: 31, hits: [{ modifiedDamage: 7, shockDamage: 24 }] });
     expect(shots[3]!.shockDamage).toBe(0);
-    expect(end.stats).toMatchObject({ cartridges: 4, hits: 4, damage: { shock: 26, impact: 0 } });
+    expect(end.stats).toMatchObject({ cartridges: 4, hits: 4, damage: { shock: 24, impact: 0 } });
   });
-  it('지원탄은 충전을 건드리지 않으며 열만 방출 배율에 반영한다', () => {
+  it('축열탄은 충전량과 충격 피해를 바꾸지 않는다', () => {
     const result = fire(['shock_round', 'insulate_round', 'standard']);
     expect(result.frames.find(f => f.kind === 'support')!.state.weaponCharge).toBe(12);
-    expect(result.shots[1]).toMatchObject({ heatBefore: 25, shockDamage: 15, chargeAfter: 0 });
+    expect(result.shots[1]).toMatchObject({ heatBefore: 25, shockDamage: 12, chargeAfter: 0 });
   });
   it('취약탄은 기존 취약으로만 방출하고 새 취약을 생존 표적에 부여한다', () => {
     const a = fire(['shock_round', 'vulnerability', 'reinforced']);
-    expect(a.shots[1]).toMatchObject({ heatBefore: 5, shockDamage: 13, hits: [], appliedVulnerability: 25 });
-    expect(a.shots[1]!.shockAllocation).toMatchObject({ modifiedDamage: 0, woundDamage: 0, damage: 13 });
+    expect(a.shots[1]).toMatchObject({ heatBefore: 5, shockDamage: 12, hits: [], appliedVulnerability: 25 });
+    expect(a.shots[1]!.shockAllocation).toMatchObject({ modifiedDamage: 0, woundDamage: 0, damage: 12 });
     expect(a.shots[2]!.shockDamage).toBe(0);
     expect(a.end.stats.hits).toBe(2);
     const b = fire(['vulnerability', 'shock_round', 'reinforced']);
-    expect(b.shots[2]).toMatchObject({ heatBefore: 10, percent: 25, shockDamage: 17 });
+    expect(b.shots[2]).toMatchObject({ heatBefore: 10, percent: 25, shockDamage: 15 });
   });
   it('복제는 원본 충전만 반복하고 분열탄의 3타와 방출 1회를 유지한다', () => {
     const state = start();
@@ -54,10 +82,10 @@ describe('총기 충격 충전·방출', () => {
     const { shots, end } = fire(['shock_round', 'copy', 'split_round'], state);
     expect(shots.map(s => s.chargeAfter)).toEqual([12, 24, 0]);
     expect(shots[1]).toMatchObject({ source: 'shock_round', heatBefore: 5, heatAfter: 5, chargeGrant: 12 });
-    expect(shots[2]).toMatchObject({ heatBefore: 5, shockDamage: 25 });
+    expect(shots[2]).toMatchObject({ heatBefore: 5, shockDamage: 24 });
     expect(shots[2]!.hits.map(h => h.woundDamage)).toEqual([4, 4, 4]);
-    expect(shots[2]!.hits.map(h => h.shockDamage ?? 0)).toEqual([25, 0, 0]);
-    expect(end.stats).toMatchObject({ cartridges: 3, hits: 5, damage: { shock: 25, wound: 20 } });
+    expect(shots[2]!.hits.map(h => h.shockDamage ?? 0)).toEqual([24, 0, 0]);
+    expect(end.stats).toMatchObject({ cartridges: 3, hits: 5, damage: { shock: 24, wound: 20 } });
   });
   it('축전탄의 마지막 장전 조건은 고정되며 지지·복제·표적 변경·냉각에도 일관된다', () => {
     expect(fire(['reserve_shock_round', 'copy']).shots.map(s => s.chargeAfter)).toEqual([8, 16]);
@@ -70,7 +98,7 @@ describe('총기 충격 충전·방출', () => {
     const released = fire(['standard'], copied.end);
     expect(released.attacks[0]!.targetId).toBe('e2');
     expect(released.shots[0]).toMatchObject({ chargeBefore: 18, chargeAfter: 0 });
-    expect(released.shots[0]!.shockDamage).toBeGreaterThanOrEqual(18);
+    expect(released.shots[0]!.shockDamage).toBe(18);
   });
   it('맥동 충격탄의 각 직접 타격은 상처를 사용하지만 처치 여부와 관계없이 한 발당 충전 8이다', () => {
     const wounded = start();
@@ -86,7 +114,7 @@ describe('총기 충격 충전·방출', () => {
   });
   it('방출은 원본 없는 복제, 후속 계승, 복제의 재생과 독립한다', () => {
     const { shots } = fire(['shock_round', 'standard', 'copy', 'follow_up']);
-    expect(shots.map(s => s.shockDamage)).toEqual([0, 13, 0, 0]);
+    expect(shots.map(s => s.shockDamage)).toEqual([0, 12, 0, 0]);
     expect(shots[3]!.bonus).toBe(shots[2]!.hits[0]!.modifiedDamage / 2);
     const b = fire(['shock_round', 'standard', 'follow_up']);
     expect(b.shots[2]!.bonus).toBe(b.shots[1]!.hits[0]!.modifiedDamage / 2);
@@ -96,7 +124,7 @@ describe('총기 충격 충전·방출', () => {
     hot.weaponHeat = 10;
     expect(fire(['shock_round', 'vent_round'], hot).shots[1]).toMatchObject({ heatBefore: 0, spentHeat: 15, shockDamage: 12 });
     const pain = fire(['vulnerability', 'shock_round', 'pain']);
-    expect(pain.shots[2]).toMatchObject({ percent: 50, shockDamage: 20 });
+    expect(pain.shots[2]).toMatchObject({ percent: 50, shockDamage: 18 });
     const supported = fire(['amplify_round', 'shock_round', 'preserve_round', 'pulse_shock_round']);
     expect(supported.shots.map(s => s.chargeGrant)).toEqual([12, 8]);
     expect(supported.shots[1]!.preserved).toBe(true);
@@ -155,18 +183,18 @@ describe('총기 충격 충전·방출', () => {
     expect(shots[0]!.chargeGrant).toBe(8);
     expect(end).toMatchObject({ weaponCharge: 0, phase: 'victory', stats: { cartridges: 1, damage: { shock: 0 } } });
   });
-  it('재정렬과 취약한 표적 선택은 미리보기의 마지막 보너스와 방출 피해를 갱신한다', () => {
+  it('재정렬과 취약한 표적 선택은 미리보기의 마지막 보너스와 충격 피해를 갱신한다', () => {
     const setup = labTestSetup({ hp: 1000, distance: 8, ownedAmmo: stock,
       magazine: ['shock_round', 'standard', 'reserve_shock_round', 'insulate_round'] });
     setup.stage.enemies.push(unit(2, { initialVulnerability: 25 }));
     const game = new CombatController(setup, () => {});
     const shots = () => game.preview().flatMap(f => f.kind === 'shot' ? [f.shot] : []);
-    expect(shots()[1]!.shockDamage).toBe(13);
+    expect(shots()[1]!.shockDamage).toBe(12);
     expect(shots()[2]!.chargeGrant).toBe(8);
     expect(game.swap(2, 3)).toBe(true);
     expect(shots()[2]!.chargeGrant).toBe(18);
     expect(game.selectTarget('e2')).toBe(true);
-    expect(shots()[1]!.shockDamage).toBe(16);
+    expect(shots()[1]!.shockDamage).toBe(15);
     expect(game.state.weaponCharge).toBe(0);
     game.cancel();
   });

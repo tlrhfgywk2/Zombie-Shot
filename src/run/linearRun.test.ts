@@ -36,7 +36,7 @@ function fight(run: RunState, opening?: VolleyInput['magazine'], era: BalanceEra
     state = selectStartingTarget(state, targetId);
     const magazine = inputs.length === 0 && opening ? opening : decisionMagazine(state, run.attachments, 'P5');
     inputs.push({ targetId, magazine });
-    state = [...resolveLabVolley(state, magazine, run.attachments, era, run.revision < run.detonationSince)].at(-1)!.state;
+    state = [...resolveLabVolley(state, magazine, run.attachments, era, { legacyDetonation: run.revision < run.detonationSince })].at(-1)!.state;
   }
   return finishFight(run, id, inputs, run.revision, era);
 }
