@@ -59,7 +59,7 @@ async function inspect(width, height) {
   }
   try {
     await page.goto(url+'?seed=v16-visual');
-    await click('[data-new]'); await phase('entry'); await click('[data-enter]'); await phase('combat');
+    await click('[data-new]'); await click('[data-confirm-new]'); await phase('entry'); await click('[data-enter]'); await phase('combat');
     assert.equal(await loc('[data-hp]').innerText(),'5');
     assert.equal(await loc('[data-hp-bar]').evaluate(e=>e.value/e.max),1);
     assert.equal(await loc('.build-id').innerText(),'BUILD LOCAL');

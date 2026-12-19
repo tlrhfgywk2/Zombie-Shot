@@ -11,7 +11,7 @@ import { runEra, acknowledgeResults, advanceRun, combatLoadout, createRun, curre
 import { ammoOptions, combatCredits, shopOffers } from './economy';
 import { boss, singles } from './encounters';
 import { chooseStage, floorAt, generateFloor, positionAt, positionLabel } from './content';
-import { BEST_KEY, bestPosition, readRun, RUN_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, writeRun } from './save';
+import { BEST_KEY, bestPosition, readRun, readRunHistory, RUN_HISTORY_KEY, RUN_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, writeRun } from './save';
 import { eligibleRunAttachment } from './inventory';
 import { offersScreen, summaryScreen } from './RunScreens';
 
@@ -242,8 +242,10 @@ describe('상점과 층 전환의 원장', () => {
     expect(summaryScreen(death)).toContain('성채수 처치 2회');
     const store = storage();
     writeRun(death, store);
-    writeRun(newRun(), store);
+    expect(readRunHistory(readRun(store, true), store)).toEqual([{ instanceId: death.instanceId, seed: death.seed, floor: 3 }]);
+    writeRun(createRun(death.seed, 'LOCAL', '다음 작전'), store);
     expect(bestPosition(store)).toBe(17);
+    expect(readRunHistory(readRun(store, true), store)).toEqual([{ instanceId: death.instanceId, seed: death.seed, floor: 3 }]);
     expect(readRun(store)).toMatchObject({ attachmentLevels: {}, credits: 0, upgradesUsed: 0, depth: 1, encounters: 0 });
   });
 
@@ -346,6 +348,34 @@ describe('상점과 층 전환의 원장', () => {
     expect(bestPosition(store)).toBe(0);
     expect(writeRun(newRun(), store)).toBe(true);
     expect(bestPosition(store)).toBe(2);
+  });
+
+  it('같은 시드로 새 작전을 반복해도 이전 작전을 각각 보관하고 저장 실패 시 중복하지 않는다', () => {
+    const first = createRun('12345', 'LOCAL', '첫 작전');
+    const second = createRun(first.seed, 'LOCAL', '두 번째 작전');
+    const third = createRun(first.seed, 'LOCAL', '세 번째 작전');
+    const store = storage();
+    expect(first.schedule).toEqual(second.schedule);
+    expect(writeRun(first, store)).toBe(true);
+    expect(readRunHistory(first, store)).toEqual([]);
+    const limited = { ...store, setItem(key: string, value: string) {
+      if (key === RUN_HISTORY_KEY) throw Error('기록 저장 실패');
+      store.setItem(key, value);
+    } };
+    expect(writeRun(second, limited)).toBe(false);
+    expect(readRun(store)).toEqual(first);
+    const failedReplacement = { ...store, setItem(key: string, value: string) {
+      if (key === RUN_SAVE_KEY) throw Error('작전 저장 실패');
+      store.setItem(key, value);
+    } };
+    expect(writeRun(second, failedReplacement)).toBe(false);
+    expect(readRunHistory(readRun(store), store)).toEqual([]);
+    expect(writeRun(second, store)).toBe(true);
+    expect(writeRun(third, store)).toBe(true);
+    expect(readRunHistory(readRun(store), store)).toEqual([
+      { instanceId: second.instanceId, seed: first.seed, floor: 1 },
+      { instanceId: first.instanceId, seed: first.seed, floor: 1 },
+    ]);
   });
 
   it('연속 저장 시 완료한 구간은 직렬화하지 않고 변경된 구간만 다시 검증한다', () => {

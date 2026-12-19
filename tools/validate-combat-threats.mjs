@@ -44,6 +44,7 @@ async function inspect(viewport, base) {
   async function newRun(key) {
     await page.goto(base + '?seed=' + encodeURIComponent(key));
     await click('[data-new]');
+    await click('[data-confirm-new]');
     await click('[data-enter]');
     await checkEmpty();
   }

@@ -8,9 +8,9 @@ import { runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceR
 import { mountEquipment } from './RunEquipment';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
-import { entryScreen, kit, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
+import { entryScreen, kit, newOperationScreen, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
 import { type AttachmentId, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
-import { bestPosition, V18_SAVE_KEY, V17_SAVE_KEY, V16_SAVE_KEY, V15_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, RUN_SAVE_KEY, writeRun } from './save';
+import { bestPosition, V18_SAVE_KEY, V17_SAVE_KEY, V16_SAVE_KEY, V15_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, readRunHistory, RUN_SAVE_KEY, writeRun } from './save';
 import '../prototype/combat.css';
 import '../prototype/laboratory.css';
 import './run.css';
@@ -43,6 +43,7 @@ export function mountRun(root: HTMLElement) {
   }
   let persist = true;
   let menu = true;
+  let configuring = false;
   let lastActive: number | null = null;
   let endBattle: (() => void) | undefined;
   let kitOpen = false;
@@ -134,7 +135,7 @@ export function mountRun(root: HTMLElement) {
     endBattle?.();
     endBattle = undefined;
     kitOpen = el<HTMLDetailsElement>('.run-kit')?.open ?? kitOpen;
-    const atHome = menu || !save;
+    const atHome = configuring || menu || !save;
     equipment.refresh(atHome ? null : save);
     const phase = atHome ? 'title' : save!.phase;
     main.dataset.runPhase = phase;
@@ -156,7 +157,9 @@ export function mountRun(root: HTMLElement) {
     if (kitDetails) kitDetails.open = kitOpen;
     delete content.dataset.phase;
     if (atHome) {
-      content.innerHTML = titleScreen(playing(save) ? save : null, best);
+      content.innerHTML = configuring
+        ? newOperationScreen(playing(save), new URLSearchParams(location.search).get('seed')?.slice(0, 96) ?? '', readRunHistory(save))
+        : titleScreen(playing(save) ? save : null, best);
       el('.cover-art').append(canvas);
       const stage = getScene();
       stage.resetLabScene();
@@ -248,28 +251,29 @@ export function mountRun(root: HTMLElement) {
     });
   }
 
-  function start() {
+  function start(seed: string, form: HTMLFormElement) {
     const previous = save;
     const fromMenu = menu;
     withSaveLock(() => {
-      if (save !== previous || menu !== fromMenu) return;
+      if (!configuring || !form.isConnected || save !== previous || menu !== fromMenu) return;
       if (persist) {
         const checkpoint = readCheckpoint();
         if (checkpoint?.instanceId !== previous?.instanceId || checkpoint?.revision !== previous?.revision) {
           save = checkpoint;
           menu = true;
+          configuring = false;
           lastActive = null;
           render();
           return;
         }
       }
-      startLocked();
+      startLocked(seed);
     });
   }
-  function startLocked() {
+  function startLocked(seed: string) {
     const instanceId = crypto.getRandomValues(new Uint32Array(3)).join('-');
-    const seed = new URLSearchParams(location.search).get('seed')?.slice(0, 96) || instanceId;
-    if (!store(createRun(seed, BUILD_ID, instanceId))) return;
+    if (!store(createRun(seed.trim() ? seed : instanceId, BUILD_ID, instanceId))) return;
+    configuring = false;
     menu = false;
     kitOpen = false;
     lastActive = null;
@@ -286,22 +290,28 @@ export function mountRun(root: HTMLElement) {
       return;
     }
     if (b.closest('dialog')) return;
-    const screen = menu ? 'title' : save?.phase + '/' + save?.depth + '/' + save?.revision;
+    const screen = configuring ? 'new-operation' : menu ? 'title' : save?.phase + '/' + save?.depth + '/' + save?.revision;
     // 터치 기기는 연타도 detail=1로 보내는 경우가 있다.
     if (event.detail > 0 && lastClick && screen !== lastClick.screen &&
         (event.detail > 1 || event.timeStamp - lastClick.time < 360) &&
         Math.hypot(event.clientX - lastClick.x, event.clientY - lastClick.y) < 10) {
       event.stopPropagation();
+      event.preventDefault();
       return;
     }
     lastClick = { screen, x: event.clientX, y: event.clientY, time: event.timeStamp };
     const d = b.dataset;
     if ('new' in d) {
-      if (!menu || !playing(save)) start();
-      else { el('.replace-save').hidden = false; el('.cover-actions').hidden = true; el('[data-cancel-new]').focus(); }
-    } else if ('confirmNew' in d && menu) start();
-    else if ('cancelNew' in d) { el('.replace-save').hidden = true; el('.cover-actions').hidden = false; el('[data-new]').focus(); }
-    else if ('continue' in d && menu && playing(save)) { menu = false; syncClock(); render(); }
+      configuring = true;
+      render();
+      el('[data-confirm-new]').focus({ preventScroll: true });
+    } else if ('cancelNew' in d && configuring) {
+      configuring = false;
+      render();
+      el('[data-new]').focus({ preventScroll: true });
+    } else if (d.useSeed !== undefined && configuring) {
+      el<HTMLInputElement>('#operation-seed').value = d.useSeed;
+    } else if ('continue' in d && menu && playing(save)) { menu = false; syncClock(); render(); }
     else if ('home' in d && !menu) {
       syncClock();
       menu = true;
@@ -335,6 +345,11 @@ export function mountRun(root: HTMLElement) {
       else if ('advance' in d) commit(advanceRun(save, Number(shown)));
       else if ('reroll' in d) commit(rerollShop(save, Number(shown)));
     }
+  }
+  function submit(event: SubmitEvent) {
+    if (!(event.target instanceof HTMLFormElement) || !event.target.matches('[data-operation-form]')) return;
+    event.preventDefault();
+    if (configuring && persist) start(el<HTMLInputElement>('#operation-seed').value.slice(0, 96), event.target);
   }
   function change(event: Event) {
     const select = event.target;
@@ -377,10 +392,12 @@ export function mountRun(root: HTMLElement) {
     if (next?.instanceId === save?.instanceId && next?.revision === save?.revision) return;
     save = next;
     menu = true;
+    configuring = false;
     lastActive = null;
     render();
   }
   root.addEventListener('click', click, true);
+  root.addEventListener('submit', submit);
   root.addEventListener('change', change);
   document.addEventListener('visibilitychange', visibility);
   window.addEventListener('pagehide', pagehide);
@@ -393,6 +410,7 @@ export function mountRun(root: HTMLElement) {
     endBattle?.();
     scene?.destroy();
     root.removeEventListener('click', click, true);
+    root.removeEventListener('submit', submit);
     root.removeEventListener('change', change);
     document.removeEventListener('visibilitychange', visibility);
     window.removeEventListener('pagehide', pagehide);

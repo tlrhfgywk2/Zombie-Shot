@@ -73,6 +73,7 @@ try {
 
     await page.goto(url + '?seed=' + encodeURIComponent(seed));
     await press('[data-new]');
+    await press('[data-confirm-new]');
     await loc('.fork-card').first().waitFor();
     const known = '.fork-card:not([data-kind=unknown])';
     const initial = await saved();
@@ -198,6 +199,7 @@ try {
   const left = await context.newPage();
   await left.goto(url + '?seed=' + encodeURIComponent(seed));
   await left.locator('[data-new]').click();
+  await left.locator('[data-confirm-new]').click();
   await left.locator('[data-target-rope]').click();
   const right = await context.newPage();
   await right.goto(url);

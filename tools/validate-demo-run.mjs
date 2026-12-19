@@ -26,7 +26,7 @@ async function screen(touch) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(url);
   const click = async locator => {
-    const saves = await locator.evaluate(el => el.matches('[data-new],[data-enter],[data-map],[data-offer],[data-leave]'));
+    const saves = await locator.evaluate(el => el.matches('[data-confirm-new],[data-enter],[data-map],[data-offer],[data-leave]'));
     const previous = saves ? (await checkpoint(page))?.revision ?? null : null;
     if (touch) await locator.tap();
     else await locator.click();
@@ -68,6 +68,7 @@ async function success() {
   report.build = await page.locator('.build-id').textContent();
   const start = performance.now();
   await press('[data-new]');
+  await press('[data-confirm-new]');
   let bossEntry;
   let sawPhase = false;
   let rangedDamage = false;
@@ -177,6 +178,7 @@ async function success() {
 async function portrait(bossEntry) {
   const { page, press, click, capture } = await screen(true);
   await press('[data-new]');
+  await press('[data-confirm-new]');
   await press('[data-map]');
   await capture('route');
   await press('[data-enter]');
@@ -225,6 +227,7 @@ async function portrait(bossEntry) {
   await page.reload();
   assert.equal(await page.locator('[data-continue]').count(), 0);
   await press('[data-new]');
+  await press('[data-confirm-new]');
   const fresh = await checkpoint(page);
   assert.equal(fresh.depth, 0);
   assert.equal(fresh.hp, fresh.maxHp);

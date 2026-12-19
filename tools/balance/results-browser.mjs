@@ -80,6 +80,7 @@ try {
   const seed = '결과-2';
   await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/Zombie-Shot/?seed='+encodeURIComponent(seed));
   await click('[data-new]');
+  await click('[data-confirm-new]');
   await phase('entry');
   let run = await saved();
   assert.equal(run.schedule.length,12);
@@ -156,6 +157,7 @@ try {
   assert.equal(await q('[data-results]').count(),0);
   await page.setViewportSize(portrait);
   await q('[data-new]').tap();
+  await q('[data-confirm-new]').tap();
   await phase('entry');
   const entry = await saved();
   const id = g.currentEncounter(entry).id;

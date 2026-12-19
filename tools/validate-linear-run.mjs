@@ -101,6 +101,7 @@ try {
     await page.reload();
     assert.match(await loc('.save-alert').innerText(), /보급 규칙이 달라 이어할 수 없습니다/);
     await press('[data-new]');
+    await press('[data-confirm-new]');
     await phase('entry');
     assert.match(await loc('.build-id').innerText(), /^BUILD /);
     assert.equal(await loc('[data-count]').isDisabled(), true);

@@ -55,6 +55,7 @@ async function screen(profile, storageState) {
     else await button.click();
   };
   await click(storageState ? '[data-continue]' : '[data-new]');
+  if (!storageState) await click('[data-confirm-new]');
   await page.waitForFunction(() => document.querySelector('main').dataset.runPhase !== 'title');
   return { page, click, context, profile };
 }
@@ -251,6 +252,7 @@ async function verifyRestart(entry, snapshot) {
   assert.equal(await phase(ui.page), 'death');
   assert.ok(await ui.page.locator('.death-cause').isVisible());
   await ui.click('[data-new]');
+  await ui.click('[data-confirm-new]');
   await ui.page.waitForSelector('main[data-run-phase=route]');
   const reset = await save(ui.page);
   assert.deepEqual([reset.depth, reset.hp, reset.encounters], [0, 100, 0]);
