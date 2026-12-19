@@ -36,6 +36,31 @@ describe('5발 작전 원장', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => vi.useRealTimers());
   const seed = '덱실험-2';
+  it('초동 확장 탄창 구매 전후의 원장을 보존하고 이전 방식으로 끝낸 교전만 5발로 재생한다', () => {
+    const { settled } = play(enter(createOperation('초동-65')));
+    const reward = acknowledgeResults(settled, settled.revision);
+    let shop = advanceRun(reward, reward.revision);
+    shop = removeOwnedAmmo(shop, shop.revision, 'sell', 'reinforced', 2);
+    shop = removeOwnedAmmo(shop, shop.revision, 'sell', 'vulnerability', 1);
+    const offer = shop.offers.find(o => o.effect.kind === 'attachment' && o.effect.item === 'openingExtendedMagazine')!;
+    const bought = takeOffer(shop, offer.id, shop.revision);
+    const active = enter(advanceRun(bought, bought.revision));
+    const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true, 'deck');
+    expect(active.attachments.magazine).toBe('openingExtendedMagazine');
+    const current = play(active, 6);
+    expect(current.game.history[0]!.copyIds).toHaveLength(6);
+    expect(restore(current.settled)).toEqual(current.settled);
+    const old = play({ ...active, openingDrawSince: active.revision + 1 }, 5);
+    expect(old.game.history[0]!.copyIds).toHaveLength(5);
+    expect(old.game.history.length).toBeGreaterThan(1);
+    delete old.settled.openingDrawSince;
+    expect(restore(old.settled)).toEqual({ ...old.settled, openingDrawSince: old.settled.revision });
+    expect(restore({ ...old.settled, openingDrawSince: 0 })).toBeNull();
+    delete active.openingDrawSince;
+    expect(controller(restore(active)!).state.deck!.hand).toHaveLength(7);
+    expect(restore({ ...active, openingDrawSince: active.revision + 1 })).toBeNull();
+  });
+
   it('장전한 탄의 종류, 복사본, 수량, 턴, 방출, 리비전과 저장 원장을 다시 검증한다', () => {
     const active = enter(createOperation(seed));
     const snapshot = structuredClone(active);

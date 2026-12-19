@@ -141,6 +141,12 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
     let run = mode === 'deck' ? createOperation(data.seed, data.buildId, data.instanceId)
       : createRun(data.seed, data.buildId, data.instanceId, legacy ? 'linear-7' : data.scheduleGeneration,
       endless ? data.version : RUN_VERSION);
+    if (mode === 'deck') {
+      // 개편 전 정산된 교전만 첫 손 5발로 재생하고 진행 중인 교전부터 새 규칙을 적용한다.
+      const boundary = data.openingDrawSince === undefined ? data.revision : data.openingDrawSince;
+      if (!Number.isSafeInteger(boundary) || boundary < 0 || boundary > data.revision) return null;
+      run.openingDrawSince = boundary;
+    }
     if (legacy && data.resultsSince !== undefined) return null;
     const resultsSince = legacy ? data.revision : data.resultsSince;
     if (!Number.isSafeInteger(resultsSince) || resultsSince < (since ?? 0) || resultsSince > data.revision ||
@@ -209,6 +215,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       if ((v11 || v12) && (k === 'version' || k === 'placementSince')) continue;
       if (v11 && k === 'ammoRevisionSince') continue;
       if (legacy && (k === 'scheduleGeneration' || k === 'resultsSince')) continue;
+      if (k === 'openingDrawSince' && data.openingDrawSince === undefined) continue;
       if (k === 'shockRuleSince' && data.shockRuleSince === undefined) continue;
       if (k === 'carryoverWoundRuleSince' && data.carryoverWoundRuleSince === undefined) continue;
       if (k === 'manualShockRuleSince' && data.manualShockRuleSince === undefined) continue;

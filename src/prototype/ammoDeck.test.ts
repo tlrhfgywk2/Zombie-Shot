@@ -17,6 +17,16 @@ function conserved(deck: AmmoDeck, owned: AmmoStock) {
 }
 
 describe('교전마다 새로 섞는 실탄', () => {
+  it.each([4, 5, 6, 8])('기본 뽑기 %i발에 첫 턴만 2발을 더하고 실제 덱을 초과하지 않는다', drawPerTurn => {
+    const deck = startDeck({}, key, { drawPerTurn, openingMagazine: true });
+    expect(deck.hand).toHaveLength(Math.min(drawPerTurn + 2, 8));
+    conserved(deck, {});
+    discardHand(deck);
+    dealHand(deck);
+    expect(deck.hand).toHaveLength(drawPerTurn);
+    conserved(deck, {});
+  });
+
   it('첫 4턴의 잔량, 경계의 마지막 한 발과 손 안의 위치를 지킨다', () => {
     const deck = startDeck(starter, key);
     expect(deck).toEqual(startDeck({ vulnerability: 1, reinforced: 2 }, key));
@@ -119,18 +129,43 @@ describe('손과 실제로 사용한 탄약', () => {
   it.each<[LoadoutSnapshot, number]>([
     [{ magazine: 'lightweightMagazine' }, 3], [{}, 4], [{ magazine: 'extendedMagazine' }, 5],
     [{ magazine: 'openingExtendedMagazine' }, 6],
-  ])('탄창 %o의 실제 용량 %i칸과 5발 한도를 따로 검사한다', (gear, capacity) => {
+  ])('탄창 %o의 실제 용량 %i칸을 첫 손으로 채울 수 있다', (gear, capacity) => {
     const game = new CombatController(labTestSetup({ ownedAmmo: {}, magazine: [], attachments: gear }), () => {}, 5, [], 'current', key);
     expect(game.slots.length).toBe(capacity);
     const first = game.state;
     const magazine = decisionMagazine(first, gear, 'P5');
-    expect(magazine).toHaveLength(Math.min(capacity, 5));
+    expect(first.deck!.hand).toHaveLength(capacity === 6 ? 7 : 5);
+    expect(magazine).toHaveLength(capacity);
     const frames = [...resolveLabVolley(first, magazine, gear)];
     expect(frames.filter(f => f.kind === 'shot')).toHaveLength(magazine.length);
     expect([...resolveLabVolley(first, [...magazine, 'standard'], gear)]).toEqual([]);
     const next = frames.at(-1)!.state;
     expect(next.deck!.hand).toHaveLength(5);
     if (capacity === 6) expect([...resolveLabVolley(next, magazine, gear)]).toEqual([]);
+  });
+
+  it('초동 7발 중 6발을 선택하고 둘째 턴에 남은 4발을 먼저 뽑은 뒤 7발을 섞는다', () => {
+    vi.useFakeTimers();
+    const setup = labTestSetup({ magazine: [], ownedAmmo: starter, attachments: { magazine: 'openingExtendedMagazine' } });
+    const game = new CombatController(setup, () => {}, 5, [], 'current', key);
+    const before = structuredClone(game.state.deck!);
+    expect(before.hand).toHaveLength(7);
+    const selected = before.hand.slice(1).reverse();
+    selected.forEach((c, i) => expect(game.edit(i, c.round, c.id)).toBe(true));
+    expect(game.preview().at(-1)!.state.deck!.hand).toHaveLength(5);
+    expect(game.state.deck).toEqual(before);
+    expect(game.fire()).toBe(true);
+    vi.runAllTimers();
+    expect(game.history[0]!.copyIds).toEqual(selected.map(c => c.id));
+    expect(game.history[0]!.fired).toHaveLength(6);
+    expect(game.slots).toEqual([null, null, null, null]);
+    const next = game.state.deck!;
+    expect(next).toMatchObject({ lastDiscarded: 7, reshuffled: 7 });
+    expect(next.hand).toHaveLength(5);
+    expect(next.hand.slice(0, 4)).toEqual([...before.draw].reverse());
+    conserved(next, starter);
+    game.reset();
+    expect(game.state.deck).toEqual(before);
   });
 
   it('한 발만 쏴도 5발을 버리고 조기 처치 뒤의 지원탄과 공격탄은 집계하지 않는다', () => {

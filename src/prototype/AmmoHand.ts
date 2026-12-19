@@ -1,13 +1,13 @@
 import type { CombatController } from './CombatController';
 import type { AttachmentEffects } from './attachmentEffects';
-import { countRounds, HAND_SIZE, type Cartridge } from './ammoDeck';
+import { countRounds, HAND_SIZE, OPENING_DRAW_BONUS, type Cartridge } from './ammoDeck';
 import { ammo, isRound } from './ammoCatalog';
 import { ammoStats } from './AmmoStats';
 
 export const handPanel = `<section class="ammo-hand" aria-label="이번 턴 탄약">
   <div class="hand-head">
     <details name="supply"><summary>뽑기 규칙</summary>
-      <p>매 턴 5발을 뽑습니다. 장전하지 않은 탄약도 턴이 끝나면 모두 버립니다. 더 뽑아야 할 때 뽑을 더미가 비면 버린 탄약을 섞습니다.</p>
+      <p>기본 ${HAND_SIZE}발을 뽑습니다. 초동 확장 탄창은 교전 첫 턴에만 ${OPENING_DRAW_BONUS}발을 더 뽑습니다. 장전하지 않은 탄약도 턴이 끝나면 모두 버립니다. 더 뽑아야 할 때 뽑을 더미가 비면 버린 탄약을 섞습니다.</p>
     </details>
     <details name="supply" data-pile="draw"><summary>뽑을 더미 <b></b></summary><ul></ul></details>
     <details name="supply" data-pile="discard"><summary>버린 더미 <b></b></summary><ul></ul></details>
@@ -52,9 +52,11 @@ export function mountAmmoHand(root: HTMLElement, game: CombatController) {
         details.querySelector('b')!.textContent = String(deck[zone].length);
         details.querySelector('ul')!.innerHTML = breakdown(deck[zone]);
       }
-      const event = deck.reshuffled ? `버린 탄약 ${deck.reshuffled}발 섞음 · ` : turns ? '5발 버림 · ' : '';
-      note.textContent = !deck.hand.length ? '5발 버림' : event + '5발 뽑음'
-        + (game.slots.length > HAND_SIZE ? ' · 첫 턴 최대 5발 장전' : '');
+      note.textContent = [
+        deck.lastDiscarded && `${deck.lastDiscarded}발 버림`,
+        deck.reshuffled && deck.hand.length && `버린 탄약 ${deck.reshuffled}발 섞음`,
+        deck.hand.length && `${deck.hand.length}발 뽑음`,
+      ].filter(Boolean).join(' · ');
       choices.innerHTML = deck.hand.map(({ round, id }) => {
         if (!isRound(round)) throw new Error('덱에 없는 탄약입니다.');
         const d = ammo[round];

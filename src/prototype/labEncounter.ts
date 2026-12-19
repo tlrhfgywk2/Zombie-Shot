@@ -84,7 +84,7 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0, ...(isV17OrLater(era) && { shock: 0 }) }, activations: {} },
   };
   if (deckSeed) {
-    state.deck = startDeck(state.ownedAmmo, deckSeed);
+    state.deck = startDeck(state.ownedAmmo, deckSeed, { openingMagazine: loadout.magazine === 'openingExtendedMagazine' });
     state.remainingAmmo = countRounds(state.deck.hand);
   }
   applyPlanningEffects(state, loadout, era);

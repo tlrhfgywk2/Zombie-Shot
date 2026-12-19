@@ -50,6 +50,7 @@ type Action = { type: 'enter'; encounterId: string; count: number; appliedMutati
 
 export interface RunState extends Inventory {
   ammoMode?: 'deck';
+  openingDrawSince?: number;
   version: typeof RUN_VERSION | 18 | 17 | 16 | 15 | 14 | 13;
   generation: typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
@@ -98,13 +99,14 @@ export function combatLoadout(run: RunState): LoadoutSnapshot {
 // 새 작전과 과거 원장의 시작점을 분리한다. 모드가 없던 원장은 항상 재고 방식이다.
 export function createOperation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck'): RunState {
   const run = createRun(seed, buildId, instanceId);
-  return mode === 'deck' ? { ...run, ammoMode: mode, ownedAmmo: { ...T.deckStartingAmmo } } : run;
+  return mode === 'deck' ? { ...run, ammoMode: mode, openingDrawSince: 0, ownedAmmo: { ...T.deckStartingAmmo } } : run;
 }
 
 export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
   if (run.ammoMode !== 'deck') return;
   const encounter = currentEncounter(run);
-  return { seed: run.seed, depth: run.depth, encounterId: encounter.id, stageId: encounter.stage.id };
+  return { seed: run.seed, depth: run.depth, encounterId: encounter.id, stageId: encounter.stage.id,
+    legacyOpeningHand: run.revision < (run.openingDrawSince ?? 0) };
 }
 
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, scheduleGeneration: ScheduleGeneration = RUN_GENERATION,
