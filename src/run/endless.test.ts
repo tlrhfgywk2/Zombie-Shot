@@ -13,7 +13,7 @@ import { boss, singles } from './encounters';
 import { chooseStage, floorAt, generateFloor, positionAt, positionLabel } from './content';
 import { BEST_KEY, bestPosition, readRun, readRunHistory, RUN_HISTORY_KEY, RUN_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, writeRun } from './save';
 import { eligibleRunAttachment } from './inventory';
-import { offersScreen, summaryScreen } from './RunScreens';
+import { newOperationScreen, offersScreen, summaryScreen } from './RunScreens';
 
 const newRun = () => createRun('무한-46', 'LOCAL', '작전-검증');
 const oldRun = (version: 14 | 15) => createRun('무한-46', 'LOCAL', '작전-검증', undefined, version);
@@ -197,6 +197,12 @@ describe('상점과 층 전환의 원장', () => {
       expect(result.hp).toBe(depth === 8 ? 100 : 98);
       expect(result.progression?.reward).toEqual([]);
       expect(summaryScreen(result)).toContain('층 클리어');
+      if (depth === 8) {
+        const historyStore = storage();
+        expect(writeRun(result, historyStore)).toBe(true);
+        expect(writeRun(createRun('다음 작전'), historyStore)).toBe(true);
+        expect(newOperationScreen(false, '', readRunHistory(readRun(historyStore), historyStore))).toContain('<strong>1-8</strong>');
+      }
       expect(step(result)).toBe(result);
       expect(finishFight(result, fight.encounterId, fight.volleys, result.revision)).toBe(result);
       const shop = roundTrip(confirm(roundTrip(result)));
@@ -242,10 +248,11 @@ describe('상점과 층 전환의 원장', () => {
     expect(summaryScreen(death)).toContain('성채수 처치 2회');
     const store = storage();
     writeRun(death, store);
-    expect(readRunHistory(readRun(store, true), store)).toEqual([{ instanceId: death.instanceId, seed: death.seed, floor: 3 }]);
+    expect(readRunHistory(readRun(store, true), store)).toEqual([{ instanceId: death.instanceId, seed: death.seed, clearedDepth: 16 }]);
+    expect(newOperationScreen(false, '', readRunHistory(readRun(store, true), store))).toContain('<strong>2-8</strong>');
     writeRun(createRun(death.seed, 'LOCAL', '다음 작전'), store);
     expect(bestPosition(store)).toBe(17);
-    expect(readRunHistory(readRun(store, true), store)).toEqual([{ instanceId: death.instanceId, seed: death.seed, floor: 3 }]);
+    expect(readRunHistory(readRun(store, true), store)).toEqual([{ instanceId: death.instanceId, seed: death.seed, clearedDepth: 16 }]);
     expect(readRun(store)).toMatchObject({ attachmentLevels: {}, credits: 0, upgradesUsed: 0, depth: 1, encounters: 0 });
   });
 
@@ -373,9 +380,51 @@ describe('상점과 층 전환의 원장', () => {
     expect(writeRun(second, store)).toBe(true);
     expect(writeRun(third, store)).toBe(true);
     expect(readRunHistory(readRun(store), store)).toEqual([
-      { instanceId: second.instanceId, seed: first.seed, floor: 1 },
-      { instanceId: first.instanceId, seed: first.seed, floor: 1 },
+      { instanceId: second.instanceId, seed: first.seed, clearedDepth: 0 },
+      { instanceId: first.instanceId, seed: first.seed, clearedDepth: 0 },
     ]);
+  });
+
+  it('패배한 조우 직전까지 기록하고 기존 층 기록도 보존한다', () => {
+    let run = oldRun(14);
+    for (let i = 0; i < 3; i++) run = step(shopping(reward(confirm(play(enter(run))))));
+    const death = roundTrip(play(enter(run), true));
+    expect(death).toMatchObject({ phase: 'death', depth: 4, encounters: 3 });
+    const store = storage();
+    const legacy = { instanceId: '이전 작전', seed: '이전 시드', floor: 2 };
+    const older = Array.from({ length: 10 }, (_, i) => ({ instanceId: `과거-${i}`, seed: '과거 시드', floor: 1 }));
+    store.setItem(RUN_HISTORY_KEY, JSON.stringify([legacy, ...older]));
+    expect(readRunHistory(null, store)).toEqual([legacy, ...older.slice(0, 9)]);
+    expect(writeRun(death, store)).toBe(true);
+    const records = readRunHistory(readRun(store, true), store);
+    expect(records).toEqual([{ instanceId: death.instanceId, seed: death.seed, clearedDepth: 3 }, legacy, ...older.slice(0, 8)]);
+    expect(JSON.parse(store.getItem(RUN_HISTORY_KEY)!)).toEqual(records);
+    const screen = newOperationScreen(false, '', records);
+    expect(screen).toContain('<strong>1-3</strong>');
+    expect(screen).toContain('<strong>2층 도달</strong>');
+    const replacement = createRun('다음 시드');
+    expect(writeRun(replacement, store)).toBe(true);
+    expect(readRunHistory(readRun(store), store)).toEqual(records);
+    expect(writeRun(createRun('세 번째 시드'), store)).toBe(true);
+    expect(newOperationScreen(false, '', readRunHistory(readRun(store), store))).toContain('<strong>1-0</strong>');
+  });
+
+  it('새 작전을 반복해도 최근 10개만 저장하고 가장 최근의 기록부터 순번을 부여한다', () => {
+    const store = storage();
+    for (let i = 1; i <= 12; i++) expect(writeRun(createRun('반복 시드', 'LOCAL', `작전-${i}`), store)).toBe(true);
+    const records = readRunHistory(readRun(store), store);
+    expect(records.map(record => record.instanceId)).toEqual(Array.from({ length: 10 }, (_, i) => `작전-${11 - i}`));
+    expect(JSON.parse(store.getItem(RUN_HISTORY_KEY)!)).toEqual(records);
+    const failedReplacement = { ...store, setItem(key: string, value: string) {
+      if (key === RUN_SAVE_KEY) throw Error('작전 저장 실패');
+      store.setItem(key, value);
+    } };
+    expect(writeRun(createRun('실패한 작전'), failedReplacement)).toBe(false);
+    expect(readRunHistory(readRun(store), store)).toEqual(records);
+    expect(JSON.parse(store.getItem(RUN_HISTORY_KEY)!)).toEqual(records);
+    const screen = newOperationScreen(false, '', records);
+    expect([...screen.matchAll(/class="history-order">(\d+)</g)].map(match => Number(match[1])))
+      .toEqual(Array.from({ length: 10 }, (_, i) => i + 1));
   });
 
   it('연속 저장 시 완료한 구간은 직렬화하지 않고 변경된 구간만 다시 검증한다', () => {
