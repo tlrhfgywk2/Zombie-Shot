@@ -1,0 +1,61 @@
+import { seededRandom } from '../exploration/ExplorationRun';
+import { shuffle } from '../run/random';
+import { isRound, type Round } from './ammoCatalog';
+import type { AmmoStock } from './labStock';
+
+export const BASE_STANDARDS = 8;
+export const HAND_SIZE = 5;
+export type DeckSeed = { seed: string; depth: number; encounterId: string; stageId: string };
+export type Cartridge = { readonly id: number; readonly round: Round };
+export interface AmmoDeck {
+  key: string;
+  shuffleIndex: number;
+  reshuffled: number;
+  draw: Cartridge[];
+  hand: Cartridge[];
+  discard: Cartridge[];
+}
+
+// 이 객체는 판정기의 비공개 전투 복사본에 속한다. 탄창은 원래 손의 순서를 바꾸지 않는다.
+export function startDeck(owned: AmmoStock, { seed, depth, encounterId, stageId }: DeckSeed): AmmoDeck {
+  const key = JSON.stringify(['ammo-v1', seed, depth, encounterId, stageId]);
+  const copies: Cartridge[] = [];
+  const counts = { ...owned, standard: BASE_STANDARDS };
+  for (const round of Object.keys(counts).filter(isRound).sort()) {
+    for (let i = 0; i < counts[round]!; i++) copies.push({ id: copies.length, round });
+  }
+  const deck = { key, shuffleIndex: 0, reshuffled: 0,
+    draw: shuffle(copies, seededRandom(key + ':0')), hand: [], discard: [] };
+  dealHand(deck);
+  return deck;
+}
+
+export function dealHand(deck: AmmoDeck) {
+  if (deck.hand.length) return;
+  deck.reshuffled = 0;
+  while (deck.hand.length < HAND_SIZE) {
+    if (!deck.draw.length) {
+      deck.reshuffled = deck.discard.length;
+      deck.draw = shuffle(deck.discard, seededRandom(deck.key + ':' + ++deck.shuffleIndex));
+      deck.discard = [];
+    }
+    deck.hand.push(deck.draw.pop()!);
+  }
+}
+
+export function discardHand(deck: AmmoDeck) {
+  deck.discard.push(...deck.hand);
+  deck.hand = [];
+}
+
+// 표준탄이 한 발도 없을 때도 0을 명시해 시험장의 무한 재고와 구분한다.
+export function countRounds(copies: readonly Cartridge[]): AmmoStock {
+  const counts: AmmoStock = { standard: 0 };
+  for (const { round } of copies) counts[round] = (counts[round] ?? 0) + 1;
+  return counts;
+}
+
+export function matchesHand(deck: AmmoDeck, magazine: readonly Round[], ids: unknown): ids is number[] {
+  return Array.isArray(ids) && ids.length === magazine.length && new Set(ids).size === ids.length &&
+    magazine.every((round, i) => deck.hand.some(copy => copy.id === ids[i] && copy.round === round));
+}

@@ -39,9 +39,15 @@ const multi: Round[] = ['split_round', 'pulse_round', 'echo_round', 'wedge_round
 const payload: Round[] = ['highExplosive', 'stickyCharge', 'explosive', 'dispersal'];
 const direct: Round[] = ['reinforced', 'execution', 'mixed', 'resonance'];
 export function decisionMagazine(state: LabEncounter, loadout: LoadoutSnapshot, policy: DecisionPolicy, era: BalanceEra = 'current'): Round[] {
-  const count = getMagazineCapacity(loadout, undefined, 'p220', era, state.turns);
+  const capacity = getMagazineCapacity(loadout, undefined, 'p220', era, state.turns);
+  const count = Math.min(capacity, state.deck?.hand.length ?? capacity);
   const slots: Round[] = [];
-  const add = (options: Round[]) => slots.push(options.find(r => isRoundForEra(r, era) && availableAmmo(state.remainingAmmo, r, slots) > 0) ?? 'standard');
+  const fallback: Round[] = ['standard', ...state.deck?.hand.map(c => c.round) ?? []];
+  const add = (options: Round[]) => {
+    const round = [...options, ...fallback].find(r => isRoundForEra(r, era) && availableAmmo(state.remainingAmmo, r, slots) > 0);
+    if (!round) throw new Error('장전할 탄약이 없습니다.');
+    slots.push(round);
+  };
   if (policy !== 'P5') {
     while (slots.length < count) add(policy === 'P4' && !state.turns && opener[slots.length] ? [opener[slots.length]!] : []);
     return slots;

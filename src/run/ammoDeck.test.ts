@@ -1,0 +1,133 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CombatController } from '../prototype/CombatController';
+import { countRounds } from '../prototype/ammoDeck';
+import { ammoOptions } from './economy';
+import { acknowledgeResults, advanceRun, combatLoadout, createOperation, currentEncounter, encounterDeckSeed,
+  enterEncounter, expandCapacity, finishFight, removeOwnedAmmo, takeOffer, type RunState, type VolleyInput } from './campaign';
+import { bestPosition, readRun, readRunHistory, storageKeys, writeRun } from './save';
+import { stockSize, supportsAttachment } from './inventory';
+
+function memory() {
+  const data = new Map<string, string>();
+  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => data.set(key, value) };
+}
+const enter = (run: RunState) => enterEncounter(run, currentEncounter(run).id, 0, run.revision);
+function controller(run: RunState) {
+  const { stage, appliedMutationIds } = currentEncounter(run);
+  return new CombatController({ version: 1, stage, build: { id: 'run', name: '장비', version: 1, purpose: '',
+    weapon: 'p220', magazine: [], ownedAmmo: run.ownedAmmo, attachments: combatLoadout(run) } },
+  () => {}, run.hp, appliedMutationIds, 'current', encounterDeckSeed(run));
+}
+
+function play(run: RunState, count = 4) {
+  const game = controller(run);
+  while (game.state.phase === 'planning' && game.history.length < 20) {
+    game.state.deck!.hand.slice(0, count).forEach((c, i) => game.edit(i, c.round, c.id));
+    expect(game.fire()).toBe(true);
+    vi.runAllTimers();
+  }
+  const settled = finishFight(run, currentEncounter(run).id, game.history, run.revision);
+  expect(settled.log.at(-1)).toMatchObject({ type: 'fight', result: { shots: game.state.stats.cartridges,
+    details: { usedAmmo: game.state.stats.usedAmmo, consumedSpecial: stockSize(game.state.stats.usedAmmo) } } });
+  return { game, settled };
+}
+
+describe('5발 작전 원장', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => vi.useRealTimers());
+  const seed = '덱실험-2';
+  it('장전한 탄의 종류, 복사본, 수량, 턴, 방출, 리비전과 저장 원장을 다시 검증한다', () => {
+    const active = enter(createOperation(seed));
+    const snapshot = structuredClone(active);
+    const { game, settled } = play(active);
+    expect(game.history).toHaveLength(3);
+    expect(game.history[2]!.fired).toHaveLength(1);
+    expect(game.state.deck!.shuffleIndex).toBe(1);
+    const id = currentEncounter(active).id;
+    const first = game.history[0]!;
+    const forged: Partial<VolleyInput>[] = [
+      { magazine: [] }, { targetId: '다른 적' }, { turn: 1 }, { turn: undefined },
+      { copyIds: undefined }, { copyIds: [0, 0, 0, 0] }, { copyIds: [999] },
+      { magazine: Array(4).fill('standard') }, { dischargeIndex: 0 }, { dischargeIndex: 0.5 },
+      { magazine: [...first.magazine, 'standard'], copyIds: controller(active).state.deck!.hand.map(c => c.id) },
+    ];
+    for (const change of forged) {
+      const inputs = [{ ...first, ...change }, ...game.history.slice(1)];
+      expect(finishFight(active, id, inputs, active.revision)).toBe(active);
+    }
+    expect(finishFight(active, id, game.history, 0)).toBe(active);
+    expect(finishFight(active, id, [...game.history, first], active.revision)).toBe(active);
+    expect(active).toEqual(snapshot);
+    const fight = settled.log.at(-1)!;
+    if (fight.type !== 'fight') throw Error();
+    fight.volleys[2]!.turn = 0;
+    expect(readRun({ getItem: () => JSON.stringify(settled) }, true, 'deck')).toBeNull();
+  });
+
+  it('기존 진행·최고 기록·최근 기록과 독립적으로 입구, 정산, 보상, 판매, 복제와 다음 조우를 재생한다', () => {
+    const storage = memory();
+    const legacy = enter(createOperation(seed, 'OLD', '과거', 'legacy'));
+    writeRun(legacy, storage);
+    const bytes = storage.getItem(storageKeys().save);
+    const fresh = createOperation(seed);
+    expect(enter(fresh).schedule).toEqual(legacy.schedule);
+    expect(fresh.ownedAmmo).toEqual({ vulnerability: 1, reinforced: 2 });
+    expect(fresh.capacity).toBe(12);
+    expect(supportsAttachment(fresh.ownedAmmo, 'highPowerLaserSight')).toBe(true);
+    writeRun(fresh, storage);
+    const roundTrip = (run: RunState) => {
+      expect(writeRun(run, storage)).toBe(true);
+      const restored = readRun(storage, true, 'deck')!;
+      expect(restored).toEqual(run);
+      return restored;
+    };
+    const active = enter(fresh);
+    const initial = controller(active).state.deck!;
+    expect(countRounds([...initial.hand, ...initial.draw])).toEqual({ standard: 8, vulnerability: 1, reinforced: 2 });
+    expect(controller({ ...active, buildId: '다른 빌드', instanceId: '다른 시각' }).state.deck).toEqual(initial);
+    const { settled, game } = play(active);
+    expect(play(roundTrip(active)).game.history).toEqual(game.history);
+    expect(settled.phase).toBe('results');
+    expect(settled.ownedAmmo).toEqual(fresh.ownedAmmo);
+    const reward = acknowledgeResults(roundTrip(settled), settled.revision);
+    const options = ammoOptions(reward);
+    expect(options).toHaveLength(3);
+    const shop = takeOffer(reward, options[0]!.id, reward.revision);
+    expect(stockSize(shop.ownedAmmo)).toBe(4);
+    expect(shop.credits).toBe(2);
+    expect(removeOwnedAmmo(shop, shop.revision, 'sell', 'standard', 1)).toBe(shop);
+    expect(removeOwnedAmmo(shop, shop.revision, 'discard', 'standard', 1)).toBe(shop);
+    expect(ammoOptions(shop).some(o => o.id.endsWith('/standard'))).toBe(false);
+    const expanded = expandCapacity(shop, shop.revision);
+    expect(roundTrip(expanded)).toMatchObject({ capacity: 15, credits: 0 });
+    const sold = removeOwnedAmmo(shop, shop.revision, 'sell', 'reinforced', 1);
+    const duplicate = ammoOptions(sold).find(o => o.id.endsWith('/vulnerability'))!;
+    const bought = takeOffer(sold, duplicate.id, sold.revision);
+    expect(bought.ownedAmmo.vulnerability).toBe(sold.ownedAmmo.vulnerability! + 1);
+    expect(bought.credits).toBe(0);
+    const next = roundTrip(enter(advanceRun(bought, bought.revision)));
+    const deck = controller(next).state.deck!;
+    expect(deck.key).not.toBe(initial.key);
+    expect(deck.discard).toEqual([]);
+    expect(countRounds([...deck.hand, ...deck.draw])).toEqual({ standard: 8, ...bought.ownedAmmo });
+    expect(deck.draw).toHaveLength(7);
+    expect(bestPosition(storage, 'deck')).toBe(2);
+    writeRun(createOperation('다음 작전'), storage);
+    expect(readRunHistory(null, storage, 'deck')).toEqual([{ instanceId: seed, seed, clearedDepth: 1 }]);
+    expect(readRunHistory(legacy, storage)).toEqual([]);
+    expect(bestPosition(storage)).toBe(1);
+    expect(storage.getItem(storageKeys().save)).toBe(bytes);
+    expect(readRun(storage)).toEqual(legacy);
+    expect(controller(legacy).loadRecipe(Array(4).fill('standard'))).toBe(true);
+    storage.setItem(storageKeys('deck').save, bytes!);
+    expect(readRun(storage, true, 'deck')).toBeNull();
+  });
+
+  it('사망하면 마지막 다섯 발을 버리고 추가 손을 만들지 않는다', () => {
+    const { game, settled } = play(enter(createOperation(seed)), 1);
+    expect(settled.phase).toBe('death');
+    expect(game.state.deck!.hand).toHaveLength(0);
+    expect(game.state.deck!.discard.length).toBeGreaterThanOrEqual(5);
+    expect(readRun({ getItem: () => JSON.stringify(settled) }, true, 'deck')).toEqual(settled);
+  });
+});

@@ -7,6 +7,7 @@ import { boss, cluster, crossfire, danger, introductions, late, middle, singles 
 import { shuffle } from './random';
 import { PLAYER_MAX_HP } from '../prototype/runEnemyTuning';
 
+export type AmmoMode = 'deck' | 'legacy';
 export const RUN_VERSION = 19;
 export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === RUN_VERSION;
 export const RUN_GENERATION = 'endless-v1';
@@ -15,6 +16,7 @@ export const RUN_TUNING = {
   hp: PLAYER_MAX_HP, capacity: 12, bossRecovery: 0.4, upgradesPerShop: 1,
   capacityGrowth: { firstFloorBonus: 3, purchased: 3, price: 2 },
   startingAmmo: { reinforced: 2 },
+  deckStartingAmmo: { vulnerability: 1, reinforced: 2 },
   rewardStrength: { normal: 1, danger: 3 },
   victoryCredits: { normal: 2, danger: 3, boss: 4 },
   duplicationsPerShop: 1, firstReroll: 0,

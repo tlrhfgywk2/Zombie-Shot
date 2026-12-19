@@ -12,6 +12,7 @@ import { AttachmentEffects, type Activation } from './attachmentEffects';
 import { mutationCooling, nearestLiving, type MutationId } from './mutations';
 import type { CombatPhase, DamageInstance } from './shotImpact';
 import { BURST_SAC, playerMaxHp } from './runEnemyTuning';
+import { countRounds, startDeck, discardHand, dealHand, type AmmoDeck, type DeckSeed } from './ammoDeck';
 import type { Charge } from './weaponCharge';
 
 export { enemyIntent, enemyPrepared, enemyThreat } from './labMonsters';
@@ -48,6 +49,7 @@ export interface LabEncounter {
   hasFired: boolean;
   phase: CombatPhase;
   ownedAmmo: AmmoStock;
+  deck?: AmmoDeck;
   remainingAmmo: AmmoStock;
   finalStock?: AmmoStock;
   stats: LabStats;
@@ -69,7 +71,7 @@ function applyPlanningEffects(state: LabEncounter, loadout: LoadoutSnapshot, era
 }
 
 export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number,
-  mutations: readonly MutationId[] = [], era: BalanceEra = 'current', loadout: LoadoutSnapshot = {}): LabEncounter {
+  mutations: readonly MutationId[] = [], era: BalanceEra = 'current', loadout: LoadoutSnapshot = {}, deckSeed?: DeckSeed): LabEncounter {
   if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
   if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0 || playerHp > playerMaxHp(era))) throw new RangeError('진입 체력이 올바르지 않습니다.');
   const enemies = initialEnemies(stage.enemies, playerHp !== undefined, mutations, era);
@@ -81,6 +83,10 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
     stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0,
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0, ...(isV17OrLater(era) && { shock: 0 }) }, activations: {} },
   };
+  if (deckSeed) {
+    state.deck = startDeck(state.ownedAmmo, deckSeed);
+    state.remainingAmmo = countRounds(state.deck.hand);
+  }
   applyPlanningEffects(state, loadout, era);
   return state;
 }
@@ -167,11 +173,12 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   if (start.phase !== 'planning') return;
   if (slots.length > getMagazineCapacity(loadout, undefined, 'p220', era, start.turns)) return;
   const locked = lockMagazine(slots, slots.length, era);
-  if (!locked || !canReserve(start.remainingAmmo, locked, era) || !start.enemies.some(e => e.hp > 0)) return;
+  const available = start.deck ? countRounds(start.deck.hand) : start.remainingAmmo;
+  if (!locked || !canReserve(available, locked, era) || !start.enemies.some(e => e.hp > 0)) return;
   const state = structuredClone(start);
   state.phase = 'firing';
   retarget(state);
-  const magazine = magazineResolution(locked, loadout, start.bank, era, replayRules, start.weaponCharge);
+  const magazine = magazineResolution(locked, loadout, start.bank, era, replayRules, start.weaponCharge, !!state.deck);
   if (!magazine.validSelection) return;
   const echoes: { shotIndex: number; targetId: string; power: number; heat: number }[] = [];
 
@@ -181,8 +188,10 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     state.phase = outcome;
     delete state.bank;
     delete state.effects;
-    state.finalStock = { ...state.remainingAmmo };
-    state.remainingAmmo = restoreStock(state.ownedAmmo, era);
+    if (!state.deck) {
+      state.finalStock = { ...state.remainingAmmo };
+      state.remainingAmmo = restoreStock(state.ownedAmmo, era);
+    }
     state.weaponHeat = 0;
     if (isV17OrLater(era)) state.weaponCharge = 0;
     return frame({ kind: outcome });
@@ -196,14 +205,14 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
       recordActivations(state.stats, support.activations);
       state.hasFired = true;
       state.weaponHeat = support.heatAfter;
-      state.remainingAmmo = spendRound(state.remainingAmmo, round);
+      if (!state.deck) state.remainingAmmo = spendRound(state.remainingAmmo, round);
       state.effects = [...magazine.support.pending.values()];
       yield frame({ kind: 'support', support });
       continue;
     }
     const targetId = state.targetId;
     const { shot, echoPower, events } = fireCartridge(state, magazine, index, era);
-    if (!shot.preserved) state.remainingAmmo = spendRound(state.remainingAmmo, round);
+    if (!state.deck && !shot.preserved) state.remainingAmmo = spendRound(state.remainingAmmo, round);
     state.effects = [...magazine.support.pending.values()];
     state.bank = magazine.support.bank;
     for (const hit of shot.hits) recordDamage(state.stats, hit);
@@ -240,6 +249,10 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   const cooling = mutationCooling(ordinaryCooling, state.weaponHeat, state.mutations);
   state.bank = magazine.support.prepared;
   delete state.effects;
+  if (state.deck) {
+    discardHand(state.deck);
+    state.remainingAmmo = countRounds(state.deck.hand);
+  }
   state.turns++;
   state.weaponHeat -= cooling;
   state.enemies = state.enemies.map(magazine.endTurn);
@@ -284,6 +297,10 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   applyPlanningEffects(state, loadout, era);
   state.phase = 'planning';
   magazine.beginNextTurn(state);
+  if (state.deck) {
+    dealHand(state.deck);
+    state.remainingAmmo = countRounds(state.deck.hand);
+  }
   yield frame({ kind: 'cleanup' }, events);
 }
 

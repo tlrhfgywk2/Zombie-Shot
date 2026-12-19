@@ -31,7 +31,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   el('[data-phase-label]').textContent = preview.length ? '사격 후 행동 예상' : phaseNames[state.phase];
   const expended = state.phase === 'planning' ? 0 : game.frames.filter(f => f.kind === 'shot' || f.kind === 'support').length;
   scene.setAttachments(game.loadout, game.slots.length);
-  scene.setLabRounds(game.slots.filter(Boolean).length - expended);
+  scene.setLabRounds(Math.max(0, game.slots.filter(Boolean).length - expended));
   if (kind === 'shot' && last?.kind === 'shot')
     scene.showLabShot(
       last.targetId,

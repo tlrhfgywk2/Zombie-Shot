@@ -1,7 +1,7 @@
 import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { isRoundForEra, type Round } from './rules';
 
-/** Sparse per-type inventory. Standard rounds have no finite stock entry. */
+/** 영구 특수탄 재고와 장전 가능 수량. 손에서 센 수량에만 표준탄 항목이 있다. */
 export type AmmoStock = Partial<Record<Round, number>>;
 type Slots = readonly (Round | null)[];
 
@@ -13,7 +13,7 @@ export function restoreStock(owned: AmmoStock, era: BalanceEra = 'current'): Amm
 }
 
 export function availableAmmo(stock: AmmoStock, round: Round, reserved: Slots = []): number {
-  if (round === 'standard') return Infinity;
+  if (round === 'standard' && !Object.hasOwn(stock, round)) return Infinity;
   const count = stock[round] ?? 0;
   if (!Number.isSafeInteger(count) || count < 0) return 0;
   return count - reserved.filter(slot => slot === round).length;
