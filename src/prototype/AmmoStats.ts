@@ -3,6 +3,7 @@ import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
 import { heatMultiplierLabel, html } from './labDom';
 import { AttachmentEffects, highestDirectHit } from './attachmentEffects';
 import { explosionConsumptionPercent } from './combatBalance';
+import { formatCharge } from './weaponCharge';
 import { ammoForEra, knownAmmo as ammo, type DamageInstance, type Round, type Shot } from './rules';
 
 export function ammoStat(icon: CombatIcon, value: string | number, description?: string) {
@@ -15,7 +16,8 @@ export function ammoStock(count: number, { live = false, unit = '' } = {}) {
   return `<span class="ammo-stat" data-ammo-stat="stock"${unlimited ? ' data-ammo-description="현재 탄약 무제한"' : ''}>${combatIcon('stock')}<span class="sr-only">${combatIconLabel('stock')} </span><b${live ? ' data-stock' : ''}${unlimited ? ' aria-hidden="true"' : ''}>${unlimited ? '∞' : count + unit}</b>${unlimited ? '<span class="sr-only">무제한</span>' : ''}</span>`;
 }
 
-const copy = () => ammoStat('copy', '', '같은 탄창에서 직전 원본 탄의 효과 복제 · 원본 없이 발사하면 효과 없음');
+const copy = (effects: AttachmentEffects) => ammoStat('copy', '', '같은 탄창에서 직전 원본 탄의 효과 복제 · 원본 없이 발사하면 효과 없음'
+  + (effects.era === 'current' ? ' · 방출 예약은 복제하지 않음' : ''));
 const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 }).format;
 
 function damageHits(bases: readonly number[], label: string, detail?: string) {
@@ -32,7 +34,7 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
     const bases = shot.directBases.map(hit => hit.adjusted);
     return damageHits(bases, '보너스 반영 기본 피해', detail);
   }
-  if (round === 'copy') return copy();
+  if (round === 'copy') return copy(effects);
   if (d.role === 'support') return ammoStat('support', d.scope, d.detail);
   const bases = 'secondHit' in d ? [d.base, d.secondHit] : Array<number>('hits' in d ? d.hits : 1).fill(d.base);
   if (d.base) {
@@ -47,7 +49,7 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
 
 // Interactive cards provide their own focus target. Static rows get one stop for the entire stat group.
 export function ammoStats(round: Round, insideButton = false, effects = new AttachmentEffects(),
-  context?: { shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; echo?: DamageInstance }) {
+  context?: { shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
   const shot = context?.shot;
   const d = ammoForEra(effects.era)[shot?.source ?? round];
   const stats: string[] = [];
@@ -64,13 +66,20 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     const condition = effects.killChain.name + ' · ' + effects.killChain.summary;
     stats.push(`<span hidden data-ammo-stat="damage" data-ammo-description="${html(condition)}"></span>`);
   }
-  if (shot?.chargeGrant) stats.push(ammoStat('shock', '+' + shot.chargeGrant, `충격 +${shot.chargeGrant} · 발사 후 충격 ${shot.chargeAfter} 저장`));
+  if (shot?.chargeGrant) stats.push(ammoStat('shock', '+' + shot.chargeGrant, `충격 +${shot.chargeGrant} · 발사 후 충격 ${formatCharge(shot.chargeAfter)} 저장`));
   else if (!shot && 'charge' in d) stats.push(ammoStat('shock', 'lastCharge' in d ? `+${d.charge}/${d.lastCharge}` : '+' + d.charge,
-    `총기 충격 +${d.charge}${'lastCharge' in d ? ` · 마지막 장전 위치 +${d.lastCharge}` : ''} · 다른 공격탄에서 자동 방출. ${effects.era === 'current' ? '처치에 필요한 만큼만 충격을 소모하고 나머지는 유지합니다.' : '저장된 충격을 모두 소모합니다.'}`));
-  if (shot?.chargeSpent !== undefined) stats.push(ammoStat('shock', `${shot.chargeBefore}→${shot.chargeAfter}`, `충격 ${shot.chargeBefore} → ${shot.chargeAfter}`),
-    ammoStat('shock', shot.shockDamage ?? 0, `충격 피해 ${shot.shockDamage}`));
+    `한 발당 충격 +${d.charge}${'lastCharge' in d ? ` · 마지막 장전 위치 +${d.lastCharge}` : ''} · ` +
+    (effects.era === 'current'
+      ? '턴 시작 시 충격이 있으면 충격 계열 외 공격탄 한 발에 방출을 예약할 수 있습니다. 처치에 필요한 만큼만 충격을 소모하고 나머지는 유지합니다. 부족하면 전량 소모합니다. 같은 교전에서 다음 턴에 잔량이 2배가 됩니다.'
+      : '다른 공격탄에서 자동으로 전량 방출합니다.')));
+  if (shot?.chargeSpent !== undefined) {
+    const before = formatCharge(shot.chargeBefore), after = formatCharge(shot.chargeAfter);
+    stats.push(ammoStat('shock', `${before}→${after}`, `충격 ${before} → ${after} · 방출 ${formatCharge(shot.chargeSpent)}`),
+      ammoStat('shock', formatCharge(shot.shockDamage), `충격 피해 ${formatCharge(shot.shockDamage)}`));
+  }
+  if (context?.chargeForecast) stats.push(ammoStat('shock', '', context.chargeForecast));
   if (round === 'copy') stats.push(shot?.source
-    ? ammoStat('copy', '', `${ammo[shot.source].name} 복제`) : copy());
+    ? ammoStat('copy', '', `${ammo[shot.source].name} 복제`) : copy(effects));
   if (shot) {
     for (const { lane, amount } of shot.stackGrants) {
       const bonus = shot.activations.find(a => a.kind === 'vulnerableStacks' && a.lane === lane);
@@ -81,14 +90,16 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     const heater = shot.activations.find(a => a.kind === 'heatOnAttack');
     if (heater) stats.push(ammoStat('heat', '', '연속 가열기 · 추가 열 +' + (heater.after - heater.before) + ' 포함'));
   } else {
-    if ('stack' in d && d.stack) stats.push(ammoStat('explosive', '+' + d.stack, '생존한 표적에 폭발치 +' + d.stack));
-    if ('adjacentStack' in d) stats.push(ammoStat('spread', '+' + d.adjacentStack, '인접한 적에게 폭발치 +' + d.adjacentStack));
+    if ('stack' in d && d.stack) stats.push(ammoStat('explosive', '+' + d.stack, '생존한 주 표적에 폭발치 +' + d.stack +
+      (effects.era === 'current' ? ' · 기폭 시 전장의 모든 생존 감염체에 기존 폭발치만큼 피해' : '')));
+    if ('adjacentStack' in d) stats.push(ammoStat('spread', '+' + d.adjacentStack,
+      (effects.era === 'current' ? '주 표적을 제외한 전장의 모든 생존 감염체에 각각 폭발치 +' : '인접한 적에게 폭발치 +') + d.adjacentStack));
   }
   if (d.role === 'attack' && (round !== 'copy' || shot?.source)) {
     if (isV16OrLater(effects.era)) {
       const retained = 'stackCost' in d && d.stackCost === 0;
       if (retained || shot?.explosion) stats.push(ammoStat('consumption', retained ? '0' : '1',
-        `기폭 시 중심 폭발치 ${retained ? '유지' : '1 소모'} · 기존 폭발치만큼 3 m 이내 피해 · 상처 피해 없음`));
+        `기폭 시 중심 폭발치 ${retained ? '유지' : '1 소모'} · ${effects.era === 'current' ? '전장의 모든 생존 감염체에' : '3 m 이내에'} 기존 폭발치만큼 피해 · 상처 피해 없음`));
     } else {
       const base = explosionConsumptionPercent('consumptionMultiplier' in d || 'consumption' in d ? d : undefined);
       const consumption = effects.adjust('explosionConsumptionPercent', base, [], { max: 100 });

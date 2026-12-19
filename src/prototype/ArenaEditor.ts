@@ -1,9 +1,7 @@
-import { EXPLOSION_BALANCE } from './combatBalance';
 import { BURST_SAC } from './runEnemyTuning';
 import {
   MONSTERS,
   MAX_LIVING,
-  arenaNeighbors,
   enemyStats,
   nearbyPosition,
   nextTargetOrder,
@@ -68,8 +66,6 @@ export function mountArenaEditor(
     const e = getEnemy();
     const { arena, enemies } = stage;
     const stats = e ? enemyStats(e) : null;
-    const radius = EXPLOSION_BALANCE.radiusMeters;
-    const neighbors = e ? arenaNeighbors(enemies, e, radius) : [];
     const sorted = [...enemies].sort((a, b) => a.order - b.order);
     root.innerHTML = `<section class="arena-map-panel">
       <div class="section-title"><h2>전장 배치</h2><strong>${enemies.length} / 4</strong></div>
@@ -82,7 +78,7 @@ export function mountArenaEditor(
       <div class="arena-floor" role="group" aria-label="감염체를 배치할 전장" style="aspect-ratio:${arena.halfWidth * 2}/${arena.depth}">${sorted
         .map((v) => {
           const footprint = MONSTERS[v.archetype].footprint;
-          return `<button data-marker="${html(v.id)}" class="floor-marker" data-near="${neighbors.includes(v)}" data-type="${v.archetype}" aria-label="${MONSTERS[v.archetype].name} ${v.order} 선택" aria-pressed="${v.id === selected}" style="left:${(v.position.x / arena.halfWidth + 1) * 50}%;bottom:${(v.position.z / arena.depth) * 100}%;width:${(footprint / arena.halfWidth) * 100}%;height:${((2 * footprint) / arena.depth) * 100}%"><b>${symbol[v.archetype]}</b><small>${v.order}</small></button>`;
+          return `<button data-marker="${html(v.id)}" class="floor-marker" data-type="${v.archetype}" aria-label="${MONSTERS[v.archetype].name} ${v.order} 선택" aria-pressed="${v.id === selected}" style="left:${(v.position.x / arena.halfWidth + 1) * 50}%;bottom:${(v.position.z / arena.depth) * 100}%;width:${(footprint / arena.halfWidth) * 100}%;height:${((2 * footprint) / arena.depth) * 100}%"><b>${symbol[v.archetype]}</b><small>${v.order}</small></button>`;
         })
         .join('')}<span class="player-reference">▲ 플레이어</span></div>
       <p class="map-hint" role="status">${message || (placing ? `${MONSTERS[placing].name} · 놓을 위치를 누르세요.` : e ? '바닥을 누르거나 표식을 끌어 위치를 바꿉니다.' : '감염체를 고른 뒤 바닥을 누르세요.')}</p>
@@ -92,7 +88,7 @@ export function mountArenaEditor(
       e && stats
         ? `<div class="section-title"><h3>${MONSTERS[e.archetype].name}</h3><div><button data-duplicate ${enemies.length >= MAX_LIVING ? 'disabled' : ''}>복제</button> <button data-remove>제거</button></div></div>
     <div class="editor-fields">${field('x', '좌우 X', e.position.x)}${field('z', '앞뒤 Z', e.position.z)}${field('hp', '최대 체력', e.hp, true)}</div>
-    <p class="neighbor-readout">인접 폭발 · 반경 ${rounded(radius)} m · ${neighbors.length ? neighbors.map(n => `${n.order}번 ${MONSTERS[n.archetype].name}`).join(', ') : '인접 표적 없음'}</p>
+    <p class="neighbor-readout">기폭 대상 · 전장의 모든 생존 감염체</p>
     ${e.archetype === 'burstSac' ? `<p class="neighbor-readout">사망 파열 · 플레이어 거리 ${BURST_SAC.radiusMeters} m 이내 · 체력 −${BURST_SAC.damage}</p>` : ''}
     <details data-advanced ${advanced ? 'open' : ''}><summary>행동 · 시작 상태</summary><div class="editor-fields">
     ${field('distance', '시작 거리 (m)', Math.hypot(e.position.x, e.position.z))}

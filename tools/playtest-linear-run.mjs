@@ -11,7 +11,7 @@ export async function loadGame(server) {
   return Object.assign({}, ...modules);
 }
 
-export function playFight(g, run, opening, priorities = []) {
+export function playFight(g, run, opening, priorities = [], chooseDischarge) {
   const encounter = g.currentEncounter(run);
   const loadout = g.combatLoadout(run);
   const era = run.scheduleGeneration ? g.runEra(run) : 'current';
@@ -24,9 +24,11 @@ export function playFight(g, run, opening, priorities = []) {
     const targetId = state.enemies.find(e => e.hp && e.id === priorities[state.turns])?.id ?? g.decisionTarget(state, 'P2', loadout, era);
     const start = g.selectStartingTarget(state, targetId);
     const magazine = opening?.[state.turns] ?? g.decisionMagazine(start, loadout, 'P5', era);
-    const frames = [...g.resolveLabVolley(start, magazine, loadout, era)];
+    const dischargeIndex = chooseDischarge?.(start, magazine);
+    const choice = dischargeIndex === undefined ? {} : { dischargeIndex };
+    const frames = [...g.resolveLabVolley(start, magazine, loadout, era, choice)];
     assert.ok(frames.length, '잘못된 탄창 ' + magazine);
-    volleys.push({ targetId, magazine });
+    volleys.push({ targetId, magazine, ...choice });
     actions += frames.filter(f => f.kind === 'approach').length;
     state = frames.at(-1).state;
     assert.ok(state.enemies.filter(e => e.hp || e.revivalPending).length <= 4);

@@ -5,6 +5,7 @@ import { combatIcon } from './CombatIcons';
 import type { CombatController } from './CombatController';
 import type { Round, Shot } from './rules';
 import type { LabFrame } from './labEncounter';
+import { formatCharge } from './weaponCharge';
 import { knownAmmo as ammo, isRoundForEra, isSupport } from './ammoCatalog';
 import { duplicateCells, gripRule, placementBonuses, placementMatches, placementReasons } from './placement';
 
@@ -24,8 +25,19 @@ export function chainBadge(shot: Shot | undefined, planning: boolean) {
 
 export function slotValue(round: Round, effects: AttachmentEffects, shot: Shot | undefined, planning: boolean) {
   const charge = shot?.chargeGrant ? `<span class="slot-shock">충격 +${shot.chargeGrant}</span>`
-    : shot?.chargeSpent !== undefined ? `<span class="slot-shock">충격 ${shot.chargeBefore}→${shot.chargeAfter}<br>충격 피해 ${shot.shockDamage}</span>` : '';
+    : shot?.chargeSpent !== undefined ? `<span class="slot-shock">충격 ${formatCharge(shot.chargeBefore)}→${formatCharge(shot.chargeAfter)}<br>충격 피해 ${formatCharge(shot.shockDamage)}</span>` : '';
   return ammoDamage(round, effects, shot) + chainBadge(shot, planning) + charge;
+}
+
+export function chargeForecast(frames: readonly LabFrame[]) {
+  const turn = frames.find(f => f.kind === 'turn')?.state;
+  const outcome = frames.at(-1)?.state;
+  if (!turn || !outcome || turn.weaponCharge === undefined) return '';
+  const marked = frames.find(f => f.kind === 'shot' && f.shot.chargeSpent !== undefined);
+  if (!marked && !turn.weaponCharge) return '';
+  const spent = marked?.kind === 'shot' ? `방출 ${formatCharge(marked.shot.chargeSpent)} · ` : '';
+  const next = outcome.phase === 'planning' ? `다음 턴 ${formatCharge(outcome.weaponCharge)}` : '교전 종료 시 0';
+  return `${spent}충격 잔량 ${formatCharge(turn.weaponCharge)} → ${next}`;
 }
 
 export function placementFeedback(root: HTMLElement, game: CombatController, selected: number,
@@ -63,10 +75,11 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
     };
 
     function inspect(button: HTMLElement): Inspection | undefined {
-      if (!rule) return;
       const round = button.dataset.round;
       const candidate = isRoundForEra(round, game.era) && planning && !button.matches(':disabled') ? game.previewEdit(selected, round) : undefined;
       if (round && !candidate) return;
+      const charge = candidate && game.era === 'current' ? chargeForecast(candidate.frames) : '';
+      if (!rule) return charge ? { lines: [], charge } : undefined;
       const cell = candidate ? selected : Number(button.dataset.slot);
       const slots = candidate?.slots ?? game.slots;
       const order = candidate ? slots.flatMap((r, i) => r ? [i] : []) : cells;
@@ -147,7 +160,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
       }
       if (!lines.length) return;
       header.classList.add('inspecting');
-      return { lines, clear() {
+      return { lines, charge, clear() {
         header.classList.remove('inspecting');
         if (candidate) editing.textContent = cellName(selected) + ' 편집';
         for (const undo of restore) undo();
@@ -159,7 +172,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
     }
 
     for (const control of controls) {
-      if (rule && planning) ammoInspectors.set(control, inspect);
+      if (planning && (rule || (game.era === 'current' && control.dataset.round))) ammoInspectors.set(control, inspect);
       else ammoInspectors.delete(control);
     }
   }

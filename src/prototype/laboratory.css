@@ -113,7 +113,6 @@
 }
 .run-head>div:first-child,.editor-title>div,.scenario-build h3 {min-width:0;overflow-wrap:anywhere}
 .run-head .run-tools {flex-shrink:0}
-.arena-floor .floor-marker[data-near=true] {border-color:#ffc974;background:#664c2e}
 .calibration-note {display:block;color:#b6c7ad;margin:6px 0}
 .combat-lab .lab-slots button:disabled {opacity:1}
 .combat-lab .lab-choices button:disabled {opacity:.7}
@@ -188,6 +187,43 @@
   .grip-badge .combat-icon { display:none; }
 }
 @media(max-width:760px) {
-  .lab-slots:has(button:nth-child(6)) { grid-auto-flow:row; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .lab-slots:has(.magazine-cell:nth-child(6)) { grid-auto-flow:row; grid-template-columns:repeat(3,minmax(0,1fr)); }
   .lab-level:not([hidden]) { flex-wrap:wrap; }
+}
+
+/* 한 칸의 두 버튼은 같은 열을 쓴다. 빈 칸에도 같은 높이의 여백만 둔다. */
+.magazine-cell { display:grid; grid-template-columns:minmax(0,1fr); min-width:0; }
+.lab-slots:has([data-discharge]) .magazine-cell { grid-template-rows:var(--discharge-height,36px) 1fr; }
+.lab-slots:has([data-discharge]) [data-slot] { grid-row:2; }
+.combat-lab .lab-slots button[data-discharge] {
+  display:grid; grid-template-rows:1fr; place-items:center; padding:0; justify-self:center;
+  width:min(100%,72px); touch-action:manipulation; user-select:none;
+  border:0; background:transparent; container-type:normal;
+}
+.lab-slots button[data-discharge]>span {
+  position:relative; display:grid; place-items:center; pointer-events:none;
+  width:min(92%,60px); height:25px; border:1px solid #8bd9ff; border-radius:5px;
+  font-size:.85rem; font-weight:750; color:#082639; background:#80cefb;
+}
+.lab-slots [data-discharge]:disabled>span { background:#273239; border-color:#455862; color:#91a4af; }
+.lab-slots [data-discharge][aria-pressed=false]:enabled:hover>span { background:#ace6ff; }
+.lab-slots [data-discharge][aria-pressed=true]>span {
+  background:#075576; color:#fff; border-color:#fff; box-shadow:0 0 0 1px #45edff,0 0 7px #47dcff88;
+}
+.lab-slots [data-discharge]:active:enabled>span { transform:translateY(1px); }
+.lab-slots [data-discharge][aria-pressed=true]>span::before,
+.lab-slots [data-discharge][aria-pressed=true]>span::after {
+  content:''; position:absolute; width:40%; height:8px; background:#deffff;
+  clip-path:polygon(0 65%,50% 0,45% 50%,100% 12%,30% 100%,36% 45%);
+}
+.lab-slots [data-discharge][aria-pressed=true]>span::before { top:-5px; left:5%; }
+.lab-slots [data-discharge][aria-pressed=true]>span::after { bottom:-5px; right:5%; transform:rotate(180deg); }
+@media (any-pointer:coarse), (max-width:760px) {
+  .lab-slots { --discharge-height:44px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .lab-slots [data-discharge][aria-pressed=true]>span { animation:discharge-pulse 1.8s ease-in-out infinite alternate; }
+  @keyframes discharge-pulse {
+    to { box-shadow:0 0 0 1px #83f6ff,0 0 10px #47dcffbf,inset 0 0 6px #64efff66; }
+  }
 }

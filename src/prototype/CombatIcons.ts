@@ -13,7 +13,7 @@ const icons = {
   heat: ['발열', '<path d="M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0Z"/><path d="M12 9v8m6-11h2m-2 4h2"/><circle cx="12" cy="18" r="1.1"/>', 'heat'],
   wound: ['상처', '<path d="M5 4l14 16M19 4L5 20"/>', 'wound'],
   explosive: ['표적 폭발치', `<path d="${burst}"/>`, explosionColor],
-  spread: ['주변 폭발치', `<path d="${burst}" transform="translate(0 3.6) scale(.66)"/><path d="M15 12h2l4-6m-4 0h4v4m-4 2 4 6m-4 0h4v-4"/>`, explosionColor],
+  spread: ['다른 표적 폭발치', `<path d="${burst}" transform="translate(0 3.6) scale(.66)"/><path d="M15 12h2l4-6m-4 0h4v4m-4 2 4 6m-4 0h4v-4"/>`, explosionColor],
   consumption: ['기폭 소모', `<path d="${burst}" transform="translate(4 0) scale(.68)"/><path d="M12 16v6m-4-4 4 4 4-4"/>`, explosionColor],
   shock: ['충격', '<path d="m13 2-8 12h6l-1 8 9-12h-6l1-8Z"/>', 'shock'],
   transfer: ['충격 전이율', `<path d="${shock}" transform="translate(0 5.1) scale(.56)"/><path d="M14 12h8m-4-4 4 4-4 4"/>`, 'impact'],
