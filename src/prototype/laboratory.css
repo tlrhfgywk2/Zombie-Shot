@@ -132,7 +132,7 @@
 .lab-slots .slot-recipient { display:flex; color:#89ddd4; }
 .lab-slots button>span.slot-value { font-size:var(--combat-value-size); min-height:1.25em; }
 .lab-slots button:has(.chain-badge) { background-color:#163d36; }
-.lab-slots button>span.slot-value:has(.chain-badge) { flex-direction:column; align-items:flex-start; gap:3px; }
+.lab-slots button>span.slot-value:has(.chain-badge, .slot-shock) { flex-direction:column; align-items:flex-start; gap:3px; }
 .lab-slots .chain-badge {
   font-size:inherit; font-weight:700; font-style:normal; color:#99f0d2;
   border-bottom:1px dashed currentColor; word-break:keep-all; overflow-wrap:anywhere;
@@ -143,7 +143,6 @@
 .lab-slots [data-trial] small>span { visibility:hidden; }
 .lab-slots [data-trial][aria-pressed=true] { border-style:dashed; }
 .lab-slots .slot-value .ammo-stat b { min-width:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
-.lab-slots [data-unfired] .slot-value { color:#c9cfc6; word-break:keep-all; }
 .grip-badge, .grip-cue, .lab-slots [data-change]::after, .lab-slots [data-link="duplicate"]::after {
   position:absolute; top:5px; right:5px; display:inline-flex; align-items:center; gap:1px;
   border-radius:4px; padding:1px 3px; font-size:var(--combat-value-size); line-height:1.1;

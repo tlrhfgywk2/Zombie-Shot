@@ -1,3 +1,8 @@
+import { heatDamageMultiplier } from './combatBalance';
+
+const multiplier = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+export const heatMultiplierLabel = (heat: number) => '×' + multiplier.format(heatDamageMultiplier(heat));
+
 export function html(value: string | number): string {
   return String(value).replace(
     /[&<>"']/g,

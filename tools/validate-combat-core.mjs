@@ -133,7 +133,7 @@ try {
     await wait('victory');
     assert.equal(await read('[data-turns]'), '1');
     assert.equal(await read('[data-actions]'), '0');
-    assert.equal(await loc('[data-slot]').filter({ hasText: '미발사' }).count(), 2);
+    assert.equal(await loc('[data-slot][data-unfired]').count(), 2);
     assert.match(await read('[data-log]'), /실제 감소 5/);
     assert.equal(await read('[data-weapon-heat]'), '0');
     await loc('.lab-head').scrollIntoViewIfNeeded();
@@ -194,7 +194,7 @@ try {
     await click('[data-fire]');
     await wait('victory');
     assert.deepEqual(await loc('[data-log] li:nth-child(2) [data-hit-damage]').allTextContents(), ['6', '6']);
-    assert.equal(await loc('[data-slot]').filter({ hasText: '미발사' }).count(), 2);
+    assert.equal(await loc('[data-slot][data-unfired]').count(), 2);
     assert.equal(await loc('[data-echo]').count(), 0);
     assert.ok(await loc('.lab-wound').isHidden());
     await loc('.lab-slots').scrollIntoViewIfNeeded();
@@ -264,7 +264,7 @@ try {
     for (const round of ['stickyCharge', 'highExplosive', 'dispersal', 'residual']) await click(`[data-round="${round}"]`);
     await click('[data-fire]');
     await wait('victory');
-    assert.equal(await loc('[data-slot]').filter({ hasText: '미발사' }).count(), 3);
+    assert.equal(await loc('[data-slot][data-unfired]').count(), 3);
     assert.ok(await loc('.lab-explosion').isHidden());
     await loc('.lab-slots').scrollIntoViewIfNeeded();
     await capture('폭발탄미발사');

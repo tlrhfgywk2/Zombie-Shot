@@ -155,7 +155,7 @@ try {
     await page.waitForFunction(() => document.querySelector('.editor-message')?.textContent.includes('가져왔습니다'));
     await press('[data-start-custom]');
     assert.match(await loc('[data-target]').innerText(), /12,345,678/);
-    assert.equal(await loc('[data-slot]').filter({hasText:'미발사 예상'}).count(), 4);
+    assert.equal(await loc('[data-slot][data-unfired]').count(), 4);
     await checkWidth();
     await loc('.lab-slots').scrollIntoViewIfNeeded();
     const slotBounds = () => loc('[data-slot]').evaluateAll(slots => slots.map(s => {

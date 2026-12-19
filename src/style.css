@@ -709,7 +709,6 @@ body:is([data-phase="LOADING"], [data-phase="FIRING"], [data-phase="ENEMY_ACTION
 .sequence-move { color: #9cc8a2; font-size: var(--combat-value-size); font-weight: 800; white-space: nowrap; }
 .sequence-stat[data-modified] { color: #ffd68f; text-shadow: 0 0 8px rgba(255,190,96,.25); }
 .mag-slot.will-not-fire .round-visual, .mag-slot.will-not-fire .slot-content { opacity: .38; }
-.mag-slot.will-not-fire::after { content: '미발사'; position: absolute; right: 3px; bottom: 2px; color: #b0b9af; font-size: .5rem; font-weight: 800; }
 
 .game-shell[data-layout="portrait"] { --portrait-top-hud-height: 150px; }
 .game-shell[data-layout="portrait"] .enemy-vitals { grid-template-columns: 1fr 1fr 1fr; }

@@ -191,7 +191,7 @@ describe('특수탄 소지 한도 확장', () => {
       const store = memory(), raw = JSON.stringify(prior);
       store.setItem(key, raw);
       const old = readRun(store, true)!;
-      expect(old).toEqual(prior);
+      expect(old).toEqual({ ...prior, shockRuleSince: prior.revision });
       expect(old.capacity).toBe(12);
       expect(expansion(old)).toBe(old);
       expect(writeRun(old, store)).toBe(true);
@@ -206,6 +206,9 @@ describe('특수탄 소지 한도 확장', () => {
       alter(forged);
       expect(readRun({ getItem: () => JSON.stringify(forged) }, true)).toBeNull();
     };
+    reject(r => { r.shockRuleSince = -1; });
+    reject(r => { r.shockRuleSince = r.revision + 1; });
+    reject(r => { r.shockRuleSince = r.revision; });
     reject(r => { r.capacity += 3; });
     reject(r => { r.credits++; });
     reject(r => { const action=r.log.at(-1)!; if (action.type==='expandCapacity') action.cost=1; });

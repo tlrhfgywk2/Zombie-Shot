@@ -164,10 +164,10 @@ async function validate(name, width, height) {
     assert.equal(await read('[data-round="reinforced"] [data-stock]'), '1');
 
     await custom([enemy(1, 'remnant', 1, 0, 8)]);
-    assert.equal(await loc('[data-slot]').filter({ hasText: '미발사 예상' }).count(), 2);
+    assert.equal(await loc('[data-slot][data-unfired]').count(), 2);
     await click('[data-fire]');
     await wait('victory');
-    assert.equal(await loc('[data-slot]').filter({ hasText: '미발사' }).count(), 2);
+    assert.equal(await loc('[data-slot][data-unfired]').count(), 2);
     await capture('early-stop', true);
     const stop = await result();
     assert.equal(stop.cartridges, 1);

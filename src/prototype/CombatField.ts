@@ -3,12 +3,12 @@ import type { GamePresentation } from '../presentation/GamePresentation';
 import type { CombatController } from './CombatController';
 import { combatIcon } from './CombatIcons';
 import { magazineMovementPercent } from './attachmentEffects';
-import { EXPLOSION_BALANCE, heatDamageMultiplier } from './combatBalance';
+import { EXPLOSION_BALANCE } from './combatBalance';
 import { MONSTERS, arenaNeighbors, distanceLabel } from './labArena';
 import { enemyIntent, enemyPrepared, type LabFrame } from './labEncounter';
 import { burstSacDanger, movement, runThreatForecast } from './labMonsters';
 import { BURST_SAC } from './runEnemyTuning';
-import { html } from './labDom';
+import { heatMultiplierLabel, html } from './labDom';
 import { knownAmmo as ammo } from './rules';
 import { hasHeavyKick } from './visualRecoil';
 
@@ -22,7 +22,7 @@ const phaseNames = {
   defeat: '패배',
 };
 
-export const combatField = `<div class="run-scene-dock"></div><div class="lab-targets" aria-label="표적 순서"></div><div class="lab-heat"><div>${combatIcon('heat')} 무기 열 <b data-weapon-heat></b></div><div data-shock-hud hidden>${combatIcon('shock')} 충격 <b data-weapon-charge></b></div><div>피해 배율 <b data-heat-multiplier></b></div><div>완료 턴 <b data-turns></b></div></div>`;
+export const combatField = `<div class="run-scene-dock"></div><div class="lab-targets" aria-label="표적 순서"></div><div class="lab-heat"><div>${combatIcon('heat')} 무기 열 <b data-weapon-heat></b></div><div data-shock-hud hidden>${combatIcon('shock')} 충격 <b data-weapon-charge></b></div><div>타격 배율 <b data-heat-multiplier></b></div><div>완료 턴 <b data-turns></b></div></div>`;
 
 export function renderCombatField(root: HTMLElement, scene: GamePresentation, game: CombatController, kind?: LabFrame['kind'] | 'reset', preview: LabFrame[] = []) {
   const el = (selector: string) => root.querySelector<HTMLElement>(selector)!;
@@ -51,7 +51,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   el('[data-weapon-heat]').textContent = format.format(state.weaponHeat);
   el('[data-shock-hud]').hidden = !isV17OrLater(game.era);
   el('[data-weapon-charge]').textContent = format.format(state.weaponCharge ?? 0);
-  el('[data-heat-multiplier]').textContent = '×' + heatDamageMultiplier(state.weaponHeat).toFixed(2);
+  el('[data-heat-multiplier]').textContent = heatMultiplierLabel(state.weaponHeat);
   el('[data-turns]').textContent = String(state.turns);
   const restoredShields = new Map(last?.events.flatMap(event =>
     event.type === 'shieldRestore' ? [[event.enemyId, event.amount] as const] : []));
@@ -64,11 +64,10 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
     .map((e) => {
       const name = e.origin === 'division' ? '소형 잔존자' : MONSTERS[e.archetype].name;
       if (e.revivalPending) return `<button class="target-card" disabled><strong>${e.order} · ${name}</strong><span>↻ 부활 대기 · 체력 1${e.maxShield ? ' · 보호막 0' : ''}</span></button>`;
-      const after = projected?.enemies.find(other => other.id === e.id) ?? e;
-      const step = movement(after, undefined, movementPercent);
-      const intent = after.hp <= 0 ? (after.revivalPending ? '↻ 부활 예정' : '처치 예상') :
-        e.awaitingPlanning ? '분열 직후 · 대기' : enemyIntent(after) +
-          (step && state.playerHp !== undefined ? ' ' + stepFormat.format(step) + '\u00a0m' : '');
+      const acting = projected?.enemies.find(other => other.id === e.id && other.hp > 0) ?? e;
+      const step = movement(acting, undefined, movementPercent);
+      const intent = e.awaitingPlanning ? '분열 직후 · 대기' : enemyIntent(acting) +
+        (step && state.playerHp !== undefined ? ' ' + stepFormat.format(step) + '\u00a0m' : '');
       const neighbors = state.playerHp === undefined ? [] : arenaNeighbors(state.enemies.filter(other => other.hp > 0), e, EXPLOSION_BALANCE.radiusMeters);
       const forecast = forecasts?.get(e.id);
       let warning = '';

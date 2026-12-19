@@ -10,7 +10,7 @@ const channels = [
   ['impact', '충격 전이', 'transfer'],
   ['explosion', '폭발', 'explosive'],
   ['burst', '파열', 'spread'],
-  ['shock', '충격 방출', 'shock'],
+  ['shock', '충격', 'shock'],
 ] as const satisfies readonly [keyof LabStats['damage'], string, CombatIcon][];
 
 function shareLabel(percent: number) {

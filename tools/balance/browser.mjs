@@ -138,10 +138,10 @@ try {
         assert.equal(await loc('[data-slot][data-round-id=""]').count(),3);
         await capture('empty','.lab-slots');
       } else {
-        assert.equal(await loc('[data-slot]').filter({hasText:'미발사 예상'}).count(),3);
+        assert.equal(await loc('[data-slot][data-unfired]').count(),3);
         await click('[data-fire]');
         await loc('main[data-phase="victory"]').waitFor();
-        assert.equal(await loc('[data-slot]').filter({hasText:'미발사'}).count(),3);
+        assert.equal(await loc('[data-slot][data-unfired]').count(),3);
       }
     }
     await page.evaluate(([key,save])=>localStorage.setItem(key,JSON.stringify(save)),[g.RUN_SAVE_KEY,shop]);
