@@ -42,7 +42,7 @@ export function decisionMagazine(state: LabEncounter, loadout: LoadoutSnapshot, 
   const capacity = getMagazineCapacity(loadout, undefined, 'p220', era, state.turns);
   const count = Math.min(capacity, state.deck?.hand.length ?? capacity);
   const slots: Round[] = [];
-  const fallback: Round[] = ['standard', ...state.deck?.hand.map(c => c.round) ?? []];
+  const fallback: Round[] = ['standard', ...(state.deck?.hand.map(c => c.round) ?? [])];
   const add = (options: Round[]) => {
     const round = [...options, ...fallback].find(r => isRoundForEra(r, era) && availableAmmo(state.remainingAmmo, r, slots) > 0);
     if (!round) throw new Error('장전할 탄약이 없습니다.');

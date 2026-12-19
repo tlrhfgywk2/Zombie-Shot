@@ -103,7 +103,7 @@ export class CombatController {
     return !this.state.deck && this.state.phase === 'planning' && this.plan.equip(slot, id, this.state.remainingAmmo) && this.changedEquipment();
   }
   setLevel(id: AttachmentId, level: number) {
-    return this.entryHp === undefined && this.state.phase === 'planning'
+    return !this.state.deck && this.entryHp === undefined && this.state.phase === 'planning'
       && this.plan.setLevel(id, level) && this.changedEquipment();
   }
   clearAttachments() {
@@ -111,8 +111,8 @@ export class CombatController {
     this.plan.setLoadout({}, this.state.remainingAmmo);
     return this.changedEquipment();
   }
-  private remember() {
-    if (this.state.deck) this.undoStack.push({ slots: this.slots, ids: [...this.reservations], armed: this.armedCell });
+  private remember(slots = this.slots) {
+    if (this.state.deck) this.undoStack.push({ slots, ids: [...this.reservations], armed: this.armedCell });
   }
   undo() {
     if (!this.canUndo) return false;
@@ -124,15 +124,15 @@ export class CombatController {
   }
   edit(index: number, round: Round | null, copyId?: number) {
     if (this.state.phase !== 'planning') return false;
+    const previous = this.slots;
+    const copy = this.state.deck?.hand.find(c => c.round === round && (copyId === undefined || copyId === c.id)
+      && this.reservedCell(c.id) < 0);
+    if (this.state.deck && round && !copy) return false;
+    if (!this.plan.edit(index, round, this.state.remainingAmmo)) return false;
     if (this.state.deck) {
-      const copy = this.state.deck.hand.find(c => c.round === round && (copyId === undefined || copyId === c.id)
-        && this.reservedCell(c.id) < 0);
-      if (round && !copy) return false;
-      if (!this.plan.candidate(index, round, this.state.remainingAmmo)) return false;
-      this.remember();
+      this.remember(previous);
       this.reservations[index] = copy?.id ?? null;
     }
-    if (!this.plan.edit(index, round, this.state.remainingAmmo)) return false;
     if (this.armedCell === index) this.armedCell = undefined;
     return this.edited();
   }
@@ -140,7 +140,7 @@ export class CombatController {
     if (this.state.phase !== 'planning' || this.slots[a] === undefined || this.slots[b] === undefined) return false;
     this.remember();
     this.plan.swap(a, b);
-    [this.reservations[a], this.reservations[b]] = [this.reservations[b]!, this.reservations[a]!];
+    if (this.state.deck) [this.reservations[a], this.reservations[b]] = [this.reservations[b]!, this.reservations[a]!];
     if (this.armedCell === a) this.armedCell = b;
     else if (this.armedCell === b) this.armedCell = a;
     return this.edited();
@@ -213,7 +213,10 @@ export class CombatController {
           this.plan.clear();
           this.reservations.fill(null);
         }
-        if (frame.kind === 'cleanup') this.plan.fit(this.state.remainingAmmo, this.state.turns);
+        if (frame.kind === 'cleanup') {
+          this.plan.fit(this.state.remainingAmmo, this.state.turns);
+          if (this.state.deck) this.reservations = this.slots.map(() => null);
+        }
         this.onChange(frame.kind);
         if (generation !== this.generation) return;
         const delay = frameDelayMs(frame);
