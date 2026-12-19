@@ -1,7 +1,7 @@
 import { parseRun, serializeRun } from './saveLog';
 import { runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { ammoOptions, isCurrentOffer } from './economy';
-import { floorAt, isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION } from './content';
+import { isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION } from './content';
 import { EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import { attachmentDefinition, v11Attachment } from '../data/attachmentDefinitions';
 
@@ -215,23 +215,24 @@ export function bestPosition(storage: Reader = localStorage) {
   return Number.isSafeInteger(value) && value > 0 ? value : 0;
 }
 
-export interface RunRecord {
+export type RunRecord = {
   instanceId: string;
   seed: string;
-  floor: number;
-}
+} & ({ clearedDepth: number } | { floor: number });
 
 function storedHistory(storage: Reader): RunRecord[] {
   try {
     const records: unknown = JSON.parse(storage.getItem(RUN_HISTORY_KEY) ?? '[]');
     if (!Array.isArray(records)) return [];
     return records.filter((record): record is RunRecord => record && typeof record.instanceId === 'string' &&
-      typeof record.seed === 'string' && Number.isSafeInteger(record.floor) && record.floor > 0);
+      typeof record.seed === 'string' && (record.clearedDepth !== undefined
+        ? Number.isSafeInteger(record.clearedDepth) && record.clearedDepth >= 0
+        : Number.isSafeInteger(record.floor) && record.floor > 0));
   } catch { return []; }
 }
 
 function runRecord(run: RunState): RunRecord {
-  return { instanceId: run.instanceId, seed: run.seed, floor: floorAt(run.depth) };
+  return { instanceId: run.instanceId, seed: run.seed, clearedDepth: run.encounters };
 }
 
 export function readRunHistory(current: RunState | null, storage: Reader = localStorage): RunRecord[] {
