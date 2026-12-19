@@ -134,18 +134,27 @@ const v17ActiveAmmo = Object.fromEntries(Object.entries(v17Ammo).filter(([id]) =
   !DEFERRED_ROUNDS.some(round => round === id))) as Pick<typeof v17Ammo, V17Round>;
 const v18Ammo = Object.fromEntries(Object.entries(v17ActiveAmmo).filter(([id]) =>
   !retiredAfterV17.some(round => round === id))) as Pick<typeof v17Ammo, CurrentRound>;
-export const ammo = {
+const previousV19Ammo = {
   ...v18Ammo, ...shockAmmo,
   wounding_round: { ...v18Ammo.wounding_round, wound: 4 },
   amplify_round: { ...v18Ammo.amplify_round, detail: '고유 상처·폭발치 부여량을 두 배로 늘립니다. 확산탄은 주 표적과 다른 생존 감염체 모두에게 적용됩니다.' },
+} as const;
+export const ammo = {
+  ...previousV19Ammo,
+  wounding_round: { ...previousV19Ammo.wounding_round, wound: 6 },
+  serrated_round: { ...previousV19Ammo.serrated_round, wound: 8 },
+  explosive: { ...previousV19Ammo.explosive, stack: 4 },
+  highExplosive: { ...previousV19Ammo.highExplosive, stack: 8 },
+  dispersal: { ...previousV19Ammo.dispersal, stack: 4 },
 } as const;
 const historicalAmmo = { ...v11Ammo, ...v12Ammo };
 const knownV15Ammo = { ...historicalAmmo, ...v15Ammo };
 const knownV16Ammo = { ...historicalAmmo, ...v16Ammo };
 const knownV17Ammo = { ...historicalAmmo, ...v17ActiveAmmo };
 export const knownAmmo = { ...knownV17Ammo, ...ammo };
-export const ammoForEra = (era: BalanceEra) => {
-  const catalog = era === 'current' ? knownAmmo : isV17OrLater(era) ? knownV17Ammo : isV16OrLater(era) ? knownV16Ammo
+const preRecoveryAmmo = { ...knownV17Ammo, ...previousV19Ammo };
+export const ammoForEra = (era: BalanceEra, legacyGrants = false) => {
+  const catalog = era === 'current' ? (legacyGrants ? preRecoveryAmmo : knownAmmo) : isV17OrLater(era) ? knownV17Ammo : isV16OrLater(era) ? knownV16Ammo
     : isV15OrLater(era) ? knownV15Ammo : isV12OrLater(era) ? historicalAmmo : era === 'v11' ? v11Ammo : previousAmmo;
   // 조회하는 탄종은 isRoundForEra로 확인한다. 이전 판본의 목록에는 신규 탄종이 없다.
   return catalog as typeof catalog & (typeof shockAmmo | typeof legacyShockAmmo);

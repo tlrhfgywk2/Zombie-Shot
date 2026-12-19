@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRun, currentEncounter, enterEncounter, type RunState } from './campaign';
+import { generateFloor } from './content';
 import { readRun } from './save';
 import fixture from './fixtures/v17-residual.json';
 import floor from './fixtures/v18-floor-one.json';
@@ -33,13 +34,17 @@ describe('충격 잔량·상처 개편 저장 경계', () => {
     const active = enterEncounter(fresh, currentEncounter(fresh).id, 0, fresh.revision);
     const action = floor.log[1] as RunState['log'][number];
     if (action.type !== 'fight') throw new Error('첫 교전 정산 누락');
+    active.schedule = generateFloor(active.seed, 1, 1, Infinity);
+    active.schedule[0]!.appliedMutationIds = [];
+    delete active.recoverySince;
+    delete active.firstAidVisit;
     const prior: RunState = { ...active, revision: 2, phase: 'results', hp: action.result.hp,
       credits: action.settlement.totalCredits, encounters: 1, progression: { ...active.progression!, reward: action.reward! },
       log: [...active.log, action] };
     delete prior.carryoverWoundRuleSince;
     delete prior.manualShockRuleSince;
     const restored = read(prior);
-    expect(restored).toEqual({ ...prior, carryoverWoundRuleSince: 2, manualShockRuleSince: 2 });
+    expect(restored).toEqual({ ...prior, schedule: [{ ...fresh.schedule[0], appliedMutationIds: [] }, ...fresh.schedule.slice(1)], recoverySince: 2, firstAidVisit: null, carryoverWoundRuleSince: 2, manualShockRuleSince: 2 });
     expect(read(restored)).toEqual(restored);
   });
 });

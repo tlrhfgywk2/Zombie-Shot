@@ -104,8 +104,22 @@ export function shiftStartingPositions(schedule: RunEncounter[], floor: number, 
   }
 }
 
+// 복제된 층에서 미정산 조우만 변경한다. 공통 후퇴와 저장 이관 시점이 다르다.
+export function tuneFirstFloor(schedule: RunEncounter[], floor: number, fromDepth: number) {
+  if (floor !== 1) return;
+  for (const [i, { stage }] of schedule.entries()) {
+    if (i + 1 < fromDepth) continue;
+    for (const enemy of stage.enemies) {
+      if (stage.id === 'bunker' && enemy.archetype === 'pouncer') enemy.position.z += 2;
+      if (i === 1 && stage.id === 'platform' && enemy.archetype === 'artillery') {
+        enemy.overrides = { ...enemy.overrides, preparation: 2 };
+      }
+    }
+  }
+}
+
 /** 전 층의 난수나 상점 이력을 순회하지 않는다. 현재 층 한 개만 저장한다. */
-export function generateFloor(seed: string, floor: number, setbackFromDepth = 1): RunEncounter[] {
+export function generateFloor(seed: string, floor: number, setbackFromDepth = 1, tuningFromDepth = setbackFromDepth): RunEncounter[] {
   if (!Number.isSafeInteger(floor) || floor < 1) throw new RangeError('층 번호를 확인하세요.');
   const seen = new Set<string>();
   const schedule = floorSlots.map((slot, i) => {
@@ -127,6 +141,7 @@ export function generateFloor(seed: string, floor: number, setbackFromDepth = 1)
     return { id, kind, stage };
   });
   shiftStartingPositions(schedule, floor, setbackFromDepth);
+  tuneFirstFloor(schedule, floor, tuningFromDepth);
   return schedule;
 }
 

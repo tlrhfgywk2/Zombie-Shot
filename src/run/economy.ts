@@ -54,10 +54,12 @@ const gearOffer = (id: string, item: AttachmentId, era: BalanceEra): RunOffer =>
   price: T.prices.attachment[attachmentDefinition(item, era)!.rarity],
 });
 
-export function combatCredits(encounter: RunEncounter, won: boolean) {
+export function combatCredits(encounter: RunEncounter, won: boolean, recovery = true) {
   const baseVictoryCredits = won ? T.victoryCredits[encounter.kind] : 0;
   const mutationBonus = won ? encounter.appliedMutationIds!.length : 0;
-  return { baseVictoryCredits, mutationBonus, totalCredits: baseVictoryCredits + mutationBonus };
+  const dangerBonus = recovery && encounter.kind === 'danger' ? mutationBonus : undefined;
+  return { baseVictoryCredits, mutationBonus, ...(dangerBonus !== undefined && { dangerBonus }),
+    totalCredits: baseVictoryCredits + mutationBonus + (dangerBonus ?? 0) };
 }
 
 export function shopOffers(seed: string, encounterId: string, rerolls: number, bag: Inventory, era: BalanceEra = 'current'): RunOffer[] {

@@ -1,16 +1,18 @@
 import { mountAmmoTooltips } from '../prototype/AmmoTooltips';
+import { Recorder } from './debug/recorder';
+import { mountReportPanel } from './debug/panel';
 import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
 import { isRoundForEra } from '../prototype/rules';
-import { runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
+import { firstAid, runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
   type RunState } from './campaign';
 import { mountEquipment } from './RunEquipment';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
-import { entryScreen, kit, newOperationScreen, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
+import { entryCredits, entryScreen, kit, newOperationScreen, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
 import { type AttachmentId, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
-import { bestPosition, V18_SAVE_KEY, V17_SAVE_KEY, V16_SAVE_KEY, V15_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, readRunHistory, storageKeys, writeRun } from './save';
+import { bestPosition, V18_SAVE_KEY, V17_SAVE_KEY, V16_SAVE_KEY, V15_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readPlayableRun, readRunHistory, storageKeys, writeRun } from './save';
 import '../prototype/combat.css';
 import '../prototype/laboratory.css';
 import './run.css';
@@ -33,6 +35,8 @@ export function mountRun(root: HTMLElement) {
   let scene: GamePresentation | undefined;
   const getScene = () => scene ??= new GamePresentation(canvas);
   const mode = new URLSearchParams(location.search).get('ammoMode') === 'legacy' ? 'legacy' : 'deck';
+  const recorder = new URLSearchParams(location.search).get('runDebug') === '1' ? new Recorder(BUILD_ID, mode) : undefined;
+  if (recorder) mountReportPanel(main, recorder);
   const otherMode = mode === 'legacy' ? 'deck' : 'legacy';
   const saveKey = storageKeys(mode).save;
   let save: RunState | null = null;
@@ -43,7 +47,7 @@ export function mountRun(root: HTMLElement) {
   function readCheckpoint() {
     const bytes = localStorage.getItem(saveKey);
     if (save && bytes !== null && bytes === stored) return { ...save, activeMs: persistedMs };
-    return readRun(localStorage, true, mode);
+    return readPlayableRun(localStorage, true, mode);
   }
   let persist = true;
   let menu = true;
@@ -79,7 +83,8 @@ export function mountRun(root: HTMLElement) {
     notice.innerHTML = '저장 실패로 작전을 중단했습니다. 저장 공간과 권한을 확인한 뒤 마지막 저장에서 재개하세요. <button data-reload>다시 불러오기</button>';
   }
   try {
-    save = readRun(localStorage, true, mode);
+    save = readPlayableRun(localStorage, true, mode);
+    if (save && playing(save)) recorder?.attach(save, true);
     if (save?.phase === 'death' || save?.phase === 'victory') menu = false;
     if (location.hash === '#continue') {
       history.replaceState(null, '', location.pathname + location.search);
@@ -167,7 +172,7 @@ export function mountRun(root: HTMLElement) {
     if (atHome) {
       content.innerHTML = configuring
         ? newOperationScreen(playing(save), new URLSearchParams(location.search).get('seed')?.slice(0, 96) ?? '', readRunHistory(save, localStorage, mode), mode)
-        : titleScreen(playing(save) ? save : null, best, mode, !!readRun(localStorage, false, otherMode));
+        : titleScreen(playing(save) ? save : null, best, mode, !!readPlayableRun(localStorage, false, otherMode));
       el('.cover-art').append(canvas);
       const stage = getScene();
       stage.resetLabScene();
@@ -199,7 +204,7 @@ export function mountRun(root: HTMLElement) {
           home.disabled = content.dataset.phase !== 'planning';
         }, volleys => {
           if (!menu && save) commit(finishFight(save, id, volleys, run.revision));
-        });
+        }, recorder);
         break;
       }
       case 'reward': content.innerHTML = settlementScreen(run); break;
@@ -254,6 +259,7 @@ export function mountRun(root: HTMLElement) {
       const keepPosition = previous.phase === next.phase && previous.depth === next.depth;
       syncClock();
       if (!store({ ...next, activeMs: Math.max(activeMs, save?.activeMs ?? previous.activeMs) })) return;
+      recorder?.commit(previous, next);
       syncClock();
       render(keepPosition);
     });
@@ -281,6 +287,7 @@ export function mountRun(root: HTMLElement) {
   function startLocked(seed: string) {
     const instanceId = crypto.getRandomValues(new Uint32Array(3)).join('-');
     if (!store(createOperation(seed.trim() ? seed : instanceId, BUILD_ID, instanceId, mode))) return;
+    recorder?.attach(save!, false);
     configuring = false;
     menu = false;
     kitOpen = false;
@@ -292,7 +299,7 @@ export function mountRun(root: HTMLElement) {
 
   function click(event: MouseEvent) {
     const b = (event.target as Element).closest<HTMLButtonElement>('button');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || b.closest('.report-panel, .report-button')) return;
     if (!persist) {
       if (b.matches('[data-reload]')) location.reload();
       return;
@@ -347,7 +354,8 @@ export function mountRun(root: HTMLElement) {
         }
       } else if (d.upgrade && shopTab === 'upgrade') {
         commit(upgradeAttachment(save, d.upgrade as AttachmentId, Number(shown)));
-      } else if ('expandCapacity' in d) transaction.openExpansion();
+      } else if (d.firstAid) commit(firstAid(save, d.firstAid, Number(shown)));
+      else if ('expandCapacity' in d) transaction.openExpansion();
       else if (isRoundForEra(d.openDiscard, runEra(save))) transaction.open('discard', d.openDiscard);
       else if (isRoundForEra(d.openSell, runEra(save))) transaction.open('sell', d.openSell);
       else if ('manage' in d) equipment.show(save);
@@ -369,7 +377,7 @@ export function mountRun(root: HTMLElement) {
     const select = event.target;
     if (!(select instanceof HTMLSelectElement)) return;
     if (select.matches('[data-count]') && save?.phase === 'entry') {
-      el('[data-bonus]').textContent = select.value;
+      el('[data-bonus]').textContent = entryCredits(save, Number(select.value));
       return;
     }
     if (select.matches('[data-upgrade-choice]') && save?.phase === 'shop' && !save.pending && !menu) {
@@ -404,7 +412,7 @@ export function mountRun(root: HTMLElement) {
       if (event.key === storageKeys(otherMode).save && menu && !configuring) render();
       return;
     }
-    const next = readRun(localStorage, true, mode);
+    const next = readPlayableRun(localStorage, true, mode);
     best = bestPosition(localStorage, mode);
     stored = null;
     if (next?.instanceId === save?.instanceId && next?.revision === save?.revision) return;

@@ -11,6 +11,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test": "vitest run",
+    "verify:report": "node tools/verify-report.mjs",
     "test:balance": "vitest run src/simulation/BalanceSimulator.test.ts --reporter=verbose",
     "test:weapon-balance": "vitest run src/simulation/WeaponBalance.test.ts --reporter=verbose",
     "test:watch": "vitest"

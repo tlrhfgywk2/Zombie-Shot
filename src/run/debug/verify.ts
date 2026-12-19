@@ -1,0 +1,105 @@
+import { getMagazineCapacity } from '../../combat/AttachmentLoadout';
+import { matchesHand } from '../../prototype/ammoDeck';
+import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../../prototype/labEncounter';
+import { combatLoadout, createOperation, createRun, currentEncounter, encounterDeckSeed, finishFight, runEra } from '../campaign';
+import { floorAt, generateFloor, isEndlessVersion, mutationOrder, positionAt, RUN_GENERATION } from '../content';
+import { boundaries, observedTurn, SCHEMA, type Report } from './report';
+
+function check(path: string, actual: unknown, recorded: unknown) {
+  if (actual === recorded) return;
+  if (actual && recorded && typeof actual === 'object' && typeof recorded === 'object') {
+    if (Array.isArray(actual) === Array.isArray(recorded)) {
+      for (const key of new Set([...Object.keys(actual), ...Object.keys(recorded)])) {
+        check(path + '.' + key, Reflect.get(actual, key), Reflect.get(recorded, key));
+      }
+      return;
+    }
+  }
+  if (recorded === undefined) throw Error(path + ' 기록 누락');
+  throw Error(`${path} 불일치 · 재생 ${JSON.stringify(actual)} / 기록 ${JSON.stringify(recorded)}`);
+}
+
+/** 입구 스냅샷을 기준으로 사망 교전 하나를 재생한다. 그 이전 거래의 진위는 판정하지 않는다. */
+export function verifyFailure(report: Report) {
+  if (report?.schema !== SCHEMA || report.generation !== RUN_GENERATION || !isEndlessVersion(report.version)
+    || !['deck', 'legacy'].includes(report.ammoMode) || typeof report.seed !== 'string') throw Error('지원하지 않는 작전 또는 보고서 판본');
+  const a = report.attempts?.at(-1);
+  if (!a?.entry || a.status !== 'death') throw Error('사망 교전 입구 기록 누락');
+  const e = a.entry;
+  if (!a.turns?.length || a.turns[0]!.number !== 1) throw Error('사망 교전 1턴 누락 · 기록 한도 또는 중간 활성화를 확인하세요.');
+  if (!e.encounter?.appliedMutationIds || !e.boundaries || !Number.isSafeInteger(e.credits) || !Number.isSafeInteger(e.hp)) {
+    throw Error('진입 변이·잔액·체력 또는 규칙 경계 누락');
+  }
+  const run = report.ammoMode === 'deck' ? createOperation(report.seed, report.build, report.runId)
+    : createRun(report.seed, report.build, report.runId, RUN_GENERATION, report.version);
+  check('판본', run.version, report.version);
+  check('체력 상한', run.maxHp, e.maxHp);
+  check('층', floorAt(e.depth), e.floor);
+  check('조우 순서', positionAt(e.depth), e.slot);
+  check('규칙 경계', report.balance, e.boundaries);
+  const { revision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts } = e;
+  const rules = boundaries(e.boundaries);
+  if (rules.recoverySince === undefined || !Number.isSafeInteger(revision) || revision < 1 ||
+    Object.values(rules).some(value => value !== undefined && (!Number.isSafeInteger(value) || value < 0 || value > revision))) {
+    throw Error('정산 또는 전투 규칙 경계 누락·범위 오류');
+  }
+  Object.assign(run, rules, { revision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts,
+    phase: 'combat', encounters: depth - 1, schedule: generateFloor(report.seed, e.floor, rules.setbackFromDepth ?? Infinity) });
+  const encounter = currentEncounter(run);
+  if (!encounter || !Array.isArray(e.encounter.appliedMutationIds)) throw Error('조우 또는 적용 변이 기록 누락');
+  const count = e.encounter.appliedMutationIds.length;
+  if (count > catalysts) throw Error('진입 변이 수 불일치');
+  encounter.appliedMutationIds = mutationOrder(run.seed, encounter).slice(0, count);
+  check('진입 배치', encounter, e.encounter);
+  const era = runEra(run);
+  const loadout = combatLoadout(run);
+  check('장비', loadout, e.loadout);
+  check('전투 규칙', era, e.era);
+  let state = startLabEncounter(encounter.stage, ownedAmmo, undefined, hp, encounter.appliedMutationIds, era, loadout, encounterDeckSeed(run));
+  const choices = [];
+  for (const [i, turn] of a.turns.entries()) {
+    const path = (i + 1) + '턴';
+    if (!turn?.complete || !turn.input || !Array.isArray(turn.cells) || !Array.isArray(turn.incoming)) throw Error(path + ' 입력 또는 결과 누락');
+    check(path + ' 순서', i + 1, turn.number);
+    check(path + ' 손패', state.deck?.hand ?? null, turn.hand);
+    const { targetId, magazine, copyIds, dischargeIndex } = turn.input;
+    const start = selectStartingTarget(state, targetId);
+    if (start === state) throw Error(path + ' 표적 불일치');
+    const capacity = getMagazineCapacity(loadout, undefined, 'p220', era, state.turns);
+    if (!Array.isArray(magazine) || magazine.length !== turn.cells.length || turn.cells.some((c, j) =>
+      !Number.isSafeInteger(c) || c < 0 || c >= capacity || (j > 0 && c <= turn.cells[j - 1]!))) throw Error(path + ' 탄창 칸 불일치');
+    if (start.deck && (turn.input.turn !== start.turns || !matchesHand(start.deck, magazine, copyIds))) throw Error(path + ' 복사본 또는 턴 불일치');
+    const frames = [...resolveLabVolley(start, magazine, loadout, era, { dischargeIndex })];
+    if (!frames.length) throw Error(path + ' 탄창 또는 방출 불일치');
+    const replay = observedTurn(start, turn.input, frames, turn.cells);
+    check(path, replay, turn);
+    choices.push(turn.input);
+    state = frames.at(-1)!.state;
+  }
+  check('첫 표적', choices[0]!.targetId, a.firstTarget);
+  if (state.phase !== 'defeat') throw Error('사망 턴 누락 또는 결과 불일치');
+  const fatal = a.turns.at(-1)!.incoming.at(-1);
+  if (!fatal || fatal.after !== 0) throw Error('마지막 피해 누락');
+  check('사망 원인', fatal, a.fatal);
+  const settled = finishFight(run, encounter.id, choices, revision);
+  const fight = settled.log.at(-1);
+  if (fight?.type !== 'fight' || settled.phase !== 'death') throw Error('사망 정산 실패');
+  check('교전 피해', fight.result.damageTaken, a.loss);
+  check('교전 결과', fight.result, a.result);
+  check('보급 정산', fight.settlement, a.settlement);
+  check('체력', settled.hp, report.hp);
+  check('보급권', settled.credits, report.credits);
+  const last = report.actions?.at(-1);
+  if (last?.action.type !== 'fight') throw Error('최종 정산 기록 누락');
+  check('최종 리비전', revision + 1, report.revision);
+  check('최종 체력 변화', settled.hp - hp, last.hpDelta);
+  check('최종 보급권 변화', settled.credits - credits, last.creditDelta);
+  check('최종 체력', settled.hp, last.hp);
+  check('최종 보급권', settled.credits, last.credits);
+  check('최종 정산', fight.settlement, last.action.settlement);
+  check('최종 결과', fight.result, last.action.result);
+  if (!report.totals) throw Error('누적 체력·보급권 누락');
+  check('체력 합계', report.initialHp - report.totals.lost + report.totals.healed + report.totals.otherHp, report.hp);
+  check('보급권 합계', report.initialCredits + report.totals.credits, report.credits);
+  return `사망 교전 일치 · ${e.floor}-${e.slot} ${encounter.stage.name} · ${fatal.turn}턴 ${fatal.enemyId} · 체력 ${fatal.before} → 0 · 보급권 ${settled.credits}장`;
+}
