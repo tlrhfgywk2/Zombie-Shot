@@ -6,5 +6,8 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: true,
     chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: { manualChunks: { three: ['three'] } },
+    },
   },
 });
