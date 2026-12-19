@@ -33,7 +33,7 @@ export function usableSupport(round: SupportRound, owned: AmmoStock, historical 
     });
     case 'terminal_round': return !historical || !!owned.finisher;
     case 'preserve_round': return roundsForEra(era).some(id => !isSupport(id) && !!owned[id]);
-    default: return true; // 무제한 표준탄으로 발열·직접 타격·선행 공격 조건을 달성할 수 있다.
+    default: return true; // 기본 표준탄으로 발열·직접 타격·선행 공격 조건을 달성할 수 있다.
   }
 }
 

@@ -1,0 +1,78 @@
+import type { CombatController } from './CombatController';
+import type { AttachmentEffects } from './attachmentEffects';
+import { countRounds, HAND_SIZE, type Cartridge } from './ammoDeck';
+import { ammo, isRound } from './ammoCatalog';
+import { ammoStats } from './AmmoStats';
+
+export const handPanel = `<section class="ammo-hand" aria-label="이번 턴 탄약">
+  <div class="hand-head">
+    <details name="supply"><summary>뽑기 규칙</summary>
+      <p>매 턴 5발을 뽑습니다. 장전하지 않은 탄약도 턴이 끝나면 모두 버립니다. 더 뽑아야 할 때 뽑을 더미가 비면 버린 탄약을 섞습니다.</p>
+    </details>
+    <details name="supply" data-pile="draw"><summary>뽑을 더미 <b></b></summary><ul></ul></details>
+    <details name="supply" data-pile="discard"><summary>버린 더미 <b></b></summary><ul></ul></details>
+  </div>
+  <div class="lab-choices" aria-label="뽑은 탄약"></div>
+  <output class="deal-note" role="status"></output>
+</section>`;
+
+function breakdown(pile: readonly Cartridge[]) {
+  if (!pile.length) return '<li>비어 있습니다.</li>';
+  const counts = countRounds(pile);
+  // 목록은 항상 도감 순서다. 다음 탄을 추측할 수 있는 삽입 순서도 노출하지 않는다.
+  return Object.keys(ammo).filter(isRound).filter(r => counts[r])
+    .map(r => `<li>${ammo[r].name}<b>${counts[r]}발</b></li>`).join('');
+}
+
+export function mountAmmoHand(root: HTMLElement, game: CombatController) {
+  const choices = root.querySelector<HTMLElement>('.lab-choices')!;
+  const note = root.querySelector<HTMLElement>('.deal-note')!;
+  const fill = root.querySelector<HTMLElement>('[data-fill]')!;
+  const undo = root.querySelector<HTMLButtonElement>('[data-undo]')!;
+  function closeDetails() {
+    root.querySelectorAll<HTMLDetailsElement>('.hand-head details[open]').forEach(d => { d.open = false; });
+  }
+  root.addEventListener('click', e => {
+    if (!(e.target as Element).closest('.hand-head details')) closeDetails();
+  });
+  root.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetails(); });
+  let shownTurn = -1;
+  let cards: HTMLButtonElement[] = [];
+  return (effects: AttachmentEffects, planning: boolean) => {
+    const { deck, turns } = game.state;
+    if (!deck) return [];
+    const cells = game.slots.flatMap((r, i) => r ? [i] : []);
+    fill.textContent = cells.length + '/' + game.slots.length;
+    undo.disabled = !game.canUndo;
+    if (!planning) closeDetails();
+    if (turns !== shownTurn || cards.length !== deck.hand.length) {
+      shownTurn = turns;
+      for (const zone of ['draw', 'discard'] as const) {
+        const details = root.querySelector<HTMLDetailsElement>(`[data-pile="${zone}"]`)!;
+        details.querySelector('b')!.textContent = String(deck[zone].length);
+        details.querySelector('ul')!.innerHTML = breakdown(deck[zone]);
+      }
+      const event = deck.reshuffled ? `버린 탄약 ${deck.reshuffled}발 섞음 · ` : turns ? '5발 버림 · ' : '';
+      note.textContent = !deck.hand.length ? '5발 버림' : event + '5발 뽑음'
+        + (game.slots.length > HAND_SIZE ? ' · 첫 턴 최대 5발 장전' : '');
+      choices.innerHTML = deck.hand.map(({ round, id }) => {
+        if (!isRound(round)) throw new Error('덱에 없는 탄약입니다.');
+        const d = ammo[round];
+        return `<button data-round="${round}" data-copy="${id}" data-family="${d.family}" data-ammo-info>
+          <span class="hand-action"><i class="round-mark" aria-hidden="true"></i><span></span></span>
+          <b class="lab-ammo-name">${d.name}</b>${ammoStats(round, true, effects, { deckMode: true, hand: true })}</button>`;
+      }).join('');
+      cards = [...choices.querySelectorAll('button')];
+    }
+    cards.forEach((button, i) => {
+      const cell = game.reservedCell(deck.hand[i]!.id);
+      button.disabled = !planning;
+      button.setAttribute('aria-pressed', String(cell >= 0));
+      const label = cell < 0 ? '장전' : `✓ ${cell + 1}번`;
+      button.querySelector('.hand-action span')!.textContent = label;
+      button.setAttribute('aria-description', cell < 0 ? '선택한 칸에 장전' :
+        `${cell + 1}번 칸에서 해제 · 발사 순서 ${cells.indexOf(cell) + 1}`);
+    });
+    return cards;
+  };
+}

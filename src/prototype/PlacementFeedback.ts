@@ -23,10 +23,10 @@ export function chainBadge(shot: Shot | undefined, planning: boolean) {
   return bonus ? `<em class="chain-badge" data-chain="${planning ? 'preview' : 'applied'}"><span class="sr-only">경량 총열 </span>${planning ? '예상' : '적용'} +${bonus}</em>` : '';
 }
 
-export function slotValue(round: Round, effects: AttachmentEffects, shot: Shot | undefined, planning: boolean) {
+export function slotValue(round: Round, effects: AttachmentEffects, shot: Shot | undefined, planning: boolean, deckMode = false) {
   const charge = shot?.chargeGrant ? `<span class="slot-shock">충격 +${shot.chargeGrant}</span>`
     : shot?.chargeSpent !== undefined ? `<span class="slot-shock">충격 ${formatCharge(shot.chargeBefore)}→${formatCharge(shot.chargeAfter)}<br>충격 피해 ${formatCharge(shot.shockDamage)}</span>` : '';
-  return ammoDamage(round, effects, shot) + chainBadge(shot, planning) + charge;
+  return ammoDamage(round, effects, shot, deckMode) + chainBadge(shot, planning) + charge;
 }
 
 export function chargeForecast(frames: readonly LabFrame[]) {
@@ -53,7 +53,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
   header.innerHTML = rule ? combatIcon('grip') + rule.name : '';
 
   function possible(cell: number) {
-    if (!rule || !planning || game.slots[cell]) return false;
+    if (!rule || !planning || game.slots[cell] || (game.state.deck && cells.length >= game.state.deck.hand.length)) return false;
     const index = cells.filter(i => i < cell).length;
     if (index >= count && (count < cells.length || frames.some(f => f.kind === 'shot' && !f.state.enemies.some(e => e.hp)))) return false;
     return placementMatches(rule.condition, index, cells.length + 1, compact[index - 1]);
@@ -76,7 +76,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
 
     function inspect(button: HTMLElement): Inspection | undefined {
       const round = button.dataset.round;
-      const candidate = isRoundForEra(round, game.era) && planning && !button.matches(':disabled') ? game.previewEdit(selected, round) : undefined;
+      const candidate = isRoundForEra(round, game.era) && planning && !button.matches(':disabled, [data-copy][aria-pressed="true"]') ? game.previewEdit(selected, round) : undefined;
       if (round && !candidate) return;
       const charge = candidate && game.era === 'current' ? chargeForecast(candidate.frames) : '';
       if (!rule) return charge ? { lines: [], charge } : undefined;
@@ -150,7 +150,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
           slot.toggleAttribute('data-recipient', false);
           slot.toggleAttribute('data-unfired', !frame);
           const shot = frame?.kind === 'shot' ? frame.shot : undefined;
-          value.innerHTML = frame ? slotValue(id, effects, shot, true) : '';
+          value.innerHTML = frame ? slotValue(id, effects, shot, true, !!game.state.deck) : game.state.deck ? '미발사' : '';
           if (bonuses.has(i) === shown.has(i)) return;
           const gain = shown.has(i);
           slot.dataset.change = gain ? 'gain' : 'loss';

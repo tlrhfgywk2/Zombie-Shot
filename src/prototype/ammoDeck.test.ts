@@ -1,0 +1,188 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CombatController } from './CombatController';
+import { countRounds, dealHand, discardHand, startDeck, type AmmoDeck } from './ammoDeck';
+import { resolveLabVolley, startLabEncounter } from './labEncounter';
+import { labTestSetup } from './labTestSetup';
+import { availableAmmo, type AmmoStock } from './labStock';
+import type { Round } from './rules';
+import { decisionMagazine } from '../simulation/DecisionPolicy';
+import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
+
+const key = { seed: '탄창', depth: 1, encounterId: 'e', stageId: 's' };
+const starter = { reinforced: 2, vulnerability: 1 };
+function conserved(deck: AmmoDeck, owned: AmmoStock) {
+  const all = [...deck.hand, ...deck.draw, ...deck.discard];
+  expect(countRounds(all)).toEqual({ standard: 8, ...owned });
+  expect(new Set(all.map(c => c.id)).size).toBe(all.length);
+}
+
+describe('교전마다 새로 섞는 실탄', () => {
+  it('첫 4턴의 잔량, 경계의 마지막 한 발과 손 안의 위치를 지킨다', () => {
+    const deck = startDeck(starter, key);
+    expect(deck).toEqual(startDeck({ vulnerability: 1, reinforced: 2 }, key));
+    expect(deck.hand).not.toEqual(startDeck(starter, { ...key, depth: 2 }).hand);
+    const last = deck.draw[0];
+    for (const [turn, trace] of [[6, 5, 0, 0], [1, 5, 5, 0], [6, 5, 0, 10], [1, 5, 5, 0]].entries()) {
+      dealHand(deck);
+      const { draw, hand, discard, reshuffled } = deck;
+      expect([draw.length, hand.length, discard.length, reshuffled]).toEqual(trace);
+      if (turn === 2) expect(hand[0]).toEqual(last);
+      conserved(deck, starter);
+      discardHand(deck);
+      discardHand(deck);
+      expect(deck.discard).toHaveLength(turn % 2 ? 10 : 5);
+      expect(deck.discard.slice(-5)).toEqual(hand);
+      conserved(deck, starter);
+    }
+  });
+
+  it.each([0, 2, 3, 7, 12, 18])('특수탄 %i발로 여러 번 섞어도 손에 먼저 뽑힌 탄은 섞이지 않는다', size => {
+    const owned = size ? { reinforced: size } : {};
+    const deck = startDeck(owned, key);
+    for (let i = 0; i < 60; i++) {
+      const before = structuredClone(deck);
+      dealHand(deck);
+      conserved(deck, owned);
+      expect(deck.hand).toHaveLength(5);
+      if (i) {
+        expect(deck.reshuffled).toBe(before.draw.length < 5 ? before.discard.length : 0);
+        expect(deck.hand.slice(0, before.draw.length)).toEqual(before.draw.reverse().slice(0, 5));
+        if (before.draw.length === 5) {
+          expect(deck.draw).toHaveLength(0);
+          expect(deck.shuffleIndex).toBe(before.shuffleIndex);
+          expect(deck.discard).toEqual(before.discard);
+        }
+      }
+      discardHand(deck);
+    }
+  });
+});
+
+// 판정 경계 검사용으로 원하는 종류의 실탄만 뽑힌 손을 구성한다. 나머지 실탄은 더미에 둔다.
+function fixture(hand: Round[], hp = 500) {
+  const { standard, ...owned } = countRounds(hand.map((round, id) => ({ round, id })));
+  const stage = labTestSetup({ hp }).stage;
+  const state = startLabEncounter(stage, owned, undefined, 5, [], 'current', {}, key);
+  const deck = state.deck!;
+  const all = [...deck.hand, ...deck.draw];
+  deck.hand = hand.map(round => all.splice(all.findIndex(c => c.round === round), 1)[0]!);
+  deck.draw = all;
+  state.remainingAmmo = countRounds(deck.hand);
+  expect(availableAmmo(state.remainingAmmo, 'standard')).toBe(standard);
+  conserved(deck, owned);
+  return state;
+}
+
+describe('손과 실제로 사용한 탄약', () => {
+  afterEach(() => vi.useRealTimers());
+  it('중복 예약, 해제, 교체, 되돌리기, 반복 미리보기와 연속 발사 입력을 분리한다', () => {
+    vi.useFakeTimers();
+    const setup = labTestSetup({ ownedAmmo: { reinforced: 12 }, magazine: [], attachments: {} });
+    const game = new CombatController(setup, () => {}, 5, [], 'current', key);
+    const before = structuredClone(game.state);
+    const group = before.deck!.hand.filter(c => c.round === 'reinforced');
+    const [a, b] = group;
+    const c = before.deck!.hand.find(copy => copy !== a && copy !== b);
+    expect(game.edit(0, a!.round, a!.id)).toBe(true);
+    expect(game.edit(1, a!.round, a!.id)).toBe(false);
+    expect(game.edit(1, b!.round, b!.id)).toBe(true);
+    game.swap(0, 1);
+    expect(game.reservedCell(a!.id)).toBe(1);
+    game.edit(1, c!.round, c!.id);
+    expect(game.reservedCell(a!.id)).toBe(-1);
+    game.edit(1, null);
+    expect(game.reservedCell(c!.id)).toBe(-1);
+    game.undo();
+    game.undo();
+    expect(game.reservedCell(a!.id)).toBe(1);
+    expect(game.loadRecipe(['standard'])).toBe(false);
+    for (let i = 0; i < 5; i++) {
+      game.selectTarget(before.targetId);
+      game.previewEdit(1, null);
+      game.preview();
+    }
+    expect(game.state).toEqual(before);
+    const predicted = game.preview().at(-1)!.state;
+    expect(game.fire()).toBe(true);
+    expect(game.fire()).toBe(false);
+    expect(game.history[0]!.copyIds).toEqual([b!.id, a!.id]);
+    vi.runAllTimers();
+    expect(game.state).toEqual(predicted);
+    expect(game.state.deck!.discard).toEqual(before.deck!.hand);
+    expect(game.slots.every(r => r === null)).toBe(true);
+    expect(game.canUndo).toBe(false);
+    expect(game.fire()).toBe(false);
+    game.reset();
+    expect(game.state).toEqual(before);
+  });
+
+  it.each<[LoadoutSnapshot, number]>([
+    [{ magazine: 'lightweightMagazine' }, 3], [{}, 4], [{ magazine: 'extendedMagazine' }, 5],
+    [{ magazine: 'openingExtendedMagazine' }, 6],
+  ])('탄창 %o의 실제 용량 %i칸과 5발 한도를 따로 검사한다', (gear, capacity) => {
+    const game = new CombatController(labTestSetup({ ownedAmmo: {}, magazine: [], attachments: gear }), () => {}, 5, [], 'current', key);
+    expect(game.slots.length).toBe(capacity);
+    const first = game.state;
+    const magazine = decisionMagazine(first, gear, 'P5');
+    expect(magazine).toHaveLength(Math.min(capacity, 5));
+    const frames = [...resolveLabVolley(first, magazine, gear)];
+    expect(frames.filter(f => f.kind === 'shot')).toHaveLength(magazine.length);
+    expect([...resolveLabVolley(first, [...magazine, 'standard'], gear)]).toEqual([]);
+    const next = frames.at(-1)!.state;
+    expect(next.deck!.hand).toHaveLength(5);
+    if (capacity === 6) expect([...resolveLabVolley(next, magazine, gear)]).toEqual([]);
+  });
+
+  it('한 발만 쏴도 5발을 버리고 조기 처치 뒤의 지원탄과 공격탄은 집계하지 않는다', () => {
+    const state = fixture(['standard', 'lead_round', 'reinforced', 'reinforced', 'copy'], 1);
+    for (const magazine of [['standard'], ['standard', 'lead_round', 'reinforced']] as Round[][]) {
+      const frames = [...resolveLabVolley(state, magazine)];
+      expect(frames[0]!.state.deck).toEqual(state.deck);
+      const end = frames.at(-1)!.state;
+      expect(end).toMatchObject({ phase: 'victory', stats: { cartridges: 1, hits: 1 } });
+      expect(end.stats.usedAmmo).toEqual({ standard: 1 });
+      expect(end.deck!.discard).toEqual(state.deck!.hand);
+      expect(end.deck!.hand).toEqual([]);
+      conserved(end.deck!, state.ownedAmmo);
+    }
+    for (const invalid of [[], ['standard', 'standard'], ['copy', 'copy'], ['reinforced', 'reinforced', 'reinforced']] as Round[][])
+      expect([...resolveLabVolley(state, invalid)]).toEqual([]);
+  });
+
+  it('지원탄만 뽑아도 적이 행동하고 잘못된 표준탄은 거부한다', () => {
+    const state = fixture(['lead_round', 'insulate_round', 'amplify_round', 'overheat_round', 'preserve_round']);
+    expect([...resolveLabVolley(state, ['standard'])]).toEqual([]);
+    const frames = [...resolveLabVolley(state, ['lead_round'])];
+    expect(frames.map(f => f.kind)).toEqual(['support', 'turn', 'approach', 'cleanup']);
+    expect(frames.at(-1)!.state.stats).toMatchObject({ cartridges: 1, hits: 0, usedAmmo: { lead_round: 1 } });
+    expect(frames.at(-1)!.state.deck!.discard).toHaveLength(5);
+  });
+
+  it('보존탄의 첫 타격 +10만 적용하고 무효 대상도 효과를 소모한다. 복제는 탄환을 늘리지 않는다', () => {
+    const state = fixture(['preserve_round', 'standard', 'reinforced', 'copy', 'split_round']);
+    const frames = [...resolveLabVolley(state, ['preserve_round', 'split_round', 'copy'])];
+    const shots = frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []);
+    expect(shots[0]!.directBases.map(h => h.adjusted)).toEqual([13, 3, 3]);
+    expect(shots[0]!.preserved).toBe(false);
+    expect(shots[1]!.source).toBe('split_round');
+    expect(frames.at(-1)!.state.deck!.discard).toEqual(state.deck!.hand);
+    for (const invalid of ['standard', 'copy'] as const) {
+      const test = [...resolveLabVolley(state, ['preserve_round', invalid, 'reinforced'])];
+      expect(test[2]).toMatchObject({ kind: 'shot', shot: { baseDamage: 16 } });
+    }
+  });
+
+  it('끝에 장전한 축전탄과 수동 방출을 손 전체와 독립적으로 판정한다', () => {
+    const state = fixture(['reserve_shock_round', 'standard', 'standard', 'copy', 'lead_round']);
+    state.weaponCharge = 8;
+    const rounds: Round[] = ['standard', 'reserve_shock_round'];
+    const resolve = (dischargeIndex: number) => [...resolveLabVolley(state, rounds, {}, 'current', { dischargeIndex })];
+    for (const index of [-1, 1, 2, 0.5]) expect(resolve(index)).toEqual([]);
+    const frames = resolve(0);
+    expect(frames[0]).toMatchObject({ shot: { chargeSpent: 8 } });
+    expect(frames[1]).toMatchObject({ shot: { chargeGrant: 5 } });
+    expect(frames.at(-1)!.state.weaponCharge).toBe(10);
+    const reverse = [...resolveLabVolley(state, [...rounds].reverse())];
+    expect(reverse.at(-1)!.state.deck).toEqual(frames.at(-1)!.state.deck);
+  });
+});

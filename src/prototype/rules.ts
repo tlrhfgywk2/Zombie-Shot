@@ -14,7 +14,7 @@ import { SupportEffects, type SupportActivation } from './supportEffects';
 export const P220 = { name: 'P220', capacity: WEAPON_DEFINITIONS.p220.baseMagazineCapacity } as const;
 
 export * from './ammoCatalog';
-import { ammo as activeAmmo, ammoForEra, dischargeEligible, isRoundForEra, isSupport, type Round, type SupportRound } from './ammoCatalog';
+import { deckPreserve, ammo as activeAmmo, ammoForEra, dischargeEligible, isRoundForEra, isSupport, type Round, type SupportRound } from './ammoCatalog';
 export interface Scenario {
   maxHp: number;
   distance: number;
@@ -125,7 +125,7 @@ export interface ReplayRules {
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
   { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyAutoDischarge, dischargeIndex }: ReplayRules = {},
-  startCharge: Charge = 0) {
+  startCharge: Charge = 0, deckMode = false) {
   if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
   const revised = isV12OrLater(era);
   const historical = era === 'original' || era === 'expanded';
@@ -153,6 +153,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const activations: Activation[] = [];
     const heat = weapon.hasFired ? weapon.weaponHeat : equipment.adjust('openingHeat', weapon.weaponHeat, activations);
     const result = support.activate(round, index, heat);
+    if (deckMode && round === 'preserve_round' && result.applied) result.note = deckPreserve.summary;
     if (!historical && result.applied) {
       if (round === 'overheat_round') result.heatAfter += 12;
       if (round === 'insulate_round') result.heatAfter += 20;
@@ -307,7 +308,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const bankUsed = support.bank;
     support.consumeAttack();
     const shot: Shot = {
-      index, round, stackGrants: impact.stackGrants, supportUses, preserved, bankUsed, spentHeat: vent, convertedWound: converted, convertedStack, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
+      index, round, stackGrants: impact.stackGrants, supportUses, preserved: preserved && !deckMode, bankUsed, spentHeat: vent, convertedWound: converted, convertedStack, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
       hits, woundApplied, source, bonus, explosion, ...(isV17OrLater(era) && { chargeBefore, chargeAfter, chargeGrant, shockDamage,
         ...(releasing && { chargeSpent }), ...(shockAllocation && { shockAllocation }) }), appliedVulnerability, ...(revised && { vulnerabilityTurns }), activations, directBases,
     };

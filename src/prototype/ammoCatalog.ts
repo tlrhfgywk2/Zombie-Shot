@@ -44,6 +44,8 @@ export const v11Supports = {
   bank_round: support('축적탄', '다음 턴', '선행 공격당 +6', '앞서 활성화한 공격탄마다 다음 턴 첫 공격의 첫 타격에 +6, 최대 +18.'),
   conduct_round: support('전도탄', '다음 탄', '모든 타격 전이 50%', '다음 공격의 모든 직접 타격에 고유 충격 전이율 최소 50%를 적용합니다.'),
 };
+export const deckPreserve = support('보존탄', '다음 탄', '첫 타격 +10',
+  '다음 특수 공격탄의 첫 타격 +10. 표준탄이나 원본 없는 복제탄은 효과만 소모합니다. 턴이 끝나면 모두 버립니다.');
 export type SupportRound = keyof typeof v11Supports;
 export const v11Ammo = {
   ...classicAmmo,

@@ -47,7 +47,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
     confirm.disabled = !p.valid;
     find('dl').innerHTML = p.valid
       ? line('거래 후 남는 탄약', `${combatIcon('stock')}${p.remaining}발`) +
-        line('전체 소지', `${p.usedAfter}/${run.capacity}발`) + (mode === 'sell' ? line('받을 보급권', `+${p.creditsGain}장`) : '')
+        line(run.ammoMode ? '특수탄 소지' : '전체 소지', `${p.usedAfter}/${run.capacity}발`) + (mode === 'sell' ? line('받을 보급권', `+${p.creditsGain}장`) : '')
       : line('선택 가능 수량', `1~${p.owned}발`);
     confirm.textContent = (p.valid ? qty + '발 ' : '') + (mode === 'sell' ? '판매 확정' : '영구 폐기');
   }
@@ -85,9 +85,9 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       field.disabled = false;
       confirm.removeAttribute('data-confirm-capacity');
       confirm.setAttribute('data-confirm-ammo', '');
-      find('[data-operation]').textContent = mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
+      find('[data-operation]').textContent = (mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기') + (run.ammoMode ? ' · 덱에서 영구 제거' : '');
       find('h2').textContent = ammo[round].name;
-      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)));
+      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)), { deckMode: !!run.ammoMode });
       const terms = find('[data-terms]');
       terms.hidden = mode !== 'sell';
       terms.textContent = `1발당 보급권 ${preview.unitPrice}장`;

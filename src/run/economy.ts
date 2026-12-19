@@ -41,7 +41,7 @@ export function ammoOptions(run: Inventory & { phase: string; depth: number; pro
   const reward = run.phase === 'reward';
   const rounds = reward ? run.progression.reward : roundsForEra(era).filter(r => (run.ownedAmmo[r] ?? 0) > 0);
   const source = reward ? 'reward' : 'duplicate';
-  return rounds.filter(round => isRoundForEra(round, era)).map(round => ({
+  return rounds.filter(round => round !== 'standard' && isRoundForEra(round, era)).map(round => ({
     ...ammoOffer(run.depth + '/' + source + '/' + round, round, reward ? 0 : T.prices.duplication, era), source,
   }));
 }
@@ -93,7 +93,7 @@ export function ammoRemovalPreview(run: Inventory & { phase: string; pending: un
 }
 
 export const isCurrentOffer = (offer: RunOffer, era: BalanceEra = 'current') =>
-  (offer.effect.kind !== 'ammo' || isRoundForEra(offer.effect.round, era))
+  (offer.effect.kind !== 'ammo' || (offer.effect.round !== 'standard' && isRoundForEra(offer.effect.round, era)))
   && (offer.effect.kind !== 'attachment' || !!attachmentDefinition(offer.effect.item, era));
 
 export function offerPreview(run: Inventory & { purchased: string[]; progression?: Progression }, o: RunOffer, era: BalanceEra = 'current') {

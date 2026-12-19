@@ -1,3 +1,4 @@
+import { deckPreserve } from './ammoCatalog';
 import { isV16OrLater } from '../data/previousAttachmentBalance';
 import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
 import { heatMultiplierLabel, html } from './labDom';
@@ -26,7 +27,7 @@ function damageHits(bases: readonly number[], label: string, detail?: string) {
   return ammoStat('damage', value, [label, ...bases.map((base, i) => `${i + 1}타 ${number(base)}`), detail].filter(Boolean).join(' · '));
 }
 
-export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot?: Shot) {
+export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot?: Shot, deckMode = false) {
   const d = ammoForEra(effects.era)[shot?.source ?? round];
   const detail = d === ammo.relay_round ? d.detail.replace('75%', effects.adjust('inheritancePercent', 75, []) + '%')
     : 'detail' in d ? d.detail : undefined;
@@ -35,7 +36,7 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
     return damageHits(bases, '보너스 반영 기본 피해', detail);
   }
   if (round === 'copy') return copy(effects);
-  if (d.role === 'support') return ammoStat('support', d.scope, d.detail);
+  if (d.role === 'support') return ammoStat('support', d.scope, deckMode && round === 'preserve_round' ? deckPreserve.detail : d.detail);
   const bases = 'secondHit' in d ? [d.base, d.secondHit] : Array<number>('hits' in d ? d.hits : 1).fill(d.base);
   if (d.base) {
     const highestHit = highestDirectHit(bases);
@@ -49,11 +50,11 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
 
 // Interactive cards provide their own focus target. Static rows get one stop for the entire stat group.
 export function ammoStats(round: Round, insideButton = false, effects = new AttachmentEffects(),
-  context?: { shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
+  context?: { deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
   const shot = context?.shot;
-  const d = ammoForEra(effects.era)[shot?.source ?? round];
+  const d = context?.deckMode && round === 'preserve_round' ? deckPreserve : ammoForEra(effects.era)[shot?.source ?? round];
   const stats: string[] = [];
-  if (d.role === 'support') stats.push(ammoStat('support', d.scope + ' · ' + d.summary,
+  if (d.role === 'support') stats.push(ammoStat('support', context?.hand ? d.summary : d.scope + ' · ' + d.summary,
     context?.supportDetail ? `${context.supportDetail} · ${d.detail}` : d.detail));
   else {
     if (round !== 'copy' || shot?.directBases.length) stats.push(ammoDamage(round, effects, shot));

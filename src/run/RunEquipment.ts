@@ -17,7 +17,7 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
     const stored = run.ownedAttachments.filter(id => id !== current && isAttachmentCompatible(id, 'p220', selected, runEra(run)));
     const owned = current ? [current, ...stored] : stored;
     const name = (id: AttachmentId) => equipmentName(id, run.attachmentLevels, runEra(run));
-    const size = (magazine?: AttachmentId) => magazine === 'openingExtendedMagazine' ? '첫 턴 6칸'
+    const size = (magazine?: AttachmentId) => magazine === 'openingExtendedMagazine' ? (run.ammoMode ? '첫 턴 6칸 중 최대 5발' : '첫 턴 6칸')
       : getMagazineCapacity({ ...run.attachments, magazine }, undefined, 'p220', runEra(run)) + '칸';
     const capacity = (item?: AttachmentId) => selected === 'magazine'
       ? ` · 탄창 ${size(run.attachments.magazine)} → ${size(item)}` : '';

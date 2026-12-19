@@ -2,10 +2,11 @@ import { isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance
 import type { AttachmentSlot } from '../combat/types';
 import { canUpgrade, type LoadoutSnapshot, type AttachmentLevels, attachmentDefinition, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter, type LabStats } from '../prototype/labEncounter';
+import { matchesHand, type DeckSeed } from '../prototype/ammoDeck';
 import type { MutationId } from '../prototype/mutations';
 import type { DeathCause } from '../prototype/labMonsters';
 import type { Round } from '../prototype/rules';
-import { positionAt, floorAt, generateFloor, LINEAR_GENERATION, generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type RunEncounter, type ScheduleGeneration } from './content';
+import { positionAt, floorAt, generateFloor, LINEAR_GENERATION, generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type AmmoMode, type RunEncounter, type ScheduleGeneration } from './content';
 import { ammoReward } from './ammoRewards';
 import { ammoOptions, ammoRemovalPreview, combatCredits, offerPreview, paidRerollCost, rerollCost, type Progression, safePhase, shopOffers,
   type AmmoRemovalMode, type Inventory, type RunOffer } from './economy';
@@ -26,7 +27,14 @@ export interface FightResult {
   deathCause?: DeathCause;
   details?: Pick<LabStats, 'damage' | 'hpRemoved' | 'absorbed' | 'overkill' | 'kills' | 'usedAmmo'> & { consumedSpecial: number };
 }
-export interface VolleyInput { targetId: string; magazine: Round[]; dischargeIndex?: number }
+export interface VolleyInput {
+  targetId: string;
+  magazine: Round[];
+  dischargeIndex?: number;
+  /** 덱 작전은 턴 번호와 실제 복사본까지 대조한다. */
+  turn?: number;
+  copyIds?: number[];
+}
 type Action = { type: 'enter'; encounterId: string; count: number; appliedMutationIds: readonly MutationId[] }
   | { type: 'fight'; volleys: VolleyInput[]; encounterId: string; kind: RunEncounter['kind']; result: FightResult;
   settlement: ReturnType<typeof combatCredits>; reward?: Round[] }
@@ -41,6 +49,7 @@ type Action = { type: 'enter'; encounterId: string; count: number; appliedMutati
   | { type: AmmoRemovalMode; round: Round; quantity: number };
 
 export interface RunState extends Inventory {
+  ammoMode?: 'deck';
   version: typeof RUN_VERSION | 18 | 17 | 16 | 15 | 14 | 13;
   generation: typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
@@ -86,6 +95,18 @@ export function combatLoadout(run: RunState): LoadoutSnapshot {
   return { ...run.attachments, levels };
 }
 
+// 새 작전과 과거 원장의 시작점을 분리한다. 모드가 없던 원장은 항상 재고 방식이다.
+export function createOperation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck'): RunState {
+  const run = createRun(seed, buildId, instanceId);
+  return mode === 'deck' ? { ...run, ammoMode: mode, ownedAmmo: { ...T.deckStartingAmmo } } : run;
+}
+
+export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
+  if (run.ammoMode !== 'deck') return;
+  const encounter = currentEncounter(run);
+  return { seed: run.seed, depth: run.depth, encounterId: encounter.id, stageId: encounter.stage.id };
+}
+
 export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, scheduleGeneration: ScheduleGeneration = RUN_GENERATION,
   endlessVersion: 14 | 15 | 16 | 17 | 18 | typeof RUN_VERSION = RUN_VERSION): RunState {
   const endless = scheduleGeneration === RUN_GENERATION;
@@ -128,7 +149,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   if (revision !== run.revision || run.phase !== 'combat' || encounterId !== encounter.id ||
       !encounter.appliedMutationIds || !Array.isArray(inputs)) return run;
   const loadout = combatLoadout(run);
-  let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, era, loadout);
+  let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, era, loadout, encounterDeckSeed(run));
   const replayRules = {
     legacyDetonation: revision < run.detonationSince,
     legacyShockHeat: revision < (run.shockRuleSince ?? 0),
@@ -142,11 +163,13 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
     const targeted = selectStartingTarget(state, targetId);
     if (targeted === state || !Array.isArray(magazine)) return run;
     if (Object.hasOwn(input, 'dischargeIndex') && !Number.isSafeInteger(dischargeIndex)) return run;
+    if (state.deck && (input.turn !== state.turns || !matchesHand(state.deck, magazine, input.copyIds))) return run;
+    const copies = state.deck ? { turn: state.turns, copyIds: [...input.copyIds!] } : {};
     const choice = dischargeIndex === undefined ? {} : { dischargeIndex };
     const end = [...resolveLabVolley(targeted, magazine, loadout, era, { ...replayRules, ...choice })].at(-1);
     if (!end) return run;
     state = end.state;
-    volleys.push({ targetId, magazine: [...magazine], ...choice });
+    volleys.push({ targetId, magazine: [...magazine], ...choice, ...copies });
   }
   if (state.phase !== 'victory' && state.phase !== 'defeat') return run;
   // 구 원장의 전투에는 확인 단계가 없다. 이관 후 처음 끝낸 교전부터 상세 기록을 남긴다.
@@ -155,7 +178,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   const result: FightResult = { hp: state.playerHp!, damageTaken: state.stats.damageTaken, turns: state.turns,
     shots: state.stats.cartridges, hits: state.stats.hits, ...(state.deathCause && { deathCause: state.deathCause }),
     ...(showResults && { details: { damage, hpRemoved, absorbed, overkill, kills, usedAmmo,
-      consumedSpecial: stockSize(state.ownedAmmo) - stockSize(state.finalStock!) } }),
+      consumedSpecial: state.deck ? stockSize(usedAmmo) : stockSize(state.ownedAmmo) - stockSize(state.finalStock!) } }),
   };
   const won = state.phase === 'victory';
   if (won && isEndless(run) && encounter.kind === 'boss') {

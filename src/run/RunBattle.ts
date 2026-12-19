@@ -6,7 +6,7 @@ import type { LabFrame } from '../prototype/labEncounter';
 import type { LabSetup } from '../prototype/labPresets';
 import { mutationDescription } from '../prototype/mutations';
 import { combatIcon } from '../prototype/CombatIcons';
-import { combatLoadout, runEra, currentEncounter, type VolleyInput, type RunState } from './campaign';
+import { combatLoadout, encounterDeckSeed, runEra, currentEncounter, type VolleyInput, type RunState } from './campaign';
 import { html } from '../prototype/labDom';
 
 function entrySetup(run: RunState): LabSetup {
@@ -28,7 +28,7 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
     ${strip}${combatField}</section><section class="lab-planner" aria-label="탄창 편집"></section></div>`;
   root.querySelector('.run-scene-dock')!.append(canvas);
   let active = true;
-  const game = new CombatController(setup, render, run.hp, ids, runEra(run));
+  const game = new CombatController(setup, render, run.hp, ids, runEra(run), encounterDeckSeed(run));
   const planner = mountCombatPlanner(root.querySelector('.lab-planner')!, game, () => active, 'extraction');
 
   function render(kind?: LabFrame['kind'] | 'reset') {

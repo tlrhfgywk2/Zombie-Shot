@@ -2,6 +2,34 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
 
+// 덱실험-2는 왼쪽 4발씩 장전하면 세 번째 턴 첫 발에 끝난다.
+async function verifyDeck(page) {
+  const loc = selector => page.locator(selector);
+  const click = selector => loc(selector).click();
+  await click('[data-new]');
+  await click('[data-confirm-new]');
+  await click('[data-enter]');
+  const cards = loc('.lab-choices [data-copy]');
+  for (let turn = 0; turn < 3; turn++) {
+    await loc('.run-content[data-phase="planning"] [data-copy]').first().waitFor();
+    assert.equal(await cards.count(), 5);
+    assert.equal(await loc('[data-fill]').innerText(), '0/4');
+    assert.deepEqual(await loc('[data-pile] summary b').allInnerTexts(), turn === 1 ? ['1', '5'] : ['6', '0']);
+    if (turn === 2) assert.match(await loc('.deal-note').innerText(), /10발 섞음/);
+    for (let i = 0; i < 4; i++) await cards.nth(i).click();
+    assert.equal(await loc('[data-fill]').innerText(), '4/4');
+    if (turn === 2) assert.equal(await loc('[data-unfired]').count(), 3);
+    await click('[data-fire]');
+  }
+  await loc('[data-results]').waitFor();
+  assert.equal(await loc('[data-stat="shots"]').innerText(), '9');
+  await click('[data-results]');
+  await loc('[data-offer]').first().click();
+  await loc('[data-shop-tab="buy"]').waitFor();
+  assert.match(await loc('.shop-toolbar').innerText(), /전체 12발/);
+  console.log('기본 작전 · 덱실험-2 · 매 턴 5발 · 10발 섞음 · 3턴 9발 사용 · 보상 추가와 상점 확인');
+}
+
 // 매 시도마다 독립된 브라우저 저장소에서 실제 공개 화면을 조작한다.
 async function verifyMutationEntry(page) {
   const loc = selector => page.locator(selector);
@@ -75,13 +103,18 @@ try {
     try {
       const url = new URL(address);
       url.searchParams.set('build', revision);
-      url.searchParams.set('seed', '동굴-15');
+      url.searchParams.set('seed', '덱실험-2');
       url.searchParams.set('check', String(attempt));
       const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 20000 });
       assert.ok(response?.ok(), '게시 페이지 응답 ' + response?.status());
       const marker = page.locator('.mission-mast .build-id');
       await marker.waitFor({ state: 'visible', timeout: 10000 });
       assert.equal(await marker.innerText(), expected);
+      await verifyDeck(page);
+      assert.equal(await marker.innerText(), expected);
+      url.searchParams.set('ammoMode', 'legacy');
+      url.searchParams.set('seed', '동굴-15');
+      await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 20000 });
       await verifyMutationEntry(page);
       assert.equal(await marker.innerText(), expected);
       console.log('공개 게임 확인 완료 · ' + expected + ' · ' + revision + ' · ' + address);

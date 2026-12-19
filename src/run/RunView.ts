@@ -3,17 +3,18 @@ import { BUILD_ID, BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
 import { html } from '../prototype/labDom';
 import { isRoundForEra } from '../prototype/rules';
-import { runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createRun, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
+import { runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
   type RunState } from './campaign';
 import { mountEquipment } from './RunEquipment';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
 import { entryScreen, kit, newOperationScreen, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
 import { type AttachmentId, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
-import { bestPosition, V18_SAVE_KEY, V17_SAVE_KEY, V16_SAVE_KEY, V15_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, readRunHistory, RUN_SAVE_KEY, writeRun } from './save';
+import { bestPosition, V18_SAVE_KEY, V17_SAVE_KEY, V16_SAVE_KEY, V15_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readRun, readRunHistory, storageKeys, writeRun } from './save';
 import '../prototype/combat.css';
 import '../prototype/laboratory.css';
 import './run.css';
+import './ammoDeck.css';
 
 const playing = (run: RunState | null): run is RunState => !!run && run.phase !== 'death' && run.phase !== 'victory';
 
@@ -31,15 +32,18 @@ export function mountRun(root: HTMLElement) {
   canvas.className = 'lab-scene';
   let scene: GamePresentation | undefined;
   const getScene = () => scene ??= new GamePresentation(canvas);
+  const mode = new URLSearchParams(location.search).get('ammoMode') === 'legacy' ? 'legacy' : 'deck';
+  const otherMode = mode === 'legacy' ? 'deck' : 'legacy';
+  const saveKey = storageKeys(mode).save;
   let save: RunState | null = null;
   let best = 0;
   let stored: string | null = null;
   let persistedMs = 0;
   // 같은 탭에서 검증·기록한 바이트가 그대로면 전체 전투를 거래마다 재생할 필요가 없다.
   function readCheckpoint() {
-    const bytes = localStorage.getItem(RUN_SAVE_KEY);
+    const bytes = localStorage.getItem(saveKey);
     if (save && bytes !== null && bytes === stored) return { ...save, activeMs: persistedMs };
-    return readRun(localStorage, true);
+    return readRun(localStorage, true, mode);
   }
   let persist = true;
   let menu = true;
@@ -75,28 +79,32 @@ export function mountRun(root: HTMLElement) {
     notice.innerHTML = '저장 실패로 작전을 중단했습니다. 저장 공간과 권한을 확인한 뒤 마지막 저장에서 재개하세요. <button data-reload>다시 불러오기</button>';
   }
   try {
-    save = readRun(localStorage, true);
+    save = readRun(localStorage, true, mode);
     if (save?.phase === 'death' || save?.phase === 'victory') menu = false;
-    best = bestPosition();
+    if (location.hash === '#continue') {
+      history.replaceState(null, '', location.pathname + location.search);
+      if (playing(save)) menu = false;
+    }
+    best = bestPosition(localStorage, mode);
     persistedMs = save?.activeMs ?? 0;
-    const raw = stored = localStorage.getItem(RUN_SAVE_KEY);
+    const raw = stored = localStorage.getItem(saveKey);
     if (!save && raw) notice.textContent = '저장된 작전을 읽을 수 없습니다. 새 작전을 시작하면 기존 기록을 복구용으로 보관합니다.';
-    else if (!save && (hasLegacyRun(localStorage, V18_SAVE_KEY) || hasLegacyRun(localStorage, V17_SAVE_KEY) || hasLegacyRun(localStorage, V16_SAVE_KEY) || hasLegacyRun(localStorage, V15_SAVE_KEY) || hasLegacyRun(localStorage, V14_SAVE_KEY) || hasLegacyRun(localStorage, V13_SAVE_KEY) || hasLegacyRun(localStorage, V12_SAVE_KEY) || hasLegacyRun(localStorage, V11_SAVE_KEY)))
+    else if (mode === 'legacy' && !save && (hasLegacyRun(localStorage, V18_SAVE_KEY) || hasLegacyRun(localStorage, V17_SAVE_KEY) || hasLegacyRun(localStorage, V16_SAVE_KEY) || hasLegacyRun(localStorage, V15_SAVE_KEY) || hasLegacyRun(localStorage, V14_SAVE_KEY) || hasLegacyRun(localStorage, V13_SAVE_KEY) || hasLegacyRun(localStorage, V12_SAVE_KEY) || hasLegacyRun(localStorage, V11_SAVE_KEY)))
       notice.textContent = '이전 작전은 탄약·부착물 규칙이 달라 이어할 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
-    else if (!save && hasLegacyRun(localStorage, PREVIOUS_AMMO_SAVE_KEY))
+    else if (mode === 'legacy' && !save && hasLegacyRun(localStorage, PREVIOUS_AMMO_SAVE_KEY))
       notice.textContent = '탄약 규칙이 바뀌어 이전 작전을 이어갈 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
-    else if (!save && hasLegacyRun(localStorage, PREVIOUS_MUTATION_SAVE_KEY))
+    else if (mode === 'legacy' && !save && hasLegacyRun(localStorage, PREVIOUS_MUTATION_SAVE_KEY))
       notice.textContent = '변이 규칙이 바뀌어 이전 작전을 이어갈 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
-    else if (!save && (hasLegacyRun(localStorage, PREVIOUS_LINEAR_SAVE_KEY) || hasLegacyRun(localStorage, V7_SAVE_KEY))) notice.textContent = '이전 작전은 보급 규칙이 달라 이어할 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
-    else if (!save && hasLegacyRun(localStorage)) notice.textContent = '이전 갈래길 작전 기록은 보관되어 있습니다. 새 작전으로 동굴 탈출을 시작하세요.';
+    else if (mode === 'legacy' && !save && (hasLegacyRun(localStorage, PREVIOUS_LINEAR_SAVE_KEY) || hasLegacyRun(localStorage, V7_SAVE_KEY))) notice.textContent = '이전 작전은 보급 규칙이 달라 이어할 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
+    else if (mode === 'legacy' && !save && hasLegacyRun(localStorage)) notice.textContent = '이전 갈래길 작전 기록은 보관되어 있습니다. 새 작전으로 동굴 탈출을 시작하세요.';
   } catch { storageError(); }
   function store(next: RunState) {
     try {
       if (writeRun(next, localStorage)) {
         save = next;
         persistedMs = next.activeMs;
-        stored = localStorage.getItem(RUN_SAVE_KEY);
-        best = bestPosition();
+        stored = localStorage.getItem(saveKey);
+        best = bestPosition(localStorage, mode);
         return true;
       }
     } catch { /* 저장소 자체 접근이 거절될 수 있다. */ }
@@ -105,7 +113,7 @@ export function mountRun(root: HTMLElement) {
   }
   function withSaveLock(action: () => void) {
     if (!persist) return;
-    if (navigator.locks) void navigator.locks.request(RUN_SAVE_KEY, () => { if (persist) action(); }).catch(storageError);
+    if (navigator.locks) void navigator.locks.request(saveKey, () => { if (persist) action(); }).catch(storageError);
     else action();
   }
   function storeClock() {
@@ -117,7 +125,7 @@ export function mountRun(root: HTMLElement) {
         if (current?.instanceId !== snapshot.instanceId || current.revision !== snapshot.revision || current.activeMs >= snapshot.activeMs) return;
         if (!writeRun({ ...current, activeMs: snapshot.activeMs }, localStorage)) storageError();
         else {
-          stored = localStorage.getItem(RUN_SAVE_KEY);
+          stored = localStorage.getItem(saveKey);
           persistedMs = snapshot.activeMs;
         }
       } catch { storageError(); }
@@ -149,17 +157,17 @@ export function mountRun(root: HTMLElement) {
     main.scrollTop = 0;
     el('.run-hud').innerHTML = atHome ? '' : statusStrip(save!);
     const home = el<HTMLButtonElement>('[data-home]');
-    home.hidden = atHome || !playing(save);
+    home.hidden = atHome;
     home.disabled = false;
-    home.textContent = phase === 'combat' ? '중단 · 조우 입구 저장' : '작전 중단';
+    home.textContent = !playing(save) ? '시작 화면' : phase === 'combat' ? '중단 · 조우 입구 저장' : '작전 중단';
     el('.kit-dock').innerHTML = atHome ? '' : kit(save!);
     const kitDetails = el<HTMLDetailsElement>('.run-kit');
     if (kitDetails) kitDetails.open = kitOpen;
     delete content.dataset.phase;
     if (atHome) {
       content.innerHTML = configuring
-        ? newOperationScreen(playing(save), new URLSearchParams(location.search).get('seed')?.slice(0, 96) ?? '', readRunHistory(save))
-        : titleScreen(playing(save) ? save : null, best);
+        ? newOperationScreen(playing(save), new URLSearchParams(location.search).get('seed')?.slice(0, 96) ?? '', readRunHistory(save, localStorage, mode), mode)
+        : titleScreen(playing(save) ? save : null, best, mode, !!readRun(localStorage, false, otherMode));
       el('.cover-art').append(canvas);
       const stage = getScene();
       stage.resetLabScene();
@@ -272,7 +280,7 @@ export function mountRun(root: HTMLElement) {
   }
   function startLocked(seed: string) {
     const instanceId = crypto.getRandomValues(new Uint32Array(3)).join('-');
-    if (!store(createRun(seed.trim() ? seed : instanceId, BUILD_ID, instanceId))) return;
+    if (!store(createOperation(seed.trim() ? seed : instanceId, BUILD_ID, instanceId, mode))) return;
     configuring = false;
     menu = false;
     kitOpen = false;
@@ -301,7 +309,13 @@ export function mountRun(root: HTMLElement) {
     }
     lastClick = { screen, x: event.clientX, y: event.clientY, time: event.timeStamp };
     const d = b.dataset;
-    if ('new' in d) {
+    if ('resumeOther' in d && menu) {
+      const url = new URL(location.href);
+      if (otherMode === 'legacy') url.searchParams.set('ammoMode', 'legacy');
+      else url.searchParams.delete('ammoMode');
+      url.hash = 'continue';
+      location.assign(url);
+    } else if ('new' in d) {
       configuring = true;
       render();
       el('[data-confirm-new]').focus({ preventScroll: true });
@@ -385,9 +399,13 @@ export function mountRun(root: HTMLElement) {
     lastActive = null;
   }
   function externalChange(event: StorageEvent) {
-    if (!persist || event.storageArea !== localStorage || (event.key !== null && event.key !== RUN_SAVE_KEY)) return;
-    const next = readRun(localStorage, true);
-    best = bestPosition();
+    if (!persist || event.storageArea !== localStorage) return;
+    if (event.key !== null && event.key !== saveKey) {
+      if (event.key === storageKeys(otherMode).save && menu && !configuring) render();
+      return;
+    }
+    const next = readRun(localStorage, true, mode);
+    best = bestPosition(localStorage, mode);
     stored = null;
     if (next?.instanceId === save?.instanceId && next?.revision === save?.revision) return;
     save = next;
@@ -403,6 +421,7 @@ export function mountRun(root: HTMLElement) {
   window.addEventListener('pagehide', pagehide);
   window.addEventListener('pageshow', visibility);
   window.addEventListener('storage', externalChange);
+  syncClock();
   render();
   return () => {
     pagehide();
