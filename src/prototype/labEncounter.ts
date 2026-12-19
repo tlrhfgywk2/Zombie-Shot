@@ -278,8 +278,9 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
       if (state.playerHp === undefined) {
         lethal = true; // 시험장의 기존 접촉·포격 즉사 조건
       } else {
-        damage = damagePlayer(state, threat.kind === 'contact' ? 'contact' : threat.cause,
-          threat.kind === 'contact' ? state.playerHp : threat.damage);
+        damage = threat.kind === 'contact'
+          ? damagePlayer(state, 'contact', replayRules?.legacyInstantContact ? state.playerHp : threat.damage ?? state.playerHp)
+          : damagePlayer(state, threat.cause, threat.damage);
         lethal = state.playerHp === 0;
       }
     }

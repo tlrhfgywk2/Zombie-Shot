@@ -343,7 +343,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     expect(enemyThreat(s.enemies[0]!)).toBeUndefined();
     expect(runThreatForecast(s.arena, s.enemies, percent).get('e1')).toMatchObject({ inTurns: 1, threat: { kind: 'contact' } });
     expect(bases(volley(['split_round'], gear, s))).toEqual([[4, 4, 4]]);
-    expect(volley(['split_round'], gear, s).end.phase).toBe('defeat');
+    expect(volley(['split_round'], gear, s).end).toMatchObject({ phase: 'planning', playerHp: 3 });
     const artillery = { ...stage().enemies[0]!, archetype: 'artillery', overrides: { preparation: 1 } } as const;
     const ranged: LabEncounter = startLabEncounter({ ...stage(), enemies: [artillery] }, owned, undefined, 5);
     expect(bases(volley(['split_round'], gear, ranged))).toEqual([[3, 3, 3]]);

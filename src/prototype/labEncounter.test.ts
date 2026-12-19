@@ -374,3 +374,46 @@ describe('유한 재고와 독립 스냅샷', () => {
     expect(fire(plan, slots, { magazine: 'lightweightMagazine' }).frames).toEqual([]);
   });
 });
+
+describe('현행 작전의 근접 피해', () => {
+  function encounter(enemies: EnemySetup[], hp = 5) {
+    return startLabEncounter({ version: 1, id: 'melee', name: '근접', purpose: '', seed: 0,
+      arena: { ...DEFAULT_ARENA }, enemies }, {}, undefined, hp);
+  }
+
+  it.each([
+    ['remnant', 1, 0, 2], ['burstSac', 0.7, 0, 2], ['broodmother', 0.6, 1, 2],
+    ['pouncer', 3, 1, 2], ['rambeast', 0.8, 0, 2], ['rambeast', 3.3, 2, 4],
+    ['colossus', 0.5, 0, 2], ['colossus', 2.5, 3, 4],
+  ] as const)('%s 거리 %f 행동 단계 %i에서 예고와 실제 피해는 %i', (type, z, aiStep, damage) => {
+    const state = encounter([enemy(1, 500, type, { position: { x: 0, z } })]);
+    state.enemies[0]!.aiStep = aiStep;
+    expect(runThreatForecast(state.arena, state.enemies).get('e1')).toEqual({
+      inTurns: 1, threat: { kind: 'contact', damage },
+    });
+    const result = fire(state, ['standard'], {}, 'current');
+    expect(result.actions[0]).toMatchObject({ damage, lethal: false });
+    expect(result.end).toMatchObject({ playerHp: 5 - damage, phase: 'planning', stats: { damageTaken: damage } });
+    expect(result.end.deathCause).toBeUndefined();
+  });
+
+  it('돌진 준비에는 피해가 없고, 다음 턴 체력 4에서 돌진을 맞으면 사망한다', () => {
+    const state = encounter([enemy(1, 500, 'rambeast', { position: { x: 0, z: 3 } })], 4);
+    state.enemies[0]!.aiStep = 1;
+    expect(runThreatForecast(state.arena, state.enemies).get('e1')).toMatchObject({ inTurns: 2, threat: { damage: 4 } });
+    const prepared = fire(state, ['standard'], {}, 'current').end;
+    expect(prepared.playerHp).toBe(4);
+    expect(fire(prepared, ['standard'], {}, 'current').end).toMatchObject({ playerHp: 0, deathCause: 'contact', phase: 'defeat' });
+  });
+
+  it('동시 접근은 순서대로 처리하고 사망 시 실제로 잃은 체력까지만 기록한다', () => {
+    const state = encounter([
+      enemy(1, 500, 'remnant', { position: { x: -0.6, z: 0.6 } }),
+      enemy(2, 500, 'remnant', { position: { x: 0.6, z: 0.6 } }),
+      enemy(3, 500, 'broodmother'),
+    ], 3);
+    const result = fire(state, ['standard'], {}, 'current');
+    expect(result.actions.map(a => [a.damage, a.lethal])).toEqual([[2, false], [1, true]]);
+    expect(result.end).toMatchObject({ playerHp: 0, deathCause: 'contact', stats: { damageTaken: 3, summons: 0 } });
+  });
+});

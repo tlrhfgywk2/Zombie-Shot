@@ -61,21 +61,26 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   const movementPercent = magazineMovementPercent(game.loadout, game.era);
   const forecasts = state.playerHp !== undefined && state.phase === 'planning' && projected?.playerHp !== 0
     ? runThreatForecast(state.arena, projected?.enemies ?? state.enemies, movementPercent) : undefined;
+  // 이번 턴에 앞선 감염체가 깎을 체력까지 반영해 사망 위험을 표시한다.
+  const forecastHp = projected?.playerHp ?? state.playerHp ?? 0;
+  let remainingHp = forecastHp;
   el('.lab-targets').innerHTML = state.enemies
     .filter((e) => e.hp > 0 || e.revivalPending)
     .map((e) => {
       const name = e.origin === 'division' ? '소형 잔존자' : MONSTERS[e.archetype].name;
       if (e.revivalPending) return `<button class="target-card" disabled><strong>${e.order} · ${name}</strong><span>↻ 부활 대기 · 체력 1${e.maxShield ? ' · 보호막 0' : ''}</span></button>`;
       const acting = projected?.enemies.find(other => other.id === e.id && other.hp > 0) ?? e;
-      const step = movement(acting, undefined, movementPercent);
+      const step = acting.position.x || acting.position.z ? movement(acting, undefined, movementPercent) : 0;
       const intent = e.awaitingPlanning ? '분열 직후 · 대기' : enemyIntent(acting) +
         (step && state.playerHp !== undefined ? ' ' + stepFormat.format(step) + '\u00a0m' : '');
       const forecast = forecasts?.get(e.id);
       let warning = '';
       if (forecast) {
         const { inTurns, threat } = forecast;
-        const fatal = threat.kind === 'contact' || (projected?.playerHp ?? state.playerHp!) <= threat.damage;
-        const attack = threat.kind === 'contact' ? '접촉 즉사' : `피해 ${threat.damage}${fatal ? ' · 치명' : ''}`;
+        const hp = inTurns === 1 ? remainingHp : forecastHp;
+        const fatal = hp > 0 && (threat.damage === undefined || hp <= threat.damage);
+        if (inTurns === 1) remainingHp -= threat.damage ?? hp;
+        const attack = threat.damage === undefined ? '접촉 즉사' : `피해 ${threat.damage}${fatal ? ' · 치명' : ''}`;
         warning = `<span class="threat-forecast" data-threat-turn="${inTurns}"><span>${inTurns === 1 ? '이번 턴' : '다음 턴'} 예상</span> <strong${fatal && inTurns === 1 ? ' class="fatal-intent"' : ''}>${attack}</strong></span>`;
       }
       const currentSac = e.archetype === 'burstSac' && isV16OrLater(game.era);

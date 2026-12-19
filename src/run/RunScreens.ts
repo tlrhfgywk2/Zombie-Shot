@@ -257,7 +257,7 @@ export function summaryScreen(run: RunState, compact = false, best = 0) {
   const result = encounterFight(run)!.result;
   const terminal = victory || run.phase === 'death';
   const cause = result.deathCause;
-  const causeText = cause && { contact: '근접 접촉 · 즉사', artillery: '포격체의 포격 · 체력 소진', shockwave: '성채수의 충격파 · 체력 소진', rupture: '파열낭의 사망 파열 · 체력 소진' }[cause];
+  const causeText = cause && { contact: '근접 접촉 · 체력 소진', artillery: '포격체의 포격 · 체력 소진', shockwave: '성채수의 충격파 · 체력 소진', rupture: '파열낭의 사망 파열 · 체력 소진' }[cause];
   const gear = Object.values(run.attachments).map(id => ATTACHMENT_DEFINITIONS[id].name);
   const rounds = Object.keys(run.ownedAmmo).filter(r => isRoundForEra(r, runEra(run))).sort((a,b) => (run.ownedAmmo[b] ?? 0) - (run.ownedAmmo[a] ?? 0)).slice(0, 3);
   const status = run.phase === 'death' ? '교전 패배' : '교전 승리';

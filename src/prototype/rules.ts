@@ -118,6 +118,7 @@ export interface ReplayRules {
   legacyShockHeat?: boolean;
   legacyCarryoverWounds?: boolean;
   legacyAutoDischarge?: boolean;
+  legacyInstantContact?: boolean;
   /** 빈 칸을 제외하고 지원탄은 포함한 발사 순서 (0부터). */
   dischargeIndex?: number;
 }
