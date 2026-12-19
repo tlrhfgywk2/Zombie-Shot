@@ -51,6 +51,7 @@ export interface RunState extends Inventory {
   ammoRevisionSince: number;
   placementSince: number;
   shockRuleSince?: number;
+  carryoverWoundRuleSince?: number;
   seed: string;
   instanceId: string;
   buildId: string;
@@ -91,6 +92,7 @@ export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, sc
   return { version: endless ? endlessVersion : 13, generation: endless ? RUN_GENERATION : LINEAR_GENERATION,
     ...(endless && { attachmentLevels: {}, upgradesUsed: 0 }), scheduleGeneration, resultsSince: 0, detonationSince: 0, ammoRevisionSince: 0, placementSince: 0,
     ...(endless && endlessVersion >= 17 && { shockRuleSince: 0 }),
+    ...(endless && endlessVersion >= 19 && { carryoverWoundRuleSince: 0 }),
     seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
     progression: { since: 0, reward: [], duplications: 0 },
     revision: 0, phase: 'entry', depth: 1,
@@ -129,6 +131,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   const replayRules = {
     legacyDetonation: revision < run.detonationSince,
     legacyShockHeat: revision < (run.shockRuleSince ?? 0),
+    legacyCarryoverWounds: revision < (run.carryoverWoundRuleSince ?? 0),
   };
   const volleys: VolleyInput[] = [];
   for (const { targetId, magazine } of inputs) {

@@ -66,9 +66,9 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   }
   if (shot?.chargeGrant) stats.push(ammoStat('shock', '+' + shot.chargeGrant, `충격 +${shot.chargeGrant} · 발사 후 충격 ${shot.chargeAfter} 저장`));
   else if (!shot && 'charge' in d) stats.push(ammoStat('shock', 'lastCharge' in d ? `+${d.charge}/${d.lastCharge}` : '+' + d.charge,
-    `총기 충격 +${d.charge}${'lastCharge' in d ? ` · 마지막 장전 위치 +${d.lastCharge}` : ''} · 충격탄 계열 이외의 공격에서 전량 방출`));
-  if (shot?.shockDamage) stats.push(ammoStat('shock', `${shot.chargeBefore}→0`, `충격 ${shot.chargeBefore} → 0`),
-    ammoStat('shock', shot.shockDamage, `충격 피해 ${shot.shockDamage}`));
+    `총기 충격 +${d.charge}${'lastCharge' in d ? ` · 마지막 장전 위치 +${d.lastCharge}` : ''} · 다른 공격탄에서 자동 방출. ${effects.era === 'current' ? '처치에 필요한 만큼만 충격을 소모하고 나머지는 유지합니다.' : '저장된 충격을 모두 소모합니다.'}`));
+  if (shot?.chargeSpent !== undefined) stats.push(ammoStat('shock', `${shot.chargeBefore}→${shot.chargeAfter}`, `충격 ${shot.chargeBefore} → ${shot.chargeAfter}`),
+    ammoStat('shock', shot.shockDamage ?? 0, `충격 피해 ${shot.shockDamage}`));
   if (round === 'copy') stats.push(shot?.source
     ? ammoStat('copy', '', `${ammo[shot.source].name} 복제`) : copy());
   if (shot) {
@@ -99,7 +99,8 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   if ('wound' in d) {
     const wound = shot?.woundApplied ?? d.wound;
     stats.push(ammoStat('wound', '+' + wound, (shot ? `표적에 적용된 상처 +${wound}` : `생존한 표적에 상처 +${wound}`)
-      + (isV16OrLater(effects.era) ? ' · 직접 타격마다 상처만큼 추가 피해' : '')));
+      + (isV16OrLater(effects.era) ? ' · 직접 타격마다 상처만큼 추가 피해' : '')
+      + (effects.era === 'current' ? ' · 턴 종료 시 상처 2 감소' : '')));
   }
   if ('transferBps' in d) {
     const own = shot?.hits[0]?.ownTransferBps ?? d.transferBps;

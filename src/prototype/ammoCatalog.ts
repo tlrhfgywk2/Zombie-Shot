@@ -125,14 +125,16 @@ const v16ActiveAmmo = Object.fromEntries(Object.entries(v16Ammo).filter(([id]) =
 const v17Ammo = { ...v16Ammo, ...shockAmmo };
 const v17ActiveAmmo = Object.fromEntries(Object.entries(v17Ammo).filter(([id]) =>
   !DEFERRED_ROUNDS.some(round => round === id))) as Pick<typeof v17Ammo, V17Round>;
-export const ammo = Object.fromEntries(Object.entries(v17ActiveAmmo).filter(([id]) =>
+const v18Ammo = Object.fromEntries(Object.entries(v17ActiveAmmo).filter(([id]) =>
   !retiredAfterV17.some(round => round === id))) as Pick<typeof v17Ammo, CurrentRound>;
+export const ammo = { ...v18Ammo, wounding_round: { ...v18Ammo.wounding_round, wound: 4 } } as const;
 const historicalAmmo = { ...v11Ammo, ...v12Ammo };
 const knownV15Ammo = { ...historicalAmmo, ...v15Ammo };
 const knownV16Ammo = { ...historicalAmmo, ...v16Ammo };
-export const knownAmmo = { ...historicalAmmo, ...v17ActiveAmmo };
+const knownV17Ammo = { ...historicalAmmo, ...v17ActiveAmmo };
+export const knownAmmo = { ...knownV17Ammo, ...ammo };
 export const ammoForEra = (era: BalanceEra) => {
-  const catalog = isV17OrLater(era) ? knownAmmo : isV16OrLater(era) ? knownV16Ammo
+  const catalog = era === 'current' ? knownAmmo : isV17OrLater(era) ? knownV17Ammo : isV16OrLater(era) ? knownV16Ammo
     : isV15OrLater(era) ? knownV15Ammo : isV12OrLater(era) ? historicalAmmo : era === 'v11' ? v11Ammo : previousAmmo;
   // 조회하는 탄종은 isRoundForEra로 확인한다. 이전 판본의 목록에는 신규 탄종이 없다.
   return catalog as typeof catalog & typeof shockAmmo;
