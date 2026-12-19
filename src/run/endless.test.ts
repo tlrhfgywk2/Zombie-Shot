@@ -9,7 +9,7 @@ import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
 import { runEra, acknowledgeResults, advanceRun, combatLoadout, createRun, currentEncounter, enterEncounter, finishFight,
   removeOwnedAmmo, rerollShop, setEquipment, takeOffer, upgradeAttachment, upgradePreview, type RunState, type VolleyInput } from './campaign';
 import { ammoOptions, combatCredits, shopOffers } from './economy';
-import { boss, singles } from './encounters';
+import { boss, RUN_ENCOUNTERS, singles } from './encounters';
 import { chooseStage, floorAt, generateFloor, positionAt, positionLabel } from './content';
 import { BEST_KEY, bestPosition, readRun, readRunHistory, RUN_HISTORY_KEY, RUN_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, writeRun } from './save';
 import { eligibleRunAttachment } from './inventory';
@@ -92,6 +92,24 @@ describe('무한 층 생성', () => {
     expect([1, 2, 3, 10].map(f => floorHp(100, f))).toEqual([100, 120, 140, 280]);
     expect([8, 9, 12, 16, 17].map(positionLabel)).toEqual(['1-8','2-1','2-4','2-8','3-1']);
     expect([floorAt(8000000), positionAt(8000000)]).toEqual([1000000, 8]);
+  });
+
+  it('모든 전장의 시작 대형을 2m 뒤로 옮기고 다음 층에서도 누적하지 않는다', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 24; i++) {
+      const floor = i % 2 + 1;
+      const seed = '거리-' + i;
+      const original = generateFloor(seed, floor, Infinity);
+      const shifted = generateFloor(seed, floor);
+      for (const { stage } of original) {
+        seen.add(stage.id);
+        for (const enemy of stage.enemies) enemy.position.z += 2;
+      }
+      expect(shifted).toEqual(original);
+    }
+    expect(seen).toEqual(new Set(RUN_ENCOUNTERS.map(stage => stage.id)));
+    expect(boss.enemies[0]!.position.z).toBe(8);
+    expect(generateFloor('거리', 2, 9)).toEqual(generateFloor('거리', 2));
   });
 
   it('체력 보정은 변이 전에 한 번만 적용하고 소환·분열은 자기 기본 체력을 쓴다', () => {

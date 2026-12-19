@@ -13,6 +13,7 @@ export const isEndlessVersion = (version: unknown) => version === 14 || version 
 export const RUN_GENERATION = 'endless-v1';
 export const LINEAR_GENERATION = 'linear-ammo-v5';
 export const RUN_TUNING = {
+  startingSetbackMeters: 2,
   hp: PLAYER_MAX_HP, capacity: 12, bossRecovery: 0.4, upgradesPerShop: 1,
   capacityGrowth: { firstFloorBonus: 3, purchased: 3, price: 2 },
   startingAmmo: { reinforced: 2 },
@@ -94,11 +95,20 @@ export function chooseStage(pool: readonly StagePreset[], seen: Set<string>, key
     ?? candidates[0] ?? fallback[0]!;
 }
 
+/** 새로 생성하거나 구 저장에서 검증을 끝낸 층에 한 번만 적용한다. 대형과 적 간 간격은 유지한다. */
+export function shiftStartingPositions(schedule: RunEncounter[], floor: number, fromDepth: number) {
+  const firstDepth = (floor - 1) * FLOOR_SIZE + 1;
+  for (const [i, encounter] of schedule.entries()) {
+    if (firstDepth + i < fromDepth) continue;
+    for (const enemy of encounter.stage.enemies) enemy.position.z += RUN_TUNING.startingSetbackMeters;
+  }
+}
+
 /** 전 층의 난수나 상점 이력을 순회하지 않는다. 현재 층 한 개만 저장한다. */
-export function generateFloor(seed: string, floor: number): RunEncounter[] {
+export function generateFloor(seed: string, floor: number, setbackFromDepth = 1): RunEncounter[] {
   if (!Number.isSafeInteger(floor) || floor < 1) throw new RangeError('층 번호를 확인하세요.');
   const seen = new Set<string>();
-  return floorSlots.map((slot, i) => {
+  const schedule = floorSlots.map((slot, i) => {
     const depth = (floor - 1) * FLOOR_SIZE + i + 1;
     const id = 'encounter-' + depth;
     const key = `${seed}:${RUN_GENERATION}:${floor}:${i + 1}`;
@@ -116,10 +126,12 @@ export function generateFloor(seed: string, floor: number): RunEncounter[] {
     }
     return { id, kind, stage };
   });
+  shiftStartingPositions(schedule, floor, setbackFromDepth);
+  return schedule;
 }
 
-export function generateEncounters(seed: string, generation: ScheduleGeneration = RUN_GENERATION): RunEncounter[] {
-  if (generation === RUN_GENERATION) return generateFloor(seed, 1);
+export function generateEncounters(seed: string, generation: ScheduleGeneration = RUN_GENERATION, setbackFromDepth = 1): RunEncounter[] {
+  if (generation === RUN_GENERATION) return generateFloor(seed, 1, setbackFromDepth);
   const schedule = generation === 'linear-7' ? legacySchedule : ENCOUNTER_SCHEDULE;
   const seen = new Set<string>();
   return schedule.map(({ pool, kind }, i) => {

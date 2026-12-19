@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CombatController } from '../prototype/CombatController';
 import { countRounds } from '../prototype/ammoDeck';
+import { generateFloor } from './content';
 import { ammoOptions } from './economy';
 import { acknowledgeResults, advanceRun, combatLoadout, createOperation, currentEncounter, encounterDeckSeed,
   enterEncounter, expandCapacity, finishFight, removeOwnedAmmo, takeOffer, type RunState, type VolleyInput } from './campaign';
@@ -62,10 +63,15 @@ describe('5발 작전 원장', () => {
   });
 
   it('기존 접촉 사망은 보존하고 재개한 교전부터 근접 피해로 정산한다', () => {
-    const active = enter(createOperation('melee-1'));
+    const old = createOperation('melee-1');
+    delete old.setbackFromDepth;
+    old.schedule = generateFloor(old.seed, 1, Infinity);
+    const active = enter(old);
+    expect(currentEncounter(active).stage.enemies[0]!.position.z).toBe(5);
     const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true, 'deck');
     delete active.meleeDamageSince;
     const resumed = restore(active)!;
+    expect(currentEncounter(resumed).stage.enemies[0]!.position.z).toBe(7);
     expect(resumed.meleeDamageSince).toBe(active.revision);
     const { game, settled } = play(resumed, 1);
     expect(game.history.length).toBeGreaterThan(5);
@@ -79,6 +85,27 @@ describe('5발 작전 원장', () => {
     expect(restore(prior)).toEqual({ ...prior, meleeDamageSince: prior.revision });
     for (const meleeDamageSince of [-1, 0, 0.5, prior.revision + 1]) {
       expect(restore({ ...prior, meleeDamageSince })).toBeNull();
+    }
+  });
+
+  it('구 저장의 완료 교전은 보존하고 다음 교전부터 한 번만 후퇴시킨다', () => {
+    const old = createOperation(seed);
+    delete old.setbackFromDepth;
+    old.schedule = generateFloor(seed, 1, Infinity);
+    const { settled } = play(enter(old));
+    const restore = (run: RunState) => readRun({ getItem: () => JSON.stringify(run) }, true, 'deck');
+    const migrated = restore(settled)!;
+    expect(migrated.setbackFromDepth).toBe(2);
+    expect(migrated.schedule[0]).toEqual(settled.schedule[0]);
+    expect(migrated.schedule.slice(1)).toEqual(createOperation(seed).schedule.slice(1));
+    expect(restore(migrated)).toEqual(migrated);
+    const reward = acknowledgeResults(migrated, migrated.revision);
+    const shop = advanceRun(reward, reward.revision);
+    const next = enter(advanceRun(shop, shop.revision));
+    const second = play(next).settled;
+    expect(restore(second)).toEqual(second);
+    for (const setbackFromDepth of [0, 1, 1.5, 3, 10]) {
+      expect(restore({ ...migrated, setbackFromDepth })).toBeNull();
     }
   });
 
