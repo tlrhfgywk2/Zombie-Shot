@@ -1,3 +1,5 @@
+import type { Recorder } from './debug/recorder';
+import { observedTurn } from './debug/report';
 import type { GamePresentation } from '../presentation/GamePresentation';
 import { CombatController } from '../prototype/CombatController';
 import { combatField, renderCombatField } from '../prototype/CombatField';
@@ -16,7 +18,7 @@ function entrySetup(run: RunState): LabSetup {
 }
 
 export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: GamePresentation, run: RunState,
-  onHealth: (hp: number, capacity: number) => void, onEnd: (volleys: VolleyInput[]) => void) {
+  onHealth: (hp: number, capacity: number) => void, onEnd: (volleys: VolleyInput[]) => void, recorder?: Recorder) {
   const setup = entrySetup(run);
   const ids = currentEncounter(run).appliedMutationIds!;
   const rules = ids.map(id => mutationDescription(id, runEra(run)));
@@ -29,11 +31,21 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
   root.querySelector('.run-scene-dock')!.append(canvas);
   let active = true;
   const game = new CombatController(setup, render, run.hp, ids, runEra(run), encounterDeckSeed(run));
+  let start = game.state;
+  recorder?.attempt(run);
   const planner = mountCombatPlanner(root.querySelector('.lab-planner')!, game, () => active, 'extraction');
 
   function render(kind?: LabFrame['kind'] | 'reset') {
     if (!active) return;
     const state = game.state;
+    if (recorder) {
+      if (kind && kind !== 'reset' && game.frames.length) {
+        // 미리보기는 game.frames를 쓰지 않는다. 연출 중 이탈한 경우에도 실제 발사까지만 남긴다.
+        try { recorder.turn(run, observedTurn(start, game.history.at(-1)!, game.frames, game.committedCells)); }
+        catch { recorder.warning = '일부 턴 기록이 누락되었습니다.'; }
+      }
+      if (state.phase === 'planning') start = state;
+    }
     if (kind === 'reset') {
       scene.resetLabScene();
       planner.reset();

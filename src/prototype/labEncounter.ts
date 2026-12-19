@@ -58,7 +58,7 @@ export interface LabEncounter {
 type LabStep = { kind: 'support'; support: SupportActivation } | { kind: 'shot'; shot: Shot; targetId: string }
   | { kind: 'echo'; echo: EchoHit; targetId: string }
   | { kind: 'turn'; cooling: number; activations: Activation[] }
-  | { kind: 'approach'; actorId: string; action: EnemyAction; damage: number; lethal: boolean }
+  | { kind: 'approach'; actorId: string; action: EnemyAction; damage: number; rawDamage: number; lethal: boolean }
   | { kind: 'victory' | 'defeat' | 'cleanup' };
 export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 
@@ -273,19 +273,21 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     if (enemy.hp <= 0) continue;
     const { action, events, threat } = act(state.arena, state.enemies, enemy, state.playerHp !== undefined, magazine.movementPercent);
     let damage = 0;
+    let rawDamage = 0;
     let lethal = false;
     if (threat) {
       if (state.playerHp === undefined) {
         lethal = true; // 시험장의 기존 접촉·포격 즉사 조건
       } else {
-        damage = threat.kind === 'contact'
-          ? damagePlayer(state, 'contact', replayRules?.legacyInstantContact ? state.playerHp : threat.damage ?? state.playerHp)
-          : damagePlayer(state, threat.cause, threat.damage);
+        rawDamage = threat.kind === 'contact'
+          ? replayRules?.legacyInstantContact ? state.playerHp : threat.damage ?? state.playerHp
+          : threat.damage;
+        damage = damagePlayer(state, threat.kind === 'contact' ? 'contact' : threat.cause, rawDamage);
         lethal = state.playerHp === 0;
       }
     }
     recordEvents(state.stats, events);
-    yield frame({ kind: 'approach', actorId: enemy.id, action, damage, lethal }, events);
+    yield frame({ kind: 'approach', actorId: enemy.id, action, damage, rawDamage, lethal }, events);
     if (lethal) {
       yield finish('defeat');
       return;
