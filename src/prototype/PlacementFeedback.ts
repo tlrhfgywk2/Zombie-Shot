@@ -3,7 +3,7 @@ import { ammoDamage } from './AmmoStats';
 import type { AttachmentEffects } from './attachmentEffects';
 import { combatIcon } from './CombatIcons';
 import type { CombatController } from './CombatController';
-import type { Shot } from './rules';
+import type { Round, Shot } from './rules';
 import type { LabFrame } from './labEncounter';
 import { knownAmmo as ammo, isRoundForEra, isSupport } from './ammoCatalog';
 import { duplicateCells, gripRule, placementBonuses, placementMatches, placementReasons } from './placement';
@@ -20,6 +20,12 @@ export function chainBonus(shot?: Shot) {
 export function chainBadge(shot: Shot | undefined, planning: boolean) {
   const bonus = chainBonus(shot);
   return bonus ? `<em class="chain-badge" data-chain="${planning ? 'preview' : 'applied'}"><span class="sr-only">경량 총열 </span>${planning ? '예상' : '적용'} +${bonus}</em>` : '';
+}
+
+export function slotValue(round: Round, effects: AttachmentEffects, shot: Shot | undefined, planning: boolean) {
+  const charge = shot?.chargeGrant ? `<span class="slot-shock">충격 +${shot.chargeGrant}</span>`
+    : shot?.shockDamage ? `<span class="slot-shock">충격 ${shot.chargeBefore}→0<br>충격 피해 ${shot.shockDamage}</span>` : '';
+  return ammoDamage(round, effects, shot) + chainBadge(shot, planning) + charge;
 }
 
 export function placementFeedback(root: HTMLElement, game: CombatController, selected: number,
@@ -75,7 +81,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
         (f.kind === 'shot' && f.shot.index === index) || (f.kind === 'support' && f.support.index === index))
         : button.hasAttribute('data-unfired');
 
-      if (index >= 0) lines.push(label + position(cell, index) + (skipped ? ' · 미발사 예상' : ''));
+      if (index >= 0) lines.push(label + position(cell, index));
       if (conflicts.length) {
         const names = [...new Set(conflicts.map(i => ammo[slots[i]!].name))];
         lines.push(rule.name + ' · ' + names.join('·') + ' 중복');
@@ -131,7 +137,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
           slot.toggleAttribute('data-recipient', false);
           slot.toggleAttribute('data-unfired', !frame);
           const shot = frame?.kind === 'shot' ? frame.shot : undefined;
-          value.innerHTML = frame ? ammoDamage(id, effects, shot) + chainBadge(shot, true) : '미발사 예상';
+          value.innerHTML = frame ? slotValue(id, effects, shot, true) : '';
           if (bonuses.has(i) === shown.has(i)) return;
           const gain = shown.has(i);
           slot.dataset.change = gain ? 'gain' : 'loss';

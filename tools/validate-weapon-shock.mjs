@@ -84,6 +84,7 @@ async function validate(width, height) {
     await loc('[data-weapon-charge]').filter({ hasText: '18' }).waitFor();
     await phase('planning');
     await empty();
+    assert.equal(await text('[data-heat-multiplier]'), '×1.025');
     await capture('banked', '.lab-heat');
     await click('[data-target="e2"]');
     assert.equal(await loc('[data-target="e2"]').getAttribute('aria-pressed'), 'true');
@@ -93,35 +94,52 @@ async function validate(width, height) {
     await put(3, 'standard');
     assert.match(await text('[data-slot="1"] .slot-shock'), /충격 \+8/);
     assert.match(await text('[data-slot="2"] .slot-shock'), /충격 \+8/);
-    assert.match(await text('[data-slot="3"] .slot-shock'), /충격 46→0.*방출 피해/s);
+    assert.match(await text('[data-slot="3"] .slot-shock'), /충격 46→0.*충격 피해 46/s);
+    assert.match(await text('[data-preview]'), /충격 피해 46/);
+    assert.doesNotMatch(await text('[data-preview]'), /방출 피해/);
     await capture('release');
     if (!touch) {
       await loc('[data-slot="3"]').hover();
-      await loc('#ammo-stat-tooltip').getByText('방출 피해 52', { exact: true }).waitFor();
+      await loc('#ammo-stat-tooltip').getByText('충격 피해 46', { exact: true }).waitFor();
       await capture('pointer');
       await page.keyboard.press('Escape');
       await loc('[data-slot="2"]').focus();
       await page.keyboard.press('Tab');
-      await loc('#ammo-stat-tooltip').getByText('방출 피해 52', { exact: true }).waitFor();
+      await loc('#ammo-stat-tooltip').getByText('충격 피해 46', { exact: true }).waitFor();
       await capture('keyboard');
       await page.keyboard.press('Escape');
     } else {
       await click('[data-slot="3"]');
-      await loc('#ammo-stat-tooltip').getByText('방출 피해 52', { exact: true }).waitFor();
+      await loc('#ammo-stat-tooltip').getByText('충격 피해 46', { exact: true }).waitFor();
       await capture('touch');
     }
     await capture('cards', card('pulse_shock_round'));
     await click('[data-fire]');
     await phase('planning');
     assert.equal(await text('[data-weapon-charge]'), '0');
+    assert.match(await text('[data-log]'), /충격 피해 46/);
+    assert.doesNotMatch(await text('[data-log]'), /방출 피해/);
     await capture('fired', '.lab-heat');
     await setup(1, 1);
     await empty();
     await put(0, 'reserve_shock_round');
     await put(1, 'pulse_shock_round');
     assert.match(await text('[data-slot="0"] .slot-shock'), /충격 \+8/);
-    assert.match(await text('[data-slot="1"]'), /미발사 예상/);
+    await put(2, 'copy');
+    await put(3, 'standard');
+    const verifySkipped = async () => {
+      assert.doesNotMatch(await text('.lab-slots') + await text('.volley-effects'), /미발사|표적 소진|남은 탄 미사용/);
+      assert.deepEqual(await loc('[data-slot][data-unfired] .slot-value').allTextContents(), ['', '', '']);
+      assert.equal(await loc('[data-unfired] .slot-shock').count(), 0);
+      assert.deepEqual(await loc('[data-unfired] template').evaluateAll(nodes => nodes.map(t => t.content.textContent)), ['', '', '']);
+    };
+    assert.match(await text('[data-target="e1"]'), /접근/);
+    assert.doesNotMatch(await text('.lab-targets'), /처치 예상/);
+    await verifySkipped();
     await capture('unfired');
+    await click('[data-fire]');
+    await phase('victory');
+    await verifySkipped();
 
     await page.goto(url);
     await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key: g.RUN_SAVE_KEY, state: active });
@@ -131,9 +149,15 @@ async function validate(width, height) {
       await loc('main[data-run-phase="combat"] .run-content[data-phase="planning"]').waitFor();
       await click(`[data-target="${input.targetId}"]`);
       for (const [i, round] of input.magazine.entries()) await put(i, round);
+      assert.doesNotMatch(await text('.lab-targets'), /처치 예상/);
+      if (input === fight.volleys.at(-1)) {
+        assert.match(await text('[data-target][aria-pressed="true"]'), /접근/);
+        await capture('target', '.lab-targets');
+      }
       await click('[data-fire]');
     }
     await loc('main[data-run-phase="results"]').waitFor();
+    assert.match(await text('[data-channel="shock"]'), /충격 피해/);
     assert.equal(Number(await text('[data-channel="shock"] b')), fight.stats.damage.shock);
     await capture('result', '.damage-report');
     assert.deepEqual(errors, []);

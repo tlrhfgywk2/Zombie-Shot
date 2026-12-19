@@ -113,7 +113,7 @@ try {
     await plan('e1', ['standard', 'standard', 'reinforced', 'reinforced']);
     await fire(1);
     await plan('e1', ['standard', 'standard', 'standard', 'standard']);
-    assert.match(await loc('.lab-slots').innerText(), /미발사 예상/);
+    assert.ok(await loc('[data-slot][data-unfired]').count());
     await loc('.lab-slots').scrollIntoViewIfNeeded();
     await capture('미발사');
     await fire(2);

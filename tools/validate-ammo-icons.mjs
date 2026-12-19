@@ -183,7 +183,7 @@ try {
 
     await openLab(page, ['reinforced', 'stickyCharge', 'wedge_round', 'convergence_round'], 10);
     await loc('.lab-slots').scrollIntoViewIfNeeded();
-    assert.equal(await loc('.lab-slots button').filter({ hasText: '미발사 예상' }).count(), 3);
+    assert.equal(await loc('.lab-slots button[data-unfired]').count(), 3);
     await audit(page, '.lab-slots button, .lab-planner');
     await capture('unfired');
     await openLab(page, ['reinforced', 'overheat_round', 'follow_up', 'copy']);

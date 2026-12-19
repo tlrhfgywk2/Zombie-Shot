@@ -98,7 +98,7 @@ try {
     await click('[data-start-custom]');
     await filter.selectOption('');
     assert.equal(await loc('[data-round="reinforced"] [data-stock]').textContent(), '12');
-    assert.equal(await loc('[data-slot]').filter({ hasText: '미발사 예상' }).count(), 3);
+    assert.equal(await loc('[data-slot][data-unfired]').count(), 3);
     for (const child of ['.round-mark', ':scope > b', ':scope > span']) {
       const tops = await loc('[data-slot]').evaluateAll((slots, selector) =>
         slots.map(slot => slot.querySelector(selector).getBoundingClientRect().top), child);
@@ -107,7 +107,7 @@ try {
     await capture('victory-preview');
     await click('[data-fire]');
     await loc('main[data-phase="victory"]').waitFor();
-    assert.equal(await loc('[data-slot]').filter({ hasText: '미발사' }).count(), 3);
+    assert.equal(await loc('[data-slot][data-unfired]').count(), 3);
     await page.evaluate(async () => {
       const { createRun, currentEncounter, finishFight, advanceRun } = await import('/Zombie-Shot/src/run/campaign.ts');
       const { writeRun } = await import('/Zombie-Shot/src/run/save.ts');

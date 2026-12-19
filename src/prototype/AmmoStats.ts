@@ -1,8 +1,8 @@
 import { isV16OrLater } from '../data/previousAttachmentBalance';
 import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
-import { html } from './labDom';
+import { heatMultiplierLabel, html } from './labDom';
 import { AttachmentEffects, highestDirectHit } from './attachmentEffects';
-import { explosionConsumptionPercent, heatDamageMultiplier } from './combatBalance';
+import { explosionConsumptionPercent } from './combatBalance';
 import { ammoForEra, knownAmmo as ammo, type DamageInstance, type Round, type Shot } from './rules';
 
 export function ammoStat(icon: CombatIcon, value: string | number, description?: string) {
@@ -57,7 +57,7 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     if (round !== 'copy' || shot?.directBases.length) stats.push(ammoDamage(round, effects, shot));
     const heat = shot ? shot.heatAfter - shot.heatBefore : ammo[round].heat;
     stats.push(ammoStat('heat', '+' + number(heat), shot
-      ? `발열 +${number(heat)} · 타격 시 열 ${number(shot.heatBefore)} (피해 ×${number(heatDamageMultiplier(shot.heatBefore))})`
+      ? `발열 +${number(heat)} · 타격 시 열 ${number(shot.heatBefore)} (타격 피해 ${heatMultiplierLabel(shot.heatBefore)})`
       : undefined));
   }
   if (!shot && effects.killChain && (d.base || round === 'copy')) {
@@ -68,7 +68,7 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   else if (!shot && 'charge' in d) stats.push(ammoStat('shock', 'lastCharge' in d ? `+${d.charge}/${d.lastCharge}` : '+' + d.charge,
     `총기 충격 +${d.charge}${'lastCharge' in d ? ` · 마지막 장전 위치 +${d.lastCharge}` : ''} · 충격탄 계열 이외의 공격에서 전량 방출`));
   if (shot?.shockDamage) stats.push(ammoStat('shock', `${shot.chargeBefore}→0`, `충격 ${shot.chargeBefore} → 0`),
-    ammoStat('shock', shot.shockDamage, `방출 피해 ${shot.shockDamage}`));
+    ammoStat('shock', shot.shockDamage, `충격 피해 ${shot.shockDamage}`));
   if (round === 'copy') stats.push(shot?.source
     ? ammoStat('copy', '', `${ammo[shot.source].name} 복제`) : copy());
   if (shot) {
@@ -139,7 +139,8 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   if (shot?.bonus && !('previousRatio' in d)) stats.push(ammoStat('damage', '', `탄 고유 조건으로 기본 피해 +${number(shot.bonus)}`));
   for (const text of context?.modifiers ?? []) stats.push(ammoStat('damage', '', text));
   if (context?.resourceDetail) stats.push(ammoStat('support', '', context.resourceDetail));
-  if (shot?.hits.length) stats.push(ammoStat('damage', '', `직접 타격 피해 · ${shot.hits.map(hit => `${hit.directIndex! + 1}타 ${hit.damage - (hit.shockDamage ?? 0)}`).join(' · ')}`));
+  if (shot?.hits.length) stats.push(ammoStat('damage', '', `직접 타격 피해 · ${shot.hits.map(hit => `${hit.directIndex! + 1}타 ${hit.modifiedDamage}`).join(' · ')}`));
+  if (shot?.hits.some(hit => hit.woundDamage)) stats.push(ammoStat('wound', '', `상처 피해 · ${shot.hits.map(hit => `${hit.directIndex! + 1}타 ${hit.woundDamage}`).join(' · ')}`));
   if (shot?.explosion?.hits.length) stats.push(ammoStat('explosive', '', `기폭 피해 · ${shot.explosion.hits.map(({ hit }) => hit.damage).join(' / ')}`));
   if (context?.echo) {
     const hit = context.echo;

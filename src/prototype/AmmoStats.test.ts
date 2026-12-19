@@ -65,6 +65,21 @@ describe('탄약 능력치', () => {
     expect(ammoStock(4)).toContain('<b>4</b>');
   });
 
+  it('충격 피해와 상처 피해를 열 보정된 타격 피해와 분리해 표시한다', () => {
+    const start = startEncounter({ ...defaultScenario, initialVulnerability: 25, initialExplosion: 7 });
+    start.weaponHeat = 56.5;
+    start.weaponCharge = 8;
+    start.wound = 5;
+    const shot = [...resolveVolley(start, ['standard'])].find(f => f.kind === 'shot')!.shot;
+    const stats = ammoStats('standard', true, undefined, { shot });
+    expect(stats).toContain('타격 피해 ×1.565');
+    expect(stats).toContain('직접 타격 피해 · 1타 12');
+    expect(stats).toContain('상처 피해 · 1타 6');
+    expect(stats).toContain('기폭 피해 · 9');
+    expect(stats).toContain('충격 피해 10');
+    expect(stats).not.toContain('방출 피해');
+  });
+
   it('툴팁 문구에 조건과 수치를 함께 표시한다', () => {
     expect(ammoStats('execution')).toContain(`남은 체력이 ${ammo.execution.threshold}% 이하`);
     expect(ammoStats('residual', false, new AttachmentEffects({}, 'v17'))).toContain('중심 폭발치 유지');
