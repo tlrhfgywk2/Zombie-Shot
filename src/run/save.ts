@@ -149,6 +149,11 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       if (!Number.isSafeInteger(shockRuleSince) || shockRuleSince < 0 || shockRuleSince > data.revision) return null;
       run.shockRuleSince = shockRuleSince;
     }
+    if (run.version >= 19) {
+      const carryoverWoundRuleSince = data.carryoverWoundRuleSince === undefined ? data.revision : data.carryoverWoundRuleSince;
+      if (!Number.isSafeInteger(carryoverWoundRuleSince) || carryoverWoundRuleSince < run.shockRuleSince! || carryoverWoundRuleSince > data.revision) return null;
+      run.carryoverWoundRuleSince = carryoverWoundRuleSince;
+    }
     if (since !== 0) delete run.progression;
     if (content !== 0) delete run.contentBalanceRevision;
     if (balanceRevision !== 0) delete run.attachmentBalanceRevision;
@@ -187,6 +192,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       if (v11 && k === 'ammoRevisionSince') continue;
       if (legacy && (k === 'scheduleGeneration' || k === 'resultsSince')) continue;
       if (k === 'shockRuleSince' && data.shockRuleSince === undefined) continue;
+      if (k === 'carryoverWoundRuleSince' && data.carryoverWoundRuleSince === undefined) continue;
       if (k === 'detonationSince' && data.detonationSince === undefined) continue;
       if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;
     }

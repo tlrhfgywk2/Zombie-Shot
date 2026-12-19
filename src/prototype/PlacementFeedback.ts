@@ -24,7 +24,7 @@ export function chainBadge(shot: Shot | undefined, planning: boolean) {
 
 export function slotValue(round: Round, effects: AttachmentEffects, shot: Shot | undefined, planning: boolean) {
   const charge = shot?.chargeGrant ? `<span class="slot-shock">충격 +${shot.chargeGrant}</span>`
-    : shot?.shockDamage ? `<span class="slot-shock">충격 ${shot.chargeBefore}→0<br>충격 피해 ${shot.shockDamage}</span>` : '';
+    : shot?.chargeSpent !== undefined ? `<span class="slot-shock">충격 ${shot.chargeBefore}→${shot.chargeAfter}<br>충격 피해 ${shot.shockDamage}</span>` : '';
   return ammoDamage(round, effects, shot) + chainBadge(shot, planning) + charge;
 }
 

@@ -10,7 +10,7 @@ const specialStats = {
   follow_up: [['followUp', '50%']], finisher: [['finisher', '×2']], execution: [['execution', '×3.5']],
   vulnerability: [['vulnerability', '+25%'], ['turns', '2턴']], pain: [['vulnerability', '×2']],
   resonance: [['resonance', '+4']], mixed: [['mixed', '+2']], copy: [['copy', '']],
-  wounding_round: [['wound', '+3']], serrated_round: [['wound', '+6']],
+  wounding_round: [['wound', '+4']], serrated_round: [['wound', '+6']],
   pursuit_round: [['pursuit', '+5']], echo_round: [['echo', '+5']],
   conduit_round: [['transfer', '40%']], pulse_round: [['transfer', '20%']], convergence_round: [['convergence', '+2']],
   explosive: [['explosive', '+3']], highExplosive: [['explosive', '+6']], stickyCharge: [['explosive', '+8']],
@@ -78,6 +78,17 @@ describe('탄약 능력치', () => {
     expect(stats).toContain('기폭 피해 · 9');
     expect(stats).toContain('충격 피해 10');
     expect(stats).not.toContain('방출 피해');
+  });
+
+  it('절개탄과 충격 잔량의 현행 수치 및 이전 탄약 수치를 표시한다', () => {
+    const target = { ...startEncounter({ maxHp: 15, distance: 8, approach: 1 }), weaponHeat: 60, weaponCharge: 40 };
+    const shot = [...resolveVolley(target, ['standard'])].find(f => f.kind === 'shot')!.shot;
+    const stats = ammoStats('standard', true, undefined, { shot });
+    expect(stats).toContain('40→35');
+    expect(stats).toContain('충격 피해 5');
+    expect(ammoStats('shock_round')).toContain('처치에 필요한 만큼만 충격을 소모하고 나머지는 유지합니다.');
+    expect(ammoStats('wounding_round')).toContain('턴 종료 시 상처 2 감소');
+    expect(ammoStats('wounding_round', false, new AttachmentEffects({}, 'v18'))).toContain('상처 +3');
   });
 
   it('툴팁 문구에 조건과 수치를 함께 표시한다', () => {

@@ -47,7 +47,7 @@ function resourceNote(shot: Shot, labels: string[], showDamageEffects = true) {
     parts.push(labels[lane] + ' 상태 전파 · 상처 +' + wound + ' · 폭발치 +' + explosionStack);
   }
   if (showDamageEffects && shot.chargeGrant) parts.push('충격 +' + shot.chargeGrant);
-  if (showDamageEffects && shot.shockDamage) parts.push(`충격 ${shot.chargeBefore} → 0 · 충격 피해 ${shot.shockDamage}`);
+  if (showDamageEffects && shot.chargeSpent !== undefined) parts.push(`충격 ${shot.chargeBefore} → ${shot.chargeAfter} · 충격 피해 ${shot.shockDamage}`);
   if (shot.preserved) parts.push('재고 보존');
   return parts.join(' · ');
 }
