@@ -11,7 +11,7 @@ export const SCHEMA = 1;
 export const LIMIT_BYTES = 512 * 1024;
 type Action = RunState['log'][number];
 type Fight = Extract<Action, { type: 'fight' }>;
-const boundaries = (run: RunState) => {
+export const boundaries = (run: Partial<RunState>) => {
   const { openingDrawSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
     carryoverWoundRuleSince, manualShockRuleSince, meleeDamageSince, setbackFromDepth, recoverySince,
     attachmentBalanceRevision, contentBalanceRevision } = run;

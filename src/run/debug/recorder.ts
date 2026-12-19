@@ -114,6 +114,8 @@ export class Recorder {
   }
 
   commit(previous: RunState, next: RunState) {
+    // 사망 화면에서 장비를 살펴봐도 실패 보고서는 사망 정산 시점에 고정한다.
+    if (previous.phase === 'death' || previous.phase === 'victory') return;
     this.update(() => {
       if (this.current?.runId !== previous.instanceId || this.current.revision !== previous.revision) {
         this.current = newReport(previous, this.build, true);

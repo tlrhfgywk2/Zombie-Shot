@@ -3,9 +3,9 @@ import { CombatController } from '../../prototype/CombatController';
 import { resolveLabVolley, startLabEncounter } from '../../prototype/labEncounter';
 import { labTestSetup } from '../../prototype/labTestSetup';
 import type { EnemySetup } from '../../prototype/labArena';
-import { acknowledgeResults, advanceRun, combatLoadout, createOperation, currentEncounter, encounterDeckSeed,
+import { acknowledgeResults, advanceRun, combatLoadout, createOperation, createRun, currentEncounter, encounterDeckSeed,
   enterEncounter, finishFight, firstAid, type RunState } from '../campaign';
-import { readRun } from '../save';
+import { readPlayableRun, readRun } from '../save';
 import { addTurn, beginAttempt, boundReport, committed, describeReport, newReport, observedTurn } from './report';
 import { Recorder, type Archive } from './recorder';
 import { verifyFailure } from './verify';
@@ -146,4 +146,26 @@ it('포격, 도약, 충격파와 접촉을 실제 행동 순서와 생존 여부
     const observed = observedTurn(state, input, [...resolveLabVolley(state, input.magazine)], [0]);
     expect(observed.incoming).toMatchObject([{ action, raw, lost: 1, after: 0 }]);
   }
+});
+
+it('v18 재고 방식에서 재개한 교전도 구 전투 판본과 새 정산 경계를 함께 재생한다', () => {
+  const saved = createRun('회복-0', 'LOCAL', '이전 작전', undefined, 18);
+  const active = enterEncounter(saved, currentEncounter(saved).id, 0, 0);
+  const run = readPlayableRun({ getItem: () => JSON.stringify(active) }, true, 'legacy')!;
+  const { stage, appliedMutationIds, id } = currentEncounter(run);
+  const report = newReport(run, 'LOCAL', true);
+  beginAttempt(report, run);
+  let state = startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, appliedMutationIds, 'v18', combatLoadout(run));
+  const inputs = [];
+  while (state.phase === 'planning') {
+    const input = { targetId: state.targetId, magazine: ['standard'] as 'standard'[] };
+    const frames = [...resolveLabVolley(state, input.magazine, combatLoadout(run), 'v18')];
+    addTurn(report.attempts[0]!, observedTurn(state, input, frames, [0]));
+    inputs.push(input);
+    state = frames.at(-1)!.state;
+  }
+  const settled = finishFight(run, id, inputs, run.revision);
+  committed(report, settled);
+  expect(settled.phase).toBe('death');
+  expect(verifyFailure(JSON.parse(JSON.stringify(report)))).toContain('사망 교전 일치');
 });
