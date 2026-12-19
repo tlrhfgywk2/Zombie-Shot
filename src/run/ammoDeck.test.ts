@@ -123,6 +123,25 @@ describe('5발 작전 원장', () => {
     expect(readRun(storage, true, 'deck')).toBeNull();
   });
 
+  it('다시 뽑은 특수탄의 사용 횟수와 영구 소유량을 구분하고 첫 층을 넘긴다', () => {
+    const run = createOperation(seed);
+    run.depth = 8;
+    currentEncounter(run).stage.enemies = [{ id: '검증', order: 1, archetype: 'remnant', hp: 180, position: { x: 0, z: 8 } }];
+    const { game, settled } = play(enter(run));
+    expect(stockSize(game.state.stats.usedAmmo)).toBeGreaterThan(3);
+    expect(settled.capacity).toBe(15);
+    const shop = acknowledgeResults(settled, settled.revision);
+    const once = expandCapacity(shop, shop.revision);
+    const twice = expandCapacity(once, once.revision);
+    expect(twice).toMatchObject({ capacity: 21, credits: 0 });
+    const next = enter(advanceRun(twice, twice.revision));
+    expect(next.depth).toBe(9);
+    expect(next.ownedAmmo).toEqual({ vulnerability: 1, reinforced: 2 });
+    const deck = controller(next).state.deck!;
+    expect(countRounds([...deck.hand, ...deck.draw])).toEqual({ standard: 8, ...run.ownedAmmo });
+    expect(deck.discard).toHaveLength(0);
+  });
+
   it('사망하면 마지막 다섯 발을 버리고 추가 손을 만들지 않는다', () => {
     const { game, settled } = play(enter(createOperation(seed)), 1);
     expect(settled.phase).toBe('death');
