@@ -5,7 +5,7 @@ import { combatIcon, type CombatIcon } from './CombatIcons';
 import { ammo, isRound, isClassicRound, resolveVolley, startEncounter, defaultScenario, type Round } from './rules';
 
 const specialStats = {
-  shock_round: [['shock', '+12']], pulse_shock_round: [['shock', '+8']], reserve_shock_round: [['shock', '+8/18']],
+  shock_round: [['shock', '+3']], pulse_shock_round: [['shock', '+2']], reserve_shock_round: [['shock', '+2/5']],
   standard: [], reinforced: [], split_round: [], wedge_round: [],
   follow_up: [['followUp', '50%']], finisher: [['finisher', '×2']], execution: [['execution', '×3.5']],
   vulnerability: [['vulnerability', '+25%'], ['turns', '2턴']], pain: [['vulnerability', '×2']],
@@ -70,7 +70,7 @@ describe('탄약 능력치', () => {
     start.weaponHeat = 56.5;
     start.weaponCharge = 8;
     start.wound = 5;
-    const shot = [...resolveVolley(start, ['standard'])].find(f => f.kind === 'shot')!.shot;
+    const shot = [...resolveVolley(start, ['standard'], {}, 'current', { dischargeIndex: 0 })].find(f => f.kind === 'shot')!.shot;
     const stats = ammoStats('standard', true, undefined, { shot });
     expect(stats).toContain('타격 피해 ×1.565');
     expect(stats).toContain('직접 타격 피해 · 1타 12');
@@ -82,7 +82,7 @@ describe('탄약 능력치', () => {
 
   it('절개탄과 충격 잔량의 현행 수치 및 이전 탄약 수치를 표시한다', () => {
     const target = { ...startEncounter({ maxHp: 15, distance: 8, approach: 1 }), weaponHeat: 60, weaponCharge: 40 };
-    const shot = [...resolveVolley(target, ['standard'])].find(f => f.kind === 'shot')!.shot;
+    const shot = [...resolveVolley(target, ['standard'], {}, 'current', { dischargeIndex: 0 })].find(f => f.kind === 'shot')!.shot;
     const stats = ammoStats('standard', true, undefined, { shot });
     expect(stats).toContain('40→35');
     expect(stats).toContain('충격 피해 5');

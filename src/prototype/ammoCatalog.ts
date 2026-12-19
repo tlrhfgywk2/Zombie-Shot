@@ -69,10 +69,15 @@ const retiredBeforeV12 = [
   'pursuit_round', 'echo_round', 'wedge_round', 'relay_round', 'fork_round',
   'repeat_round', 'terminal_round', 'heat_charge_round', 'bank_round',
 ] as const;
-export const shockAmmo = {
+const legacyShockAmmo = {
   shock_round: { role: 'attack', name: '충격탄', family: 'SHOCK', base: 4, heat: 5, charge: 12 },
   pulse_shock_round: { role: 'attack', name: '맥동 충격탄', family: 'SHOCK', base: 3, hits: 2, heat: 5, charge: 8 },
   reserve_shock_round: { role: 'attack', name: '축전탄', family: 'SHOCK', base: 2, heat: 5, charge: 8, lastCharge: 18 },
+} as const;
+export const shockAmmo = {
+  shock_round: { ...legacyShockAmmo.shock_round, charge: 3 },
+  pulse_shock_round: { ...legacyShockAmmo.pulse_shock_round, charge: 2 },
+  reserve_shock_round: { ...legacyShockAmmo.reserve_shock_round, charge: 2, lastCharge: 5 },
 } as const;
 export type ShockRound = keyof typeof shockAmmo;
 export type LegacyRound = keyof typeof v11Ammo;
@@ -122,12 +127,16 @@ export const v12Ammo = {
 const v15Ammo = { ...v12Ammo, standard: { ...v12Ammo.standard, base: 6 } } as const;
 const v16Ammo = { ...v15Ammo, residual: { role: 'attack', name: '잔류탄', family: 'EXPLOSION', base: 8, heat: 5, stack: 0, stackCost: 0 } } as const;
 const v16ActiveAmmo = Object.fromEntries(Object.entries(v16Ammo).filter(([id]) => !DEFERRED_ROUNDS.some(round => round === id)));
-const v17Ammo = { ...v16Ammo, ...shockAmmo };
+const v17Ammo = { ...v16Ammo, ...legacyShockAmmo };
 const v17ActiveAmmo = Object.fromEntries(Object.entries(v17Ammo).filter(([id]) =>
   !DEFERRED_ROUNDS.some(round => round === id))) as Pick<typeof v17Ammo, V17Round>;
 const v18Ammo = Object.fromEntries(Object.entries(v17ActiveAmmo).filter(([id]) =>
   !retiredAfterV17.some(round => round === id))) as Pick<typeof v17Ammo, CurrentRound>;
-export const ammo = { ...v18Ammo, wounding_round: { ...v18Ammo.wounding_round, wound: 4 } } as const;
+export const ammo = {
+  ...v18Ammo, ...shockAmmo,
+  wounding_round: { ...v18Ammo.wounding_round, wound: 4 },
+  amplify_round: { ...v18Ammo.amplify_round, detail: '고유 상처·폭발치 부여량을 두 배로 늘립니다. 확산탄은 주 표적과 다른 생존 감염체 모두에게 적용됩니다.' },
+} as const;
 const historicalAmmo = { ...v11Ammo, ...v12Ammo };
 const knownV15Ammo = { ...historicalAmmo, ...v15Ammo };
 const knownV16Ammo = { ...historicalAmmo, ...v16Ammo };
@@ -137,7 +146,7 @@ export const ammoForEra = (era: BalanceEra) => {
   const catalog = era === 'current' ? knownAmmo : isV17OrLater(era) ? knownV17Ammo : isV16OrLater(era) ? knownV16Ammo
     : isV15OrLater(era) ? knownV15Ammo : isV12OrLater(era) ? historicalAmmo : era === 'v11' ? v11Ammo : previousAmmo;
   // 조회하는 탄종은 isRoundForEra로 확인한다. 이전 판본의 목록에는 신규 탄종이 없다.
-  return catalog as typeof catalog & typeof shockAmmo;
+  return catalog as typeof catalog & (typeof shockAmmo | typeof legacyShockAmmo);
 };
 export function isRoundForEra(value: unknown, era: BalanceEra): value is Round {
   if (isV18OrLater(era)) return isRound(value);
@@ -158,3 +167,14 @@ export function isClassicRound(value: unknown): value is keyof typeof classicAmm
   return typeof value === 'string' && Object.hasOwn(classicAmmo, value);
 }
 export function isSupport(round: Round): round is SupportRound { return knownAmmo[round].role === 'support'; }
+
+// 지원탄과 연속 복제는 직전 원본을 바꾸지 않는다. 빈 칸이 있는 편집 배열과 잠긴 순서에 함께 사용한다.
+export function dischargeEligible(slots: readonly (Round | null)[], index: number): boolean {
+  const placed = slots[index];
+  if (!Number.isSafeInteger(index) || !placed || isSupport(placed)) return false;
+  for (let i = index; i >= 0; i--) {
+    const round = slots[i];
+    if (round && round !== 'copy' && !isSupport(round)) return knownAmmo[round].family !== 'SHOCK';
+  }
+  return false;
+}

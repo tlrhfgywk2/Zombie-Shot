@@ -82,7 +82,7 @@ describe('변이 피해와 턴 경계', () => {
     const hit = f.shot.hits[0]!;
     expect(hit).toMatchObject({ modifiedDamage: 11, woundDamage: 5, impactBonus: 10, damage: 26, assigned: 20,
       absorbed: 8, removed: 12, shared: { lane: 1, assigned: 6, absorbed: 6, removed: 0 } });
-    expect(hit.assigned + hit.shared!.assigned).toBe(hit.damage);
+    expect(Number(hit.assigned) + Number(hit.shared!.assigned)).toBe(hit.damage);
     expect(first.stats).toMatchObject({ hits: 1, hpRemoved: 12, absorbed: 14, overkill: 0 });
     expect(first.enemies[0]).toMatchObject({ wound: 7, previousQualifyingHit: { finalDamage: 26 } });
     expect(first.enemies[1]).toMatchObject({ wound: 9, shield: 2, qualifyingHitCount: 0, directHitsThisTurn: 0 });

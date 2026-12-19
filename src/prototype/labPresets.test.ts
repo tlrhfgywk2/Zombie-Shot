@@ -104,7 +104,7 @@ describe('시험장 설정과 저장', () => {
     expect(() => loadSetup('없음', storage)).toThrow();
   });
   it('추천 빌드의 현행 대조군 결과와 모든 시나리오의 피해 정산을 검증한다', () => {
-    const controls: Record<string, [number, number]> = { T01: [4, 14], T04: [3, 13], T05: [2, 8], T06: [3, 15], T08: [4, 17], T12: [4, 17] };
+    const controls: Record<string, [number, number]> = { T01: [4, 14], T04: [3, 13], T05: [2, 8], T06: [2, 8], T08: [4, 17], T12: [4, 17] };
     for (const s of SCENARIOS) {
       const result = calibrate(STAGES.find(stage => stage.id === s.stageId)!, BUILDS.find(build => build.id === s.buildId)!);
       expect(result.outcome, s.id).toBe('victory');

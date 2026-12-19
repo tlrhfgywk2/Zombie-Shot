@@ -3,8 +3,8 @@ import type { GamePresentation } from '../presentation/GamePresentation';
 import type { CombatController } from './CombatController';
 import { combatIcon } from './CombatIcons';
 import { magazineMovementPercent } from './attachmentEffects';
-import { EXPLOSION_BALANCE } from './combatBalance';
-import { MONSTERS, arenaNeighbors, distanceLabel } from './labArena';
+import { MONSTERS, distanceLabel } from './labArena';
+import { formatCharge } from './weaponCharge';
 import { enemyIntent, enemyPrepared, type LabFrame } from './labEncounter';
 import { burstSacDanger, movement, runThreatForecast } from './labMonsters';
 import { BURST_SAC } from './runEnemyTuning';
@@ -50,7 +50,9 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   scene.setWeaponHeat(state.weaponHeat, kind === 'reset' || kind === 'victory' || kind === 'defeat');
   el('[data-weapon-heat]').textContent = format.format(state.weaponHeat);
   el('[data-shock-hud]').hidden = !isV17OrLater(game.era);
-  el('[data-weapon-charge]').textContent = format.format(state.weaponCharge ?? 0);
+  el('[data-weapon-charge]').textContent = formatCharge(state.weaponCharge);
+  el('[data-shock-hud]').title = game.era === 'current'
+    ? '턴 시작 시 충격이 있으면 충격 계열 외 공격탄 한 발에 방출을 예약할 수 있습니다. 같은 교전에서 다음 턴에 잔량이 2배가 됩니다.' : '';
   el('[data-heat-multiplier]').textContent = heatMultiplierLabel(state.weaponHeat);
   el('[data-turns]').textContent = String(state.turns);
   const restoredShields = new Map(last?.events.flatMap(event =>
@@ -68,7 +70,6 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       const step = movement(acting, undefined, movementPercent);
       const intent = e.awaitingPlanning ? '분열 직후 · 대기' : enemyIntent(acting) +
         (step && state.playerHp !== undefined ? ' ' + stepFormat.format(step) + '\u00a0m' : '');
-      const neighbors = state.playerHp === undefined ? [] : arenaNeighbors(state.enemies.filter(other => other.hp > 0), e, EXPLOSION_BALANCE.radiusMeters);
       const forecast = forecasts?.get(e.id);
       let warning = '';
       if (forecast) {
@@ -81,13 +82,12 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       const distance = currentSac ? stepFormat.format(Math.hypot(e.position.x, e.position.z)) + '\u00a0m' : distanceLabel(e.position).replace(' m', '\u00a0m');
       if (burstSacDanger(e)) warning += `<span class="threat-forecast" data-rupture-warning><strong class="fatal-intent">사망 파열 · ${state.playerHp === undefined ? '작전 ' : ''}${BURST_SAC.damage} 피해${state.playerHp === 1 ? ' · 치명' : ''}</strong></span>`;
       const statuses = [
-        neighbors.length ? `<span>인접 ${neighbors.map(n => n.order + '번').join('·')}</span>` : '',
         e.hiveStacks ? `<span>군체 ×${e.hiveStacks}</span>` : '',
         currentSac && !burstSacDanger(e) ? `<span>사망 파열 ${BURST_SAC.radiusMeters} m 이내</span>` : '',
         e.ownerId ? '<span>새끼</span>' : '',
         e.wound ? `<span>${combatIcon('wound')} 상처 ${e.wound}</span>` : '',
         e.vulnerable ? `<span>${combatIcon('vulnerability')} 취약 +${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴</span>` : '',
-        e.explosionStack ? `<span title="${isV16OrLater(game.era) ? '기폭 시 현재 폭발치만큼 피해 · 중심 폭발치 1 소모 · 턴 종료 시 유지' : '기존 폭발치만큼 기폭'}">${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
+        e.explosionStack ? `<span title="${game.era === 'current' ? '전장의 모든 생존 감염체에 기존 폭발치만큼 피해 · 중심 폭발치 1 소모' : '기존 폭발치만큼 기폭'}">${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
       ].filter(Boolean);
       const recovered = restoredShields.get(e.id);
       const shield = e.maxShield ? `<span class="enemy-shield">${combatIcon('shield')} 보호막 ${e.shield} / ${e.maxShield}</span>

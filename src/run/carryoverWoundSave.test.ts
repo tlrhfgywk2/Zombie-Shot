@@ -13,8 +13,9 @@ describe('충격 잔량·상처 개편 저장 경계', () => {
     expect(active.carryoverWoundRuleSince).toBe(0);
     const prior = { ...active };
     delete prior.carryoverWoundRuleSince;
+    delete prior.manualShockRuleSince;
     const restored = read(prior);
-    expect(restored).toEqual({ ...prior, carryoverWoundRuleSince: prior.revision });
+    expect(restored).toEqual({ ...prior, carryoverWoundRuleSince: prior.revision, manualShockRuleSince: prior.revision });
     expect(restored?.shockRuleSince).toBe(0);
     expect(read(restored)).toEqual(restored);
     expect(read({ ...prior, carryoverWoundRuleSince: -1 })).toBeNull();
@@ -36,8 +37,9 @@ describe('충격 잔량·상처 개편 저장 경계', () => {
       credits: action.settlement.totalCredits, encounters: 1, progression: { ...active.progression!, reward: action.reward! },
       log: [...active.log, action] };
     delete prior.carryoverWoundRuleSince;
+    delete prior.manualShockRuleSince;
     const restored = read(prior);
-    expect(restored).toEqual({ ...prior, carryoverWoundRuleSince: 2 });
+    expect(restored).toEqual({ ...prior, carryoverWoundRuleSince: 2, manualShockRuleSince: 2 });
     expect(read(restored)).toEqual(restored);
   });
 });

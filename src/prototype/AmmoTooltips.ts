@@ -7,7 +7,8 @@ const moveThreshold = 8;
 
 export interface Inspection {
   lines: string[];
-  clear: () => void;
+  charge?: string;
+  clear?: () => void;
 }
 export const ammoInspectors = new WeakMap<HTMLElement, (button: HTMLElement) => Inspection | undefined>();
 
@@ -34,7 +35,7 @@ export function mountAmmoTooltips(root: HTMLElement) {
 
   function hide() {
     clearHover();
-    inspection?.clear();
+    inspection?.clear?.();
     inspection = undefined;
     if (anchor) {
       if (previousDescription === null) anchor.removeAttribute('aria-describedby');
@@ -101,6 +102,12 @@ export function mountAmmoTooltips(root: HTMLElement) {
         return line;
       });
       lines.unshift(...extra);
+      if (inspection.charge) {
+        const line = document.createElement('span');
+        line.innerHTML = combatIcon('shock');
+        line.append(inspection.charge);
+        lines.unshift(line);
+      }
     }
     if (!lines.length) { hide(); return; }
     (target.closest('dialog[open]') ?? root).append(tip);

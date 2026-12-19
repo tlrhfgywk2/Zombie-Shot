@@ -6,6 +6,7 @@ import { WEAPON_DEFINITIONS } from '../data/weaponDefinitions';
 import { heatDamagePercent, WEAPON_HEAT_BALANCE, WOUND_BALANCE } from './combatBalance';
 import { resolveDamage, resolveShotImpact } from './shotImpact';
 import type { DamageInstance, ExplosionEvent, DamageTarget } from './shotImpact';
+import { addAmount, exactAmount, rawCharge, type Charge, type ExactAmount } from './weaponCharge';
 export { resolveDamage } from './shotImpact';
 export type { DamageInstance } from './shotImpact';
 
@@ -13,7 +14,7 @@ import { SupportEffects, type SupportActivation } from './supportEffects';
 export const P220 = { name: 'P220', capacity: WEAPON_DEFINITIONS.p220.baseMagazineCapacity } as const;
 
 export * from './ammoCatalog';
-import { ammo as activeAmmo, ammoForEra, isRoundForEra, isSupport, type Round, type SupportRound } from './ammoCatalog';
+import { ammo as activeAmmo, ammoForEra, dischargeEligible, isRoundForEra, isSupport, type Round, type SupportRound } from './ammoCatalog';
 export interface Scenario {
   maxHp: number;
   distance: number;
@@ -37,7 +38,7 @@ export interface Encounter extends Scenario, DamageTarget {
   bank?: number;
   hasFired: boolean;
   weaponHeat: number;
-  weaponCharge?: number;
+  weaponCharge?: Charge;
   turns: number;
   actions: number;
   phase: NonNullable<DamageTarget['phase']>;
@@ -67,16 +68,16 @@ export interface Shot extends ShotEffect {
   round: Round;
   baseDamage: number;
   preHeatDamage: number;
-  damage: number;
+  damage: ExactAmount;
   percent: number;
   applied: boolean;
   heatBefore: number;
   heatAfter: number;
-  chargeBefore?: number;
-  chargeAfter?: number;
+  chargeBefore?: Charge;
+  chargeAfter?: Charge;
   /** 충전된 유효 공격이 방출을 시도했을 때 소모한 충격 원수치. */
-  chargeSpent?: number;
-  shockDamage?: number;
+  chargeSpent?: Charge;
+  shockDamage?: ExactAmount;
   shockAllocation?: DamageInstance;
   before: number;
   after: number;
@@ -116,16 +117,24 @@ export interface ReplayRules {
   legacyDetonation?: boolean;
   legacyShockHeat?: boolean;
   legacyCarryoverWounds?: boolean;
+  legacyAutoDischarge?: boolean;
+  /** 빈 칸을 제외하고 지원탄은 포함한 발사 순서 (0부터). */
+  dischargeIndex?: number;
 }
 
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
-  { legacyDetonation, legacyShockHeat, legacyCarryoverWounds }: ReplayRules = {}) {
+  { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyAutoDischarge, dischargeIndex }: ReplayRules = {},
+  startCharge: Charge = 0) {
   if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
   const revised = isV12OrLater(era);
   const historical = era === 'original' || era === 'expanded';
   const carryoverWounds = era === 'current' && !legacyCarryoverWounds;
+  const manual = era === 'current' && !legacyAutoDischarge;
+  const validSelection = dischargeIndex === undefined ||
+    (manual && rawCharge(startCharge) > 0n && dischargeEligible(locked, dischargeIndex));
   const ammo = ammoForEra(era === 'current' && legacyCarryoverWounds ? 'v18' : era);
+  const grants = ammoForEra(manual ? 'current' : 'v18');
   const counts = new Map<Round, number>();
   for (const round of locked) counts.set(round, (counts.get(round) ?? 0) + 1);
   const largestGroup = Math.max(0, ...counts.values());
@@ -156,7 +165,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   }
 
   function fire<T extends DamageTarget>(formation: readonly T[], origin: number, index: number,
-    weapon: { weaponHeat: number; weaponCharge?: number; hasFired: boolean }, affectedIndices?: readonly number[], secondary?: number,
+    weapon: { weaponHeat: number; weaponCharge?: Charge; hasFired: boolean }, affectedIndices?: readonly number[], secondary?: number,
     shareWith?: (formation: readonly T[], target: T) => T | undefined, threatens?: (target: T) => boolean) {
     const round = locked[index]!;
     if (isSupport(round)) throw new Error('지원탄에는 공격 표적을 지정할 수 없습니다.');
@@ -185,7 +194,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
         bonus = Math.min(24, Math.floor(previousDamage * ratio / 100));
       }
       effect = { source: round, bonus };
-      const definition = ammo[round];
+      const definition = grants[round];
       if ('charge' in definition) effect.chargeGrant = 'lastCharge' in definition && index === locked.length - 1
         ? definition.lastCharge : definition.charge;
       if (round === 'linked_round') effect.linkedHits = Math.min(2, support.activated.size);
@@ -207,11 +216,12 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const definition = source ? ammo[source] : undefined;
     const chargeBefore = isV17OrLater(era) ? weapon.weaponCharge ?? 0 : 0;
     const chargeGrant = effect.chargeGrant ?? 0;
-    const releasing = !!source && definition?.family !== 'SHOCK' && chargeBefore > 0;
+    const releasing = !!source && definition?.family !== 'SHOCK' && rawCharge(chargeBefore) > 0n
+      && (!manual || (validSelection && index === dischargeIndex));
     // 이전 교전은 전량 방출과 당시의 열 보정을 각각 재현한다.
-    const legacyFullDamage = carryoverWounds && !legacyShockHeat ? undefined : legacyShockHeat
-      ? Math.round(chargeBefore * heatDamagePercent(heatBefore) * (100 + percent) / 10_000)
-      : Math.round(chargeBefore * (100 + percent) / 100);
+    const legacyFullDamage = manual || (carryoverWounds && !legacyShockHeat) ? undefined : legacyShockHeat
+      ? Math.round(Number(chargeBefore) * heatDamagePercent(heatBefore) * (100 + percent) / 10_000)
+      : Math.round(Number(chargeBefore) * (100 + percent) / 100);
     const base = definition?.base ?? 0;
     const hitCount = definition && 'hits' in definition ? definition.hits : 1;
     const baseHits: number[] = base > 0 ? Array(hitCount).fill(base) : [];
@@ -253,13 +263,15 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified }
       : isV13OrLater(era) && source === 'pain' ? { stack: 0, vulnerabilityFactor: ammo.pain.bonusFactor } : undefined;
     const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices, lanes,
-      conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith, isV16OrLater(era) ? 'current' : revised ? 'v15' : legacyDetonation ? 'pre-detonation-fix' : 'v11',
+      conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith,
+      manual ? 'current' : isV16OrLater(era) ? 'v16' : revised ? 'v15' : legacyDetonation ? 'pre-detonation-fix' : 'v11',
       releasing ? { charge: chargeBefore, percent, legacyFullDamage } : undefined);
     state = impact.formation[origin]!;
     const { hits, explosion, attemptedHits, shockAllocation, chargeSpent, shockDamage } = impact;
-    const chargeAfter = releasing ? impact.chargeRemaining : chargeBefore + chargeGrant;
+    const chargeAfter = releasing ? impact.chargeRemaining : addAmount(chargeBefore, chargeGrant);
     const baseDamage = baseHits.slice(0, attemptedHits).reduce((sum, value) => sum + value, 0);
-    const damage = hits.reduce((sum, hit) => sum + hit.damage, 0) + (shockAllocation?.damage ?? 0) + (explosion?.hits.find(entry => entry.lane === origin)?.hit.damage ?? 0);
+    const damage = hits.reduce<ExactAmount>((sum, hit) => addAmount(sum, hit.damage),
+      addAmount(shockAllocation?.damage ?? 0, explosion?.hits.find(entry => entry.lane === origin)?.hit.damage ?? 0));
     previousDamage = hits.reduce((sum, hit) => sum + hit.modifiedDamage, 0);
     const after = state.hp;
     const applied = source === 'vulnerability' && after > 0;
@@ -339,7 +351,12 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     return endTargetTurn(target, target.vulnerable && preserveWound ? 0 : legacyWoundLossBps);
   }
   const flash = (living: DamageTarget[], log: Activation[]) => equipment.applyDeathFlash(living, log);
-  return { fire, echo, cool, flash, activate, support, inherit, endTurn, movementPercent };
+  // 모든 적의 행동이 끝나 실제 다음 준비 단계에 들어갈 때 무기당 한 번만 호출한다.
+  function beginNextTurn(weapon: { weaponCharge?: Charge }) {
+    if (manual) weapon.weaponCharge = exactAmount(rawCharge(weapon.weaponCharge) * 2n);
+  }
+  return { fire, echo, cool, flash, activate, support, inherit, endTurn, movementPercent, validSelection, beginNextTurn,
+    fieldWide: manual };
 }
 
 export function endTargetTurn<T extends DamageTarget>(target: T, legacyWoundLossBps?: number): T {
@@ -354,10 +371,12 @@ export function tickVulnerability<T extends DamageTarget>(target: T): T {
 }
 
 /** Original single-target diagnostic adapter, including its passive adjacent dummy. */
-export function* resolveVolley(start: Encounter, locked: readonly Round[], loadout: LoadoutSnapshot = {}, era: BalanceEra = 'current'): Generator<Frame, void> {
+export function* resolveVolley(start: Encounter, locked: readonly Round[], loadout: LoadoutSnapshot = {}, era: BalanceEra = 'current',
+  rules?: ReplayRules): Generator<Frame, void> {
   if (start.phase !== 'planning' || !locked.every(r => isRoundForEra(r, era))) return;
   let state: Encounter = { ...start, phase: 'firing', ...(isV17OrLater(era) && { weaponCharge: start.weaponCharge ?? 0 }) };
-  const magazine = magazineResolution(locked, loadout, start.bank, era);
+  const magazine = magazineResolution(locked, loadout, start.bank, era, rules, start.weaponCharge);
+  if (!magazine.validSelection) return;
   // 단일 표적 진단은 첫 탄창을 받을 때 장비가 정해진다. 게시한 프레임과 원본은 건드리지 않는다.
   const equipment = new AttachmentEffects(loadout, era);
   function prepare(target: Encounter) {
@@ -416,6 +435,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     return;
   }
   state = { ...tickVulnerability(state), phase: 'planning' };
+  magazine.beginNextTurn(state);
   if (isV13OrLater(era) && state.adjacentTarget) state.adjacentTarget = tickVulnerability(magazine.endTurn(state.adjacentTarget));
   if (isV13OrLater(era) && loadout.rail) prepare(state);
   yield { kind: 'cleanup', state };
