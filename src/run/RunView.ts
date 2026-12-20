@@ -7,6 +7,7 @@ import { html } from '../prototype/labDom';
 import { isRoundForEra } from '../prototype/rules';
 import { firstAid, runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, currentEncounter, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
   type RunState } from './campaign';
+import { showFieldGuide } from './FieldGuide';
 import { mountEquipment } from './RunEquipment';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
@@ -316,7 +317,9 @@ export function mountRun(root: HTMLElement) {
     }
     lastClick = { screen, x: event.clientX, y: event.clientY, time: event.timeStamp };
     const d = b.dataset;
-    if ('resumeOther' in d && menu) {
+    if ((d.guide === 'ammo' || d.guide === 'gear') && menu && !configuring) {
+      showFieldGuide(main, d.guide, mode);
+    } else if ('resumeOther' in d && menu) {
       const url = new URL(location.href);
       if (otherMode === 'legacy') url.searchParams.set('ammoMode', 'legacy');
       else url.searchParams.delete('ammoMode');
@@ -346,7 +349,7 @@ export function mountRun(root: HTMLElement) {
       if (d.enter) {
         const count = Number(el<HTMLSelectElement>('[data-count]').value);
         commit(enterEncounter(save, d.enter, count, Number(shown)));
-      } else if (tab === 'buy' || tab === 'sell' || tab === 'duplicate' || tab === 'upgrade') {
+      } else if (tab === 'buy' || tab === 'sell' || tab === 'remove' || tab === 'duplicate' || tab === 'upgrade') {
         if (save.phase === 'shop' && !save.pending && shopTab !== tab) {
           shopTab = tab;
           render(true);
@@ -356,6 +359,7 @@ export function mountRun(root: HTMLElement) {
         commit(upgradeAttachment(save, d.upgrade as AttachmentId, Number(shown)));
       } else if (d.firstAid) commit(firstAid(save, d.firstAid, Number(shown)));
       else if ('expandCapacity' in d) transaction.openExpansion();
+      else if (isRoundForEra(d.openRemove, runEra(save))) transaction.open('remove', d.openRemove);
       else if (isRoundForEra(d.openDiscard, runEra(save))) transaction.open('discard', d.openDiscard);
       else if (isRoundForEra(d.openSell, runEra(save))) transaction.open('sell', d.openSell);
       else if ('manage' in d) equipment.show(save);

@@ -380,3 +380,40 @@
 .report-panel output { color: var(--acid); }
 .report-panel textarea { width: 100%; height: 8em; }
 .report-panel p { color: var(--dim); }
+
+.removal-list li { display: grid; grid-template-columns: minmax(0, 1fr); }
+.removal-list li > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.removal-list .sale-terms span { color: #ffc2ac; }
+.removal-list .ammo-stat { white-space: normal; }
+.guide-buttons { display: flex; width: min(100%, 260px); gap: 10px; }
+.guide-buttons button { justify-content: center; flex: 1; background: #121b16b8; color: var(--acid); }
+.field-guide { width: min(1080px, 94vw); padding: 0; overflow: hidden; }
+.field-guide[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.field-guide header { padding: 14px 20px; border-bottom: 1px solid var(--border); background: #152019; }
+.field-guide header > div, .field-guide nav { display: flex; align-items: center; gap: 6px; }
+.field-guide header > div { justify-content: space-between; }
+.field-guide button { min-height: 42px; }
+.field-guide nav { margin-top: 10px; flex-wrap: wrap; }
+.field-guide nav b, .field-guide article strong { color: var(--acid); }
+.field-guide nav button { padding: 6px 12px; }
+.guide-body { overflow-y: auto; overscroll-behavior: contain; padding: 0 20px 20px; }
+.guide-body h2 { padding: 20px 0 10px; margin: 0; font-size: 1.2rem; }
+.guide-body section > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 10px; }
+.guide-body .offer-card { padding: 16px; border-radius: 4px; }
+.guide-body [data-guide-round] { border-top-color: var(--ammo-tint, #89ddd4); }
+.guide-body .round-mark { background: var(--ammo-tint, #89ddd4); }
+.guide-body h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.22rem; }
+.guide-body p { margin: 0; color: #d0dbce; }
+.guide-body article strong { margin-top: auto; font-size: .95rem; line-height: 1.45; }
+.guide-body .ammo-stat { white-space: normal; }
+.guide-body :is([data-ammo-stat=damage], [data-ammo-stat=heat]) .sr-only {
+  position: static; width: auto; height: auto; clip-path: none; margin: 0 2px; color: var(--dim);
+}
+@media (max-width: 760px) {
+  .field-guide header { padding: 10px; }
+  .field-guide nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .field-guide nav:has(:last-child:nth-child(2)) { grid-template-columns: 1fr 1fr; }
+  .field-guide nav button { padding: 4px; font-size: .92rem; }
+  .guide-body { padding: 0 10px 10px; }
+  .guide-body .offer-card { padding: 13px; }
+}

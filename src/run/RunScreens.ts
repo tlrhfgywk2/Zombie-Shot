@@ -1,11 +1,11 @@
-import { BASE_STANDARDS, OPENING_DRAW_BONUS } from '../prototype/ammoDeck';
+import { HAND_SIZE, PREVIOUS_STANDARDS, OPENING_DRAW_BONUS } from '../prototype/ammoDeck';
 import { AttachmentEffects } from '../prototype/attachmentEffects';
 import { upgradePanel } from './RunUpgrade';
 import { MUTATIONS } from '../prototype/mutations';
 import { equipmentName, resolvedAttachment, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { MONSTERS } from '../prototype/labArena';
 import { mutationOrder, FLOOR_SIZE, positionAt, floorAt, positionLabel, RUN_TUNING, type AmmoMode } from './content';
-import { combatCredits, ammoOptions, isCurrentOffer, rerollCost, type RunOffer } from './economy';
+import { combatCredits, paidRemoval, ammoOptions, isCurrentOffer, rerollCost, type RunOffer } from './economy';
 import { combatIcon } from '../prototype/CombatIcons';
 import { combatStats, damageReport } from './CombatResults';
 import { stockSize } from './inventory';
@@ -23,7 +23,7 @@ export const progressLabel = (run: RunState) => isEndless(run)
 const location = (run: RunState) => isEndless(run) ? positionLabel(run.depth) : run.depth + '번째 조우';
 const floorClear = (run: RunState) => isEndless(run) && currentEncounter(run).kind === 'boss' && run.hp > 0;
 
-const modeLabel = (mode: AmmoMode) => mode === 'deck' ? '5발 뽑기' : '기존 재고 방식';
+const modeLabel = (mode: AmmoMode) => mode === 'deck' ? `${HAND_SIZE}발 뽑기` : '기존 재고 방식';
 
 export function titleScreen(save: RunState | null, best = 0, mode: AmmoMode = 'deck', otherSave = false) {
   return `<section class="operation-cover">
@@ -35,7 +35,8 @@ export function titleScreen(save: RunState | null, best = 0, mode: AmmoMode = 'd
       <div class="cover-actions">${save ? `<button class="primary" data-continue>이어하기 <span>→</span></button>
         <small>${progressLabel(save)} · 체력 ${save.hp}/${save.maxHp}${save.phase === 'combat' ? ' · 조우 진입부터 재개' : ''}</small>` : ''}
         <button class="${save ? '' : 'primary'}" data-new>새 작전 <span>↗</span></button>
-        ${otherSave ? `<button data-resume-other>${mode === 'deck' ? '기존 재고 방식' : '5발 뽑기'} 이어하기 <span>→</span></button>` : ''}
+        ${otherSave ? `<button data-resume-other>${mode === 'deck' ? '기존 재고 방식' : `${HAND_SIZE}발 뽑기`} 이어하기 <span>→</span></button>` : ''}
+        <div class="guide-buttons"><button data-guide="ammo">탄약</button><button data-guide="gear">부착물</button></div>
       </div>
     </div></section>`;
 }
@@ -97,7 +98,7 @@ export function entryScreen(run: RunState) {
     </section></div>`;
 }
 
-const deckCount = (run: RunState) => run.ammoMode ? `전체 ${BASE_STANDARDS + stockSize(run.ownedAmmo)}발 · ` : '';
+const deckCount = (run: RunState) => run.ammoMode ? `전체 ${(run.standardCount ?? PREVIOUS_STANDARDS) + stockSize(run.ownedAmmo)}발 · ` : '';
 const capacityCount = (run: RunState) => `${stockSize(run.ownedAmmo)}/${run.capacity}발`;
 const carriedRounds = (run: RunState) => Object.keys(run.ownedAmmo).filter(r => isRoundForEra(r, runEra(run))).filter(r => r !== 'standard' && (run.ownedAmmo[r] ?? 0) > 0);
 
@@ -106,7 +107,7 @@ export function kit(run: RunState) {
   const stock = carriedRounds(run);
   return `<details class="run-kit" data-inventory-revision="${run.revision}"><summary>휴대 장비 <span>P220 · <span data-mag-capacity>${run.phase !== 'combat' && run.attachments.magazine === 'openingExtendedMagazine' ? '6→4' : getMagazineCapacity(run.attachments, undefined, 'p220', runEra(run))}</span>칸</span><span>${deckCount(run)}특수탄 ${capacityCount(run)}</span></summary>
     <div class="kit-grid"><section><h3>휴대 탄약 <span>${capacityCount(run)}</span></h3>
-    <ul><li data-ammo-info><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard', false, effects)}</span>${run.ammoMode ? ammoStock(BASE_STANDARDS, { unit: '발' }) : ammoStock(Infinity)}</li>
+    <ul><li data-ammo-info><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard', false, effects)}</span>${run.ammoMode ? ammoStock(run.standardCount ?? PREVIOUS_STANDARDS, { unit: '발' }) : ammoStock(Infinity)}</li>
     ${stock.map(r => `<li data-ammo-info><span class="kit-ammo">${ammo[r].name}${ammoStats(r, false, effects, { deckMode: !!run.ammoMode })}</span><span class="kit-quantity">${ammoStock(run.ownedAmmo[r] ?? 0, { unit: '발' })}
       ${ammoRemovalPreview(run, 'discard', r, 1).valid ? `<button data-open-discard="${r}" aria-label="${ammo[r].name} 폐기">폐기</button>` : ''}</span></li>`).join('')}</ul></section>
     <section><h3>변이 촉진제 ${run.catalysts}개</h3><h3>부착물</h3><ul>${ATTACHMENT_SLOT_ORDER.map(slot => {
@@ -114,6 +115,20 @@ export function kit(run: RunState) {
       return `<li>${ATTACHMENT_SLOT_NAMES[slot]}<b title="${item ? html(resolvedAttachment(item, run.attachmentLevels, runEra(run))!.summary) : ''}">${item ? equipmentName(item, run.attachmentLevels, runEra(run)) : '빈 슬롯'}</b></li>`;
     }).join('')}</ul></section></div></details>
     <button data-manage ${canManageAttachments(run.phase) ? '' : 'disabled'}>부착물 관리</button>`;
+}
+
+function removalList(run: RunState) {
+  const effects = new AttachmentEffects(combatLoadout(run), runEra(run));
+  const rounds = ['standard' as const, ...carriedRounds(run)];
+  return `<ul class="sale-list removal-list">${rounds.map(round => {
+    const p = ammoRemovalPreview(run, 'remove', round, 1);
+    const label = (round === 'standard' ? '표준탄' : '특수탄') + ' 1발 제거';
+    return `<li data-family="${ammo[round].family}">
+      <div><strong>${ammo[round].name}</strong>${ammoStock(p.owned, { unit: '발' })}</div>
+      ${ammoStats(round, false, effects, { deckMode: true })}
+      <div class="sale-terms">비용 · 보급권 ${p.cost}장${p.reason ? `<span>${p.reason}</span>` : ''}</div>
+      <button data-open-remove="${round}" aria-label="${round === 'standard' ? '' : ammo[round].name + ' · '}${label}" ${p.valid ? '' : 'disabled'}>${label}</button></li>`;
+  }).join('')}</ul>`;
 }
 
 function saleList(run: RunState) {
@@ -194,7 +209,7 @@ export function settlementScreen(run: RunState) {
   </section>`;
 }
 
-export type ShopTab = 'buy' | 'sell' | 'duplicate' | 'upgrade';
+export type ShopTab = 'buy' | 'sell' | 'remove' | 'duplicate' | 'upgrade';
 
 function duplicationUsed(run: RunState) {
   return (run.progression?.duplications ?? 0) >= RUN_TUNING.duplicationsPerShop;
@@ -239,11 +254,11 @@ export function offersScreen(run: RunState, shopTab: ShopTab = 'buy', selection?
     <span class="sector-label">${location(run)} · ${html(currentEncounter(run).stage.name)}</span>
     <h1>${floorClear(run) ? floorAt(run.depth) + '층 클리어 · ' : ''}상점</h1></div></div>
     <div class="shop-toolbar"><div class="shop-tabs" role="group" aria-label="상점 거래">
-      ${Object.entries({ buy: '구매', sell: '판매', duplicate: '탄약 복제', ...(isEndless(run) && { upgrade: '부착물 강화' }) }).map(([tab, name]) =>
+      ${Object.entries({ buy: '구매', ...(paidRemoval(run) ? { remove: '탄약 제거' } : { sell: '판매' }), duplicate: '탄약 복제', ...(isEndless(run) && { upgrade: '부착물 강화' }) }).map(([tab, name]) =>
         `<button data-shop-tab="${tab}" aria-pressed="${shopTab === tab}" ${run.pending && shopTab !== tab ? 'disabled' : ''}>${name}</button>`).join('')}</div>
       <span>${deckCount(run)}특수탄 <b data-carry-count>${capacityCount(run)}</b></span></div>
     <div class="shop-services">${aidService(run)}${capacityService(run)}</div>
-    ${shopTab === 'upgrade' ? upgradePanel(run, selection) : shopTab === 'duplicate' ? duplicationPanel(run, selection) : shopTab === 'sell' ? saleList(run) : `<div class="offer-grid shop-offers">${run.offers.filter(o => isCurrentOffer(o, runEra(run))).map(o => offerCard(run, o)).join('')}</div>`}
+    ${shopTab === 'upgrade' ? upgradePanel(run, selection) : shopTab === 'duplicate' ? duplicationPanel(run, selection) : shopTab === 'remove' && paidRemoval(run) ? removalList(run) : shopTab === 'sell' && !run.ammoMode ? saleList(run) : `<div class="offer-grid shop-offers">${run.offers.filter(o => isCurrentOffer(o, runEra(run))).map(o => offerCard(run, o)).join('')}</div>`}
     <div class="trade-navigation">
       ${shopTab === 'buy' ? `<button data-reroll ${run.credits < price || run.pending ? 'disabled' : ''}>진열 교체 · ${price ? `보급권 ${price}장` : '무료'}</button>` : ''}
       ${shopTab === 'duplicate' && !run.pending ? `<button data-close-duplicate>${duplicationUsed(run) ? '구매로 돌아가기' : '취소'}</button>` : ''}
@@ -261,6 +276,8 @@ function campaignSummary(run: RunState, best: number) {
     const taken = log.reduce((sum, f) => sum + f.result.damageTaken, 0);
     return `체력 피해 ${dealt.toLocaleString('ko-KR')} · 받은 피해 ${taken}`;
   };
+  const stock = carriedRounds(run).map(r => ammo[r].name + ' ' + run.ownedAmmo[r] + '발');
+  if (run.ammoMode) stock.unshift('표준탄 ' + (run.standardCount ?? PREVIOUS_STANDARDS) + '발');
   const mutations = new Set(run.log.flatMap(a => a.type === 'enter' ? a.appliedMutationIds : []));
   return `<p>도달 ${location(run)} · 최고 ${positionLabel(Math.max(run.depth, best))} · 성채수 처치 ${cleared}회</p>
     <details class="mission-summary"><summary>작전 기록 · ${formatTime(run.activeMs)}</summary>
@@ -269,7 +286,7 @@ function campaignSummary(run: RunState, best: number) {
     ${run.log.map(a => a.type === 'firstAid' ? `<p>${positionLabel(Number(a.visit.slice(10)))} 응급처치 · 체력 +${a.healing} → ${a.hp} · 보급권 −${a.cost}장</p>`
       : a.type === 'fight' && a.result.healing !== undefined ? `<p>${positionLabel(Number(a.encounterId.slice(10)))} ${encounterLabel[a.kind]} · 체력 +${a.result.healing} → ${a.result.hp} · 보급권 ${creditText(a.settlement)}</p>` : '').join('')}
     <p>선택 변이 · ${[...mutations].map(id => MUTATIONS[id].name).join(' · ') || '없음'}</p>
-    <p>${carriedRounds(run).map(r => ammo[r].name + ' ' + run.ownedAmmo[r] + '발').join(' · ') || '표준탄'}</p>
+    <p>${stock.join(' · ') || '표준탄'}</p>
     <p>${run.ownedAttachments.map(id => equipmentName(id, run.attachmentLevels)
       + (Object.values(run.attachments).includes(id) ? '' : ' (보관)')).join(' · ') || '기본 장비'}</p></details>`;
 }
