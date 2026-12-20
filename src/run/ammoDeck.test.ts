@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CombatController } from '../prototype/CombatController';
 import { countRounds } from '../prototype/ammoDeck';
+import beforePreserve from './fixtures/v19-before-preserve.json';
 import { generateFloor } from './content';
 import { ammoOptions } from './economy';
 import { acknowledgeResults, advanceRun, combatLoadout, createOperation, currentEncounter, encounterDeckSeed,
@@ -36,6 +37,7 @@ function play(run: RunState, count = 4) {
 function previousDeck(seed: string) {
   const old = createOperation(seed);
   delete old.arsenalSince;
+  delete old.retentionSince;
   delete old.startingStandards;
   delete old.standardCount;
   return old;
@@ -45,6 +47,56 @@ describe('6발 작전 원장', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => vi.useRealTimers());
   const seed = '덱실험-2';
+  it('보존탄 개편 전 정산은 기존 규칙으로 검증하고 경계를 넘은 재생도 유지한다', () => {
+    const restore = (data: unknown) => readRun({ getItem: () => JSON.stringify(data) }, true, 'deck');
+    const run = restore(beforePreserve)!;
+    expect(run.retentionSince).toBe(beforePreserve.revision);
+    expect(run.log).toEqual(beforePreserve.log);
+    expect(restore(run)).toEqual(run);
+    for (const retentionSince of [0, -1, .5, run.revision + 1]) expect(restore({ ...run, retentionSince })).toBeNull();
+  });
+
+  it('보존탄 미리보기·발사·정산·재개가 두 번째로 고른 동일 탄종의 실탄 ID까지 재현한다', () => {
+    const initial = enter(createOperation('보존-213'));
+    const { settled } = play(initial);
+    const reward = acknowledgeResults(settled, settled.revision);
+    const offer = ammoOptions(reward).find(o => o.effect.kind === 'ammo' && o.effect.round === 'preserve_round')!;
+    const shop = takeOffer(reward, offer.id, reward.revision);
+    const old = enter(advanceRun(shop, shop.revision));
+    delete old.retentionSince;
+    const restore = (r: RunState) => readRun({ getItem: () => JSON.stringify(r) }, true, 'deck')!;
+    const active = restore(old);
+    expect(active.retentionSince).toBe(active.revision);
+    const game = controller(active);
+    const hand = game.state.deck!.hand;
+    const [first, second] = hand.filter(c => c.round === 'reinforced');
+    const support = hand.find(c => c.round === 'preserve_round')!;
+    expect(game.edit(1, support.round, support.id)).toBe(true);
+    expect(game.edit(3, first!.round, first!.id)).toBe(true);
+    const hover = game.previewEdit(2, second!.round, second!.id)!;
+    expect(hover.frames.at(-1)!.state.deck!.hand[0]).toEqual(second);
+    expect(game.edit(2, second!.round, second!.id)).toBe(true);
+    const predicted = game.preview();
+    expect(game.state.deck!.hand).toEqual(hand);
+    expect(game.fire()).toBe(true);
+    vi.runAllTimers();
+    expect(game.frames).toEqual(predicted);
+    expect(game.state.deck!.hand[0]).toEqual(second);
+    expect(game.state.deck!.discard).toContainEqual(first);
+    expect(game.state.deck!.hand).toHaveLength(7);
+    while (game.state.phase === 'planning') {
+      game.state.deck!.hand.slice(0, 4).forEach((c, i) => game.edit(i, c.round, c.id));
+      expect(game.fire()).toBe(true);
+      vi.runAllTimers();
+    }
+    const id = currentEncounter(active).id;
+    const result = finishFight(active, id, game.history, active.revision);
+    expect(result.phase).toBe('results');
+    expect(restore(result)).toEqual(result);
+    game.history[0]!.copyIds = [support.id, first!.id, second!.id];
+    expect(finishFight(active, id, game.history, active.revision)).toBe(active);
+  });
+
   it('초동 확장 탄창 구매 전후의 원장을 보존하고 이전 방식으로 끝낸 교전만 5발로 재생한다', () => {
     const { settled } = play(enter(previousDeck('초동-65')));
     const reward = acknowledgeResults(settled, settled.revision);
@@ -64,7 +116,7 @@ describe('6발 작전 원장', () => {
     expect(old.game.history[0]!.copyIds).toHaveLength(5);
     expect(old.game.history.length).toBeGreaterThan(1);
     delete old.settled.openingDrawSince;
-    expect(restore(old.settled)).toEqual({ ...old.settled, arsenalSince: old.settled.revision, standardCount: 8, startingStandards: 8, openingDrawSince: old.settled.revision });
+    expect(restore(old.settled)).toEqual({ ...old.settled, arsenalSince: old.settled.revision, retentionSince: old.settled.revision, standardCount: 8, startingStandards: 8, openingDrawSince: old.settled.revision });
     expect(restore({ ...old.settled, arsenalSince: old.settled.revision, standardCount: 8, startingStandards: 8, openingDrawSince: 0 })).toBeNull();
     delete active.openingDrawSince;
     expect(controller(restore(active)!).state.deck!.hand).toHaveLength(8);

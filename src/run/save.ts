@@ -160,7 +160,12 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
     if (mode !== 'deck' || arsenal === undefined) {
       if (data.standardCount !== undefined || data.startingStandards !== undefined) return null;
     } else if (data.startingStandards !== PREVIOUS_STANDARDS && !(arsenal === 0 && data.startingStandards === BASE_STANDARDS)) return null;
+    if (data.retentionSince !== undefined && (mode !== 'deck' || !Number.isSafeInteger(data.retentionSince)
+        || arsenal === undefined || data.retentionSince < arsenal || data.retentionSince > data.revision)) return null;
     if (mode === 'deck') {
+      // 구 원장의 확정 교전은 보존탄이 손에 남지 않던 규칙으로 검증한다.
+      if (data.retentionSince === undefined) delete run.retentionSince;
+      else run.retentionSince = data.retentionSince;
       delete run.standardCount;
       delete run.startingStandards;
       // 개편 전 정산된 교전만 첫 손 5발로 재생하고 진행 중인 교전부터 새 규칙을 적용한다.
@@ -283,6 +288,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
     }
     if (run.version >= 19 && run.recoverySince === undefined && run.phase !== 'death') enableRecovery(run);
     if (run.version === RUN_VERSION && arsenal === undefined && run.phase !== 'death') enableArsenal(run);
+    if (mode === 'deck' && run.retentionSince === undefined && run.phase !== 'death') run.retentionSince = run.revision;
     if (balanceRevision === undefined) run = migrate(run, 'expanded');
     if (content === undefined) run = migrate(run, 'v11');
     if (since === undefined) run = migrateProgression(run);

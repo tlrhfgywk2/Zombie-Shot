@@ -12,7 +12,7 @@ import { AttachmentEffects, type Activation } from './attachmentEffects';
 import { mutationCooling, nearestLiving, type MutationId } from './mutations';
 import type { CombatPhase, DamageInstance } from './shotImpact';
 import { BURST_SAC, playerMaxHp } from './runEnemyTuning';
-import { countRounds, startDeck, discardHand, dealHand, type AmmoDeck, type DeckSeed } from './ammoDeck';
+import { countRounds, startDeck, discardHand, dealHand, firstCopies, matchesHand, type AmmoDeck, type DeckSeed } from './ammoDeck';
 import type { Charge } from './weaponCharge';
 
 export { enemyIntent, enemyPrepared, enemyThreat } from './labMonsters';
@@ -169,12 +169,15 @@ function recordEvents(stats: LabStats, events: readonly LabEvent[]) {
 
 /** The generator owns a private working copy. Published frames never alias it or one another. */
 export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], loadout: LoadoutSnapshot = {},
-  era: BalanceEra = start.enemies[0]?.era ?? 'current', replayRules?: ReplayRules): Generator<LabFrame, void> {
+  era: BalanceEra = start.enemies[0]?.era ?? 'current', replayRules?: ReplayRules & { copyIds?: readonly number[] }): Generator<LabFrame, void> {
   if (start.phase !== 'planning') return;
   if (slots.length > getMagazineCapacity(loadout, undefined, 'p220', era, start.turns)) return;
   const locked = lockMagazine(slots, slots.length, era);
   const available = start.deck ? countRounds(start.deck.hand) : start.remainingAmmo;
   if (!locked || !canReserve(available, locked, era) || !start.enemies.some(e => e.hp > 0)) return;
+  const copyIds = start.deck && (replayRules?.copyIds ?? firstCopies(start.deck, locked));
+  if (start.deck && !matchesHand(start.deck, locked, copyIds)) return;
+  const keep = new Set<number>();
   const state = structuredClone(start);
   state.phase = 'firing';
   retarget(state);
@@ -188,6 +191,12 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     state.phase = outcome;
     delete state.bank;
     delete state.effects;
+    if (state.deck && state.deck.hand.length) {
+      // 교전이 끝나면 다음 손이 없다. 마지막 손 전체를 원래 순서로 정리한다.
+      state.deck = structuredClone(start.deck!);
+      discardHand(state.deck);
+      state.remainingAmmo = countRounds(state.deck.hand);
+    }
     if (!state.deck) {
       state.finalStock = { ...state.remainingAmmo };
       state.remainingAmmo = restoreStock(state.ownedAmmo, era);
@@ -212,6 +221,10 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     }
     const targetId = state.targetId;
     const { shot, echoPower, events } = fireCartridge(state, magazine, index, era);
+    if (copyIds && shot.preserved) {
+      shot.retainedCopyId = copyIds[index]!;
+      keep.add(shot.retainedCopyId);
+    }
     if (!state.deck && !shot.preserved) state.remainingAmmo = spendRound(state.remainingAmmo, round);
     state.effects = [...magazine.support.pending.values()];
     state.bank = magazine.support.bank;
@@ -250,7 +263,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   state.bank = magazine.support.prepared;
   delete state.effects;
   if (state.deck) {
-    discardHand(state.deck);
+    discardHand(state.deck, keep);
     state.remainingAmmo = countRounds(state.deck.hand);
   }
   state.turns++;

@@ -76,7 +76,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
 
     function inspect(button: HTMLElement): Inspection | undefined {
       const round = button.dataset.round;
-      const candidate = isRoundForEra(round, game.era) && planning && !button.matches(':disabled, [data-copy][aria-pressed="true"]') ? game.previewEdit(selected, round) : undefined;
+      const candidate = isRoundForEra(round, game.era) && planning && !button.matches(':disabled, [data-copy][aria-pressed="true"]') ? game.previewEdit(selected, round, button.dataset.copy === undefined ? undefined : Number(button.dataset.copy)) : undefined;
       if (round && !candidate) return;
       const charge = candidate && game.era === 'current' ? chargeForecast(candidate.frames) : '';
       if (!rule) return charge ? { lines: [], charge } : undefined;

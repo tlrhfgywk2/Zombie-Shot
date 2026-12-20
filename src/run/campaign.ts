@@ -55,6 +55,7 @@ type Action = { type: 'enter'; encounterId: string; count: number; appliedMutati
 export interface RunState extends Inventory {
   ammoMode?: 'deck';
   openingDrawSince?: number;
+  retentionSince?: number;
   arsenalSince?: number;
   startingStandards?: number;
   version: typeof RUN_VERSION | 18 | 17 | 16 | 15 | 14 | 13;
@@ -113,7 +114,7 @@ export function combatLoadout(run: RunState): LoadoutSnapshot {
 // 새 작전과 과거 원장의 시작점을 분리한다. 모드가 없던 원장은 항상 재고 방식이다.
 export function createOperation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck'): RunState {
   const run = createRun(seed, buildId, instanceId);
-  return mode === 'deck' ? { ...run, ammoMode: mode, openingDrawSince: 0, startingStandards: BASE_STANDARDS, standardCount: BASE_STANDARDS, ownedAmmo: { ...T.deckStartingAmmo } } : run;
+  return mode === 'deck' ? { ...run, ammoMode: mode, openingDrawSince: 0, retentionSince: 0, startingStandards: BASE_STANDARDS, standardCount: BASE_STANDARDS, ownedAmmo: { ...T.deckStartingAmmo } } : run;
 }
 
 export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
@@ -175,6 +176,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, era, loadout, encounterDeckSeed(run));
   const replayRules = {
     legacyGrants: historicalGrants(run),
+    legacyPreserve: revision < (run.retentionSince ?? Infinity),
     legacyDetonation: revision < run.detonationSince,
     legacyShockHeat: revision < (run.shockRuleSince ?? 0),
     legacyCarryoverWounds: revision < (run.carryoverWoundRuleSince ?? 0),
@@ -191,7 +193,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
     if (state.deck && (input.turn !== state.turns || !matchesHand(state.deck, magazine, input.copyIds))) return run;
     const copies = state.deck ? { turn: state.turns, copyIds: [...input.copyIds!] } : {};
     const choice = dischargeIndex === undefined ? {} : { dischargeIndex };
-    const end = [...resolveLabVolley(targeted, magazine, loadout, era, { ...replayRules, ...choice })].at(-1);
+    const end = [...resolveLabVolley(targeted, magazine, loadout, era, { ...replayRules, ...choice, copyIds: copies.copyIds })].at(-1);
     if (!end) return run;
     state = end.state;
     volleys.push({ targetId, magazine: [...magazine], ...choice, ...copies });

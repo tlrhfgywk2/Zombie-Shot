@@ -203,12 +203,13 @@ it('구 v19 진행 전투의 확정 변이를 지키며 다음 1-2와 참호를 
     const historical = { ...entered, schedule: before };
     historical.schedule[0]!.appliedMutationIds = [];
     delete historical.arsenalSince;
+    delete historical.retentionSince;
     delete historical.standardCount;
     delete historical.startingStandards;
     delete historical.recoverySince;
     delete historical.firstAidVisit;
     const restored = restore(historical)!;
-    expect(restored).toEqual({ ...entered, recoverySince: 1, arsenalSince: 1, standardCount: 8, startingStandards: 8 });
+    expect(restored).toEqual({ ...entered, recoverySince: 1, arsenalSince: 1, retentionSince: 1, standardCount: 8, startingStandards: 8 });
     expect(restore(restored)).toEqual(restored);
     return;
   }

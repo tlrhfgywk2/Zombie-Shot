@@ -168,21 +168,25 @@ export class CombatController {
     return true;
   }
 
-  private lockPlan(slots = this.slots, replaced?: number) {
+  private lockPlan(slots = this.slots, replaced?: number, candidateId?: number) {
     const magazine = slots.filter(r => isRoundForEra(r, this.era));
     const cell = this.armedCell;
     const armed = this.showDischarge && cell !== undefined && cell !== replaced && dischargeEligible(slots, cell);
     const cells = slots.flatMap((r, i) => r ? [i] : []);
     const choice = armed ? { dischargeIndex: cells.indexOf(cell) } : {};
-    const volley = resolveLabVolley(this.state, magazine, { ...this.loadout }, this.era, choice);
+    const copyIds = this.state.deck && cells.map(i => i === replaced ? candidateId! : this.reservations[i]!);
+    const volley = resolveLabVolley(this.state, magazine, { ...this.loadout }, this.era, { ...choice, copyIds });
     return { magazine, cells, choice, volley };
   }
 
-  previewEdit(index: number, round: Round | null) {
+  previewEdit(index: number, round: Round | null, copyId?: number) {
     if (this.state.phase !== 'planning') return;
     const slots = this.plan.candidate(index, round, this.state.remainingAmmo);
     if (!slots) return;
-    return { slots, frames: [...this.lockPlan(slots, index).volley] };
+    const copy = this.state.deck?.hand.find(c => c.round === round && (copyId === undefined || copyId === c.id)
+      && (this.reservedCell(c.id) < 0 || this.reservedCell(c.id) === index));
+    if (this.state.deck && round && !copy) return;
+    return { slots, frames: [...this.lockPlan(slots, index, copy?.id).volley] };
   }
 
   preview() {
