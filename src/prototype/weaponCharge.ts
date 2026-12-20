@@ -13,10 +13,22 @@ export function exactAmount(value: bigint): ExactAmount {
   return value <= Number.MAX_SAFE_INTEGER ? Number(value) : value.toString();
 }
 
-// 무한 체력 진단 표적은 보유 충격 전부를 피해로 받는다.
+export interface WeaponShock {
+  weaponCharge?: Charge;
+  weaponChargeRate?: Charge;
+}
+
 export function addAmount(a: ExactAmount, b: ExactAmount): ExactAmount {
   if (typeof a === 'number' && typeof b === 'number' && Number.isSafeInteger(a + b)) return a + b;
   return exactAmount(BigInt(a) + BigInt(b));
+}
+
+export const shockHelp = '충전할 때마다 이번 교전의 턴당 충격 획득량이 1 증가합니다. '
+  + '턴 시작 시 충격이 있으면 충격 계열 외 공격탄 한 발에 방출을 예약할 수 있습니다. '
+  + '방출 시 대상의 남은 체력과 관계없이 보유 충격을 모두 소모합니다.';
+
+export function formatGrant(total: number, events?: readonly number[]) {
+  return events && events.length > 1 ? `+${events[0]}×${events.length}` : '+' + total;
 }
 
 export function formatCharge(value: Charge = 0) {

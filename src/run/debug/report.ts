@@ -13,10 +13,10 @@ type Action = RunState['log'][number];
 type Fight = Extract<Action, { type: 'fight' }>;
 export const boundaries = (run: Partial<RunState>) => {
   const { openingDrawSince, arsenalSince, retentionSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
-    carryoverWoundRuleSince, manualShockRuleSince, meleeDamageSince, setbackFromDepth, recoverySince,
+    carryoverWoundRuleSince, manualShockRuleSince, encounterShockSince, meleeDamageSince, setbackFromDepth, recoverySince,
     attachmentBalanceRevision, contentBalanceRevision } = run;
   return { openingDrawSince, arsenalSince, retentionSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
-    carryoverWoundRuleSince, manualShockRuleSince, meleeDamageSince, setbackFromDepth, recoverySince,
+    carryoverWoundRuleSince, manualShockRuleSince, encounterShockSince, meleeDamageSince, setbackFromDepth, recoverySince,
     attachmentBalanceRevision, contentBalanceRevision };
 };
 
@@ -28,7 +28,7 @@ function entry(run: RunState) {
 }
 
 function snapshot(state: LabEncounter) {
-  return { hp: state.playerHp, targetId: state.targetId, heat: state.weaponHeat, charge: state.weaponCharge, phase: state.phase,
+  return { hp: state.playerHp, targetId: state.targetId, heat: state.weaponHeat, charge: state.weaponCharge, ...(state.weaponChargeRate && { chargeRate: state.weaponChargeRate }), phase: state.phase,
     enemies: state.enemies.map(({ id, archetype, position, hp, shield, wound, explosionStack, vulnerable, origin,
       aiStep, bossPhase, life, hiveStacks, revivalPending, awaitingPlanning, summonsRemaining }) => ({
       id, archetype, position, hp, shield, wound, explosionStack, vulnerable, origin, aiStep, bossPhase, life, hiveStacks,
@@ -81,7 +81,10 @@ export function observedTurn(start: LabEncounter, choice: VolleyInput, frames: L
       const shot = f.kind === 'shot' ? f.shot : f.support;
       fired.push({ frame, cell: cells[shot.index], round: shot.round, copyId: copyIds?.[shot.index],
         targetId: f.kind === 'shot' ? f.targetId : null, damage: f.kind === 'shot' ? f.shot.damage : 0,
-        heat: f.state.weaponHeat, charge: f.state.weaponCharge, spent: f.kind === 'shot' ? f.shot.chargeSpent : 0 });
+        heat: f.state.weaponHeat, charge: f.state.weaponCharge,
+        ...(f.state.weaponChargeRate && { chargeRate: f.state.weaponChargeRate }),
+        ...(f.kind === 'shot' && f.shot.chargeEvents && { chargeEvents: f.shot.chargeEvents }),
+        spent: f.kind === 'shot' ? f.shot.chargeSpent : 0 });
     }
     for (const event of f.events) {
       events.push({ frame, ...event });

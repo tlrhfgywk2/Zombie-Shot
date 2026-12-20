@@ -78,14 +78,14 @@ async function validate(width, height) {
     assert.equal(await text('[data-weapon-charge]'), '0');
     await capture('empty');
     await put(2, 'reserve_shock_round');
-    assert.match(await text('[data-slot="2"] .slot-shock'), /충격 \+5/);
+    assert.match(await text('[data-slot="2"] .slot-shock'), /충격 \+8/);
     assert.equal(await loc('[data-discharge]').count(), 0);
     await capture('last');
     await put(3, 'insulate_round');
-    assert.match(await text('[data-slot="2"] .slot-shock'), /충격 \+2/);
+    assert.match(await text('[data-slot="2"] .slot-shock'), /충격 \+3/);
     await clear(3);
     await click('[data-fire]');
-    await loc('[data-weapon-charge]').filter({ hasText: '10' }).waitFor();
+    await loc('[data-weapon-charge]').filter({ hasText: '9 (+1/턴)' }).waitFor();
     await phase('planning');
     await empty();
     assert.equal(await text('[data-heat-multiplier]'), '×1.025');
@@ -96,26 +96,27 @@ async function validate(width, height) {
     await put(1, 'pulse_shock_round');
     await put(2, 'copy');
     await put(3, 'standard');
-    assert.match(await text('[data-slot="1"] .slot-shock'), /충격 \+2/);
-    assert.match(await text('[data-slot="2"] .slot-shock'), /충격 \+2/);
+    assert.match(await text('[data-slot="1"] .slot-shock'), /충격 \+2×2/);
+    assert.match(await text('[data-slot="2"] .slot-shock'), /충격 \+2×2/);
     assert.equal(await loc('[data-discharge]:disabled').count(), 3);
-    assert.match(await text('.volley-effects'), /충격 잔량 17 → 다음 턴 34/);
+    assert.match(await text('.volley-effects'), /충격 잔량 22 → 다음 턴 28/);
     const toggle = '[data-discharge="3"]';
     const editing = await text('[data-selected]');
     await click(toggle);
     assert.equal(await text('[data-selected]'), editing);
-    assert.equal(await text('[data-weapon-charge]'), '10');
+    assert.equal(await text('[data-weapon-charge]'), '9 (+1/턴)');
     assert.equal(await loc(toggle).getAttribute('aria-pressed'), 'true');
     await click(toggle);
     assert.equal(await loc(toggle).getAttribute('aria-pressed'), 'false');
     await click(toggle);
-    assert.match(await text('[data-slot="3"] .slot-shock'), /충격 17→0.*충격 피해 17/s);
-    assert.match(await text('[data-preview]'), /충격 피해 17/);
+    assert.match(await text('[data-slot="3"] .slot-shock'), /충격 22→0.*충격 피해 22/s);
+    assert.match(await text('[data-preview]'), /충격 피해 22/);
     assert.doesNotMatch(await text('[data-preview]'), /방출 피해/);
+    assert.match(await text('.volley-effects'), /전량 방출 22 · 충격 잔량 0 → 다음 턴 6/);
     await capture('release');
     if (!touch) {
       await loc('[data-slot="3"]').hover();
-      await loc('#ammo-stat-tooltip').getByText('충격 피해 17', { exact: true }).waitFor();
+      await loc('#ammo-stat-tooltip').getByText('충격 피해 22', { exact: true }).waitFor();
       await capture('pointer');
       await page.keyboard.press('Escape');
       await loc(toggle).focus();
@@ -124,26 +125,26 @@ async function validate(width, height) {
       await page.keyboard.press('Enter');
       assert.equal(await loc(toggle).getAttribute('aria-pressed'), 'true');
       await page.keyboard.press('Tab');
-      await loc('#ammo-stat-tooltip').getByText('충격 피해 17', { exact: true }).waitFor();
+      await loc('#ammo-stat-tooltip').getByText('충격 피해 22', { exact: true }).waitFor();
       await capture('keyboard');
       await page.keyboard.press('Escape');
     } else {
       await click('[data-slot="3"]');
-      await loc('#ammo-stat-tooltip').getByText('충격 피해 17', { exact: true }).waitFor();
+      await loc('#ammo-stat-tooltip').getByText('충격 피해 22', { exact: true }).waitFor();
       await capture('touch');
     }
     await capture('cards', card('pulse_shock_round'));
     await click('[data-fire]');
     await phase('planning');
-    assert.equal(await text('[data-weapon-charge]'), '0');
-    assert.match(await text('[data-log]'), /충격 피해 17/);
+    assert.equal(await text('[data-weapon-charge]'), '6 (+6/턴)');
+    assert.match(await text('[data-log]'), /충격 피해 22/);
     assert.doesNotMatch(await text('[data-log]'), /방출 피해/);
     await capture('fired', '.lab-heat');
     await setup(1, 1);
     await empty();
     await put(0, 'reserve_shock_round');
     await put(1, 'pulse_shock_round');
-    assert.match(await text('[data-slot="0"] .slot-shock'), /충격 \+2/);
+    assert.match(await text('[data-slot="0"] .slot-shock'), /충격 \+3/);
     await put(2, 'copy');
     await put(3, 'standard');
     const verifySkipped = async () => {
@@ -160,7 +161,7 @@ async function validate(width, height) {
     await phase('victory');
     await verifySkipped();
 
-    await page.goto(url);
+    await page.goto(url + '?ammoMode=legacy');
     await page.evaluate(({ key, state }) => localStorage.setItem(key, JSON.stringify(state)), { key: g.RUN_SAVE_KEY, state: active });
     await page.reload();
     await click('[data-continue]');

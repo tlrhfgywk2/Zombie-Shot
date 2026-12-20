@@ -5,7 +5,7 @@ import { combatIcon } from './CombatIcons';
 import type { CombatController } from './CombatController';
 import type { Round, Shot } from './rules';
 import type { LabFrame } from './labEncounter';
-import { formatCharge } from './weaponCharge';
+import { formatCharge, formatGrant } from './weaponCharge';
 import { knownAmmo as ammo, isRoundForEra, isSupport } from './ammoCatalog';
 import { duplicateCells, gripRule, placementBonuses, placementMatches, placementReasons } from './placement';
 
@@ -24,7 +24,7 @@ export function chainBadge(shot: Shot | undefined, planning: boolean) {
 }
 
 export function slotValue(round: Round, effects: AttachmentEffects, shot: Shot | undefined, planning: boolean, deckMode = false) {
-  const charge = shot?.chargeGrant ? `<span class="slot-shock">충격 +${shot.chargeGrant}</span>`
+  const charge = shot?.chargeGrant ? `<span class="slot-shock">충격 ${formatGrant(shot.chargeGrant, shot.chargeEvents)}</span>`
     : shot?.chargeSpent !== undefined ? `<span class="slot-shock">충격 ${formatCharge(shot.chargeBefore)}→${formatCharge(shot.chargeAfter)}<br>충격 피해 ${formatCharge(shot.shockDamage)}</span>` : '';
   return ammoDamage(round, effects, shot, deckMode) + chainBadge(shot, planning) + charge;
 }
@@ -34,8 +34,8 @@ export function chargeForecast(frames: readonly LabFrame[]) {
   const outcome = frames.at(-1)?.state;
   if (!turn || !outcome || turn.weaponCharge === undefined) return '';
   const marked = frames.find(f => f.kind === 'shot' && f.shot.chargeSpent !== undefined);
-  if (!marked && !turn.weaponCharge) return '';
-  const spent = marked?.kind === 'shot' ? `방출 ${formatCharge(marked.shot.chargeSpent)} · ` : '';
+  if (!marked && !turn.weaponCharge && !turn.weaponChargeRate) return '';
+  const spent = marked?.kind === 'shot' ? `${marked.shot.chargeRateAfter !== undefined ? '전량 ' : ''}방출 ${formatCharge(marked.shot.chargeSpent)} · ` : '';
   const next = outcome.phase === 'planning' ? `다음 턴 ${formatCharge(outcome.weaponCharge)}` : '교전 종료 시 0';
   return `${spent}충격 잔량 ${formatCharge(turn.weaponCharge)} → ${next}`;
 }

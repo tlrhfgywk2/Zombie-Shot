@@ -109,7 +109,7 @@ describe('시험장 설정과 저장', () => {
       const result = calibrate(STAGES.find(stage => stage.id === s.stageId)!, BUILDS.find(build => build.id === s.buildId)!);
       expect(result.outcome, s.id).toBe('victory');
       if (s.id in controls) expect([result.actions, result.cartridges], s.id).toEqual(controls[s.id]);
-      expect(Object.values(result.damage).reduce((a,b) => a + b, 0)).toBe(result.hpRemoved + result.overkill);
+      expect(Object.values(result.damage).reduce((sum, value) => sum + BigInt(value), 0n)).toBe(BigInt(result.hpRemoved) + BigInt(result.overkill));
     }
     for (const [id, expected] of [['T05', [2, 7]], ['T06', [4, 16]]] as const) {
       const s = SCENARIOS.find(s => s.id === id)!;

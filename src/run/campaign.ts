@@ -70,6 +70,7 @@ export interface RunState extends Inventory {
   shockRuleSince?: number;
   carryoverWoundRuleSince?: number;
   manualShockRuleSince?: number;
+  encounterShockSince?: number;
   meleeDamageSince?: number;
   setbackFromDepth?: number;
   recoverySince?: number;
@@ -133,7 +134,7 @@ export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, sc
   return { version: endless ? endlessVersion : 13, generation: endless ? RUN_GENERATION : LINEAR_GENERATION,
     ...(endless && { attachmentLevels: {}, upgradesUsed: 0 }), scheduleGeneration, resultsSince: 0, detonationSince: 0, ammoRevisionSince: 0, placementSince: 0,
     ...(endless && endlessVersion >= 17 && { shockRuleSince: 0 }),
-    ...(endless && endlessVersion >= 19 && { carryoverWoundRuleSince: 0, manualShockRuleSince: 0, meleeDamageSince: 0, setbackFromDepth, recoverySince: 0, firstAidVisit: null, arsenalSince: 0 }),
+    ...(endless && endlessVersion >= 19 && { carryoverWoundRuleSince: 0, manualShockRuleSince: 0, encounterShockSince: 0, meleeDamageSince: 0, setbackFromDepth, recoverySince: 0, firstAidVisit: null, arsenalSince: 0 }),
     seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
     progression: { since: 0, reward: [], duplications: 0 },
     revision: 0, phase: 'entry', depth: 1,
@@ -181,6 +182,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
     legacyShockHeat: revision < (run.shockRuleSince ?? 0),
     legacyCarryoverWounds: revision < (run.carryoverWoundRuleSince ?? 0),
     legacyInstantContact: revision < (run.meleeDamageSince ?? 0),
+    legacyDoublingShock: revision < (run.encounterShockSince ?? Infinity),
     legacyAutoDischarge: revision < (run.manualShockRuleSince ?? 0),
   };
   const volleys: VolleyInput[] = [];

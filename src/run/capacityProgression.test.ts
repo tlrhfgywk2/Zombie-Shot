@@ -44,8 +44,9 @@ describe('특수탄 소지 한도 확장', () => {
   it('수동 방출 도입 전 v19 첫 층 기록도 모든 정산을 그대로 복원한다', () => {
     const historical = structuredClone(cached.result);
     delete historical.manualShockRuleSince;
+    delete historical.encounterShockSince;
     const restored = readRun({ getItem: () => JSON.stringify(historical) }, true);
-    expect(restored).toEqual({ ...historical, manualShockRuleSince: historical.revision });
+    expect(restored).toEqual({ ...historical, manualShockRuleSince: historical.revision, encounterShockSince: historical.revision });
     roundTrip(restored!);
   });
 

@@ -59,14 +59,15 @@ type DamagePower = number | { base: number; heatPercent: number; vulnerabilityPe
 interface ShockRelease {
   charge: Charge;
   percent: number;
+  legacyPartial?: boolean;
   legacyFullDamage?: number;
 }
 
-function spendShock({ charge, percent, legacyFullDamage }: ShockRelease, primary: DamageTarget, directDamage: number) {
+function spendShock({ charge, percent, legacyPartial, legacyFullDamage }: ShockRelease, primary: DamageTarget, directDamage: number) {
   if (legacyFullDamage !== undefined) return { chargeSpent: charge, shockDamage: legacyFullDamage };
   const rate = 100n + BigInt(percent);
   let spent = rawCharge(charge);
-  if (primary.hp !== Infinity) {
+  if (legacyPartial && primary.hp !== Infinity) {
     const remaining = BigInt(primary.hp) + BigInt(primary.shield ?? 0) - BigInt(directDamage);
     if (remaining <= 0n) return { chargeSpent: 0, shockDamage: 0 };
     // 반올림 후 잔여 내구도에 도달하는 최소 정수. 보유량 전체를 부동소수점으로 환산하지 않는다.
@@ -123,7 +124,7 @@ export function resolveDamage<T extends DamageTarget>(state: T, source: Exclude<
   const woundDamage = source === 'explosion' && !legacyExplosionWounds ? 0 : amplify(state.wound);
   const damage = modified + woundDamage + impactBonus;
   const forwarded = shareLane === undefined ? 0 : Math.floor(damage * MUTATION_TUNING.share / 100);
-  // 공생 분담을 뺀 주 표적의 피해에서 이번 방출 소모량을 결정한다.
+  // 공생은 비충격 피해만 분담한다. 과거 부분 방출의 소모량에만 분담 후 피해를 쓴다.
   const shockDamage = releaseShock?.(damage - forwarded) ?? 0;
   const { next, allocation } = allocate(state, addAmount(damage - forwarded, shockDamage));
   const hit: DamageInstance = { source, modifiedDamage: modified, ownTransferBps, appliedTransferBps, impactBonus,

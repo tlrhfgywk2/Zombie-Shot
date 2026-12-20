@@ -4,7 +4,7 @@ import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
 import { heatMultiplierLabel, html } from './labDom';
 import { AttachmentEffects, highestDirectHit } from './attachmentEffects';
 import { explosionConsumptionPercent } from './combatBalance';
-import { formatCharge } from './weaponCharge';
+import { formatCharge, formatGrant, shockHelp } from './weaponCharge';
 import { ammoForEra, knownAmmo as ammo, type DamageInstance, type Round, type Shot } from './rules';
 
 export function ammoStat(icon: CombatIcon, value: string | number, description?: string) {
@@ -67,12 +67,17 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     const condition = effects.killChain.name + ' · ' + effects.killChain.summary;
     stats.push(`<span hidden data-ammo-stat="damage" data-ammo-description="${html(condition)}"></span>`);
   }
-  if (shot?.chargeGrant) stats.push(ammoStat('shock', '+' + shot.chargeGrant, `충격 +${shot.chargeGrant} · 발사 후 충격 ${formatCharge(shot.chargeAfter)} 저장`));
-  else if (!shot && 'charge' in d) stats.push(ammoStat('shock', 'lastCharge' in d ? `+${d.charge}/${d.lastCharge}` : '+' + d.charge,
-    `한 발당 충격 +${d.charge}${'lastCharge' in d ? ` · 마지막 장전 위치 +${d.lastCharge}` : ''} · ` +
-    (effects.era === 'current'
-      ? '턴 시작 시 충격이 있으면 충격 계열 외 공격탄 한 발에 방출을 예약할 수 있습니다. 처치에 필요한 만큼만 충격을 소모하고 나머지는 유지합니다. 부족하면 전량 소모합니다. 같은 교전에서 다음 턴에 잔량이 2배가 됩니다.'
-      : '다른 공격탄에서 자동으로 전량 방출합니다.')));
+  if (shot?.chargeGrant) {
+    const grant = formatGrant(shot.chargeGrant, shot.chargeEvents);
+    const rate = shot.chargeEvents ? ` · 턴당 충격 +${shot.chargeEvents.length}` : '';
+    stats.push(ammoStat('shock', grant, `충격 ${grant}${rate} · 발사 후 충격 ${formatCharge(shot.chargeAfter)} 저장`));
+  } else if (!shot && 'charge' in d) {
+    const count = 'chargeCount' in d ? d.chargeCount : 1;
+    const grant = '+' + d.charge + (count > 1 ? '×' + count : '');
+    const last = 'lastCharge' in d ? ` · 마지막 장전 위치 +${d.lastCharge}` : '';
+    const help = effects.era === 'current' ? `턴당 충격 +${count} · ${shockHelp}` : '다른 공격탄에서 자동으로 전량 방출합니다.';
+    stats.push(ammoStat('shock', 'lastCharge' in d ? grant + '/' + d.lastCharge : grant, `충격 ${grant}${last} · ${help}`));
+  }
   if (shot?.chargeSpent !== undefined) {
     const before = formatCharge(shot.chargeBefore), after = formatCharge(shot.chargeAfter);
     stats.push(ammoStat('shock', `${before}→${after}`, `충격 ${before} → ${after} · 방출 ${formatCharge(shot.chargeSpent)}`),

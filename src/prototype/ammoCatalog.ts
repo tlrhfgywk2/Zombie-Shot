@@ -76,12 +76,31 @@ const legacyShockAmmo = {
   pulse_shock_round: { role: 'attack', name: '맥동 충격탄', family: 'SHOCK', base: 3, hits: 2, heat: 5, charge: 8 },
   reserve_shock_round: { role: 'attack', name: '축전탄', family: 'SHOCK', base: 2, heat: 5, charge: 8, lastCharge: 18 },
 } as const;
-export const shockAmmo = {
+const doublingShockAmmo = {
   shock_round: { ...legacyShockAmmo.shock_round, charge: 3 },
   pulse_shock_round: { ...legacyShockAmmo.pulse_shock_round, charge: 2 },
   reserve_shock_round: { ...legacyShockAmmo.reserve_shock_round, charge: 2, lastCharge: 5 },
 } as const;
+export const shockAmmo = {
+  shock_round: { ...legacyShockAmmo.shock_round, charge: 5, chargeCount: 1 },
+  pulse_shock_round: { ...legacyShockAmmo.pulse_shock_round, charge: 2, chargeCount: 2 },
+  reserve_shock_round: { ...legacyShockAmmo.reserve_shock_round, charge: 3, lastCharge: 8, chargeCount: 1 },
+} as const;
 export type ShockRound = keyof typeof shockAmmo;
+
+const shockCatalogs = { automatic: legacyShockAmmo, doubling: doublingShockAmmo, encounter: shockAmmo };
+
+export function chargeEventsFor(round: Round, last: boolean, rule: keyof typeof shockCatalogs) {
+  if (!isShockRound(round)) return;
+  const definition = shockCatalogs[rule][round];
+  const amount = last && 'lastCharge' in definition ? definition.lastCharge : definition.charge;
+  return Object.freeze(Array<number>('chargeCount' in definition ? definition.chargeCount : 1).fill(amount));
+}
+
+function isShockRound(round: Round): round is ShockRound {
+  return Object.hasOwn(shockAmmo, round);
+}
+
 export type LegacyRound = keyof typeof v11Ammo;
 export type Round = LegacyRound | ShockRound;
 export const DEFERRED_ROUNDS = [
