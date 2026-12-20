@@ -1,7 +1,7 @@
 import type { LabEncounter, LabFrame } from '../../prototype/labEncounter';
 import { MONSTERS } from '../../prototype/labArena';
 import { knownAmmo } from '../../prototype/ammoCatalog';
-import { BASE_STANDARDS } from '../../prototype/ammoDeck';
+import { PREVIOUS_STANDARDS } from '../../prototype/ammoDeck';
 import { BURST_SAC } from '../../prototype/runEnemyTuning';
 import { combatLoadout, currentEncounter, runEra, type RunState, type VolleyInput } from '../campaign';
 import { floorAt, positionAt, positionLabel } from '../content';
@@ -12,10 +12,10 @@ export const LIMIT_BYTES = 512 * 1024;
 type Action = RunState['log'][number];
 type Fight = Extract<Action, { type: 'fight' }>;
 export const boundaries = (run: Partial<RunState>) => {
-  const { openingDrawSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
+  const { openingDrawSince, arsenalSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
     carryoverWoundRuleSince, manualShockRuleSince, meleeDamageSince, setbackFromDepth, recoverySince,
     attachmentBalanceRevision, contentBalanceRevision } = run;
-  return { openingDrawSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
+  return { openingDrawSince, arsenalSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
     carryoverWoundRuleSince, manualShockRuleSince, meleeDamageSince, setbackFromDepth, recoverySince,
     attachmentBalanceRevision, contentBalanceRevision };
 };
@@ -23,7 +23,7 @@ export const boundaries = (run: Partial<RunState>) => {
 function entry(run: RunState) {
   const { depth, revision, hp, maxHp, credits, ownedAmmo, ownedAttachments, attachments, attachmentLevels, capacity, catalysts } = run;
   return { depth, floor: floorAt(depth), slot: positionAt(depth), revision, encounter: currentEncounter(run),
-    hp, maxHp, credits, capacity, catalysts, ownedAmmo, standard: run.ammoMode ? BASE_STANDARDS : null,
+    hp, maxHp, credits, capacity, catalysts, ownedAmmo, standard: run.ammoMode ? run.standardCount ?? PREVIOUS_STANDARDS : null,
     ownedAttachments, attachments, attachmentLevels, loadout: combatLoadout(run), era: runEra(run), boundaries: boundaries(run) };
 }
 

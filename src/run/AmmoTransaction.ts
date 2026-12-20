@@ -40,8 +40,16 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       return;
     }
     const { run, mode, round } = pending;
-    const qty = field.valueAsNumber;
+    const qty = mode === 'remove' ? 1 : field.valueAsNumber;
     const p = ammoRemovalPreview(run, mode, round, qty);
+    if (mode === 'remove') {
+      confirm.disabled = !p.valid;
+      find('dl').innerHTML = line('남는 수량', `${p.owned}발 → ${p.remaining}발`)
+        + line('특수탄 소지', `${p.usedAfter}/${run.capacity}발`)
+        + line('비용', `보급권 ${p.cost}장`) + line('보급권 잔액', `${run.credits}장 → ${p.creditsAfter}장`);
+      confirm.textContent = '1발 제거 확정';
+      return;
+    }
     less.disabled = !Number.isInteger(qty) || qty <= 1;
     more.disabled = !Number.isInteger(qty) || qty >= p.owned;
     confirm.disabled = !p.valid;
@@ -70,7 +78,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       return;
     }
     const { run, mode, round } = pending;
-    const qty = field.valueAsNumber;
+    const qty = mode === 'remove' ? 1 : field.valueAsNumber;
     close();
     settle(run.revision, mode, round, qty);
   };
@@ -81,11 +89,11 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       const preview = ammoRemovalPreview(run, mode, round, 1);
       if (!preview.valid) return;
       pending = { run, mode, round };
-      find('.quantity-row').hidden = false;
-      field.disabled = false;
+      find('.quantity-row').hidden = mode === 'remove';
+      field.disabled = mode === 'remove';
       confirm.removeAttribute('data-confirm-capacity');
       confirm.setAttribute('data-confirm-ammo', '');
-      find('[data-operation]').textContent = (mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기') + (run.ammoMode ? ' · 덱에서 영구 제거' : '');
+      find('[data-operation]').textContent = mode === 'remove' ? '이번 작전의 덱에서 영구 제거' : mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
       find('h2').textContent = ammo[round].name;
       find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)), { deckMode: !!run.ammoMode });
       const terms = find('[data-terms]');

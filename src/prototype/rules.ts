@@ -14,7 +14,7 @@ import { SupportEffects, type SupportActivation } from './supportEffects';
 export const P220 = { name: 'P220', capacity: WEAPON_DEFINITIONS.p220.baseMagazineCapacity } as const;
 
 export * from './ammoCatalog';
-import { deckPreserve, ammo as activeAmmo, ammoForEra, dischargeEligible, isRoundForEra, isSupport, type Round, type SupportRound } from './ammoCatalog';
+import { deckPreserve, ammo as activeAmmo, ammoForEra, dischargeEligible, isRoundForEra, isSupport, type HistoricalGrants, type Round, type SupportRound } from './ammoCatalog';
 export interface Scenario {
   maxHp: number;
   distance: number;
@@ -119,7 +119,7 @@ export interface ReplayRules {
   legacyCarryoverWounds?: boolean;
   legacyAutoDischarge?: boolean;
   legacyInstantContact?: boolean;
-  legacyGrants?: boolean;
+  legacyGrants?: HistoricalGrants;
   /** 빈 칸을 제외하고 지원탄은 포함한 발사 순서 (0부터). */
   dischargeIndex?: number;
 }

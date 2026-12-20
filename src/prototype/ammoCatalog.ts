@@ -139,7 +139,7 @@ const previousV19Ammo = {
   wounding_round: { ...v18Ammo.wounding_round, wound: 4 },
   amplify_round: { ...v18Ammo.amplify_round, detail: '고유 상처·폭발치 부여량을 두 배로 늘립니다. 확산탄은 주 표적과 다른 생존 감염체 모두에게 적용됩니다.' },
 } as const;
-export const ammo = {
+const recoveryAmmo = {
   ...previousV19Ammo,
   wounding_round: { ...previousV19Ammo.wounding_round, wound: 6 },
   serrated_round: { ...previousV19Ammo.serrated_round, wound: 8 },
@@ -147,14 +147,24 @@ export const ammo = {
   highExplosive: { ...previousV19Ammo.highExplosive, stack: 8 },
   dispersal: { ...previousV19Ammo.dispersal, stack: 4 },
 } as const;
+export const ammo = {
+  ...recoveryAmmo,
+  wounding_round: { ...recoveryAmmo.wounding_round, wound: 4 },
+  serrated_round: { ...recoveryAmmo.serrated_round, wound: 6 },
+  highExplosive: { ...recoveryAmmo.highExplosive, stack: 6 },
+  dispersal: { ...recoveryAmmo.dispersal, stack: 3 },
+} as const;
 const historicalAmmo = { ...v11Ammo, ...v12Ammo };
 const knownV15Ammo = { ...historicalAmmo, ...v15Ammo };
 const knownV16Ammo = { ...historicalAmmo, ...v16Ammo };
 const knownV17Ammo = { ...historicalAmmo, ...v17ActiveAmmo };
 export const knownAmmo = { ...knownV17Ammo, ...ammo };
 const preRecoveryAmmo = { ...knownV17Ammo, ...previousV19Ammo };
-export const ammoForEra = (era: BalanceEra, legacyGrants = false) => {
-  const catalog = era === 'current' ? (legacyGrants ? preRecoveryAmmo : knownAmmo) : isV17OrLater(era) ? knownV17Ammo : isV16OrLater(era) ? knownV16Ammo
+const recoveryCatalog = { ...knownV17Ammo, ...recoveryAmmo };
+export type HistoricalGrants = 'recovery' | 'preRecovery';
+export const ammoForEra = (era: BalanceEra, grants?: HistoricalGrants) => {
+  const current = grants === 'preRecovery' ? preRecoveryAmmo : grants === 'recovery' ? recoveryCatalog : knownAmmo;
+  const catalog = era === 'current' ? current : isV17OrLater(era) ? knownV17Ammo : isV16OrLater(era) ? knownV16Ammo
     : isV15OrLater(era) ? knownV15Ammo : isV12OrLater(era) ? historicalAmmo : era === 'v11' ? v11Ammo : previousAmmo;
   // 조회하는 탄종은 isRoundForEra로 확인한다. 이전 판본의 목록에는 신규 탄종이 없다.
   return catalog as typeof catalog & (typeof shockAmmo | typeof legacyShockAmmo);

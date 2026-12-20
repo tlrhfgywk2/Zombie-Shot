@@ -15,13 +15,13 @@ export const LINEAR_GENERATION = 'linear-ammo-v5';
 export const RUN_TUNING = {
   startingSetbackMeters: 2,
   hp: PLAYER_MAX_HP, capacity: 12, bossRecovery: 0.4, upgradesPerShop: 1,
-  capacityGrowth: { firstFloorBonus: 3, purchased: 3, price: 2 },
+  capacityGrowth: { purchased: 3, price: 2 },
   startingAmmo: { reinforced: 2 },
   deckStartingAmmo: { vulnerability: 1, reinforced: 2 },
   rewardStrength: { normal: 1, danger: 3 },
   victoryCredits: { normal: 2, danger: 3, boss: 4 },
   duplicationsPerShop: 1, firstReroll: 0,
-  prices: { upgrade: 3, ammo: 2, duplication: 3, catalyst: 3, attachment: { common: 3, advanced: 4, rare: 5 } }, salePrice: 1, rerollBase: 1, rerollStep: 1,
+  prices: { removeSpecial: 1, removeStandard: 2, upgrade: 3, ammo: 2, duplication: 3, catalyst: 3, attachment: { common: 3, advanced: 4, rare: 5 } }, salePrice: 1, rerollBase: 1, rerollStep: 1,
 } as const;
 
 type ScheduleSlot = { pool: readonly StagePreset[]; kind: 'normal' | 'danger' | 'boss' };

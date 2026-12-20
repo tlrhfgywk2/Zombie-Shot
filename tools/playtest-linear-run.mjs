@@ -15,7 +15,7 @@ export function playFight(g, run, opening, priorities = [], chooseDischarge) {
   const encounter = g.currentEncounter(run);
   const loadout = g.combatLoadout(run);
   const era = run.scheduleGeneration ? g.runEra(run) : 'current';
-  let state = g.startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, era, loadout);
+  let state = g.startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, era, loadout, run.ammoMode && g.encounterDeckSeed(run));
   const volleys = [];
   let actions = 0;
   let closest = Infinity;
@@ -28,7 +28,13 @@ export function playFight(g, run, opening, priorities = [], chooseDischarge) {
     const choice = dischargeIndex === undefined ? {} : { dischargeIndex };
     const frames = [...g.resolveLabVolley(start, magazine, loadout, era, choice)];
     assert.ok(frames.length, '잘못된 탄창 ' + magazine);
-    volleys.push({ targetId, magazine, ...choice });
+    const hand = start.deck?.hand.slice();
+    const copies = hand ? { turn: start.turns, copyIds: magazine.map(round => {
+      const index = hand.findIndex(c => c.round === round);
+      assert.ok(index >= 0);
+      return hand.splice(index, 1)[0].id;
+    }) } : {};
+    volleys.push({ targetId, magazine, ...copies, ...choice });
     actions += frames.filter(f => f.kind === 'approach').length;
     state = frames.at(-1).state;
     assert.ok(state.enemies.filter(e => e.hp || e.revivalPending).length <= 4);
@@ -82,7 +88,7 @@ export function playRun(g, seed, { count = 0, saveForGear = false, stockUp = fal
     if (run.phase !== 'shop') break;
     item.shop = run;
     const catalyst = run.offers.find(o => o.effect.kind === 'catalyst');
-    if (count && run.catalysts < count && run.depth === 1) {
+    if (!run.ammoMode && count && run.catalysts < count && run.depth === 1) {
       run = g.removeOwnedAmmo(run, run.revision, 'sell', 'reinforced', 1);
     }
     const purchase = run.catalysts < count ? catalyst : choice(g, run, saveForGear);

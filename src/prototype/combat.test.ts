@@ -128,22 +128,22 @@ describe('취약과 접근 순서', () => {
 describe('상처와 독립 타격', () => {
   it('절개탄과 톱니탄은 기존 상처가 적용된 뒤 상처를 부여하고 합산한다', () => {
     const first = volley(['wounding_round', 'serrated_round']);
-    expect(first.shots[0]).toMatchObject({ damage: 9, woundApplied: 6, hits: [{ modifiedDamage: 9, woundDamage: 0 }] });
-    expect(first.shots[1]).toMatchObject({ damage: 9, woundApplied: 8, hits: [{ modifiedDamage: 3, woundDamage: 6 }] });
-    expect(first.frames.slice(0, 2).map(frame => frame.state.wound)).toEqual([6, 14]);
-    expect(first.end.wound).toBe(12);
+    expect(first.shots[0]).toMatchObject({ damage: 9, woundApplied: 4, hits: [{ modifiedDamage: 9, woundDamage: 0 }] });
+    expect(first.shots[1]).toMatchObject({ damage: 7, woundApplied: 6, hits: [{ modifiedDamage: 3, woundDamage: 4 }] });
+    expect(first.frames.slice(0, 2).map(frame => frame.state.wound)).toEqual([4, 10]);
+    expect(first.end.wound).toBe(8);
     expect(first.end.vulnerable).toBeNull();
-    expect(volley(['serrated_round']).shots[0]).toMatchObject({ damage: 3, woundApplied: 8, hits: [{ damage: 3 }] });
+    expect(volley(['serrated_round']).shots[0]).toMatchObject({ damage: 3, woundApplied: 6, hits: [{ damage: 3 }] });
   });
 
   it('중첩 증폭·복제·상처 전환의 상처 부여 및 기폭 순서를 유지한다', () => {
     const target = { ...healthy, wound: 2, explosionStack: 5 };
     const result = volley(['amplify_round', 'wounding_round', 'copy', 'transmute_round'], target);
-    expect(result.shots[0]).toMatchObject({ woundApplied: 12, hits: [{ modifiedDamage: 9, woundDamage: 2 }],
+    expect(result.shots[0]).toMatchObject({ woundApplied: 8, hits: [{ modifiedDamage: 9, woundDamage: 2 }],
       explosion: { hits: [{ hit: { woundDamage: 0 } }] } });
-    expect(result.shots[1]).toMatchObject({ woundApplied: 6, hits: [{ woundDamage: 14 }] });
-    expect(result.shots[2]).toMatchObject({ convertedWound: 4, convertedStack: 12, hits: [{ woundDamage: 16 }] });
-    expect(result.end.wound).toBe(14);
+    expect(result.shots[1]).toMatchObject({ woundApplied: 4, hits: [{ woundDamage: 10 }] });
+    expect(result.shots[2]).toMatchObject({ convertedWound: 4, convertedStack: 12, hits: [{ woundDamage: 10 }] });
+    expect(result.end.wound).toBe(8);
     const directKill = volley(['wounding_round'], { ...target, hp: 10 });
     expect(directKill.shots[0]).toMatchObject({ after: 0, woundApplied: 0 });
     const detonationKill = volley(['wounding_round'], { ...target, hp: 15 });
@@ -245,7 +245,7 @@ describe('상처와 독립 타격', () => {
 
   it('복제탄은 직전 탄의 독립 타격과 상태 효과를 복제하며 자체 발열만 적용한다', () => {
     const result = volley(['wounding_round', 'copy', 'split_round', 'copy']);
-    expect(result.shots[1]).toMatchObject({ woundApplied: 6, heatBefore: 5, heatAfter: 5 });
+    expect(result.shots[1]).toMatchObject({ woundApplied: 4, heatBefore: 5, heatAfter: 5 });
     expect(result.shots.slice(2).map(shot => shot.hits.length)).toEqual([3, 3]);
     const echoes = volley(['echo_round', 'copy']).frames.filter(frame => frame.kind === 'echo');
     expect(echoes.map(frame => frame.echo.shotIndex)).toEqual([0, 1]);
@@ -329,7 +329,7 @@ describe('발사 잠금과 초기화', () => {
     expect(onChange.mock.calls.flat().filter(kind => kind === 'shot')).toHaveLength(P220.capacity);
     expect(controller.shots.map(shot => shot.index)).toEqual([0, 1, 2, 3]);
     expect(controller.shots.filter(shot => shot.explosion).map(shot => shot.index)).toEqual([2, 3]);
-    expect(controller.state).toMatchObject({ weaponHeat: 10, enemies: [{ wound: 6 }], turns: 1 });
+    expect(controller.state).toMatchObject({ weaponHeat: 10, enemies: [{ wound: 4 }], turns: 1 });
   });
 
   it('기폭 탄약의 사격 타이머가 대기 중일 때 재시작하면 이전 전투를 이어가지 않는다', () => {
@@ -342,7 +342,7 @@ describe('발사 잠금과 초기화', () => {
       controller.edit(1, 'highExplosive');
       controller.fire();
       vi.advanceTimersByTime(300);
-      expect(controller.shots[1]!.explosion?.power).toBe(8);
+      expect(controller.shots[1]!.explosion?.power).toBe(6);
       const pending = timer.mock.calls.at(-1)![0] as () => void;
       controller.reset();
       pending();

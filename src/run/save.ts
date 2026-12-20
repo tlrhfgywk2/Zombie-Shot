@@ -1,3 +1,4 @@
+import { BASE_STANDARDS, PREVIOUS_STANDARDS } from '../prototype/ammoDeck';
 import { parseRun, serializeRun } from './saveLog';
 import { firstAid, runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { ammoOptions, isCurrentOffer } from './economy';
@@ -47,7 +48,7 @@ function replay(run: RunState, action: RunState['log'][number], era: BalanceEra)
     case 'exchange': return takeOffer(run, action.offerId, rev, [], era);
     case 'cancelExchange': return cancelExchange(run, action.offerId, rev);
     case 'claimReward': case 'duplicate': case 'take': return takeOffer(run, action.offerId, rev, action.discarded, era);
-    case 'discard': case 'sell': return removeOwnedAmmo(run, rev, action.type, action.round, action.quantity, era);
+    case 'discard': case 'sell': case 'remove': return removeOwnedAmmo(run, rev, action.type, action.round, action.quantity, era);
     case 'firstAid': return firstAid(run, action.visit, rev);
     case 'expandCapacity': return expandCapacity(run, rev);
     case 'upgrade': return upgradeAttachment(run, action.item, rev);
@@ -151,10 +152,20 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
     let run = mode === 'deck' ? createOperation(data.seed, data.buildId, data.instanceId)
       : createRun(data.seed, data.buildId, data.instanceId, legacy ? 'linear-7' : data.scheduleGeneration,
       endless ? data.version : RUN_VERSION);
+    // 최초 표준탄 수를 고정한다. 행동이 하나도 없던 구 저장도 8발로 이어 간다.
+    const arsenal = data.arsenalSince;
+    if (arsenal !== undefined && (run.version !== RUN_VERSION || !Number.isSafeInteger(arsenal)
+        || data.recoverySince === undefined || arsenal < data.recoverySince || arsenal > data.revision)) return null;
+    delete run.arsenalSince;
+    if (mode !== 'deck' || arsenal === undefined) {
+      if (data.standardCount !== undefined || data.startingStandards !== undefined) return null;
+    } else if (data.startingStandards !== PREVIOUS_STANDARDS && !(arsenal === 0 && data.startingStandards === BASE_STANDARDS)) return null;
     if (mode === 'deck') {
+      delete run.standardCount;
+      delete run.startingStandards;
       // 개편 전 정산된 교전만 첫 손 5발로 재생하고 진행 중인 교전부터 새 규칙을 적용한다.
       const boundary = data.openingDrawSince === undefined ? data.revision : data.openingDrawSince;
-      if (!Number.isSafeInteger(boundary) || boundary < 0 || boundary > data.revision) return null;
+      if (!Number.isSafeInteger(boundary) || boundary < 0 || boundary > (arsenal ?? data.revision)) return null;
       run.openingDrawSince = boundary;
     }
     if (legacy && data.resultsSince !== undefined) return null;
@@ -215,7 +226,15 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       state.firstAidVisit = null;
       if (state.version >= 19) tuneFirstFloor(state.schedule, floorAt(state.depth), state.encounters + 1);
     }
+    function enableArsenal(state: RunState) {
+      state.arsenalSince = state.revision;
+      if (state.ammoMode === 'deck') {
+        state.startingStandards = data.startingStandards ?? PREVIOUS_STANDARDS;
+        state.standardCount = state.startingStandards;
+      }
+    }
     function crossBoundary(state: RunState) {
+      if (state.revision === arsenal) enableArsenal(state);
       if (state.recoverySince === undefined && boundary === state.revision) enableRecovery(state);
       if (balanceRevision === state.revision && balanceRevision > 0) state = migrate(state, 'expanded');
       if (content === state.revision && content > 0) state = migrate(state, 'v11');
@@ -263,6 +282,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       shiftStartingPositions(run.schedule, floorAt(run.depth), run.setbackFromDepth);
     }
     if (run.version >= 19 && run.recoverySince === undefined && run.phase !== 'death') enableRecovery(run);
+    if (run.version === RUN_VERSION && arsenal === undefined && run.phase !== 'death') enableArsenal(run);
     if (balanceRevision === undefined) run = migrate(run, 'expanded');
     if (content === undefined) run = migrate(run, 'v11');
     if (since === undefined) run = migrateProgression(run);

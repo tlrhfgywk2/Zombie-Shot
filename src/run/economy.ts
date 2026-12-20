@@ -5,7 +5,7 @@ import { seededRandom } from '../exploration/ExplorationRun';
 import { ammoForEra, isRoundForEra, type Round } from '../prototype/rules';
 import { roundsForEra, sampleRounds, usableSupport } from './ammoGeneration';
 import { RUN_TUNING as T, type RunEncounter } from './content';
-import { ammoOverflow, rollRunAttachment, stockSize, supportsAttachment, type CarriedGear } from './inventory';
+import { canSpareRound, ammoOverflow, rollRunAttachment, stockSize, supportsAttachment, type CarriedGear } from './inventory';
 
 export interface Inventory extends CarriedGear {
   credits: number;
@@ -35,7 +35,7 @@ export interface RunOffer {
 const ammoOffer = (id: string, round: Round, price: number, era: BalanceEra): RunOffer => ({
   id, name: ammoForEra(era)[round].name, detail: '조우당 보유량 +1발', effect: { kind: 'ammo', round, amount: 1 }, price,
 });
-// 진열과 별도로 제공한다. 복제 목록은 판매·구매 후의 현재 재고에서 다시 만든다.
+// 진열과 별도로 제공한다. 복제 목록은 거래 후의 현재 재고에서 다시 만든다.
 export function ammoOptions(run: Inventory & { phase: string; depth: number; progression?: Progression }, era: BalanceEra = 'current'): RunOffer[] {
   if (!run.progression || !safePhase(run.phase)) return [];
   const reward = run.phase === 'reward';
@@ -82,23 +82,40 @@ export function shopOffers(seed: string, encounterId: string, rerolls: number, b
 
 export const paidRerollCost = (rerolls: number) => T.rerollBase + T.rerollStep * rerolls;
 export const rerollCost = (rerolls: number) => rerolls === 0 ? T.firstReroll : paidRerollCost(rerolls);
-export type AmmoRemovalMode = 'discard' | 'sell';
+export type AmmoRemovalMode = 'discard' | 'sell' | 'remove';
 export const safePhase = (phase: string) => phase === 'reward' || phase === 'shop';
 
-export function ammoRemovalPreview(run: Inventory & { phase: string; pending: unknown }, mode: AmmoRemovalMode, round: Round, quantity: number, era: BalanceEra = 'current') {
-  const owned = isRoundForEra(round, era) && round !== 'standard' ? run.ownedAmmo[round] ?? 0 : 0;
-  const unitPrice = mode === 'sell' ? T.salePrice : 0;
-  const allowed = mode === 'sell' ? run.phase === 'shop' : mode === 'discard' && safePhase(run.phase);
-  const valid = allowed && !run.pending && Number.isSafeInteger(quantity) && quantity > 0 && quantity <= owned;
-  const removed = valid ? quantity : 0;
-  return { valid, owned, remaining: owned - removed, usedAfter: stockSize(run.ownedAmmo) - removed, unitPrice, creditsGain: unitPrice * removed };
+type AmmoInventory = Inventory & { ammoMode?: 'deck'; arsenalSince?: number };
+
+export function paidRemoval(run: AmmoInventory) {
+  return run.ammoMode === 'deck' && run.arsenalSince !== undefined;
+}
+
+export function ammoRemovalPreview(run: AmmoInventory & { phase: string; pending: unknown }, mode: AmmoRemovalMode,
+  round: Round, quantity: number, era: BalanceEra = 'current') {
+  const paid = paidRemoval(run);
+  const standard = round === 'standard';
+  const owned = standard ? (paid ? run.standardCount ?? 0 : 0) : isRoundForEra(round, era) ? run.ownedAmmo[round] ?? 0 : 0;
+  const unitPrice = paid ? (standard ? T.prices.removeStandard : T.prices.removeSpecial) : mode === 'sell' ? T.salePrice : 0;
+  const allowed = paid ? mode === 'remove' && era === 'current' && run.phase === 'shop' && quantity === 1
+    : mode === 'sell' ? run.phase === 'shop' : mode === 'discard' && safePhase(run.phase);
+  const cost = paid ? unitPrice : 0;
+  const reason = !allowed || !Number.isSafeInteger(quantity) || quantity < 1 ? '거래 불가'
+    : run.pending ? '교환 진행 중'
+    : !Number.isSafeInteger(owned) || owned < quantity ? '보유량 부족'
+    : !Number.isSafeInteger(run.credits) || run.credits < cost ? '보급권 부족'
+    : paid && !canSpareRound(run, round) ? '마지막 공격탄' : '';
+  const removed = reason ? 0 : quantity;
+  const creditsGain = !paid ? unitPrice * removed : 0;
+  return { valid: !reason, reason, owned, remaining: owned - removed, usedAfter: stockSize(run.ownedAmmo) - (standard ? 0 : removed),
+    unitPrice, creditsGain, cost, creditsAfter: run.credits + creditsGain - (reason ? 0 : cost) };
 }
 
 export const isCurrentOffer = (offer: RunOffer, era: BalanceEra = 'current') =>
   (offer.effect.kind !== 'ammo' || (offer.effect.round !== 'standard' && isRoundForEra(offer.effect.round, era)))
   && (offer.effect.kind !== 'attachment' || !!attachmentDefinition(offer.effect.item, era));
 
-export function offerPreview(run: Inventory & { purchased: string[]; progression?: Progression }, o: RunOffer, era: BalanceEra = 'current') {
+export function offerPreview(run: AmmoInventory & { purchased: string[]; progression?: Progression }, o: RunOffer, era: BalanceEra = 'current') {
   if (!isCurrentOffer(o, era)) {
     return { reason: '이전 판본의 진열', disabled: true, detail: '', overflow: 0, discardOptions: [] };
   }
@@ -114,6 +131,10 @@ export function offerPreview(run: Inventory & { purchased: string[]; progression
   if (effect.kind === 'ammo') {
     const exchange = ammoOverflow(run.ownedAmmo, run.capacity, effect.round, effect.amount, era);
     ({ overflow, discardOptions } = exchange);
+    if (overflow && paidRemoval(run) && !ammoForEra(era)[effect.round].base) {
+      discardOptions = discardOptions.filter(r => canSpareRound(run, r));
+      if (!discardOptions.length) reason ||= '마지막 공격탄 유지';
+    }
     if (!exchange.canExchange) reason ||= '교환할 보유 특수탄 부족';
   }
   if (effect.kind === 'attachment') {

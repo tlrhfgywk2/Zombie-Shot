@@ -205,7 +205,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     expect(result.shots[0]!.stackGrants).toEqual([{ lane: 1, amount: 10 }, { lane: 2, amount: 10 }]);
     expect(result.attacks[0]!.state.enemies.map(e => e.explosionStack)).toEqual([0, 17, 19, 0]);
     expect(result.shots[1]!.explosion?.power).toBe(17);
-    expect(result.attacks[1]!.state.enemies.map(e => e.explosionStack)).toEqual([0, 20, 24, 0]);
+    expect(result.attacks[1]!.state.enemies.map(e => e.explosionStack)).toEqual([0, 19, 24, 0]);
     expect(result.end.stats.damage.explosion).toBe(10 + 13 + 17 + 21);
   });
 
@@ -262,7 +262,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     expect(vent.shots.map(shot => [shot.spentHeat, shot.heatBefore, shot.directBases[0]!.adjusted]))
       .toEqual([[20, 5, 28], [5, 0, 13], [0, 0, 8]]);
     const spread = volley(['amplify_round', 'dispersal'], {}, s);
-    expect(spread.attacks[0]!.state.enemies.map(e => e.explosionStack)).toEqual([17, 17, 19]);
+    expect(spread.attacks[0]!.state.enemies.map(e => e.explosionStack)).toEqual([15, 17, 19]);
   });
 
   it('유효 타격 수와 전이 이력은 대상별이며 레일은 고유율에 포함되지 않는다', () => {

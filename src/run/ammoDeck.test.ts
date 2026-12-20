@@ -33,12 +33,20 @@ function play(run: RunState, count = 4) {
   return { game, settled };
 }
 
-describe('5발 작전 원장', () => {
+function previousDeck(seed: string) {
+  const old = createOperation(seed);
+  delete old.arsenalSince;
+  delete old.startingStandards;
+  delete old.standardCount;
+  return old;
+}
+
+describe('6발 작전 원장', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => vi.useRealTimers());
   const seed = '덱실험-2';
   it('초동 확장 탄창 구매 전후의 원장을 보존하고 이전 방식으로 끝낸 교전만 5발로 재생한다', () => {
-    const { settled } = play(enter(createOperation('초동-65')));
+    const { settled } = play(enter(previousDeck('초동-65')));
     const reward = acknowledgeResults(settled, settled.revision);
     let shop = advanceRun(reward, reward.revision);
     shop = removeOwnedAmmo(shop, shop.revision, 'sell', 'reinforced', 2);
@@ -50,20 +58,21 @@ describe('5발 작전 원장', () => {
     expect(active.attachments.magazine).toBe('openingExtendedMagazine');
     const current = play(active, 6);
     expect(current.game.history[0]!.copyIds).toHaveLength(6);
-    expect(restore(current.settled)).toEqual(current.settled);
+    expect(controller(active).state.deck!.hand).toHaveLength(7);
+    expect(restore(current.settled)?.log).toEqual(current.settled.log);
     const old = play({ ...active, openingDrawSince: active.revision + 1 }, 5);
     expect(old.game.history[0]!.copyIds).toHaveLength(5);
     expect(old.game.history.length).toBeGreaterThan(1);
     delete old.settled.openingDrawSince;
-    expect(restore(old.settled)).toEqual({ ...old.settled, openingDrawSince: old.settled.revision });
-    expect(restore({ ...old.settled, openingDrawSince: 0 })).toBeNull();
+    expect(restore(old.settled)).toEqual({ ...old.settled, arsenalSince: old.settled.revision, standardCount: 8, startingStandards: 8, openingDrawSince: old.settled.revision });
+    expect(restore({ ...old.settled, arsenalSince: old.settled.revision, standardCount: 8, startingStandards: 8, openingDrawSince: 0 })).toBeNull();
     delete active.openingDrawSince;
-    expect(controller(restore(active)!).state.deck!.hand).toHaveLength(7);
+    expect(controller(restore(active)!).state.deck!.hand).toHaveLength(8);
     expect(restore({ ...active, openingDrawSince: active.revision + 1 })).toBeNull();
   });
 
   it('기존 접촉 사망은 보존하고 재개한 교전부터 근접 피해로 정산한다', () => {
-    const old = createOperation('melee-1');
+    const old = previousDeck('melee-1');
     delete old.setbackFromDepth;
     delete old.recoverySince;
     delete old.firstAidVisit;
@@ -81,7 +90,7 @@ describe('5발 작전 원장', () => {
 
     // 잔존자가 5턴에 처음 닿았을 때 끝났던 원장을 재현한다.
     const prior = finishFight({ ...active, meleeDamageSince: active.revision + 1 },
-      currentEncounter(active).id, game.history.slice(0, 5), active.revision);
+      currentEncounter(active).id, play(active, 1).game.history.slice(0, 5), active.revision);
     expect(prior).toMatchObject({ phase: 'death', hp: 0 });
     delete prior.meleeDamageSince;
     expect(restore(prior)).toEqual({ ...prior, meleeDamageSince: prior.revision });
@@ -91,7 +100,7 @@ describe('5발 작전 원장', () => {
   });
 
   it('구 저장의 완료 교전은 보존하고 다음 교전부터 한 번만 후퇴시킨다', () => {
-    const old = createOperation(seed);
+    const old = previousDeck(seed);
     delete old.setbackFromDepth;
     delete old.recoverySince;
     delete old.firstAidVisit;
@@ -118,7 +127,7 @@ describe('5발 작전 원장', () => {
     const snapshot = structuredClone(active);
     const { game, settled } = play(active);
     expect(game.history).toHaveLength(3);
-    expect(game.history[2]!.fired).toHaveLength(1);
+    expect(game.history[2]!.fired).toHaveLength(2);
     expect(game.state.deck!.shuffleIndex).toBe(1);
     const id = currentEncounter(active).id;
     const first = game.history[0]!;
@@ -141,7 +150,7 @@ describe('5발 작전 원장', () => {
     expect(readRun({ getItem: () => JSON.stringify(settled) }, true, 'deck')).toBeNull();
   });
 
-  it('기존 진행·최고 기록·최근 기록과 독립적으로 입구, 정산, 보상, 판매, 복제와 다음 조우를 재생한다', () => {
+  it('기존 진행·최고 기록·최근 기록과 독립적으로 입구, 정산, 보상, 제거와 다음 조우를 재생한다', () => {
     const storage = memory();
     const legacy = enter(createOperation(seed, 'OLD', '과거', 'legacy'));
     writeRun(legacy, storage);
@@ -160,7 +169,7 @@ describe('5발 작전 원장', () => {
     };
     const active = enter(fresh);
     const initial = controller(active).state.deck!;
-    expect(countRounds([...initial.hand, ...initial.draw])).toEqual({ standard: 8, vulnerability: 1, reinforced: 2 });
+    expect(countRounds([...initial.hand, ...initial.draw])).toEqual({ standard: 10, vulnerability: 1, reinforced: 2 });
     expect(controller({ ...active, buildId: '다른 빌드', instanceId: '다른 시각' }).state.deck).toEqual(initial);
     const { settled, game } = play(active);
     expect(play(roundTrip(active)).game.history).toEqual(game.history);
@@ -177,16 +186,14 @@ describe('5발 작전 원장', () => {
     expect(ammoOptions(shop).some(o => o.id.endsWith('/standard'))).toBe(false);
     const expanded = expandCapacity(shop, shop.revision);
     expect(roundTrip(expanded)).toMatchObject({ capacity: 15, credits: 0 });
-    const sold = removeOwnedAmmo(shop, shop.revision, 'sell', 'reinforced', 1);
-    const duplicate = ammoOptions(sold).find(o => o.id.endsWith('/vulnerability'))!;
-    const bought = takeOffer(sold, duplicate.id, sold.revision);
-    expect(bought.ownedAmmo.vulnerability).toBe(sold.ownedAmmo.vulnerability! + 1);
+    const bought = removeOwnedAmmo(shop, shop.revision, 'remove', 'standard', 1);
+    expect(roundTrip(bought).standardCount).toBe(9);
     expect(bought.credits).toBe(0);
     const next = roundTrip(enter(advanceRun(bought, bought.revision)));
     const deck = controller(next).state.deck!;
     expect(deck.key).not.toBe(initial.key);
     expect(deck.discard).toEqual([]);
-    expect(countRounds([...deck.hand, ...deck.draw])).toEqual({ standard: 8, ...bought.ownedAmmo });
+    expect(countRounds([...deck.hand, ...deck.draw])).toEqual({ standard: 9, ...bought.ownedAmmo });
     expect(deck.draw).toHaveLength(7);
     expect(bestPosition(storage, 'deck')).toBe(2);
     writeRun(createOperation('다음 작전'), storage);
@@ -206,24 +213,24 @@ describe('5발 작전 원장', () => {
     currentEncounter(run).stage.enemies = [{ id: '검증', order: 1, archetype: 'remnant', hp: 180, position: { x: 0, z: 8 } }];
     const { game, settled } = play(enter(run));
     expect(stockSize(game.state.stats.usedAmmo)).toBeGreaterThan(3);
-    expect(settled.capacity).toBe(15);
+    expect(settled.capacity).toBe(12);
     const shop = acknowledgeResults(settled, settled.revision);
     const once = expandCapacity(shop, shop.revision);
     const twice = expandCapacity(once, once.revision);
-    expect(twice).toMatchObject({ capacity: 21, credits: 0 });
+    expect(twice).toMatchObject({ capacity: 18, credits: 0 });
     const next = enter(advanceRun(twice, twice.revision));
     expect(next.depth).toBe(9);
     expect(next.ownedAmmo).toEqual({ vulnerability: 1, reinforced: 2 });
     const deck = controller(next).state.deck!;
-    expect(countRounds([...deck.hand, ...deck.draw])).toEqual({ standard: 8, ...run.ownedAmmo });
+    expect(countRounds([...deck.hand, ...deck.draw])).toEqual({ standard: 10, ...run.ownedAmmo });
     expect(deck.discard).toHaveLength(0);
   });
 
-  it('사망하면 마지막 다섯 발을 버리고 추가 손을 만들지 않는다', () => {
+  it('사망하면 마지막 여섯 발을 버리고 추가 손을 만들지 않는다', () => {
     const { game, settled } = play(enter(createOperation(seed)), 1);
     expect(settled.phase).toBe('death');
     expect(game.state.deck!.hand).toHaveLength(0);
-    expect(game.state.deck!.discard.length).toBeGreaterThanOrEqual(5);
+    expect(game.state.deck!.discard.length).toBeGreaterThanOrEqual(6);
     expect(readRun({ getItem: () => JSON.stringify(settled) }, true, 'deck')).toEqual(settled);
   });
 });
