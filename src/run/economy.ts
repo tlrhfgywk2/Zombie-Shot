@@ -5,7 +5,7 @@ import { seededRandom } from '../exploration/ExplorationRun';
 import { ammoForEra, isRoundForEra, type Round } from '../prototype/rules';
 import { roundsForEra, sampleRounds, usableSupport } from './ammoGeneration';
 import { RUN_TUNING as T, type RunEncounter } from './content';
-import { afterRounds, hasDamagingRound, ammoOverflow, rollRunAttachment, stockSize, supportsAttachment, type CarriedGear } from './inventory';
+import { canSpareRound, ammoOverflow, rollRunAttachment, stockSize, supportsAttachment, type CarriedGear } from './inventory';
 
 export interface Inventory extends CarriedGear {
   credits: number;
@@ -97,15 +97,14 @@ export function ammoRemovalPreview(run: AmmoInventory & { phase: string; pending
   const standard = round === 'standard';
   const owned = standard ? (paid ? run.standardCount ?? 0 : 0) : isRoundForEra(round, era) ? run.ownedAmmo[round] ?? 0 : 0;
   const unitPrice = paid ? (standard ? T.prices.removeStandard : T.prices.removeSpecial) : mode === 'sell' ? T.salePrice : 0;
-  const allowed = paid ? mode === 'remove' && run.phase === 'shop' && quantity === 1
+  const allowed = paid ? mode === 'remove' && era === 'current' && run.phase === 'shop' && quantity === 1
     : mode === 'sell' ? run.phase === 'shop' : mode === 'discard' && safePhase(run.phase);
   const cost = paid ? unitPrice : 0;
   const reason = !allowed || !Number.isSafeInteger(quantity) || quantity < 1 ? '거래 불가'
     : run.pending ? '교환 진행 중'
     : !Number.isSafeInteger(owned) || owned < quantity ? '보유량 부족'
     : !Number.isSafeInteger(run.credits) || run.credits < cost ? '보급권 부족'
-    : paid && !hasDamagingRound(run.standardCount! - Number(standard),
-      standard ? run.ownedAmmo : afterRounds(run.ownedAmmo, [round])!) ? '마지막 공격탄' : '';
+    : paid && !canSpareRound(run, round) ? '마지막 공격탄' : '';
   const removed = reason ? 0 : quantity;
   const creditsGain = !paid ? unitPrice * removed : 0;
   return { valid: !reason, reason, owned, remaining: owned - removed, usedAfter: stockSize(run.ownedAmmo) - (standard ? 0 : removed),
@@ -133,7 +132,7 @@ export function offerPreview(run: AmmoInventory & { purchased: string[]; progres
     const exchange = ammoOverflow(run.ownedAmmo, run.capacity, effect.round, effect.amount, era);
     ({ overflow, discardOptions } = exchange);
     if (overflow && paidRemoval(run) && !ammoForEra(era)[effect.round].base) {
-      discardOptions = discardOptions.filter(r => hasDamagingRound(run.standardCount!, afterRounds(run.ownedAmmo, [r])!));
+      discardOptions = discardOptions.filter(r => canSpareRound(run, r));
       if (!discardOptions.length) reason ||= '마지막 공격탄 유지';
     }
     if (!exchange.canExchange) reason ||= '교환할 보유 특수탄 부족';

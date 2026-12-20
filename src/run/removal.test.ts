@@ -16,7 +16,7 @@ const shop = { ...createOperation('정비'), phase: 'shop' as const, credits: 3 
 const remove = (run: RunState, round: Round, quantity = 1) => removeOwnedAmmo(run, run.revision, 'remove', round, quantity);
 const deck = (run: RunState) => startDeck(run.ownedAmmo, encounterDeckSeed(run)!);
 
-function winAndSkip(entry: RunState) {
+function winToShop(entry: RunState, takeAmmo = false) {
   const { id, stage } = currentEncounter(entry);
   const run = enterEncounter(entry, id, 0, entry.revision);
   let state = startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, [], 'current', {}, encounterDeckSeed(run));
@@ -30,7 +30,10 @@ function winAndSkip(entry: RunState) {
   const result = finishFight(run, id, volleys, run.revision);
   expect(result.phase).toBe('results');
   const reward = acknowledgeResults(result, result.revision);
-  return advanceRun(reward, reward.revision);
+  if (reward.phase === 'shop') return reward;
+  const choices = ammoOptions(reward);
+  const best = choices.find(o => o.name === '고폭탄') ?? choices.find(o => o.name === '강화탄');
+  return takeAmmo && best ? takeOffer(reward, best.id, reward.revision) : advanceRun(reward, reward.revision);
 }
 
 describe('상점의 영구 제거', () => {
@@ -93,9 +96,28 @@ describe('상점의 영구 제거', () => {
     expect(exchanged).toMatchObject({ credits: 3, capacity: 12, ownedAmmo: { reinforced: 1, lead_round: 10, copy: 1 } });
   });
 
+  it('실제 1층 수입으로 표준탄을 전부 제거하면 2층 진입·저장·재시작에서도 0발이다', () => {
+    let entry = createOperation('정비-4');
+    for (let i = 0; i < 8; i++) {
+      let visit = winToShop(entry, true);
+      while (visit.credits >= 2) {
+        const next = remove(visit, 'standard');
+        expect(next.credits).toBe(visit.credits - 2);
+        visit = next;
+      }
+      entry = advanceRun(visit, visit.revision);
+    }
+    expect(entry).toMatchObject({ depth: 9, capacity: 12, standardCount: 0, credits: 0 });
+    expect(reload(entry)).toEqual(entry);
+    const active = enterEncounter(entry, currentEncounter(entry).id, 0, entry.revision);
+    const restored = reload(active)!;
+    expect(deck(restored)).toEqual(deck(active));
+    expect(countRounds(deck(restored).hand)).toEqual({ standard: 0, ...entry.ownedAmmo });
+  });
+
   it('실제 교전·상점·진열 교체·재개에서 잔량과 다음 손을 재현하고 조작된 비용은 거부한다', () => {
-    const one = winAndSkip(createOperation('덱실험-2'));
-    const two = winAndSkip(advanceRun(one, one.revision));
+    const one = winToShop(createOperation('덱실험-2'));
+    const two = winToShop(advanceRun(one, one.revision));
     const paid = remove(remove(two, 'standard'), 'reinforced');
     const shuffled = rerollShop(paid, paid.revision);
     expect(reload(shuffled)).toEqual(shuffled);

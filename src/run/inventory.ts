@@ -55,8 +55,10 @@ export function rollRunAttachment(bag: CarriedGear, random: () => number, shown:
   return generateAttachmentReward(excluded, 'p220', random, undefined, era === 'original', era);
 }
 /** 복제 원본이 없거나 취약만 부여할 수 있는 덱은 자체 피해를 낼 수 없다. */
-export function hasDamagingRound(standardCount: number, stock: AmmoStock) {
-  return standardCount > 0 || roundsForEra('current').some(r => (stock[r] ?? 0) > 0 && ammo[r].base > 0);
+export function canSpareRound({ standardCount, ownedAmmo }: CarriedGear, removed: Round) {
+  if (standardCount === undefined || !Number.isSafeInteger(standardCount) || standardCount < 0) return false;
+  return standardCount > Number(removed === 'standard')
+    || roundsForEra('current').some(r => (ownedAmmo[r] ?? 0) > Number(r === removed) && ammo[r].base > 0);
 }
 
 export function stockSize(stock: AmmoStock) {

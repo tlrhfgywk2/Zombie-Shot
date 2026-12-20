@@ -165,7 +165,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       delete run.startingStandards;
       // 개편 전 정산된 교전만 첫 손 5발로 재생하고 진행 중인 교전부터 새 규칙을 적용한다.
       const boundary = data.openingDrawSince === undefined ? data.revision : data.openingDrawSince;
-      if (!Number.isSafeInteger(boundary) || boundary < 0 || boundary > data.revision) return null;
+      if (!Number.isSafeInteger(boundary) || boundary < 0 || boundary > (arsenal ?? data.revision)) return null;
       run.openingDrawSince = boundary;
     }
     if (legacy && data.resultsSince !== undefined) return null;
