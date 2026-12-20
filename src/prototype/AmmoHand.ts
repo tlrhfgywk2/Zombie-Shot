@@ -7,7 +7,7 @@ import { ammoStats } from './AmmoStats';
 export const handPanel = `<section class="ammo-hand" aria-label="이번 턴 탄약">
   <div class="hand-head">
     <details name="supply"><summary>뽑기 규칙</summary>
-      <p>기본 ${HAND_SIZE}발을 뽑습니다. 초동 확장 탄창은 교전 첫 턴에만 ${OPENING_DRAW_BONUS}발을 더 뽑습니다. 장전하지 않은 탄약도 턴이 끝나면 모두 버립니다. 더 뽑아야 할 때 뽑을 더미가 비면 버린 탄약을 섞습니다.</p>
+      <p>기본 ${HAND_SIZE}발을 뽑습니다. 초동 확장 탄창은 교전 첫 턴에만 ${OPENING_DRAW_BONUS}발을 더 뽑습니다. 턴이 끝나면 보존한 탄만 손에 남고 나머지는 버립니다. 보존한 탄과 별도로 새 탄을 뽑습니다. 더 뽑아야 할 때 뽑을 더미가 비면 버린 탄약을 섞습니다.</p>
     </details>
     <details name="supply" data-pile="draw"><summary>뽑을 더미 <b></b></summary><ul></ul></details>
     <details name="supply" data-pile="discard"><summary>버린 더미 <b></b></summary><ul></ul></details>
@@ -55,7 +55,8 @@ export function mountAmmoHand(root: HTMLElement, game: CombatController) {
       note.textContent = [
         deck.lastDiscarded && `${deck.lastDiscarded}발 버림`,
         deck.reshuffled && deck.hand.length && `버린 탄약 ${deck.reshuffled}발 섞음`,
-        deck.hand.length && `${deck.hand.length}발 뽑음`,
+        deck.retained && `${deck.retained}발 보존`,
+        deck.hand.length > deck.retained && `${deck.hand.length - deck.retained}발 뽑음`,
       ].filter(Boolean).join(' · ');
       choices.innerHTML = deck.hand.map(({ round, id }) => {
         if (!isRound(round)) throw new Error('덱에 없는 탄약입니다.');
@@ -70,9 +71,9 @@ export function mountAmmoHand(root: HTMLElement, game: CombatController) {
       const cell = game.reservedCell(deck.hand[i]!.id);
       button.disabled = !planning;
       button.setAttribute('aria-pressed', String(cell >= 0));
-      const label = cell < 0 ? '장전' : `✓ ${cell + 1}번`;
+      const label = cell < 0 ? (i < deck.retained ? '보존' : '장전') : `✓ ${cell + 1}번`;
       button.querySelector('.hand-action span')!.textContent = label;
-      button.setAttribute('aria-description', cell < 0 ? '선택한 칸에 장전' :
+      button.setAttribute('aria-description', cell < 0 ? (i < deck.retained ? '지난 턴 보존한 탄약 장전' : '선택한 칸에 장전') :
         `${cell + 1}번 칸에서 해제 · 발사 순서 ${cells.indexOf(cell) + 1}`);
     });
     return cards;

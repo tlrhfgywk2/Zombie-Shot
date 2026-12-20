@@ -10,7 +10,7 @@ import { handPanel, mountAmmoHand } from './AmmoHand';
 import { mountAmmoSort } from './AmmoSort';
 import type { LabFrame } from './labEncounter';
 import type { CombatController } from './CombatController';
-import { knownAmmo as ammo, isRoundForEra, isSupport, type DamageInstance, type EchoHit, type Round, type Shot } from './rules';
+import { deckPreserve, knownAmmo as ammo, isRoundForEra, isSupport, type DamageInstance, type EchoHit, type Round, type SupportRound, type Shot } from './rules';
 import type { DamageAllocation } from './shotImpact';
 import { MONSTERS } from './labArena';
 import { availableAmmo, canReserve } from './labStock';
@@ -50,7 +50,7 @@ function resourceNote(shot: Shot, labels: string[], showDamageEffects = true) {
   }
   if (showDamageEffects && shot.chargeGrant) parts.push('충격 +' + shot.chargeGrant);
   if (showDamageEffects && shot.chargeSpent !== undefined) parts.push(`방출 ${formatCharge(shot.chargeSpent)} · 충격 ${formatCharge(shot.chargeBefore)} → ${formatCharge(shot.chargeAfter)} · 충격 피해 ${formatCharge(shot.shockDamage)}`);
-  if (shot.preserved) parts.push('재고 보존');
+  if (shot.preserved) parts.push(shot.retainedCopyId === undefined ? '재고 보존' : '다음 턴 손패 유지');
   return parts.join(' · ');
 }
 
@@ -295,6 +295,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     const last = game.frames.at(-1);
     const cells = game.slots.flatMap((r, i) => r ? [i] : []);
     const selectedIndex = cells.indexOf(selected);
+    const scope = (round: SupportRound) => deckMode && round === 'preserve_round' ? deckPreserve.scope : ammo[round].scope;
     function supportDetails(frames: typeof predicted, mapping: readonly number[], completed: boolean) {
       const details = new Map<number, { text: string; warning: boolean }>();
       for (const f of frames) {
@@ -307,7 +308,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
           return use ? [{ slot: mapping[frame.shot.index]! + 1, useful: use.useful }] : [];
         });
         const missing = (d.scope === '다음 탄' || d.scope === '남은 탄') && !recipients.length && a.applied && completed;
-        const text = [d.name, d.scope, a.note, ...recipients.map(r => r.slot + '번 칸' + (r.useful ? '' : ' · 적용 효과 없음')),
+        const text = [d.name, scope(a.round), a.note, ...recipients.map(r => r.slot + '번 칸' + (r.useful ? '' : ' · 적용 효과 없음')),
           missing ? '남은 대상 없음' : '', a.heatBefore !== a.heatAfter ? '열 ' + a.heatBefore + ' → ' + a.heatAfter : ''];
         details.set(a.index, { text: text.filter(Boolean).join(' · '),
           warning: !a.applied || missing || recipients.length > 0 && recipients.every(r => !r.useful) });
@@ -316,7 +317,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     }
     const forecasts = supportDetails(predicted, cells, true);
     const records = supportDetails(fired, game.committedCells, state.phase !== 'firing');
-    const notices = (state.effects ?? []).map(a => ammo[a.round].scope + ' · ' + a.note);
+    const notices = (state.effects ?? []).map(a => scope(a.round) + ' · ' + a.note);
     if (!planning && last?.kind === 'support' && !last.support.applied) notices.push(ammo[last.support.round].name + ' · ' + last.support.note);
     if (state.bank) notices.push('이번 턴 첫 공격 +' + state.bank);
     if (planning && cells.length && game.slots.every(r => !r || isSupport(r))) notices.push('지원탄만 장전 · 적 행동 진행');

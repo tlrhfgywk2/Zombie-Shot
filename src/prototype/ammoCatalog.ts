@@ -28,7 +28,7 @@ export const classicAmmo = {
   residual: { role: 'attack', name: '잔류탄', family: 'EXPLOSION', base: 8, heat: 5, stack: 0, consumption: 0.25 },
 } as const satisfies Record<string, { role: string; name: string; family: AmmoFamily; base: number; heat: number } & Record<string, string | number>>;
 
-function support(name: string, scope: '다음 탄' | '남은 탄' | '턴 종료' | '다음 턴', summary: string, detail: string) {
+function support(name: string, scope: '다음 탄' | '다음 특수 공격탄' | '남은 탄' | '턴 종료' | '다음 턴', summary: string, detail: string) {
   return { role: 'support', family: 'SUPPORT', base: 0, heat: 0, name, scope, summary, detail } as const;
 }
 
@@ -44,8 +44,8 @@ export const v11Supports = {
   bank_round: support('축적탄', '다음 턴', '선행 공격당 +6', '앞서 활성화한 공격탄마다 다음 턴 첫 공격의 첫 타격에 +6, 최대 +18.'),
   conduct_round: support('전도탄', '다음 탄', '모든 타격 전이 50%', '다음 공격의 모든 직접 타격에 고유 충격 전이율 최소 50%를 적용합니다.'),
 };
-export const deckPreserve = support('보존탄', '다음 탄', '첫 타격 +10',
-  '다음 특수 공격탄의 첫 타격 +10. 표준탄이나 원본 없는 복제탄은 효과만 소모합니다. 턴이 끝나면 모두 버립니다.');
+export const deckPreserve = support('보존탄', '다음 특수 공격탄', '손패 유지 · 첫 타격 +10',
+  '이번 턴에 발사하는 다음 특수 공격탄의 첫 타격 피해 +10. 그 탄은 버리지 않고 다음 턴 손패에 남깁니다. 표준탄과 원본 없는 복제탄은 건너뜁니다.');
 export type SupportRound = keyof typeof v11Supports;
 export const v11Ammo = {
   ...classicAmmo,

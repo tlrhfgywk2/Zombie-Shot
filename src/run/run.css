@@ -387,7 +387,7 @@
 .removal-list .ammo-stat { white-space: normal; }
 .guide-buttons { display: flex; width: min(100%, 260px); gap: 10px; }
 .guide-buttons button { justify-content: center; flex: 1; background: #121b16b8; color: var(--acid); }
-.field-guide { width: min(1080px, 94vw); padding: 0; overflow: hidden; }
+.field-guide { width: min(1080px, 94vw); padding: 0; overflow: clip; }
 .field-guide[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .field-guide header { padding: 14px 20px; border-bottom: 1px solid var(--border); background: #152019; }
 .field-guide header > div, .field-guide nav { display: flex; align-items: center; gap: 6px; }
