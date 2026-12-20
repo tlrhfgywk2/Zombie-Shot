@@ -15,6 +15,8 @@ export interface AmmoDeck {
   shuffleIndex: number;
   reshuffled: number;
   lastDiscarded: number;
+  /** 현재 손 앞쪽에서 직전 턴에 보존한 실탄 수. 새로 뽑을 수량에는 포함하지 않는다. */
+  retained: number;
   draw: Cartridge[];
   hand: Cartridge[];
   discard: Cartridge[];
@@ -31,17 +33,17 @@ export function startDeck(owned: AmmoStock, { seed, depth, encounterId, stageId,
   for (const round of Object.keys(counts).filter(isRound).sort()) {
     for (let i = 0; i < counts[round]!; i++) copies.push({ id: copies.length, round });
   }
-  const deck = { key, drawPerTurn, shuffleIndex: 0, reshuffled: 0, lastDiscarded: 0,
+  const deck = { key, drawPerTurn, shuffleIndex: 0, reshuffled: 0, lastDiscarded: 0, retained: 0,
     draw: shuffle(copies, seededRandom(key + ':0')), hand: [], discard: [] };
   dealHand(deck, openingMagazine && !legacyOpeningHand ? OPENING_DRAW_BONUS : 0);
   return deck;
 }
 
 export function dealHand(deck: AmmoDeck, bonus = 0) {
-  if (deck.hand.length) return;
+  if (deck.hand.length !== deck.retained) return;
   deck.reshuffled = 0;
   // 뽑기 수가 남은 실탄보다 커도 현재 손에 들어간 탄은 다시 뽑지 않는다.
-  const size = Math.min(deck.drawPerTurn + bonus, deck.draw.length + deck.discard.length);
+  const size = deck.retained + Math.min(deck.drawPerTurn + bonus, deck.draw.length + deck.discard.length);
   while (deck.hand.length < size) {
     if (!deck.draw.length) {
       deck.reshuffled = deck.discard.length;
@@ -52,11 +54,26 @@ export function dealHand(deck: AmmoDeck, bonus = 0) {
   }
 }
 
-export function discardHand(deck: AmmoDeck) {
+export function discardHand(deck: AmmoDeck, keep: ReadonlySet<number> = new Set()) {
   if (!deck.hand.length) return;
-  deck.lastDiscarded = deck.hand.length;
-  deck.discard.push(...deck.hand);
-  deck.hand = [];
+  const retained: Cartridge[] = [];
+  for (const copy of deck.hand) {
+    if (keep.has(copy.id)) retained.push(copy);
+    else deck.discard.push(copy);
+  }
+  deck.lastDiscarded = deck.hand.length - retained.length;
+  deck.hand = retained;
+  deck.retained = retained.length;
+  deck.reshuffled = 0;
+}
+
+// 탄종만 지정한 모의 전투는 손의 왼쪽부터 한 발씩 배정한다. 실제 입력은 예약한 ID를 쓴다.
+export function firstCopies(deck: AmmoDeck, magazine: readonly Round[]) {
+  const hand = [...deck.hand];
+  return magazine.map(round => {
+    const index = hand.findIndex(c => c.round === round);
+    return index < 0 ? -1 : hand.splice(index, 1)[0]!.id;
+  });
 }
 
 // 표준탄이 한 발도 없을 때도 0을 명시해 시험장의 무한 재고와 구분한다.

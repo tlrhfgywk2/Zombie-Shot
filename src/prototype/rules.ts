@@ -90,6 +90,7 @@ export interface Shot extends ShotEffect {
   activations: Activation[];
   supportUses: { index: number; useful: boolean }[];
   preserved: boolean;
+  retainedCopyId?: number;
   bankUsed: number;
   spentHeat: number;
   convertedWound: number;
@@ -120,13 +121,14 @@ export interface ReplayRules {
   legacyAutoDischarge?: boolean;
   legacyInstantContact?: boolean;
   legacyGrants?: HistoricalGrants;
+  legacyPreserve?: boolean;
   /** 빈 칸을 제외하고 지원탄은 포함한 발사 순서 (0부터). */
   dischargeIndex?: number;
 }
 
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
-  { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyAutoDischarge, legacyGrants, dischargeIndex }: ReplayRules = {},
+  { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyAutoDischarge, legacyGrants, legacyPreserve, dischargeIndex }: ReplayRules = {},
   startCharge: Charge = 0, deckMode = false) {
   if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
   const revised = isV12OrLater(era);
@@ -141,6 +143,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   for (const round of locked) counts.set(round, (counts.get(round) ?? 0) + 1);
   const largestGroup = Math.max(0, ...counts.values());
   let effect: ShotEffect & { pursuitDamage?: number; linkedHits?: number } = { source: null, bonus: 0 };
+  const retainSpecial = deckMode && !legacyPreserve;
   const support = new SupportEffects(bank, !revised);
   let previousOrigin: number | undefined;
   let previousDamage = 0;
@@ -155,7 +158,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const activations: Activation[] = [];
     const heat = weapon.hasFired ? weapon.weaponHeat : equipment.adjust('openingHeat', weapon.weaponHeat, activations);
     const result = support.activate(round, index, heat);
-    if (deckMode && round === 'preserve_round' && result.applied) result.note = deckPreserve.summary;
+    if (deckMode && round === 'preserve_round' && result.applied) result.note = retainSpecial ? deckPreserve.summary : '첫 타격 +10';
     if (!historical && result.applied) {
       if (round === 'overheat_round') result.heatAfter += 12;
       if (round === 'insulate_round') result.heatAfter += 20;
@@ -305,12 +308,14 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       preserve_round: preserved, terminal_round: !!terminal, overheat_round: ammo[round].heat > 0,
       lead_round: !!base, heat_charge_round: !!base, bank_round: false, insulate_round: false,
     };
-    const supportUses = [...pending.values()].filter(a => ['다음 탄', '남은 탄'].includes(ammo[a.round].scope))
+    const waitForSpecial = retainSpecial && pending.has('preserve_round') && !preserved;
+    const supportUses = [...pending.values()].filter(a => ['다음 탄', '남은 탄'].includes(ammo[a.round].scope)
+      && !(waitForSpecial && a.round === 'preserve_round'))
       .map(a => ({ index: a.index, useful: applicable[a.round] }));
     const bankUsed = support.bank;
-    support.consumeAttack();
+    support.consumeAttack(waitForSpecial);
     const shot: Shot = {
-      index, round, stackGrants: impact.stackGrants, supportUses, preserved: preserved && !deckMode, bankUsed, spentHeat: vent, convertedWound: converted, convertedStack, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
+      index, round, stackGrants: impact.stackGrants, supportUses, preserved: preserved && (!deckMode || retainSpecial), bankUsed, spentHeat: vent, convertedWound: converted, convertedStack, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
       hits, woundApplied, source, bonus, explosion, ...(isV17OrLater(era) && { chargeBefore, chargeAfter, chargeGrant, shockDamage,
         ...(releasing && { chargeSpent }), ...(shockAllocation && { shockAllocation }) }), appliedVulnerability, ...(revised && { vulnerabilityTurns }), activations, directBases,
     };

@@ -34,9 +34,12 @@ export class SupportEffects {
     }
     return activation;
   }
-  consumeAttack() {
+  consumeAttack(waitForSpecial = false) {
     this.attacks++;
     this.bank = 0;
-    for (const round of this.pending.keys()) if (ammo[round].scope === '다음 탄') this.pending.delete(round);
+    for (const round of this.pending.keys()) {
+      if (waitForSpecial && round === 'preserve_round') continue;
+      if (ammo[round].scope === '다음 탄') this.pending.delete(round);
+    }
   }
 }

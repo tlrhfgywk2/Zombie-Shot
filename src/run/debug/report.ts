@@ -12,10 +12,10 @@ export const LIMIT_BYTES = 512 * 1024;
 type Action = RunState['log'][number];
 type Fight = Extract<Action, { type: 'fight' }>;
 export const boundaries = (run: Partial<RunState>) => {
-  const { openingDrawSince, arsenalSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
+  const { openingDrawSince, arsenalSince, retentionSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
     carryoverWoundRuleSince, manualShockRuleSince, meleeDamageSince, setbackFromDepth, recoverySince,
     attachmentBalanceRevision, contentBalanceRevision } = run;
-  return { openingDrawSince, arsenalSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
+  return { openingDrawSince, arsenalSince, retentionSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
     carryoverWoundRuleSince, manualShockRuleSince, meleeDamageSince, setbackFromDepth, recoverySince,
     attachmentBalanceRevision, contentBalanceRevision };
 };

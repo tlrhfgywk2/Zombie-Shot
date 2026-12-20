@@ -196,17 +196,66 @@ describe('손과 실제로 사용한 탄약', () => {
     expect(frames.at(-1)!.state.deck!.discard).toHaveLength(5);
   });
 
-  it('보존탄의 첫 타격 +10만 적용하고 무효 대상도 효과를 소모한다. 복제는 탄환을 늘리지 않는다', () => {
+  it('보존한 실탄은 다음 손에 한 번 남고 첫 타격 +10은 다음 턴에 반복되지 않는다', () => {
     const state = fixture(['preserve_round', 'standard', 'reinforced', 'copy', 'split_round']);
     const frames = [...resolveLabVolley(state, ['preserve_round', 'split_round', 'copy'])];
     const shots = frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []);
     expect(shots[0]!.directBases.map(h => h.adjusted)).toEqual([13, 3, 3]);
-    expect(shots[0]!.preserved).toBe(false);
-    expect(shots[1]!.source).toBe('split_round');
-    expect(frames.at(-1)!.state.deck!.discard).toEqual(state.deck!.hand);
-    for (const invalid of ['standard', 'copy'] as const) {
-      const test = [...resolveLabVolley(state, ['preserve_round', invalid, 'reinforced'])];
-      expect(test[2]).toMatchObject({ kind: 'shot', shot: { baseDamage: 16 } });
+    expect(shots[0]!.preserved).toBe(true);
+    expect(shots[1]).toMatchObject({ source: 'split_round', preserved: false });
+    const next = frames.at(-1)!.state;
+    const kept = state.deck!.hand.at(-1)!;
+    expect(next.deck!.hand[0]).toEqual(kept);
+    expect(next.deck!.hand).toHaveLength(7);
+    expect(next.deck!.discard).toEqual(state.deck!.hand.slice(0, -1));
+    expect(next.remainingAmmo.split_round).toBe(1);
+    conserved(next.deck!, state.ownedAmmo);
+    const again = [...resolveLabVolley(next, ['split_round'])];
+    expect(again[0]).toMatchObject({ kind: 'shot', shot: { directBases: [{ adjusted: 3 }, { adjusted: 3 }, { adjusted: 3 }], preserved: false } });
+    expect(again.at(-1)!.state.deck!.retained).toBe(0);
+    expect(again.find(f => f.kind === 'turn')!.state.deck!.discard).toContainEqual(kept);
+  });
+
+  it('표준탄과 원본 없는 복제탄을 건너뛰고 다른 지원탄의 소모 순서를 유지한다', () => {
+    const state = fixture(['preserve_round', 'standard', 'reinforced', 'copy', 'amplify_round']);
+    for (const skip of ['standard', 'copy'] as const) {
+      const frames = [...resolveLabVolley(state, ['amplify_round', 'preserve_round', skip, 'reinforced'])];
+      expect(frames[2]).toMatchObject({ shot: { preserved: false, supportUses: [{ index: 0 }] } });
+      expect(frames[3]).toMatchObject({ shot: { preserved: true, directBases: [{ adjusted: 26 }], supportUses: [{ index: 1, useful: true }] } });
+      expect(frames.at(-1)!.state.deck!.hand[0]).toEqual(state.deck!.hand[2]);
+    }
+    const copy = [...resolveLabVolley(state, ['reinforced', 'preserve_round', 'copy'])];
+    expect(copy.at(-1)!.state.deck!.hand[0]).toEqual(state.deck!.hand[3]);
+    const unused = [...resolveLabVolley(state, ['preserve_round', 'standard'])].at(-1)!.state;
+    expect(unused.deck!.discard).toEqual(state.deck!.hand);
+    expect(unused.effects).toBeUndefined();
+  });
+
+  it('작은 덱과 재섞기에서 보존한 실탄은 섞이지 않고 중복 보존도 한 번만 적용한다', () => {
+    const start = startLabEncounter(labTestSetup().stage, { preserve_round: 2, reinforced: 2 },
+      undefined, 5, [], 'current', {}, { ...key, standardCount: 0 });
+    const rounds = ['preserve_round', 'reinforced', 'preserve_round', 'reinforced'] as const;
+    const next = [...resolveLabVolley(start, rounds)].at(-1)!.state.deck!;
+    expect(next).toMatchObject({ retained: 2, lastDiscarded: 2, reshuffled: 2 });
+    expect(next.hand.slice(0, 2)).toEqual(start.deck!.hand.filter(c => c.round === 'reinforced'));
+    conserved(next, { ...start.ownedAmmo, standard: 0 });
+    const twice = [...resolveLabVolley(start, ['preserve_round', 'preserve_round', 'reinforced', 'reinforced'])];
+    expect(twice[1]).toMatchObject({ support: { applied: false } });
+    expect(twice[2]).toMatchObject({ shot: { directBases: [{ adjusted: 26 }] } });
+    expect(twice[3]).toMatchObject({ shot: { directBases: [{ adjusted: 16 }] } });
+    expect(twice.at(-1)!.state.deck!.retained).toBe(1);
+  });
+
+  it('조기 처치와 적 행동 중 패배에는 보존할 다음 손이 없다', () => {
+    for (const hp of [1, 10, 500]) {
+      const start = fixture(['standard', 'preserve_round', 'reinforced'], hp);
+      start.playerHp = 1;
+      start.enemies[0]!.position.z = .1;
+      const frames = [...resolveLabVolley(start, ['preserve_round', 'standard', 'reinforced'])];
+      const end = frames.at(-1)!.state;
+      expect(end.phase).toBe(hp === 500 ? 'defeat' : 'victory');
+      expect(end.stats.usedAmmo.reinforced).toBe(hp === 1 ? undefined : 1);
+      expect(end.deck).toMatchObject({ hand: [], retained: 0, discard: start.deck!.hand });
     }
   });
 
