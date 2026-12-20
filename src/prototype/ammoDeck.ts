@@ -3,10 +3,11 @@ import { shuffle } from '../run/random';
 import { isRound, type Round } from './ammoCatalog';
 import type { AmmoStock } from './labStock';
 
-export const BASE_STANDARDS = 8;
-export const HAND_SIZE = 5;
+export const BASE_STANDARDS = 10;
+export const HAND_SIZE = 6;
 export const OPENING_DRAW_BONUS = 2;
-export type DeckSeed = { legacyOpeningHand?: boolean; seed: string; depth: number; encounterId: string; stageId: string };
+export const PREVIOUS_STANDARDS = 8;
+export type DeckSeed = { standardCount?: number; legacyDraw?: boolean; legacyOpeningHand?: boolean; seed: string; depth: number; encounterId: string; stageId: string };
 export type Cartridge = { readonly id: number; readonly round: Round };
 export interface AmmoDeck {
   key: string;
@@ -20,11 +21,13 @@ export interface AmmoDeck {
 }
 
 // 이 객체는 판정기의 비공개 전투 복사본에 속한다. 탄창은 원래 손의 순서를 바꾸지 않는다.
-export function startDeck(owned: AmmoStock, { seed, depth, encounterId, stageId, legacyOpeningHand }: DeckSeed,
-  { drawPerTurn = HAND_SIZE, openingMagazine = false } = {}): AmmoDeck {
+export function startDeck(owned: AmmoStock, { seed, depth, encounterId, stageId, standardCount, legacyDraw, legacyOpeningHand }: DeckSeed,
+  { drawPerTurn = legacyDraw ? 5 : HAND_SIZE, openingMagazine = false } = {}): AmmoDeck {
   const key = JSON.stringify(['ammo-v1', seed, depth, encounterId, stageId]);
   const copies: Cartridge[] = [];
-  const counts = { ...owned, standard: BASE_STANDARDS };
+  const standard = standardCount ?? owned.standard ?? BASE_STANDARDS;
+  if (!Number.isSafeInteger(standard) || standard < 0) throw new RangeError('표준탄 보유량 오류');
+  const counts = { ...owned, standard };
   for (const round of Object.keys(counts).filter(isRound).sort()) {
     for (let i = 0; i < counts[round]!; i++) copies.push({ id: copies.length, round });
   }

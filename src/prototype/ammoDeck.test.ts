@@ -12,18 +12,18 @@ const key = { seed: '탄창', depth: 1, encounterId: 'e', stageId: 's' };
 const starter = { reinforced: 2, vulnerability: 1 };
 function conserved(deck: AmmoDeck, owned: AmmoStock) {
   const all = [...deck.hand, ...deck.draw, ...deck.discard];
-  expect(countRounds(all)).toEqual({ standard: 8, ...owned });
+  expect(countRounds(all)).toEqual({ standard: 10, ...owned });
   expect(new Set(all.map(c => c.id)).size).toBe(all.length);
 }
 
 describe('교전마다 새로 섞는 실탄', () => {
-  it.each([4, 5, 6, 8])('기본 뽑기 %i발에 첫 턴만 2발을 더하고 실제 덱을 초과하지 않는다', drawPerTurn => {
+  it.each([4, 5, 6, 7, 8, 12])('기본 뽑기 %i발에 첫 턴만 2발을 더하고 실제 덱을 초과하지 않는다', drawPerTurn => {
     const deck = startDeck({}, key, { drawPerTurn, openingMagazine: true });
-    expect(deck.hand).toHaveLength(Math.min(drawPerTurn + 2, 8));
+    expect(deck.hand).toHaveLength(Math.min(drawPerTurn + 2, 10));
     conserved(deck, {});
     discardHand(deck);
     dealHand(deck);
-    expect(deck.hand).toHaveLength(drawPerTurn);
+    expect(deck.hand).toHaveLength(Math.min(drawPerTurn, 10));
     conserved(deck, {});
   });
 
@@ -32,7 +32,7 @@ describe('교전마다 새로 섞는 실탄', () => {
     expect(deck).toEqual(startDeck({ vulnerability: 1, reinforced: 2 }, key));
     expect(deck.hand).not.toEqual(startDeck(starter, { ...key, depth: 2 }).hand);
     const last = deck.draw[0];
-    for (const [turn, trace] of [[6, 5, 0, 0], [1, 5, 5, 0], [6, 5, 0, 10], [1, 5, 5, 0]].entries()) {
+    for (const [turn, trace] of [[7, 6, 0, 0], [1, 6, 6, 0], [7, 6, 0, 12], [1, 6, 6, 0]].entries()) {
       dealHand(deck);
       const { draw, hand, discard, reshuffled } = deck;
       expect([draw.length, hand.length, discard.length, reshuffled]).toEqual(trace);
@@ -40,8 +40,8 @@ describe('교전마다 새로 섞는 실탄', () => {
       conserved(deck, starter);
       discardHand(deck);
       discardHand(deck);
-      expect(deck.discard).toHaveLength(turn % 2 ? 10 : 5);
-      expect(deck.discard.slice(-5)).toEqual(hand);
+      expect(deck.discard).toHaveLength(turn % 2 ? 12 : 6);
+      expect(deck.discard.slice(-6)).toEqual(hand);
       conserved(deck, starter);
     }
   });
@@ -53,11 +53,11 @@ describe('교전마다 새로 섞는 실탄', () => {
       const before = structuredClone(deck);
       dealHand(deck);
       conserved(deck, owned);
-      expect(deck.hand).toHaveLength(5);
+      expect(deck.hand).toHaveLength(6);
       if (i) {
-        expect(deck.reshuffled).toBe(before.draw.length < 5 ? before.discard.length : 0);
-        expect(deck.hand.slice(0, before.draw.length)).toEqual(before.draw.reverse().slice(0, 5));
-        if (before.draw.length === 5) {
+        expect(deck.reshuffled).toBe(before.draw.length < 6 ? before.discard.length : 0);
+        expect(deck.hand.slice(0, before.draw.length)).toEqual(before.draw.reverse().slice(0, 6));
+        if (before.draw.length === 6) {
           expect(deck.draw).toHaveLength(0);
           expect(deck.shuffleIndex).toBe(before.shuffleIndex);
           expect(deck.discard).toEqual(before.discard);
@@ -127,32 +127,35 @@ describe('손과 실제로 사용한 탄약', () => {
   });
 
   it.each<[LoadoutSnapshot, number]>([
-    [{ magazine: 'lightweightMagazine' }, 3], [{}, 4], [{ magazine: 'extendedMagazine' }, 5],
+    [{ magazine: 'lightweightMagazine' }, 3], [{}, 4], [{ magazine: 'tacticalMagazine' }, 4], [{ magazine: 'extendedMagazine' }, 5],
     [{ magazine: 'openingExtendedMagazine' }, 6],
   ])('탄창 %o의 실제 용량 %i칸을 첫 손으로 채울 수 있다', (gear, capacity) => {
     const game = new CombatController(labTestSetup({ ownedAmmo: {}, magazine: [], attachments: gear }), () => {}, 5, [], 'current', key);
     expect(game.slots.length).toBe(capacity);
     const first = game.state;
     const magazine = decisionMagazine(first, gear, 'P5');
-    expect(first.deck!.hand).toHaveLength(capacity === 6 ? 7 : 5);
+    expect(first.deck!.hand).toHaveLength(capacity === 6 ? 8 : 6);
     expect(magazine).toHaveLength(capacity);
     const frames = [...resolveLabVolley(first, magazine, gear)];
     expect(frames.filter(f => f.kind === 'shot')).toHaveLength(magazine.length);
     expect([...resolveLabVolley(first, [...magazine, 'standard'], gear)]).toEqual([]);
     const next = frames.at(-1)!.state;
-    expect(next.deck!.hand).toHaveLength(5);
+    expect(next.deck!.hand).toHaveLength(6);
+    expect(decisionMagazine(next, gear, 'P5')).toHaveLength(capacity === 6 ? 4 : capacity);
+    const again = startLabEncounter(labTestSetup().stage, starter, undefined, 5, [], 'current', gear, { ...key, depth: 2 });
+    expect(again.deck!.hand).toHaveLength(capacity === 6 ? 8 : 6);
     if (capacity === 6) expect([...resolveLabVolley(next, magazine, gear)]).toEqual([]);
   });
 
-  it('초동 7발 중 6발을 선택하고 둘째 턴에 남은 4발을 먼저 뽑은 뒤 7발을 섞는다', () => {
+  it('초동 8발 중 6발을 선택하고 둘째 턴에 남은 5발을 먼저 뽑은 뒤 8발을 섞는다', () => {
     vi.useFakeTimers();
     const setup = labTestSetup({ magazine: [], ownedAmmo: starter, attachments: { magazine: 'openingExtendedMagazine' } });
     const game = new CombatController(setup, () => {}, 5, [], 'current', key);
     const before = structuredClone(game.state.deck!);
-    expect(before.hand).toHaveLength(7);
-    const selected = before.hand.slice(1).reverse();
+    expect(before.hand).toHaveLength(8);
+    const selected = before.hand.slice(2).reverse();
     selected.forEach((c, i) => expect(game.edit(i, c.round, c.id)).toBe(true));
-    expect(game.preview().at(-1)!.state.deck!.hand).toHaveLength(5);
+    expect(game.preview().at(-1)!.state.deck!.hand).toHaveLength(6);
     expect(game.state.deck).toEqual(before);
     expect(game.fire()).toBe(true);
     vi.runAllTimers();
@@ -160,9 +163,9 @@ describe('손과 실제로 사용한 탄약', () => {
     expect(game.history[0]!.fired).toHaveLength(6);
     expect(game.slots).toEqual([null, null, null, null]);
     const next = game.state.deck!;
-    expect(next).toMatchObject({ lastDiscarded: 7, reshuffled: 7 });
-    expect(next.hand).toHaveLength(5);
-    expect(next.hand.slice(0, 4)).toEqual([...before.draw].reverse());
+    expect(next).toMatchObject({ lastDiscarded: 8, reshuffled: 8 });
+    expect(next.hand).toHaveLength(6);
+    expect(next.hand.slice(0, 5)).toEqual([...before.draw].reverse());
     conserved(next, starter);
     game.reset();
     expect(game.state.deck).toEqual(before);

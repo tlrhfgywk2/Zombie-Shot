@@ -1,6 +1,6 @@
 import type { RunState } from '../campaign';
 import type { AmmoMode } from '../content';
-import { addTurn, beginAttempt, boundReport, committed, describeReport, LIMIT_BYTES, newReport, SCHEMA, type Report, type Turn } from './report';
+import { boundaries, addTurn, beginAttempt, boundReport, committed, describeReport, LIMIT_BYTES, newReport, SCHEMA, type Report, type Turn } from './report';
 
 export interface Archive {
   read(): Promise<unknown>;
@@ -89,6 +89,7 @@ export class Recorder {
         this.current = newReport(run, this.build, resumed);
       } else {
         this.current.resumed = true;
+        this.current.balance = boundaries(run);
         this.current.build = this.build;
       }
     });

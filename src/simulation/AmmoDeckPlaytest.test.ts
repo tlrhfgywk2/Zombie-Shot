@@ -5,7 +5,7 @@ import { createOperation, currentEncounter, encounterDeckSeed, enterEncounter, f
 import { stockSize } from '../run/inventory';
 
 // 새 작전 첫 조우 100회. 손 왼쪽부터 4발을 그대로 넣고 최초 표적을 유지한다.
-it('5발 뽑기 표본과 첫 조우의 실제 발사 순서를 측정하고 원장으로 재현한다', () => {
+it('6발 뽑기 표본과 첫 조우의 실제 발사 순서를 측정하고 원장으로 재현한다', () => {
   let openings = 0, turns = 0, hands = 0, magazines = 0, laterSpecials = 0, repeats = 0, wins = 0;
   let standardPlans = 0, repeatedPlans = 0, laterTurnsWithSpecial = 0;
   const sample = 2000;

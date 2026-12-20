@@ -36,6 +36,7 @@ describe('충격 잔량·상처 개편 저장 경계', () => {
     if (action.type !== 'fight') throw new Error('첫 교전 정산 누락');
     active.schedule = generateFloor(active.seed, 1, 1, Infinity);
     active.schedule[0]!.appliedMutationIds = [];
+    delete active.arsenalSince;
     delete active.recoverySince;
     delete active.firstAidVisit;
     const prior: RunState = { ...active, revision: 2, phase: 'results', hp: action.result.hp,
@@ -44,7 +45,7 @@ describe('충격 잔량·상처 개편 저장 경계', () => {
     delete prior.carryoverWoundRuleSince;
     delete prior.manualShockRuleSince;
     const restored = read(prior);
-    expect(restored).toEqual({ ...prior, schedule: [{ ...fresh.schedule[0], appliedMutationIds: [] }, ...fresh.schedule.slice(1)], recoverySince: 2, firstAidVisit: null, carryoverWoundRuleSince: 2, manualShockRuleSince: 2 });
+    expect(restored).toEqual({ ...prior, schedule: [{ ...fresh.schedule[0], appliedMutationIds: [] }, ...fresh.schedule.slice(1)], arsenalSince: 2, recoverySince: 2, firstAidVisit: null, carryoverWoundRuleSince: 2, manualShockRuleSince: 2 });
     expect(read(restored)).toEqual(restored);
   });
 });

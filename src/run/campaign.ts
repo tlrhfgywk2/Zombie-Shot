@@ -2,9 +2,10 @@ import { isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance
 import type { AttachmentSlot } from '../combat/types';
 import { canUpgrade, type LoadoutSnapshot, type AttachmentLevels, attachmentDefinition, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter, type LabStats } from '../prototype/labEncounter';
-import { matchesHand, type DeckSeed } from '../prototype/ammoDeck';
+import { BASE_STANDARDS, PREVIOUS_STANDARDS, matchesHand, type DeckSeed } from '../prototype/ammoDeck';
 import type { MutationId } from '../prototype/mutations';
 import type { DeathCause } from '../prototype/labMonsters';
+import type { HistoricalGrants } from '../prototype/ammoCatalog';
 import type { Round } from '../prototype/rules';
 import { positionAt, floorAt, generateFloor, LINEAR_GENERATION, generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type AmmoMode, type RunEncounter, type ScheduleGeneration } from './content';
 import { ammoReward } from './ammoRewards';
@@ -48,11 +49,14 @@ type Action = { type: 'enter'; encounterId: string; count: number; appliedMutati
   | { type: 'firstAid'; visit: string; cost: number; healing: number; hp: number }
   | { type: 'expandCapacity'; visit: string; cost: number; amount: number }
   | { type: 'equipment'; slot: AttachmentSlot; item: AttachmentId | null }
-  | { type: AmmoRemovalMode; round: Round; quantity: number };
+  | { type: 'discard' | 'sell'; round: Round; quantity: number }
+  | { type: 'remove'; round: Round; quantity: number; cost: number };
 
 export interface RunState extends Inventory {
   ammoMode?: 'deck';
   openingDrawSince?: number;
+  arsenalSince?: number;
+  startingStandards?: number;
   version: typeof RUN_VERSION | 18 | 17 | 16 | 15 | 14 | 13;
   generation: typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
@@ -91,6 +95,9 @@ export interface RunState extends Inventory {
 export const isEndless = (run: RunState) => run.scheduleGeneration === RUN_GENERATION;
 export const runEra = (run: RunState): BalanceEra => !isEndless(run) ? 'v13' : run.version === 14 ? 'v14' : run.version === 15 ? 'v15' : run.version === 16 ? 'v16' : run.version === 17 ? 'v17' : run.version === 18 ? 'v18' : 'current';
 export const hasRecovery = (run: RunState) => isEndless(run) && run.recoverySince !== undefined && run.revision >= run.recoverySince;
+// 최초 한도 지급은 개편 전 확정 원장에서만 재현한다.
+const historicalBossBonus = 3;
+const hasHistoricalBonus = (run: RunState) => hasCapacityGrowth(run) && run.arsenalSince === undefined && floorAt(run.depth) === 1;
 export const hasCapacityGrowth = (run: RunState) => isEndless(run) && run.version >= 19;
 export const currentEncounter = (run: RunState) => run.schedule[(isEndless(run) ? positionAt(run.depth) : run.depth) - 1]!;
 export function combatLoadout(run: RunState): LoadoutSnapshot {
@@ -106,13 +113,14 @@ export function combatLoadout(run: RunState): LoadoutSnapshot {
 // 새 작전과 과거 원장의 시작점을 분리한다. 모드가 없던 원장은 항상 재고 방식이다.
 export function createOperation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck'): RunState {
   const run = createRun(seed, buildId, instanceId);
-  return mode === 'deck' ? { ...run, ammoMode: mode, openingDrawSince: 0, ownedAmmo: { ...T.deckStartingAmmo } } : run;
+  return mode === 'deck' ? { ...run, ammoMode: mode, openingDrawSince: 0, startingStandards: BASE_STANDARDS, standardCount: BASE_STANDARDS, ownedAmmo: { ...T.deckStartingAmmo } } : run;
 }
 
 export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
   if (run.ammoMode !== 'deck') return;
   const encounter = currentEncounter(run);
   return { seed: run.seed, depth: run.depth, encounterId: encounter.id, stageId: encounter.stage.id,
+    standardCount: run.standardCount ?? PREVIOUS_STANDARDS, legacyDraw: run.arsenalSince === undefined,
     legacyOpeningHand: run.revision < (run.openingDrawSince ?? 0) };
 }
 
@@ -124,7 +132,7 @@ export function createRun(seed: string, buildId = 'LOCAL', instanceId = seed, sc
   return { version: endless ? endlessVersion : 13, generation: endless ? RUN_GENERATION : LINEAR_GENERATION,
     ...(endless && { attachmentLevels: {}, upgradesUsed: 0 }), scheduleGeneration, resultsSince: 0, detonationSince: 0, ammoRevisionSince: 0, placementSince: 0,
     ...(endless && endlessVersion >= 17 && { shockRuleSince: 0 }),
-    ...(endless && endlessVersion >= 19 && { carryoverWoundRuleSince: 0, manualShockRuleSince: 0, meleeDamageSince: 0, setbackFromDepth, recoverySince: 0, firstAidVisit: null }),
+    ...(endless && endlessVersion >= 19 && { carryoverWoundRuleSince: 0, manualShockRuleSince: 0, meleeDamageSince: 0, setbackFromDepth, recoverySince: 0, firstAidVisit: null, arsenalSince: 0 }),
     seed, instanceId, buildId, attachmentBalanceRevision: 0, contentBalanceRevision: 0,
     progression: { since: 0, reward: [], duplications: 0 },
     revision: 0, phase: 'entry', depth: 1,
@@ -152,6 +160,11 @@ export function enterEncounter(run: RunState, encounterId: string, count: number
   });
 }
 
+export function historicalGrants(run: RunState): HistoricalGrants | undefined {
+  if (!hasRecovery(run)) return 'preRecovery';
+  if (run.arsenalSince === undefined) return 'recovery';
+}
+
 /** 정산과 저장 복구 모두 실제 표적과 탄창만 재생한다. 화면이 보낸 결과 수치는 사용하지 않는다. */
 export function finishFight(run: RunState, encounterId: string, inputs: readonly VolleyInput[], revision: number,
   era: BalanceEra = runEra(run)): RunState {
@@ -161,7 +174,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   const loadout = combatLoadout(run);
   let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, era, loadout, encounterDeckSeed(run));
   const replayRules = {
-    legacyGrants: !hasRecovery(run),
+    legacyGrants: historicalGrants(run),
     legacyDetonation: revision < run.detonationSince,
     legacyShockHeat: revision < (run.shockRuleSince ?? 0),
     legacyCarryoverWounds: revision < (run.carryoverWoundRuleSince ?? 0),
@@ -203,8 +216,8 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   if (won && isEndless(run) && encounter.kind === 'boss') {
     result.healing = Math.min(run.maxHp - result.hp, Math.round(run.maxHp * T.bossRecovery));
     result.hp += result.healing;
-    if (hasCapacityGrowth(run) && floorAt(run.depth) === 1) {
-      const amount = T.capacityGrowth.firstFloorBonus;
+    if (hasHistoricalBonus(run)) {
+      const amount = historicalBossBonus;
       const after = run.capacity + amount;
       if (!Number.isSafeInteger(run.capacity) || !Number.isSafeInteger(after)) return run;
       result.capacityGrowth = { before: run.capacity, after, amount };
@@ -262,12 +275,11 @@ export function firstAid(run: RunState, visit: string, revision: number): RunSta
 }
 
 export function capacityExpansionPreview(run: RunState) {
-  const { purchased: amount, price: cost, firstFloorBonus } = T.capacityGrowth;
+  const { purchased: amount, price: cost } = T.capacityGrowth;
   const after = run.capacity + amount;
-  // 아직 1층 보스 보상을 받지 않았다면 해당 고정 증가량도 안전한 정수로 남겨 둔다.
-  const bonusPending = hasCapacityGrowth(run) && run.phase === 'shop' && floorAt(run.depth) === 1 && currentEncounter(run).kind !== 'boss';
+  const bonusPending = hasHistoricalBonus(run) && run.phase === 'shop' && currentEncounter(run).kind !== 'boss';
   const safe = Number.isSafeInteger(run.capacity) && run.capacity >= T.capacity
-    && Number.isSafeInteger(after + (bonusPending ? firstFloorBonus : 0))
+    && Number.isSafeInteger(after + (bonusPending ? historicalBossBonus : 0))
     && Number.isSafeInteger(run.revision) && run.revision >= 0 && Number.isSafeInteger(run.revision + 1);
   const reason = !hasCapacityGrowth(run) || run.phase !== 'shop' ? '확장 불가'
     : run.pending ? '교환 진행 중' : !safe ? '한도 확장 불가'
@@ -360,13 +372,16 @@ export function takeOffer(run: RunState, offerId: string, revision: number, disc
 }
 
 export function removeOwnedAmmo(run: RunState, revision: number, mode: AmmoRemovalMode, round: Round, quantity: number, era: BalanceEra = runEra(run)): RunState {
-  if (revision !== run.revision) return run;
+  if (revision !== run.revision || !Number.isSafeInteger(revision) || revision < 0 || !Number.isSafeInteger(revision + 1)) return run;
   const preview = ammoRemovalPreview(run, mode, round, quantity, era);
   if (!preview.valid) return run;
+  const action: Action = mode === 'remove' ? { type: mode, round, quantity, cost: preview.cost } : { type: mode, round, quantity };
+  const credits = preview.creditsAfter;
+  if (round === 'standard') return record(run, action, { standardCount: preview.remaining, credits });
   const ownedAmmo = { ...run.ownedAmmo };
   if (preview.remaining > 0) ownedAmmo[round] = preview.remaining;
   else delete ownedAmmo[round];
-  return record(run, { type: mode, round, quantity }, { ownedAmmo, credits: run.credits + preview.creditsGain });
+  return record(run, action, { ownedAmmo, credits });
 }
 
 export function setEquipment(run: RunState, revision: number, slot: AttachmentSlot, item: AttachmentId | null, era: BalanceEra = runEra(run)): RunState {

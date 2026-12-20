@@ -16,8 +16,8 @@ import { capacityWitness } from './fixtures/capacityWitness';
 
 describe('고유 부여량과 기폭·감쇠', () => {
   afterEach(() => vi.useRealTimers());
-  it.each([['wounding_round', 6, 4], ['serrated_round', 8, 6], ['explosive', 4, 3],
-    ['highExplosive', 8, 6], ['dispersal', 4, 3]] as const)('%s 사격 직후와 턴 종료를 구분한다', (round, amount, old) => {
+  it.each([['wounding_round', 4, 6], ['serrated_round', 6, 8], ['explosive', 4, 4],
+    ['highExplosive', 6, 8], ['dispersal', 3, 4]] as const)('%s 사격 직후와 턴 종료를 구분한다', (round, amount, old) => {
     vi.useFakeTimers();
     for (const multiplier of [1, 2]) {
       const setup = labTestSetup({ magazine: [], ownedAmmo: { [round]: 1, amplify_round: 1 } });
@@ -33,7 +33,7 @@ describe('고유 부여량과 기폭·감쇠', () => {
       vi.runAllTimers();
       expect(game.frames).toEqual(preview);
       const frame = preview.find(f => f.kind === 'shot')!;
-      const previous = [...resolveLabVolley(start, game.lastMagazine!, {}, 'current', { legacyGrants: true })].find(f => f.kind === 'shot')!;
+      const previous = [...resolveLabVolley(start, game.lastMagazine!, {}, 'current', { legacyGrants: 'recovery' })].find(f => f.kind === 'shot')!;
       expect(frame.shot.explosion?.power).toBe(5);
       expect(frame.shot.hits).toEqual(previous.shot.hits);
       expect(frame.shot.heatAfter).toBe(previous.shot.heatAfter);
@@ -155,7 +155,8 @@ it('패치 직전 v19 덱의 위험 승리·피해를 소급하지 않고 미결
   expect(treat(broke)).toBe(broke);
   const sold = removeOwnedAmmo(broke, broke.revision, 'sell', 'reinforced', 1);
   expect(firstAid(sold, 'encounter-3', sold.revision)).toBe(sold);
-  expect(treat(sold)).toMatchObject({ hp: 2, credits: 0 });
+  expect(sold).toBe(broke);
+  expect(treat(sold)).toBe(broke);
   const nextVisit = { ...paid, depth: 12, schedule: generateFloor(paid.seed, 2) };
   expect(treat(nextVisit)).toMatchObject({ hp: 3, credits: 3, firstAidVisit: 'encounter-12' });
 });
@@ -201,10 +202,13 @@ it('구 v19 진행 전투의 확정 변이를 지키며 다음 1-2와 참호를 
     const entered = enterEncounter(run, currentEncounter(run).id, 0, 0);
     const historical = { ...entered, schedule: before };
     historical.schedule[0]!.appliedMutationIds = [];
+    delete historical.arsenalSince;
+    delete historical.standardCount;
+    delete historical.startingStandards;
     delete historical.recoverySince;
     delete historical.firstAidVisit;
     const restored = restore(historical)!;
-    expect(restored).toEqual({ ...entered, recoverySince: 1 });
+    expect(restored).toEqual({ ...entered, recoverySince: 1, arsenalSince: 1, standardCount: 8, startingStandards: 8 });
     expect(restore(restored)).toEqual(restored);
     return;
   }

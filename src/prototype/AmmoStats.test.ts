@@ -10,11 +10,11 @@ const specialStats = {
   follow_up: [['followUp', '50%']], finisher: [['finisher', '×2']], execution: [['execution', '×3.5']],
   vulnerability: [['vulnerability', '+25%'], ['turns', '2턴']], pain: [['vulnerability', '×2']],
   resonance: [['resonance', '+4']], mixed: [['mixed', '+2']], copy: [['copy', '']],
-  wounding_round: [['wound', '+6']], serrated_round: [['wound', '+8']],
+  wounding_round: [['wound', '+4']], serrated_round: [['wound', '+6']],
   pursuit_round: [['pursuit', '+5']], echo_round: [['echo', '+5']],
   conduit_round: [['transfer', '40%']], pulse_round: [['transfer', '20%']], convergence_round: [['convergence', '+2']],
-  explosive: [['explosive', '+4']], highExplosive: [['explosive', '+8']], stickyCharge: [['explosive', '+8']],
-  dispersal: [['explosive', '+4'], ['spread', '+5']], residual: [['consumption', '0']],
+  explosive: [['explosive', '+4']], highExplosive: [['explosive', '+6']], stickyCharge: [['explosive', '+8']],
+  dispersal: [['explosive', '+3'], ['spread', '+5']], residual: [['consumption', '0']],
 } satisfies Partial<Record<Round, [CombatIcon, string][]>>;
 
 describe('탄약 능력치', () => {

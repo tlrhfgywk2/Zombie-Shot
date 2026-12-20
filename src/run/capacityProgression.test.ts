@@ -49,7 +49,7 @@ describe('특수탄 소지 한도 확장', () => {
     roundTrip(restored!);
   });
 
-  it('신규 작전과 첫 층 보스의 실제 정산은 12 → 15이며 기존 소유 탄약을 유지한다', () => {
+  it('개편 전 첫 층 보스의 실제 정산은 12 → 15이며 기존 소유 탄약을 유지한다', () => {
     const run = createRun('새 작전');
     expect(run).toMatchObject({ version: 19, capacity: 12, ownedAmmo: { reinforced: 2 } });
     expect(runEra(run)).toBe('current');
@@ -70,7 +70,7 @@ describe('특수탄 소지 한도 확장', () => {
     expect(next).toMatchObject({ depth: 9, phase: 'entry', capacity: 15 });
     roundTrip(next);
   });
-  it('실제 첫 층 마지막 상점 2장으로 15, 보스 승리로 18, 보스 상점 구매로 21을 유지한다', () => {
+  it('개편 전 첫 층 마지막 상점 2장으로 15, 보스 승리로 18, 보스 상점 구매로 21을 유지한다', () => {
     const witness = capacityWitness(true);
     expect(witness.preBossShop).toMatchObject({ capacity: 12, credits: 2 });
     expect(stockSize(witness.preBossShop.ownedAmmo)).toBe(12);
@@ -170,7 +170,7 @@ describe('특수탄 소지 한도 확장', () => {
     expect(improved).toMatchObject({ capacity: 18, upgradesUsed: 1 });
     expect(expansion(improved)).toMatchObject({ capacity: 21, upgradesUsed: 1 });
   });
-  it('전체 전멸 여부와 첫 층만 판정하며 완전 체력·보스 호위·패배·후속 층을 확인한다', () => {
+  it('모든 층의 한도 유지와 완전 체력·보스 호위·패배·후속 층을 확인한다', () => {
     const units = [enemy('a',1,{ archetype: 'colossus' }), enemy('b',2)];
     const first = syntheticEncounter(8, units, 12);
     expect(finish(first,1)).toBe(first);
@@ -178,8 +178,14 @@ describe('특수탄 소지 한도 확장', () => {
     currentEncounter(reviving).appliedMutationIds = ['undying'];
     expect(finish(reviving, 1)).toBe(reviving);
     const won = finish(first);
-    expect(won).toMatchObject({ hp: 5, capacity: 15, phase: 'results' });
-    expect(won.log.at(-1)).toMatchObject({ result: { healing: 0, capacityGrowth: { amount: 3 } } });
+    expect(won).toMatchObject({ hp: 5, capacity: 12, phase: 'results' });
+    expect(won.log.at(-1)).toMatchObject({ result: { healing: 0 } });
+    expect(summaryScreen(won)).not.toContain('data-capacity-payout');
+    const purchased = expansion({ ...first, phase: 'shop', credits: 2 });
+    const clear = finish({ ...purchased, phase: 'combat' });
+    const next = expansion(acknowledgeResults(clear, clear.revision));
+    expect([first, purchased, clear, next].map(r => r.capacity)).toEqual([12, 15, 15, 18]);
+    expect(next.credits).toBe(2);
     const later = finish(syntheticEncounter(16, units, 15));
     expect(later.capacity).toBe(15);
     expect(summaryScreen(later)).not.toContain('data-capacity-payout');
@@ -235,18 +241,18 @@ describe('특수탄 소지 한도 확장', () => {
     unaffordable.credits -= 2;
     expect(readRun({ getItem: () => JSON.stringify(unaffordable) }, true)).toBeNull();
   });
-  it('큰 정수에서도 3발씩 늘리고 보스 보상까지 안전한 정수 범위를 확인한다', () => {
+  it('큰 정수에서도 3발씩 늘리고 자동 보상 공간 없이 안전한 정수 범위를 확인한다', () => {
     const shop = { ...cached.preBossShop, credits: 6, capacity: Number.MAX_SAFE_INTEGER - 7 };
     const a = expansion(shop);
     expect(a.capacity).toBe(Number.MAX_SAFE_INTEGER - 4);
-    expect(capacityExpansionPreview(a).valid).toBe(false);
-    expect(expansion(a)).toBe(a);
+    expect(capacityExpansionPreview(a).valid).toBe(true);
+    expect(expansion(a).capacity).toBe(Number.MAX_SAFE_INTEGER - 1);
     const bossShop = { ...acknowledgeResults(cached.result,cached.result.revision), capacity: Number.MAX_SAFE_INTEGER - 4 };
     const b = expansion(bossShop);
     expect(b.capacity).toBe(Number.MAX_SAFE_INTEGER - 1);
     expect(expansion(b)).toBe(b);
     expect(expansion({ ...shop, credits: NaN }).capacity).toBe(shop.capacity);
     expect(capacityExpansionPreview({ ...shop, revision: Number.MAX_SAFE_INTEGER }).valid).toBe(false);
-    expect(RUN_TUNING.capacityGrowth).toEqual({ firstFloorBonus: 3, purchased: 3, price: 2 });
+    expect(RUN_TUNING.capacityGrowth).toEqual({ purchased: 3, price: 2 });
   });
 });

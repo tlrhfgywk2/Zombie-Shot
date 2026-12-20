@@ -1,7 +1,7 @@
 import { getMagazineCapacity } from '../../combat/AttachmentLoadout';
-import { matchesHand } from '../../prototype/ammoDeck';
+import { BASE_STANDARDS, PREVIOUS_STANDARDS, matchesHand } from '../../prototype/ammoDeck';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../../prototype/labEncounter';
-import { combatLoadout, createOperation, createRun, currentEncounter, encounterDeckSeed, finishFight, runEra } from '../campaign';
+import { combatLoadout, createOperation, createRun, currentEncounter, encounterDeckSeed, historicalGrants, finishFight, runEra } from '../campaign';
 import { floorAt, generateFloor, isEndlessVersion, mutationOrder, positionAt, RUN_GENERATION } from '../content';
 import { boundaries, observedTurn, SCHEMA, type Report } from './report';
 
@@ -45,6 +45,11 @@ export function verifyFailure(report: Report) {
   }
   Object.assign(run, rules, { revision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts,
     phase: 'combat', encounters: depth - 1, schedule: generateFloor(report.seed, e.floor, rules.setbackFromDepth ?? Infinity) });
+  if (run.ammoMode === 'deck') {
+    if (rules.arsenalSince === undefined) check('이전 표준탄', PREVIOUS_STANDARDS, e.standard);
+    if (e.standard === null || !Number.isSafeInteger(e.standard) || e.standard < 0 || e.standard > BASE_STANDARDS) throw Error('표준탄 수량 오류');
+    run.standardCount = e.standard;
+  } else check('무제한 표준탄', null, e.standard);
   const encounter = currentEncounter(run);
   if (!encounter || !Array.isArray(e.encounter.appliedMutationIds)) throw Error('조우 또는 적용 변이 기록 누락');
   const count = e.encounter.appliedMutationIds.length;
@@ -69,7 +74,7 @@ export function verifyFailure(report: Report) {
     if (!Array.isArray(magazine) || magazine.length !== turn.cells.length || turn.cells.some((c, j) =>
       !Number.isSafeInteger(c) || c < 0 || c >= capacity || (j > 0 && c <= turn.cells[j - 1]!))) throw Error(path + ' 탄창 칸 불일치');
     if (start.deck && (turn.input.turn !== start.turns || !matchesHand(start.deck, magazine, copyIds))) throw Error(path + ' 복사본 또는 턴 불일치');
-    const frames = [...resolveLabVolley(start, magazine, loadout, era, { dischargeIndex })];
+    const frames = [...resolveLabVolley(start, magazine, loadout, era, { dischargeIndex, legacyGrants: historicalGrants(run) })];
     if (!frames.length) throw Error(path + ' 탄창 또는 방출 불일치');
     const replay = observedTurn(start, turn.input, frames, turn.cells);
     check(path, replay, turn);

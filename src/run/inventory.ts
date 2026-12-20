@@ -7,6 +7,8 @@ import { expandedRounds, roundsForEra } from './ammoGeneration';
 
 export interface CarriedGear {
   ownedAmmo: AmmoStock;
+  /** 특수탄 재고와 독립적이다. 재고 방식에서는 표준탄이 무제한이다. */
+  standardCount?: number;
   attachments: AttachmentSlots;
   ownedAttachments: AttachmentId[];
 }
@@ -52,6 +54,11 @@ export function rollRunAttachment(bag: CarriedGear, random: () => number, shown:
   const excluded = order.filter(id => shown.includes(id) || !eligibleRunAttachment(bag, id, era));
   return generateAttachmentReward(excluded, 'p220', random, undefined, era === 'original', era);
 }
+/** 복제 원본이 없거나 취약만 부여할 수 있는 덱은 자체 피해를 낼 수 없다. */
+export function hasDamagingRound(standardCount: number, stock: AmmoStock) {
+  return standardCount > 0 || roundsForEra('current').some(r => (stock[r] ?? 0) > 0 && ammo[r].base > 0);
+}
+
 export function stockSize(stock: AmmoStock) {
   return Object.entries(stock).reduce((sum, [round, n]) => round === 'standard' ? sum : sum + n, 0);
 }
