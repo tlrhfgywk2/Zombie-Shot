@@ -27,7 +27,7 @@ export function playStep(game, entry) {
     if ((['lightweightBarrel', 'texturedGrip'].includes(item) && !run.attachments.barrel && !run.attachments.grip)
       || item === 'openingExtendedMagazine') {
       const shortfall = offer.price - run.credits;
-      if (shortfall > 0 && shortfall <= (run.ownedAmmo.reinforced ?? 0)) {
+      if (!run.ammoMode && shortfall > 0 && shortfall <= (run.ownedAmmo.reinforced ?? 0)) {
         run = game.removeOwnedAmmo(run, run.revision, 'sell', 'reinforced', shortfall);
       }
       run = game.takeOffer(run, offer.id, run.revision);
@@ -48,19 +48,20 @@ async function measure() {
     const seed = process.argv[2] ?? '무한-46';
     const count = Number(process.argv[3] ?? 100);
     assert.ok(Number.isSafeInteger(count) && count > 0);
-    let run = game.createRun(seed);
+    const mode = process.argv[4] === 'legacy' ? 'legacy' : 'deck';
+    let run = game.createOperation(seed, 'LOCAL', seed, mode);
     for (let i = 1; i <= count * game.FLOOR_SIZE && run.phase === 'entry'; i++) {
       run = playStep(game, run).next;
       if (![8, 80, 400, 800, count * game.FLOOR_SIZE].includes(i) && run.phase !== 'death') continue;
       const values = new Map();
       const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
       assert.ok(game.writeRun(run, storage));
-      const raw = values.get(game.RUN_SAVE_KEY);
+      const raw = values.get(game.storageKeys(mode).save);
       const start = performance.now();
-      const restored = game.readRun(storage, true);
+      const restored = game.readRun(storage, true, mode);
       const elapsed = Math.round(performance.now() - start);
       assert.deepEqual(restored, run);
-      console.log({ 시드: seed, 마지막교전: game.positionLabel(i), 승리: run.encounters, 상태: run.phase,
+      console.log({ 방식: mode, 시드: seed, 마지막교전: game.positionLabel(i), 승리: run.encounters, 상태: run.phase,
         강화: run.attachmentLevels, 체력: run.hp, 보급권: run.credits, 저장바이트: Buffer.byteLength(raw), 재생밀리초: elapsed });
     }
   } finally { await server.close(); }
