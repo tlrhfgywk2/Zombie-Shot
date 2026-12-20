@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { createServer } from 'vite';
 import { loadGame } from './playtest-linear-run.mjs';
 
-const priorities = ['serrated_round', 'wounding_round', 'reinforced', 'highExplosive', 'follow_up',
+const defaultPriorities = ['serrated_round', 'wounding_round', 'reinforced', 'highExplosive', 'follow_up',
   'dispersal', 'explosive', 'split_round', 'finisher', 'mixed', 'execution', 'pulse_round'];
 function combat(g, run) {
   const e = g.currentEncounter(run);
@@ -28,7 +28,7 @@ function combat(g, run) {
   return next;
 }
 
-export function sample(g, seed, observe = () => {}) {
+export function sample(g, seed, observe = () => {}, priorities = defaultPriorities) {
   let run = g.createOperation(seed);
   const row = { seed, entry: [], danger: 0, aid: 0, spent: 0, mutation: 0, extra: 0 };
   for (let depth = 1; depth <= 8; depth++) {
