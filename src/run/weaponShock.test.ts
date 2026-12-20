@@ -7,6 +7,7 @@ import { createRun, currentEncounter, enterEncounter, finishFight, acknowledgeRe
 import { ammoOptions, shopOffers, offerPreview } from './economy';
 import { rewardPool } from './ammoRewards';
 import { readRun, V16_SAVE_KEY, RUN_SAVE_KEY, writeRun } from './save';
+import doubling from './fixtures/v19-doubling.json';
 import checkpoints from '../../docs/validation/v16/checkpoints.json';
 
 const isShock = (r: string) => Object.hasOwn(shockAmmo, r);
@@ -80,13 +81,24 @@ describe('v17 충격 특수탄 획득·원장', () => {
     }
     expect(observed).toEqual(new Set(Object.keys(shockAmmo)));
   });
+  it('배가 시절의 실제 두 교전은 당시 정산으로 검증하고 재저장해도 경계가 이동하지 않는다', () => {
+    const read = (data: unknown) => readRun({ getItem: () => JSON.stringify(data) }, true);
+    const resumed = read(doubling);
+    expect(resumed).toEqual({ ...doubling, encounterShockSince: doubling.revision });
+    expect(read(resumed)).toEqual(resumed);
+    for (const encounterShockSince of [0, -1, 0.5, doubling.revision + 1, null]) {
+      expect(read({ ...doubling, encounterShockSince })).toBeNull();
+    }
+  });
+
   it('이전 v19 교전에서 새 경계를 복구하고 방출 위치가 잘못된 정산과 저장을 거부한다', () => {
     const { active, settled, volleys } = play(createRun('수동 방출 원장'));
     expect(active.manualShockRuleSince).toBe(0);
     const prior = structuredClone(settled);
     delete prior.manualShockRuleSince;
+    delete prior.encounterShockSince;
     const read = (value: RunState) => readRun({ getItem: () => JSON.stringify(value) }, true);
-    expect(read(prior)).toEqual({ ...prior, manualShockRuleSince: prior.revision });
+    expect(read(prior)).toEqual({ ...prior, manualShockRuleSince: prior.revision, encounterShockSince: prior.revision });
     for (const boundary of [-1, 0.5, prior.revision + 1]) expect(read({ ...prior, manualShockRuleSince: boundary })).toBeNull();
     for (const value of [null, '0', -1, 0, 0.5, volleys[0]!.magazine.length]) {
       const forged = structuredClone(settled);

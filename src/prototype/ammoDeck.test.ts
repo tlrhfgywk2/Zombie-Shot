@@ -267,8 +267,8 @@ describe('손과 실제로 사용한 탄약', () => {
     for (const index of [-1, 1, 2, 0.5]) expect(resolve(index)).toEqual([]);
     const frames = resolve(0);
     expect(frames[0]).toMatchObject({ shot: { chargeSpent: 8 } });
-    expect(frames[1]).toMatchObject({ shot: { chargeGrant: 5 } });
-    expect(frames.at(-1)!.state.weaponCharge).toBe(10);
+    expect(frames[1]).toMatchObject({ shot: { chargeGrant: 8 } });
+    expect(frames.at(-1)!.state.weaponCharge).toBe(9);
     const reverse = [...resolveLabVolley(state, [...rounds].reverse())];
     expect(reverse.at(-1)!.state.deck).toEqual(frames.at(-1)!.state.deck);
   });

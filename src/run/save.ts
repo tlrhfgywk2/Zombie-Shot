@@ -204,6 +204,10 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       const manualShockRuleSince = data.manualShockRuleSince === undefined ? data.revision : data.manualShockRuleSince;
       if (!Number.isSafeInteger(manualShockRuleSince) || manualShockRuleSince < carryoverWoundRuleSince || manualShockRuleSince > data.revision) return null;
       run.manualShockRuleSince = manualShockRuleSince;
+      const encounterShockSince = data.encounterShockSince === undefined ? data.revision : data.encounterShockSince;
+      if (!Number.isSafeInteger(encounterShockSince) || encounterShockSince < manualShockRuleSince ||
+          encounterShockSince > data.revision) return null;
+      run.encounterShockSince = encounterShockSince;
       // 구 저장의 확정 교전만 접촉 즉사로 재생한다. 이어 하는 교전은 새 피해를 적용한다.
       const meleeSince = data.meleeDamageSince === undefined ? data.revision : data.meleeDamageSince;
       if (!Number.isSafeInteger(meleeSince) || meleeSince < 0 || meleeSince > data.revision) return null;
@@ -219,7 +223,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
         run.setbackFromDepth = from;
         run.schedule = generateFloor(run.seed, 1, from ?? Infinity, boundary === 0 ? 1 : Infinity);
       }
-    } else if (data.manualShockRuleSince !== undefined || data.meleeDamageSince !== undefined || data.setbackFromDepth !== undefined) {
+    } else if (data.encounterShockSince !== undefined || data.manualShockRuleSince !== undefined || data.meleeDamageSince !== undefined || data.setbackFromDepth !== undefined) {
       return null;
     }
     if (since !== 0) delete run.progression;
@@ -278,6 +282,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
       if (k === 'shockRuleSince' && data.shockRuleSince === undefined) continue;
       if (k === 'carryoverWoundRuleSince' && data.carryoverWoundRuleSince === undefined) continue;
       if (k === 'meleeDamageSince' && data.meleeDamageSince === undefined) continue;
+      if (k === 'encounterShockSince' && data.encounterShockSince === undefined) continue;
       if (k === 'manualShockRuleSince' && data.manualShockRuleSince === undefined) continue;
       if (k === 'detonationSince' && data.detonationSince === undefined) continue;
       if (JSON.stringify(run[k]) !== JSON.stringify(data[k])) return null;

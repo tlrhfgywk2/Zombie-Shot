@@ -22,7 +22,7 @@ const confirm = (r: RunState) => acknowledgeResults(r, r.revision);
 const empty = { direct:0, echo:0, wound:0, impact:0, explosion:0, burst:0 };
 
 function accounting(stats: LabStats) {
-  expect(Object.values(stats.damage).reduce((a,b) => a+b)).toBe(stats.hpRemoved + stats.absorbed + stats.overkill);
+  expect(Object.values(stats.damage).reduce((sum, value) => sum + BigInt(value), 0n)).toBe(BigInt(stats.hpRemoved + stats.absorbed) + BigInt(stats.overkill));
   expect(stats.overkill).toBeGreaterThanOrEqual(0);
   expect(Object.values(stats.usedAmmo).reduce((a,b) => a+b, 0)).toBe(stats.cartridges);
 }
@@ -231,5 +231,9 @@ describe('결과 확인, 원장 복구와 12전 경제', () => {
     expect(large).toContain('1,000,000,000');
     expect(large).toContain('&lt;0.1%');
     expect(large).toContain('&gt;99.9%');
+    const huge = report({ ...empty, direct: 1, shock: String(10n ** 400n) });
+    expect(huge).toContain((10n ** 400n + 1n).toLocaleString('ko-KR'));
+    expect(huge).toContain('&lt;0.1%');
+    expect(huge).not.toMatch(/Infinity|NaN/);
   });
 });

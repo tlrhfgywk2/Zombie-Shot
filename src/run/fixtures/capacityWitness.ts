@@ -10,6 +10,7 @@ export function capacityWitness(purchaseBeforeBoss = false) {
   if (!baseline) throw new Error('v18 검증 원장 복구 실패');
   let run = createRun(baseline.seed, baseline.buildId, baseline.instanceId);
   run.schedule = generateFloor(run.seed, 1, 1, Infinity);
+  delete run.encounterShockSince;
   delete run.arsenalSince;
   delete run.recoverySince;
   delete run.firstAidVisit;

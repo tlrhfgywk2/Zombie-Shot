@@ -1,3 +1,4 @@
+import type { ExactAmount } from '../prototype/weaponCharge';
 import { combatIcon, type CombatIcon } from '../prototype/CombatIcons';
 import type { LabStats } from '../prototype/labEncounter';
 import type { FightResult } from './campaign';
@@ -19,9 +20,17 @@ function shareLabel(percent: number) {
   return Number(percent.toFixed(1)) + '%';
 }
 
+function damagePercent(value: bigint, total: bigint) {
+  if (!total || !value) return 0;
+  if (value === total) return 100;
+  if (total <= Number.MAX_SAFE_INTEGER) return Number(value) / Number(total) * 100;
+  // 표시용 비율만 축약한다. 극소량의 피해도 0% 또는 100%로 표시하지 않는다.
+  return Math.max(0.000001, Number(value * 100_000_000n / total) / 1_000_000);
+}
+
 const number = new Intl.NumberFormat('ko-KR');
-const stat = (id: string, label: string, value: number) =>
-  `<div><dt>${label}</dt><dd data-stat="${id}">${number.format(value)}</dd></div>`;
+const stat = (id: string, label: string, value: ExactAmount) =>
+  `<div><dt>${label}</dt><dd data-stat="${id}">${number.format(BigInt(value))}</dd></div>`;
 
 export function combatStats(result: FightResult, deckMode = false) {
   const { turns, shots, hits, damageTaken, hp, details } = result;
@@ -35,17 +44,17 @@ export function combatStats(result: FightResult, deckMode = false) {
 export function damageReport({ details }: FightResult, era: BalanceEra = 'current') {
   if (!details) return '<p>이전 교전의 세부 피해 기록이 없습니다.</p>';
   const { damage, hpRemoved, absorbed, overkill } = details;
-  const total = Object.values(damage).reduce((sum, n) => sum + n, 0);
+  const total = Object.values(damage).reduce((sum, n) => sum + BigInt(n), 0n);
   return `<section class="damage-report${total >= 10000 ? ' wide-values' : ''}" aria-label="피해 유형별 비중">
     <div class="damage-heading"><h2>총 피해량</h2><strong data-stat="total">${number.format(total)}</strong></div>
     <div class="damage-basis">보호막 흡수·초과 피해 포함</div>
     <ul>${channels.filter(([key]) => damage[key] || (key !== 'impact' && key !== 'echo' && key !== 'shock' && (key !== 'burst' || !isV16OrLater(era)))).map(([key, label, icon]) => {
       const value = damage[key] ?? 0;
-      const percent = total ? value / total * 100 : 0;
+      const percent = damagePercent(BigInt(value), total);
       return `<li data-channel="${key}">
         <span>${combatIcon(icon)} ${label} 피해</span>
         <i aria-hidden="true"><i style="width:${percent}%"></i></i>
-        <b>${number.format(value)}</b><span class="damage-share">${shareLabel(percent)}</span></li>`;
+        <b>${number.format(BigInt(value))}</b><span class="damage-share">${shareLabel(percent)}</span></li>`;
     }).join('')}</ul>
     <dl class="damage-allocation">
       ${stat('hpRemoved', '실제 체력 감소량', hpRemoved)}

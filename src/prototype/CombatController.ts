@@ -8,8 +8,11 @@ import { matchesHand, type DeckSeed } from './ammoDeck';
 import { canReserve } from './labStock';
 import { validateSetup } from './labStorage';
 import { MagazinePlan } from './MagazinePlan';
-import { dischargeEligible, isRoundForEra, type Round } from './rules';
-import { rawCharge, type ExactAmount } from './weaponCharge';
+import { dischargeEligible, isRoundForEra, type Round, type Shot } from './rules';
+import { rawCharge } from './weaponCharge';
+
+type FiredShot = Pick<Shot, 'round' | 'damage' | 'chargeEvents' | 'chargeAfter' | 'chargeRateAfter' | 'chargeSpent' | 'shockDamage'>
+  & { targetId: string };
 
 export class CombatController {
   private starting: LabSetup;
@@ -28,7 +31,10 @@ export class CombatController {
   lastMagazine?: readonly Round[];
   private intended?: readonly Round[];
   modified = false;
-  history: { targetId: string; magazine: Round[]; dischargeIndex?: number; turn?: number; copyIds?: number[]; attachments: LoadoutSnapshot; fired: { targetId: string; round: Round; damage: ExactAmount }[] }[] = [];
+  history: {
+    targetId: string; magazine: Round[]; dischargeIndex?: number; turn?: number; copyIds?: number[];
+    attachments: LoadoutSnapshot; fired: FiredShot[];
+  }[] = [];
   frames: LabFrame[] = [];
   private generation = 0;
   private timer?: ReturnType<typeof setTimeout>;
@@ -211,7 +217,10 @@ export class CombatController {
         if (next.done) return;
         const frame = next.value;
         this.frames.push(frame);
-        if (frame.kind === 'shot') action.fired.push({targetId:frame.targetId, round:frame.shot.round, damage:frame.shot.damage});
+        if (frame.kind === 'shot') {
+          const { round, damage, chargeEvents, chargeAfter, chargeRateAfter, chargeSpent, shockDamage } = frame.shot;
+          action.fired.push({ targetId: frame.targetId, round, damage, chargeEvents, chargeAfter, chargeRateAfter, chargeSpent, shockDamage });
+        }
         this.state = frame.state;
         if (frame.kind === 'turn' && this.state.deck) {
           this.plan.clear();

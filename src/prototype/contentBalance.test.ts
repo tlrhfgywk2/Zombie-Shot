@@ -27,7 +27,7 @@ describe('v11 탄약과 부착물의 경계 판정', () => {
     expect(shots.flatMap(s => s.hits).every(h => typeof h.damage === 'number' && Number.isSafeInteger(h.damage) && h.damage > 0)).toBe(true);
     expect(end.remainingAmmo.copy).toBe(r === 'copy' ? 0 : 1);
     expect(end.stats.cartridges).toBe(5);
-    expect(end.stats.hpRemoved + end.stats.overkill + end.stats.absorbed).toBe(Object.values(end.stats.damage).reduce((a,b) => a+b));
+    expect(BigInt(end.stats.hpRemoved + end.stats.absorbed) + BigInt(end.stats.overkill)).toBe(Object.values(end.stats.damage).reduce((sum, value) => sum + BigInt(value), 0n));
     expect(state.remainingAmmo.copy).toBe(5);
     expect(end.weaponHeat).toBeGreaterThanOrEqual(0);
   });

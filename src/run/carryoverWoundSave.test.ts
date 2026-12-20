@@ -15,8 +15,9 @@ describe('충격 잔량·상처 개편 저장 경계', () => {
     const prior = { ...active };
     delete prior.carryoverWoundRuleSince;
     delete prior.manualShockRuleSince;
+    delete prior.encounterShockSince;
     const restored = read(prior);
-    expect(restored).toEqual({ ...prior, carryoverWoundRuleSince: prior.revision, manualShockRuleSince: prior.revision });
+    expect(restored).toEqual({ ...prior, carryoverWoundRuleSince: prior.revision, manualShockRuleSince: prior.revision, encounterShockSince: prior.revision });
     expect(restored?.shockRuleSince).toBe(0);
     expect(read(restored)).toEqual(restored);
     expect(read({ ...prior, carryoverWoundRuleSince: -1 })).toBeNull();
@@ -44,8 +45,9 @@ describe('충격 잔량·상처 개편 저장 경계', () => {
       log: [...active.log, action] };
     delete prior.carryoverWoundRuleSince;
     delete prior.manualShockRuleSince;
+    delete prior.encounterShockSince;
     const restored = read(prior);
-    expect(restored).toEqual({ ...prior, schedule: [{ ...fresh.schedule[0], appliedMutationIds: [] }, ...fresh.schedule.slice(1)], arsenalSince: 2, recoverySince: 2, firstAidVisit: null, carryoverWoundRuleSince: 2, manualShockRuleSince: 2 });
+    expect(restored).toEqual({ ...prior, schedule: [{ ...fresh.schedule[0], appliedMutationIds: [] }, ...fresh.schedule.slice(1)], arsenalSince: 2, recoverySince: 2, firstAidVisit: null, carryoverWoundRuleSince: 2, manualShockRuleSince: 2, encounterShockSince: 2 });
     expect(read(restored)).toEqual(restored);
   });
 });

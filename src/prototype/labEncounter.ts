@@ -13,7 +13,7 @@ import { mutationCooling, nearestLiving, type MutationId } from './mutations';
 import type { CombatPhase, DamageInstance } from './shotImpact';
 import { BURST_SAC, playerMaxHp } from './runEnemyTuning';
 import { countRounds, startDeck, discardHand, dealHand, firstCopies, matchesHand, type AmmoDeck, type DeckSeed } from './ammoDeck';
-import type { Charge } from './weaponCharge';
+import { addAmount, exactAmount, type ExactAmount, type WeaponShock } from './weaponCharge';
 
 export { enemyIntent, enemyPrepared, enemyThreat } from './labMonsters';
 export type { LabEnemy, LabEvent, EnemyAction } from './labMonsters';
@@ -25,15 +25,15 @@ export interface LabStats {
   usedAmmo: AmmoStock;
   hpRemoved: number;
   absorbed: number;
-  overkill: number;
+  overkill: ExactAmount;
   kills: number;
   summons: number;
   /** Attempted damage, including overkill. The damage channels partition total attempted damage. */
-  damage: Record<'direct' | 'echo' | 'wound' | 'impact' | 'explosion' | 'burst', number> & { shock?: number };
+  damage: Record<'direct' | 'echo' | 'wound' | 'impact' | 'explosion' | 'burst', number> & { shock?: ExactAmount };
   activations: Partial<Record<AttachmentId, number>>;
 }
 
-export interface LabEncounter {
+export interface LabEncounter extends WeaponShock {
   enemies: LabEnemy[];
   mutations: readonly MutationId[];
   divisionQueue: DivisionSpawn[];
@@ -43,7 +43,6 @@ export interface LabEncounter {
   arena: Arena;
   turns: number;
   weaponHeat: number;
-  weaponCharge?: Charge;
   bank?: number;
   effects?: SupportActivation[];
   hasFired: boolean;
@@ -78,7 +77,7 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
   const state: LabEncounter = {
     arena: { ...stage.arena }, enemies, playerHp, mutations, divisionQueue: [],
     targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',
-    weaponHeat: stage.initialHeat ?? 0, ...(isV17OrLater(era) && { weaponCharge: 0 }), hasFired: false, turns: 0, phase: 'planning',
+    weaponHeat: stage.initialHeat ?? 0, ...(isV17OrLater(era) && { weaponCharge: 0 }), ...(era === 'current' && { weaponChargeRate: 0 }), hasFired: false, turns: 0, phase: 'planning',
     ownedAmmo: { ...ownedAmmo }, remainingAmmo: restoreStock(ownedAmmo, era),
     stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0,
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0, ...(isV17OrLater(era) && { shock: 0 }) }, activations: {} },
@@ -142,13 +141,14 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
 
 function recordDamage(stats: LabStats, hit: DamageInstance) {
   if (hit.source !== 'shock') stats.hits++;
-  if (hit.shockDamage) stats.damage.shock = (stats.damage.shock ?? 0) + Number(hit.shockDamage);
+  if (hit.shockDamage) stats.damage.shock = addAmount(stats.damage.shock ?? 0, hit.shockDamage);
   const removed = hit.removed + (hit.shared?.removed ?? 0);
   const absorbed = hit.absorbed + (hit.shared?.absorbed ?? 0);
   stats.hpRemoved += removed;
   stats.absorbed += absorbed;
-  stats.overkill += typeof hit.damage === 'number' ? hit.damage - removed - absorbed
-    : Number(BigInt(hit.damage) - BigInt(removed) - BigInt(absorbed));
+  const excess = typeof hit.damage === 'number' ? hit.damage - removed - absorbed
+    : exactAmount(BigInt(hit.damage) - BigInt(removed) - BigInt(absorbed));
+  stats.overkill = addAmount(stats.overkill, excess);
   stats.damage.wound += hit.woundDamage;
   stats.damage.impact += hit.impactBonus;
   const channel = hit.source === 'echo' || hit.source === 'explosion' || hit.source === 'burst' ? hit.source : 'direct';
@@ -203,6 +203,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     }
     state.weaponHeat = 0;
     if (isV17OrLater(era)) state.weaponCharge = 0;
+    if (era === 'current') state.weaponChargeRate = 0;
     return frame({ kind: outcome });
   }
   for (const [index, round] of locked.entries()) {
@@ -234,6 +235,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     recordActivations(state.stats, shot.activations);
     state.weaponHeat = shot.heatAfter;
     if (isV17OrLater(era)) state.weaponCharge = shot.chargeAfter;
+    if (shot.chargeRateAfter !== undefined) state.weaponChargeRate = shot.chargeRateAfter;
     state.hasFired = true;
     if (echoPower) echoes.push({ shotIndex: index, targetId, power: echoPower, heat: shot.heatBefore });
     recordEvents(state.stats, events);
