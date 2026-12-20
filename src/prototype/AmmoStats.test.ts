@@ -5,7 +5,7 @@ import { combatIcon, type CombatIcon } from './CombatIcons';
 import { ammo, isRound, isClassicRound, resolveVolley, startEncounter, defaultScenario, type Round } from './rules';
 
 const specialStats = {
-  shock_round: [['shock', '+3']], pulse_shock_round: [['shock', '+2']], reserve_shock_round: [['shock', '+2/5']],
+  shock_round: [['shock', '+5']], pulse_shock_round: [['shock', '+2×2']], reserve_shock_round: [['shock', '+3/8']],
   standard: [], reinforced: [], split_round: [], wedge_round: [],
   follow_up: [['followUp', '50%']], finisher: [['finisher', '×2']], execution: [['execution', '×3.5']],
   vulnerability: [['vulnerability', '+25%'], ['turns', '2턴']], pain: [['vulnerability', '×2']],
@@ -84,9 +84,10 @@ describe('탄약 능력치', () => {
     const target = { ...startEncounter({ maxHp: 15, distance: 8, approach: 1 }), weaponHeat: 60, weaponCharge: 40 };
     const shot = [...resolveVolley(target, ['standard'], {}, 'current', { dischargeIndex: 0 })].find(f => f.kind === 'shot')!.shot;
     const stats = ammoStats('standard', true, undefined, { shot });
-    expect(stats).toContain('40→35');
-    expect(stats).toContain('충격 피해 5');
-    expect(ammoStats('shock_round')).toContain('처치에 필요한 만큼만 충격을 소모하고 나머지는 유지합니다.');
+    expect(stats).toContain('40→0');
+    expect(stats).toContain('충격 피해 40');
+    expect(ammoStats('shock_round')).toContain('보유 충격을 모두 소모합니다.');
+    expect(ammoStats('pulse_shock_round')).toContain('충격 +2×2 · 턴당 충격 +2');
     expect(ammoStats('wounding_round')).toContain('턴 종료 시 상처 2 감소');
     expect(ammoStats('wounding_round', false, new AttachmentEffects({}, 'v18'))).toContain('상처 +3');
   });

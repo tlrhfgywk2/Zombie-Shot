@@ -4,7 +4,7 @@ import type { CombatController } from './CombatController';
 import { combatIcon } from './CombatIcons';
 import { magazineMovementPercent } from './attachmentEffects';
 import { MONSTERS, distanceLabel } from './labArena';
-import { formatCharge } from './weaponCharge';
+import { formatCharge, shockHelp } from './weaponCharge';
 import { enemyIntent, enemyPrepared, type LabFrame } from './labEncounter';
 import { burstSacDanger, movement, runThreatForecast } from './labMonsters';
 import { BURST_SAC } from './runEnemyTuning';
@@ -50,9 +50,9 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   scene.setWeaponHeat(state.weaponHeat, kind === 'reset' || kind === 'victory' || kind === 'defeat');
   el('[data-weapon-heat]').textContent = format.format(state.weaponHeat);
   el('[data-shock-hud]').hidden = !isV17OrLater(game.era);
-  el('[data-weapon-charge]').textContent = formatCharge(state.weaponCharge);
-  el('[data-shock-hud]').title = game.era === 'current'
-    ? '턴 시작 시 충격이 있으면 충격 계열 외 공격탄 한 발에 방출을 예약할 수 있습니다. 같은 교전에서 다음 턴에 잔량이 2배가 됩니다.' : '';
+  const rate = state.weaponChargeRate ? ` (+${formatCharge(state.weaponChargeRate)}/턴)` : '';
+  el('[data-weapon-charge]').textContent = formatCharge(state.weaponCharge) + rate;
+  el('[data-shock-hud]').title = game.era === 'current' ? shockHelp : '';
   el('[data-heat-multiplier]').textContent = heatMultiplierLabel(state.weaponHeat);
   el('[data-turns]').textContent = String(state.turns);
   const restoredShields = new Map(last?.events.flatMap(event =>

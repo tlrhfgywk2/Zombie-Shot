@@ -1,5 +1,5 @@
 import { chainBonus, chargeForecast, placementFeedback, slotValue } from './PlacementFeedback';
-import { formatCharge } from './weaponCharge';
+import { formatCharge, formatGrant } from './weaponCharge';
 import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
 import { mountAttachmentPanel } from './AttachmentPanel';
 import { AttachmentEffects, type Activation } from './attachmentEffects';
@@ -48,7 +48,8 @@ function resourceNote(shot: Shot, labels: string[], showDamageEffects = true) {
     const { lane, wound, explosionStack } = shot.inheritance;
     parts.push(labels[lane] + ' 상태 전파 · 상처 +' + wound + ' · 폭발치 +' + explosionStack);
   }
-  if (showDamageEffects && shot.chargeGrant) parts.push('충격 +' + shot.chargeGrant);
+  if (showDamageEffects && shot.chargeGrant) parts.push('충격 ' + formatGrant(shot.chargeGrant, shot.chargeEvents)
+    + (shot.chargeEvents ? ' · 턴당 충격 +' + shot.chargeEvents.length : ''));
   if (showDamageEffects && shot.chargeSpent !== undefined) parts.push(`방출 ${formatCharge(shot.chargeSpent)} · 충격 ${formatCharge(shot.chargeBefore)} → ${formatCharge(shot.chargeAfter)} · 충격 피해 ${formatCharge(shot.shockDamage)}`);
   if (shot.preserved) parts.push(shot.retainedCopyId === undefined ? '재고 보존' : '다음 턴 손패 유지');
   return parts.join(' · ');
@@ -377,7 +378,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const armed = game.dischargeCell === i;
         const release = r && game.showDischarge ? `<button type="button" data-discharge="${i}" draggable="false"
           aria-label="${i + 1}번 칸 ${ammo[r].name} 충격 방출" aria-pressed="${armed}" ${game.canDischarge(i) ? '' : 'disabled'}
-          title="${armed ? '방출 예약 취소' : '충격 계열 외 공격탄 한 발에 방출 예약'}"><span>방출</span></button>` : '';
+          title="${armed ? '방출 예약 취소' : '이 탄이 발사될 때 보유 충격을 모두 소모합니다.'}"><span>방출</span></button>` : '';
         return `<div class="magazine-cell">${release}<button ${recipient && r ? 'data-recipient' : ''} ${activating && r ? 'data-activating' : ''}
           data-slot="${i}" data-round-id="${r ?? ''}" data-family="${r ? ammo[r].family : ''}" aria-pressed="${i === selected}"
           ${planning ? '' : 'disabled'} ${r || possible ? 'data-ammo-info' : ''} ${badge ? 'data-grip-bonus' : ''}
