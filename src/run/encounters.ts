@@ -43,4 +43,6 @@ export const cluster = encounter('valve-cluster', '밸브 제어실', '도약수
 export const boss = encounter('extraction-gate', '탈출 수문 · 성채수', '성채수 체력 50%부터 원거리 충격파를 준비합니다.',
   ['colossus', 460, 0, 8], ['burstSac', 68, -2.2, 8], ['artillery', 112, 2.4, 8.5]);
 
+export const escorts = [...middle, crossfire, ...late, cluster].flatMap(s => s.enemies)
+  .filter(e => e.archetype !== 'broodmother');
 export const RUN_ENCOUNTERS = [...singles, ...introductions, ...middle, crossfire, ...late, cluster, ...danger, boss];

@@ -4,7 +4,7 @@ import { countRounds } from '../prototype/ammoDeck';
 import beforePreserve from './fixtures/v19-before-preserve.json';
 import { generateFloor } from './content';
 import { ammoOptions } from './economy';
-import { acknowledgeResults, advanceRun, combatLoadout, createOperation, currentEncounter, encounterDeckSeed,
+import { acknowledgeResults, advanceRun, combatLoadout, createV19Operation, currentEncounter, encounterDeckSeed,
   enterEncounter, expandCapacity, finishFight, removeOwnedAmmo, takeOffer, type RunState, type VolleyInput } from './campaign';
 import { bestPosition, readRun, readRunHistory, storageKeys, writeRun } from './save';
 import { stockSize, supportsAttachment } from './inventory';
@@ -35,7 +35,7 @@ function play(run: RunState, count = 4) {
 }
 
 function previousDeck(seed: string) {
-  const old = createOperation(seed);
+  const old = createV19Operation(seed);
   delete old.arsenalSince;
   delete old.retentionSince;
   delete old.startingStandards;
@@ -57,7 +57,7 @@ describe('6발 작전 원장', () => {
   });
 
   it('보존탄 미리보기·발사·정산·재개가 두 번째로 고른 동일 탄종의 실탄 ID까지 재현한다', () => {
-    const initial = enter(createOperation('보존-213'));
+    const initial = enter(createV19Operation('보존-213'));
     const { settled } = play(initial);
     const reward = acknowledgeResults(settled, settled.revision);
     const offer = ammoOptions(reward).find(o => o.effect.kind === 'ammo' && o.effect.round === 'preserve_round')!;
@@ -162,7 +162,7 @@ describe('6발 작전 원장', () => {
     const migrated = restore(settled)!;
     expect(migrated.setbackFromDepth).toBe(2);
     expect(migrated.schedule[0]).toEqual(settled.schedule[0]);
-    expect(migrated.schedule.slice(1)).toEqual(createOperation(seed).schedule.slice(1));
+    expect(migrated.schedule.slice(1)).toEqual(createV19Operation(seed).schedule.slice(1));
     expect(restore(migrated)).toEqual(migrated);
     const reward = acknowledgeResults(migrated, migrated.revision);
     const shop = advanceRun(reward, reward.revision);
@@ -175,7 +175,7 @@ describe('6발 작전 원장', () => {
   });
 
   it('장전한 탄의 종류, 복사본, 수량, 턴, 방출, 리비전과 저장 원장을 다시 검증한다', () => {
-    const active = enter(createOperation(seed));
+    const active = enter(createV19Operation(seed));
     const snapshot = structuredClone(active);
     const { game, settled } = play(active);
     expect(game.history).toHaveLength(3);
@@ -204,10 +204,10 @@ describe('6발 작전 원장', () => {
 
   it('기존 진행·최고 기록·최근 기록과 독립적으로 입구, 정산, 보상, 제거와 다음 조우를 재생한다', () => {
     const storage = memory();
-    const legacy = enter(createOperation(seed, 'OLD', '과거', 'legacy'));
+    const legacy = enter(createV19Operation(seed, 'OLD', '과거', 'legacy'));
     writeRun(legacy, storage);
     const bytes = storage.getItem(storageKeys().save);
-    const fresh = createOperation(seed);
+    const fresh = createV19Operation(seed);
     expect(enter(fresh).schedule).toEqual(legacy.schedule);
     expect(fresh.ownedAmmo).toEqual({ vulnerability: 1, reinforced: 2 });
     expect(fresh.capacity).toBe(12);
@@ -247,8 +247,8 @@ describe('6발 작전 원장', () => {
     expect(deck.discard).toEqual([]);
     expect(countRounds([...deck.hand, ...deck.draw])).toEqual({ standard: 9, ...bought.ownedAmmo });
     expect(deck.draw).toHaveLength(7);
-    expect(bestPosition(storage, 'deck')).toBe(2);
-    writeRun(createOperation('다음 작전'), storage);
+    expect(bestPosition(storage, 'deck', 19)).toBe(2);
+    writeRun(createV19Operation('다음 작전'), storage);
     expect(readRunHistory(null, storage, 'deck')).toEqual([{ instanceId: seed, seed, clearedDepth: 1 }]);
     expect(readRunHistory(legacy, storage)).toEqual([]);
     expect(bestPosition(storage)).toBe(1);
@@ -260,7 +260,7 @@ describe('6발 작전 원장', () => {
   });
 
   it('다시 뽑은 특수탄의 사용 횟수와 영구 소유량을 구분하고 첫 층을 넘긴다', () => {
-    const run = createOperation(seed);
+    const run = createV19Operation(seed);
     run.depth = 8;
     currentEncounter(run).stage.enemies = [{ id: '검증', order: 1, archetype: 'remnant', hp: 180, position: { x: 0, z: 8 } }];
     const { game, settled } = play(enter(run));
@@ -279,7 +279,7 @@ describe('6발 작전 원장', () => {
   });
 
   it('사망하면 마지막 여섯 발을 버리고 추가 손을 만들지 않는다', () => {
-    const { game, settled } = play(enter(createOperation(seed)), 1);
+    const { game, settled } = play(enter(createV19Operation(seed)), 1);
     expect(settled.phase).toBe('death');
     expect(game.state.deck!.hand).toHaveLength(0);
     expect(game.state.deck!.discard.length).toBeGreaterThanOrEqual(6);

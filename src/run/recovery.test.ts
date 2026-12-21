@@ -3,7 +3,7 @@ import { CombatController } from '../prototype/CombatController';
 import { labTestSetup } from '../prototype/labTestSetup';
 import { resolveLabVolley, startLabEncounter } from '../prototype/labEncounter';
 import { act } from '../prototype/labMonsters';
-import { createOperation, createRun, currentEncounter, firstAid, enterEncounter, finishFight, acknowledgeResults, advanceRun,
+import { createV19Operation, createRun, currentEncounter, firstAid, enterEncounter, finishFight, acknowledgeResults, advanceRun,
   removeOwnedAmmo, rerollShop, setEquipment, type RunState } from './campaign';
 import { combatCredits } from './economy';
 import { generateFloor, type RunEncounter } from './content';
@@ -196,7 +196,7 @@ it('진입 시 잠근 두 변이에 대해서만 위험 보급을 더하고 사�
 
 it('구 v19 진행 전투의 확정 변이를 지키며 다음 1-2와 참호를 한 번씩만 조정한다', () => {
   for (let i = 0; i < 50; i++) {
-    const run = createOperation('재개-' + i);
+    const run = createV19Operation('재개-' + i);
     const before = generateFloor(run.seed, 1, 1, Infinity);
     if (before[1]!.stage.id !== 'platform' || !before.some(e => e.stage.id === 'bunker')) continue;
     const entered = enterEncounter(run, currentEncounter(run).id, 0, 0);

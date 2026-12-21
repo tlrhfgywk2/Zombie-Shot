@@ -164,9 +164,9 @@ export type EnemyAction = 'move' | 'prepare' | 'leap' | 'brace' | 'charge' | 'ai
   | 'summon' | 'skipSummon' | 'windup' | 'heavyAdvance';
 
 function nextAction(enemy: LabEnemy, step = enemy.aiStep): EnemyAction {
-  if (enemy.bossPhase === 2) return step % 2 === 0 ? 'windup' : 'ranged';
+  if (enemy.bossPhase === 2) return (step + 1) % (enemy.zone === 'fog' ? 3 : 2) ? 'windup' : 'ranged';
   if (enemy.summonsRemaining === 0) return 'move';
-  const { preparation } = enemyStats(enemy);
+  const preparation = enemyStats(enemy).preparation + Number(enemy.zone === 'fog' && enemy.archetype === 'artillery');
   switch (enemy.archetype) {
     case 'pouncer': return step % (preparation + 1) < preparation ? 'prepare' : 'leap';
     case 'artillery': return step < preparation ? 'aim' : 'ranged';
@@ -192,7 +192,7 @@ export function enemyPrepared(enemy: LabEnemy): boolean {
 export function enemyIntent(enemy: LabEnemy): string {
   const action = nextAction(enemy);
   if (enemy.bossPhase === 2) return action === 'windup' ? '2단계 · 충격파 준비' : '2단계 · 충격파';
-  const { preparation } = enemyStats(enemy);
+  const preparation = enemyStats(enemy).preparation + Number(enemy.zone === 'fog' && enemy.archetype === 'artillery');
   const labels: Record<EnemyAction, string> = {
     move: radius(enemy) === 0 ? '근접 공격' : '접근', prepare: '도약 준비', leap: '도약', brace: '돌진 준비', charge: '돌진',
     aim: '포격 준비', ranged: '포격', summon: '소환', skipSummon: '소환 대기', windup: '강습 준비', heavyAdvance: '강습',
@@ -202,14 +202,15 @@ export function enemyIntent(enemy: LabEnemy): string {
 }
 
 export function movement(enemy: LabEnemy, action = nextAction(enemy), movementPercent = 100) {
-  const scaled = (base: number) => movementDistance(enemy, movementPercent === 100 ? base : base * movementPercent / 100);
+  const climate = enemy.zone === 'cold' ? 0.9 : 1;
+  const scaled = (base: number) => movementDistance(enemy, movementPercent === 100 ? base : base * movementPercent / 100) * climate;
   if (action === 'move') return scaled(enemyStats(enemy).approach);
   if (action === 'leap' || action === 'charge') return scaled(enemyStats(enemy).advance);
-  if (action === 'heavyAdvance') return movementDistance(enemy, enemyStats(enemy).advance);
+  if (action === 'heavyAdvance') return movementDistance(enemy, enemyStats(enemy).advance) * climate;
   return 0;
 }
 
-export type DeathCause = 'contact' | 'rupture' | keyof typeof RUN_RANGED_DAMAGE;
+export type DeathCause = 'poison' | 'contact' | 'rupture' | keyof typeof RUN_RANGED_DAMAGE;
 type AttackThreat = { kind: 'contact'; damage?: number } | { kind: 'ranged'; cause: keyof typeof RUN_RANGED_DAMAGE; damage: number };
 
 /** 적 의도와 실제 행동 모두 이번 움직임으로 접촉점에 도달하는지 확인한다. */
@@ -252,7 +253,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
         action = 'skipSummon';
         break;
       }
-      enemies.push(createLabEnemy({ ...spawn, position, order: nextTargetOrder(enemies) }, run, enemy.mutations, 'summon', enemy.era));
+      enemies.push({ ...createLabEnemy({ ...spawn, position, order: nextTargetOrder(enemies) }, run, enemy.mutations, 'summon', enemy.era), zone: enemy.zone });
       if (enemy.summonsRemaining !== undefined) enemy.summonsRemaining--;
       events.push({ type: 'spawn', enemyId: spawn.id, ownerId: enemy.id });
       break;

@@ -4,7 +4,8 @@ import { knownAmmo } from '../../prototype/ammoCatalog';
 import { PREVIOUS_STANDARDS } from '../../prototype/ammoDeck';
 import { BURST_SAC } from '../../prototype/runEnemyTuning';
 import { combatLoadout, currentEncounter, runEra, type RunState, type VolleyInput } from '../campaign';
-import { floorAt, positionAt, positionLabel } from '../content';
+import { MODS } from '../../prototype/tactics';
+import { floorAt, positionAt, branchLabel } from '../content';
 import { ammoOptions } from '../economy';
 
 export const SCHEMA = 1;
@@ -22,7 +23,8 @@ export const boundaries = (run: Partial<RunState>) => {
 
 function entry(run: RunState) {
   const { depth, revision, hp, maxHp, credits, ownedAmmo, ownedAttachments, attachments, attachmentLevels, capacity, catalysts } = run;
-  return { depth, floor: floorAt(depth), slot: positionAt(depth), revision, encounter: currentEncounter(run),
+  return { depth, floor: floorAt(depth, run.version), slot: positionAt(depth, run.version),
+    ...(run.copies && { copies: run.copies, perks: run.perks, branches: run.schedule.map(e => e.branch ?? 0) }), revision, encounter: currentEncounter(run),
     hp, maxHp, credits, capacity, catalysts, ownedAmmo, standard: run.ammoMode ? run.standardCount ?? PREVIOUS_STANDARDS : null,
     ownedAttachments, attachments, attachmentLevels, loadout: combatLoadout(run), era: runEra(run), boundaries: boundaries(run) };
 }
@@ -38,9 +40,9 @@ function snapshot(state: LabEncounter) {
 
 export interface Incoming {
   turn: number;
-  phase: 'firing' | 'approach';
+  phase: 'firing' | 'approach' | 'end';
   enemyId: string;
-  enemy: keyof typeof MONSTERS;
+  enemy: keyof typeof MONSTERS | 'poison';
   action: string;
   before: number;
   after: number;
@@ -53,7 +55,8 @@ export interface Incoming {
 // 실제 제어기가 발행한 프레임만 읽는다. 재생 검사도 동일한 형식으로 투영한다.
 export function observedTurn(start: LabEncounter, choice: VolleyInput, frames: LabFrame[], cells: number[]) {
   const { magazine, copyIds, turn, targetId, dischargeIndex } = choice;
-  const input: VolleyInput = { targetId, magazine, copyIds, turn, ...(dischargeIndex !== undefined && { dischargeIndex }) };
+  const input: VolleyInput = { ...(choice.forceCool && { forceCool: true }),
+    ...(choice.exchangeId !== undefined && { exchangeId: choice.exchangeId }), targetId, magazine, copyIds, turn, ...(dischargeIndex !== undefined && { dischargeIndex }) };
   const number = start.turns + 1;
   const end = frames.at(-1)!;
   const incoming: Incoming[] = [];
@@ -89,6 +92,11 @@ export function observedTurn(start: LabEncounter, choice: VolleyInput, frames: L
     for (const event of f.events) {
       events.push({ frame, ...event });
       if (event.type === 'rupture') damage(event.enemyId, 'rupture', BURST_SAC.damage, event.damage);
+    }
+    if ((f.kind === 'defeat' || f.kind === 'cleanup') && f.state.zone === 'toxic' && hp > f.state.playerHp!) {
+      incoming.push({ turn: number, phase: 'end', frame, enemyId: 'poison', enemy: 'poison', action: 'poison',
+        before: hp, after: hp - 1, raw: 1, lost: 1, overkill: 0 });
+      hp--;
     }
     if (target !== f.state.targetId) {
       if (f.state.targetId) switches.push({ frame, from: target, to: f.state.targetId });
@@ -165,7 +173,7 @@ export function beginAttempt(report: Report, run: RunState) {
 
 const actionName: Record<string, string> = { artillery: '포격', leap: '도약', charge: '돌진', move: '근접 접촉',
   heavyAdvance: '강습', shockwave: '충격파', rupture: '사망 파열' };
-const source = (hit: Incoming) => MONSTERS[hit.enemy].name + ' · ' + (actionName[hit.action] ?? hit.action);
+const source = (hit: Incoming) => hit.enemy === 'poison' ? '독성지대' : MONSTERS[hit.enemy].name + ' · ' + (actionName[hit.action] ?? hit.action);
 export function addTurn(attempt: Attempt, turn: Turn) {
   attempt.firstTarget ??= turn.input.targetId;
   if (attempt.turns.at(-1)?.number === turn.number) attempt.turns.pop();
@@ -206,7 +214,7 @@ export function committed(report: Report, run: RunState) {
   report.totals.healed += healing;
   report.totals.otherHp += hpDelta + loss - healing;
   report.totals.credits += creditDelta;
-  report.actions.push({ depth: action.type === 'advance' && phase === 'entry' ? run.depth - 1 : run.depth,
+  report.actions.push({ depth: ((action.type === 'advance' && (phase === 'entry' || phase === 'route')) || action.type === 'modify' || action.type === 'skipMod') ? run.depth - 1 : run.depth,
     action: logged, phase, hp, credits, hpDelta, creditDelta, healing, offers: decisions(run) });
   report.hp = hp;
   report.credits = credits;
@@ -230,14 +238,14 @@ export function boundReport(report: Report, limit = LIMIT_BYTES) {
 
 function turnText(t: Turn) {
   const { magazine, targetId, dischargeIndex } = t.input;
-  const hand = t.hand?.map(c => knownAmmo[c.round].name + '#' + c.id).join(' · ') ?? '재고 방식';
+  const hand = t.hand?.map(c => knownAmmo[c.round].name + '#' + c.id + (c.mod ? '·' + MODS[c.mod].name : '')).join(' · ') ?? '재고 방식';
   const order = magazine.map((r, i) => knownAmmo[r].name + (t.input.copyIds ? '#' + t.input.copyIds[i] : '')
     + (i >= t.fired.length ? '(미발사)' : '')).join(' → ');
   const damage = t.incoming.map(hit => `
 ${source(hit)} · ${hit.before} → ${hit.after} (원피해 ${hit.raw})`).join('');
   return `${t.number}턴 · 표적 ${targetId} · 방출 ${dischargeIndex === undefined ? '없음' : dischargeIndex + 1 + '번째'}
 손패  ${hand}
-순서  ${order}
+순서  ${t.input.exchangeId === undefined ? '' : '빠른 손 #' + t.input.exchangeId + ' · '}${t.input.forceCool ? '강제 냉각' : order}
 체력 ${t.before.hp} → ${t.after.hp} · 발사 ${t.fired.length}/${magazine.length}${t.complete ? '' : ' · 진행 중'}${damage}`;
 }
 
@@ -249,8 +257,8 @@ export function describeReport(report: Report) {
   const rows = [`BUILD ${report.build} · v${report.version} · ${report.resumed ? '이어하기' : '새 작전'}`,
     `시드 ${report.seed}${report.partial ? ' · 부분 기록 (이전 정보 누락)' : ''}${report.truncated ? ' · 오래된 상세 생략' : ''}`];
   if (a) {
-    rows.push(`\n${positionLabel(a.entry.depth)} ${a.entry.encounter.stage.name} · 시도 ${a.attempt}`);
-    if (fatal) rows.push(`${fatal.turn}턴 ${fatal.phase === 'firing' ? '사격 중' : '적 행동'} · ${source(fatal)} (${fatal.enemyId})`,
+    rows.push(`\n${branchLabel(a.entry.depth, report.version, a.entry.encounter.branch)} ${a.entry.encounter.stage.name} · 시도 ${a.attempt}`);
+    if (fatal) rows.push(`${fatal.turn}턴 ${fatal.phase === 'firing' ? '사격 중' : fatal.phase === 'end' ? '턴 종료' : '적 행동'} · ${source(fatal)} (${fatal.enemyId})`,
       `체력 ${fatal.before} → ${fatal.after} · 원피해 ${fatal.raw} · 실제 ${fatal.lost} · 초과 ${fatal.overkill}`,
       `이전 교전 손실 ${report.partial ? '일부 누락 · 관측 ' : ''}${totals.lost - a.loss} · 이번 교전 마무리 전 ${a.loss - fatal.lost} · 마지막 피해 ${fatal.lost}`);
     else rows.push(a.status === 'death' ? '사망 원인 정보 누락' : '사망 기록 없음');
@@ -262,7 +270,7 @@ export function describeReport(report: Report) {
   else rows.push('턴 기록 없음');
   rows.push('\n교전별 기록');
   for (const attempt of report.attempts) {
-    rows.push(`${positionLabel(attempt.entry.depth)} ${attempt.entry.encounter.stage.name} · ${attempt.attempt}차`
+    rows.push(`${branchLabel(attempt.entry.depth, report.version, attempt.entry.encounter.branch)} ${attempt.entry.encounter.stage.name} · ${attempt.attempt}차`
       + (attempt.status === 'abandoned' ? ' (재시작 · 누계 제외)' : attempt.status === 'active' ? ' (진행 중)' : '')
       + `\n손실 ${attempt.loss} · ${groups(attempt.sources)} · 회복 ${attempt.result?.healing ?? 0} · 응급처치 ${attempt.aid ?? 0}`);
   }

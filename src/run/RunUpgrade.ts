@@ -14,7 +14,7 @@ export function upgradePanel(run: RunState, choice?: string) {
       return `<option value="${id}" ${id === selected ? 'selected' : ''}>${item.name} +${run.attachmentLevels?.[id] ?? 0}</option>`;
     }).join('')}</optgroup>`;
   };
-  const cost = RUN_TUNING.prices.upgrade;
+  const cost = selected ? upgradePreview(run, selected).cost : RUN_TUNING.prices.upgrade;
   const terms = `보급권 ${cost}장 · 보유 ${run.credits}장`;
   if (!selected) return `<section class="upgrade-panel"><div><span class="sector-label">${terms}</span>
     <h2>강화할 부착물 없음</h2>${run.ownedAttachments.length ? '<p>탄창은 강화할 수 없습니다.</p>' : ''}</div></section>`;

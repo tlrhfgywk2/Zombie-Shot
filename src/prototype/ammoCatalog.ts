@@ -173,6 +173,8 @@ export const ammo = {
   highExplosive: { ...recoveryAmmo.highExplosive, stack: 6 },
   dispersal: { ...recoveryAmmo.dispersal, stack: 3 },
 } as const;
+// 기존 시험장과 v19 이하 원장은 표준탄 발열 14를 유지한다.
+export const operationAmmo = { ...ammo, standard: { ...ammo.standard, heat: 10 } } as const;
 const historicalAmmo = { ...v11Ammo, ...v12Ammo };
 const knownV15Ammo = { ...historicalAmmo, ...v15Ammo };
 const knownV16Ammo = { ...historicalAmmo, ...v16Ammo };

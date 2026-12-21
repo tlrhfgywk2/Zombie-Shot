@@ -1,7 +1,9 @@
 import type { AttachmentSlot } from '../combat/types';
 import type { BalanceEra } from '../data/previousAttachmentBalance';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
-import { frameDelayMs, startLabEncounter, resolveLabVolley, selectStartingTarget, type LabFrame } from './labEncounter';
+import { overheated } from './tactics';
+import { canExchangeCard } from './ammoDeck';
+import { quickExchange, frameDelayMs, startLabEncounter, resolveLabVolley, selectStartingTarget, type LabFrame } from './labEncounter';
 import type { LabSetup, BuildPreset } from './labPresets';
 import type { MutationId } from './mutations';
 import { matchesHand, type DeckSeed } from './ammoDeck';
@@ -33,6 +35,7 @@ export class CombatController {
   modified = false;
   history: {
     targetId: string; magazine: Round[]; dischargeIndex?: number; turn?: number; copyIds?: number[];
+    forceCool?: true; exchangeId?: number;
     attachments: LoadoutSnapshot; fired: FiredShot[];
   }[] = [];
   frames: LabFrame[] = [];
@@ -51,14 +54,31 @@ export class CombatController {
 
   get shots() { return this.frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []); }
   get echoes() { return this.frames.flatMap(f => f.kind === 'echo' ? [f.echo] : []); }
+  get canCool() { return this.state.phase === 'planning' && overheated(this.state); }
+  get canExchange() {
+    const { deck, perks, phase } = this.state;
+    return phase === 'planning' && !!deck && !!perks?.includes('quick') && canExchangeCard(deck)
+      && deck.hand.some(c => this.reservedCell(c.id) < 0);
+  }
+  exchange(id: number) {
+    if (!this.canExchange) return false;
+    const next = quickExchange(this.state, id, this.copyIds);
+    if (next === this.state) return false;
+    this.state = next;
+    this.undoStack = [];
+    return this.edited();
+  }
+  copyAt(cell: number) {
+    return this.state.deck?.hand.find(c => c.id === this.reservations[cell]);
+  }
   get canFire() {
-    if (this.state.phase !== 'planning') return false;
+    if (this.state.phase !== 'planning' || this.canCool) return false;
     const magazine = this.slots.filter(r => isRoundForEra(r, this.era));
     return magazine.length > 0 && (this.state.deck ? matchesHand(this.state.deck, magazine, this.copyIds)
       : canReserve(this.state.remainingAmmo, this.slots, this.era));
   }
   get showDischarge() {
-    return this.era === 'current' && this.state.phase === 'planning' && rawCharge(this.state.weaponCharge) > 0n;
+    return this.era === 'current' && !this.canCool && this.state.phase === 'planning' && rawCharge(this.state.weaponCharge) > 0n;
   }
   get dischargeCell() { return this.armedCell; }
   canDischarge(cell: number) {
@@ -130,6 +150,7 @@ export class CombatController {
   }
   edit(index: number, round: Round | null, copyId?: number) {
     if (this.state.phase !== 'planning') return false;
+    if (this.state.deck?.physical && round && copyId === undefined) return false;
     const previous = this.slots;
     const copy = this.state.deck?.hand.find(c => c.round === round && (copyId === undefined || copyId === c.id)
       && this.reservedCell(c.id) < 0);
@@ -187,6 +208,7 @@ export class CombatController {
 
   previewEdit(index: number, round: Round | null, copyId?: number) {
     if (this.state.phase !== 'planning') return;
+    if (this.canCool || (this.state.deck?.physical && round && copyId === undefined)) return;
     const slots = this.plan.candidate(index, round, this.state.remainingAmmo);
     if (!slots) return;
     const copy = this.state.deck?.hand.find(c => c.round === round && (copyId === undefined || copyId === c.id)
@@ -195,15 +217,29 @@ export class CombatController {
     return { slots, frames: [...this.lockPlan(slots, index, copy?.id).volley] };
   }
 
+  private lastPreview?: { state: CombatController['state']; key: string; frames: LabFrame[] };
   preview() {
-    return this.canFire ? [...this.lockPlan().volley] : [];
+    if (!this.canFire && !this.canCool) return [];
+    const key = JSON.stringify([this.slots, this.reservations, this.armedCell, this.loadout]);
+    if (this.state.deck?.physical && this.lastPreview?.state === this.state && this.lastPreview.key === key) return this.lastPreview.frames;
+    const frames = this.canCool
+      ? [...resolveLabVolley(this.state, [], this.loadout, this.era, { forceCool: true, copyIds: [] })]
+      : [...this.lockPlan().volley];
+    if (this.state.deck?.physical) this.lastPreview = { state: this.state, key, frames };
+    return frames;
   }
 
-  fire() {
-    if (!this.canFire) return false;
-    const { magazine: locked, cells, choice, volley } = this.lockPlan();
+  cool() { return this.canCool && this.commitVolley(true); }
+  fire() { return this.canFire && this.commitVolley(false); }
+
+  private commitVolley(forceCool: boolean) {
+    const { magazine: locked, cells, choice, volley } = forceCool
+      ? { magazine: [], cells: [], choice: { forceCool: true as const },
+        volley: resolveLabVolley(this.state, [], this.loadout, this.era, { forceCool: true, copyIds: [] }) }
+      : this.lockPlan();
     const action: (typeof this.history)[number] = { targetId: this.state.targetId, magazine: [...locked], ...choice,
-      ...(this.state.deck && { turn: this.state.turns, copyIds: this.copyIds }), attachments: { ...this.loadout }, fired: [] };
+      ...(this.state.deck && { turn: this.state.turns, copyIds: forceCool ? [] : this.copyIds,
+        ...(this.state.deck.exchanged !== undefined && { exchangeId: this.state.deck.exchanged }) }), attachments: { ...this.loadout }, fired: [] };
     this.armedCell = undefined;
     this.undoStack = [];
     this.committedCells = cells;
@@ -244,6 +280,7 @@ export class CombatController {
   }
 
   reset(setup: LabSetup = this.starting) {
+    if (this.deckSeed?.copies && setup !== this.starting) return false;
     if (!validateSetup(setup, this.entryHp !== undefined, this.era) || !setup.stage.enemies.length) return false;
     this.cancel();
     this.starting = structuredClone(setup);

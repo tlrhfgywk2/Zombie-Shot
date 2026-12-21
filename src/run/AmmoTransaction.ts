@@ -1,3 +1,4 @@
+import { MODS } from '../prototype/tactics';
 import { AttachmentEffects } from '../prototype/attachmentEffects';
 import { ammoStats } from '../prototype/AmmoStats';
 import { combatIcon } from '../prototype/CombatIcons';
@@ -7,7 +8,7 @@ import { combatLoadout, runEra, ammoRemovalPreview, capacityExpansionPreview, ty
 
 /** 화면에 표시한 재고와 가격을 확인한 뒤 해당 판본에만 적용한다. */
 export function mountAmmoTransaction(host: HTMLElement, current: () => RunState | null,
-  settle: (revision: number, mode: AmmoRemovalMode, round: Round, quantity: number) => void,
+  settle: (revision: number, mode: AmmoRemovalMode, round: Round, quantity: number, copyId?: number) => void,
   settleExpansion: (revision: number) => void) {
   const dialog = document.createElement('dialog');
   dialog.className = 'ammo-transaction';
@@ -25,7 +26,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
   const confirm = find<HTMLButtonElement>('[data-confirm-ammo]');
   const less = find<HTMLButtonElement>('[data-less]');
   const more = find<HTMLButtonElement>('[data-more]');
-  let pending: { run: RunState; mode: AmmoRemovalMode; round: Round } | { run: RunState; mode: 'expandCapacity' } | undefined;
+  let pending: { run: RunState; mode: AmmoRemovalMode; round: Round; copyId?: number } | { run: RunState; mode: 'expandCapacity' } | undefined;
   const line = (label: string, value: string) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
 
   function update() {
@@ -45,7 +46,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
     if (mode === 'remove') {
       confirm.disabled = !p.valid;
       find('dl').innerHTML = line('남는 수량', `${p.owned}발 → ${p.remaining}발`)
-        + line('특수탄 소지', `${p.usedAfter}/${run.capacity}발`)
+        + (run.copies ? '' : line('특수탄 소지', `${p.usedAfter}/${run.capacity}발`))
         + line('비용', `보급권 ${p.cost}장`) + line('보급권 잔액', `${run.credits}장 → ${p.creditsAfter}장`);
       confirm.textContent = '1발 제거 확정';
       return;
@@ -79,26 +80,29 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
     }
     const { run, mode, round } = pending;
     const qty = mode === 'remove' ? 1 : field.valueAsNumber;
+    const copyId = pending.copyId;
     close();
-    settle(run.revision, mode, round, qty);
+    settle(run.revision, mode, round, qty, copyId);
   };
   return {
-    open(mode: AmmoRemovalMode, round: Round) {
+    open(mode: AmmoRemovalMode, round: Round, copyId?: number) {
       const run = current();
       if (!run || dialog.open) return;
       const preview = ammoRemovalPreview(run, mode, round, 1);
       if (!preview.valid) return;
-      pending = { run, mode, round };
+      const copy = run.copies?.find(c => c.id === copyId && c.round === round);
+      if (run.copies && !copy) return;
+      pending = { run, mode, round, copyId };
       find('.quantity-row').hidden = mode === 'remove';
       field.disabled = mode === 'remove';
       confirm.removeAttribute('data-confirm-capacity');
       confirm.setAttribute('data-confirm-ammo', '');
       find('[data-operation]').textContent = mode === 'remove' ? '이번 작전의 덱에서 영구 제거' : mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
-      find('h2').textContent = ammo[round].name;
-      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)), { deckMode: !!run.ammoMode });
+      find('h2').textContent = ammo[round].name + (copy ? ' #' + (copy.id + 1) : '');
+      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)), { deckMode: !!run.ammoMode, physical: !!run.copies, mod: copy?.mod });
       const terms = find('[data-terms]');
-      terms.hidden = mode !== 'sell';
-      terms.textContent = `1발당 보급권 ${preview.unitPrice}장`;
+      terms.hidden = mode !== 'sell' && !copy?.mod;
+      terms.textContent = copy?.mod ? MODS[copy.mod].name + ' 개조도 함께 사라집니다.' : `1발당 보급권 ${preview.unitPrice}장`;
       field.max = String(preview.owned);
       field.value = '1';
       update();

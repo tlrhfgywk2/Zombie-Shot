@@ -93,6 +93,12 @@ export function mountAmmoTooltips(root: HTMLElement) {
       line.append(value.trim());
       return line;
     });
+    const mod = target.querySelector<HTMLElement>('.mod-badge');
+    if (mod) {
+      const line = document.createElement('span');
+      line.textContent = mod.textContent + ' · ' + mod.title;
+      lines.unshift(line);
+    }
     if (inspection) {
       const extra = inspection.lines.map(text => {
         const line = document.createElement('span');

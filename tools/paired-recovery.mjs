@@ -29,7 +29,7 @@ function combat(g, run) {
 }
 
 export function sample(g, seed, observe = () => {}, priorities = defaultPriorities) {
-  let run = g.createOperation(seed);
+  let run = g.createV19Operation(seed);
   const row = { seed, entry: [], danger: 0, aid: 0, spent: 0, mutation: 0, extra: 0 };
   for (let depth = 1; depth <= 8; depth++) {
     const e = g.currentEncounter(run);

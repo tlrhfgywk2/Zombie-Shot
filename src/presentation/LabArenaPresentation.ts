@@ -136,10 +136,35 @@ export class LabArenaPresentation {
     );
   }
 
+  // 수문 근접 전열은 접촉한 적이 모두 같은 자리에 겹친다. 화면에서만 좌우와 뒤로
+  // 펼친다. 표적 변경 시에도 자리를 지키며 실제 이동 거리와 피격 범위는 바꾸지 않는다.
+  private waveFormation(enemies: readonly LabEnemyVisual[]) {
+    const living = enemies.filter(e => e.hp > 0);
+    if (living.length < 5 || !living.some(e => e.id.startsWith('escort-'))) return;
+    const slots = new Map<string, THREE.Vector3>();
+    const escorts = living.filter(e => e.archetype !== 'colossus').sort((a, b) => a.z - b.z);
+    const columns = Math.max(4, Math.ceil(Math.sqrt(escorts.length)));
+    const rows = Math.ceil(escorts.length / columns);
+    const scale = Math.min(.85, 3.4 / columns, 3.6 / rows);
+    const width = 6.2 / columns;
+    for (const [i, enemy] of escorts.entries()) {
+      const row = Math.floor(i / columns);
+      const x = -1.5 + (i % columns + .5) * width;
+      const z = Math.min(floorFront - .7, this.place(enemy).z);
+      // 가까운 열부터 배치하고, 뒤의 각 열이 차지할 공간을 남긴다.
+      const gap = Math.min(1.8, (floorDepth - 1.8) / rows);
+      const front = row ? slots.get(escorts[i - columns]!.id)!.z - gap : floorFront - .7;
+      const back = floorFront - floorDepth + 1 + (rows - row - 1) * gap;
+      slots.set(enemy.id, new THREE.Vector3(x, floorY + .016, THREE.MathUtils.clamp(z, back, front)));
+    }
+    return { slots, scale };
+  }
+
   sync(enemies: readonly LabEnemyVisual[], selected: string | null, arena?: Pick<Arena, 'halfWidth' | 'depth'>) {
     if (arena) this.bounds = arena;
     this.selected = selected;
     const living = new Set<string>();
+    const formation = this.waveFormation(enemies);
     for (const enemy of enemies) {
       if (enemy.hp <= 0) continue;
       living.add(enemy.id);
@@ -148,7 +173,11 @@ export class LabArenaPresentation {
         this.removeActor(enemy.id);
         actor = undefined;
       }
-      const destination = this.place(enemy);
+      const destination = formation?.slots.get(enemy.id) ?? this.place(enemy);
+      if (formation && enemy.archetype === 'colossus') {
+        destination.x = -2.8;
+        destination.z = Math.min(0, destination.z);
+      }
       if (!actor) {
         const model = createLabMonster(enemy.archetype, !!enemy.ownerId || !!enemy.small);
         const ring = new THREE.Mesh(new THREE.RingGeometry(model.radius + .04, model.radius + .16, 40),
@@ -171,6 +200,7 @@ export class LabArenaPresentation {
       }
       if (enemy.prepared !== undefined) actor.prepared = enemy.prepared;
       actor.enemy = { ...enemy };
+      actor.model.root.scale.setScalar(formation ? enemy.archetype === 'colossus' ? .88 : formation.scale : 1);
       actor.ring.visible = enemy.id === selected;
       actor.model.rig.rotation.y = Math.atan2(-enemy.x, Math.max(.1, enemy.z)) + (enemy.archetype === 'remnant' ? .06 : .30);
       const integrity = Math.max(0, enemy.hp / enemy.maxHp);

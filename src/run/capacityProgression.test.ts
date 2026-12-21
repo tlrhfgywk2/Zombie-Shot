@@ -166,7 +166,7 @@ describe('특수탄 소지 한도 확장', () => {
     const catalyst = discarded.offers.find(o => o.effect.kind === 'catalyst')!;
     const upgraded = { ...discarded, credits: 10 };
     const catalyzed = takeOffer(upgraded, catalyst.id, upgraded.revision);
-    expect(catalyzed).toMatchObject({ capacity: 18, catalysts: discarded.catalysts + 1 });
+    expect(catalyzed).toMatchObject({ capacity: 18, catalysts: discarded.catalysts! + 1 });
     const improved = upgradeAttachment(catalyzed, 'secondRoundGrip', catalyzed.revision);
     expect(improved).toMatchObject({ capacity: 18, upgradesUsed: 1 });
     expect(expansion(improved)).toMatchObject({ capacity: 21, upgradesUsed: 1 });
@@ -226,7 +226,7 @@ describe('특수탄 소지 한도 확장', () => {
     reject(r => { r.shockRuleSince = r.revision; });
     reject(r => { r.manualShockRuleSince = 0; });
     reject(r => { r.manualShockRuleSince = r.revision + 1; });
-    reject(r => { r.capacity += 3; });
+    reject(r => { r.capacity! += 3; });
     reject(r => { r.credits++; });
     reject(r => { const action=r.log.at(-1)!; if (action.type==='expandCapacity') action.cost=1; });
     reject(r => { const action=r.log.at(-1)!; if (action.type==='expandCapacity') action.amount=6; });
@@ -238,7 +238,7 @@ describe('특수탄 소지 한도 확장', () => {
     expect(unaffordable.credits).toBe(0);
     unaffordable.log.push({ ...unaffordable.log.at(-1)!, atRevision: unaffordable.revision });
     unaffordable.revision++;
-    unaffordable.capacity += 3;
+    unaffordable.capacity! += 3;
     unaffordable.credits -= 2;
     expect(readRun({ getItem: () => JSON.stringify(unaffordable) }, true)).toBeNull();
   });

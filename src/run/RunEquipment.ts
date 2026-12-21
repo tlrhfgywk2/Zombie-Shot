@@ -13,16 +13,21 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
   let selected: AttachmentSlot = 'barrel';
 
   function show(run: RunState) {
-    if (!canManageAttachments(run.phase)) return;
+    const locked = !canManageAttachments(run.phase);
+    if (locked && !run.copies) return;
+    dialog.toggleAttribute('data-inspection', locked);
     const current = run.attachments[selected];
     const stored = run.ownedAttachments.filter(id => id !== current && isAttachmentCompatible(id, 'p220', selected, runEra(run)));
     const owned = current ? [current, ...stored] : stored;
     const name = (id: AttachmentId) => equipmentName(id, run.attachmentLevels, runEra(run));
-    const size = (magazine?: AttachmentId) => magazine === 'openingExtendedMagazine' ? (run.ammoMode ? `첫 턴 뽑기 +${OPENING_DRAW_BONUS}발 · 6칸` : '첫 턴 6칸')
-      : getMagazineCapacity({ ...run.attachments, magazine }, undefined, 'p220', runEra(run)) + '칸';
+    const size = (magazine?: AttachmentId) => {
+      const capacity = getMagazineCapacity({ ...run.attachments, magazine }, undefined, 'p220', runEra(run), 0);
+      const opening = run.ammoMode ? `첫 턴 뽑기 +${OPENING_DRAW_BONUS}발 · ` : '첫 턴 ';
+      return (magazine === 'openingExtendedMagazine' ? opening : '') + capacity + '칸';
+    };
     const capacity = (item?: AttachmentId) => selected === 'magazine'
       ? ` · 탄창 ${size(run.attachments.magazine)} → ${size(item)}` : '';
-    dialog.innerHTML = `<div class="panel-heading"><h2 id="equipment-title">부착물 관리</h2><button data-close>닫기</button></div>
+    dialog.innerHTML = `<div class="panel-heading"><h2 id="equipment-title">부착물 관리${locked ? ' · 열람' : ''}</h2><button data-close>닫기</button></div>
       <div class="equipment-slots">${ATTACHMENT_SLOT_ORDER.map(slot => {
         const equipped = run.attachments[slot];
         return `<button data-equipment-slot="${slot}" aria-pressed="${selected === slot}"><small>${ATTACHMENT_SLOT_NAMES[slot]}</small>${equipped ? name(equipped) : '빈 슬롯'}</button>`;
@@ -30,7 +35,7 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
       <h3>${ATTACHMENT_SLOT_NAMES[selected]}</h3><ul>${owned.map(id =>
         `<li><strong>${name(id)}</strong>
         <small><span class="attachment-rarity" data-rarity="${items[id].rarity}">${ATTACHMENT_RARITY_NAMES[items[id].rarity]}</span> · ${current === id ? '장착 중' : '보관'}</small>
-        <p>${resolvedAttachment(id, run.attachmentLevels, runEra(run))!.summary}</p><button data-item="${id}">${current === id ? '해제' + capacity() : '장착' + capacity(id)}</button>
+        <p>${resolvedAttachment(id, run.attachmentLevels, runEra(run))!.summary}</p>${locked ? '' : `<button data-item="${id}">${current === id ? '해제' + capacity() : '장착' + capacity(id)}</button>`}
         ${isEndless(run) && canUpgrade(id) && run.phase === 'shop' && !run.pending ? `<button data-preview-upgrade="${id}">강화 보기</button>` : ''}</li>`).join('')}</ul>
       ${owned.length ? '' : '<p>보유 부착물 없음</p>'}`;
     dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close();
@@ -51,7 +56,7 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
   }
   return { show, refresh(run: RunState | null) {
     if (!dialog.open) return;
-    if (run && canManageAttachments(run.phase)) show(run);
+    if (run && canManageAttachments(run.phase) && !dialog.hasAttribute('data-inspection')) show(run);
     else dialog.close();
   } };
 }

@@ -1,3 +1,5 @@
+import { nextWave } from './reinforcements';
+import { ZONES } from './tactics';
 import { isV17OrLater, isV16OrLater } from '../data/previousAttachmentBalance';
 import type { GamePresentation } from '../presentation/GamePresentation';
 import type { CombatController } from './CombatController';
@@ -29,6 +31,12 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   const { state } = game;
   const last = game.frames.at(-1);
   el('[data-phase-label]').textContent = preview.length ? '사격 후 행동 예상' : phaseNames[state.phase];
+  const conditions = root.querySelector<HTMLElement>('[data-conditions]');
+  if (conditions) {
+    const wave = (state.bossFloor ?? 0) > 1;
+    conditions.textContent = wave ? '증원 2기 · ' + nextWave(state.turns) + '턴 후'
+      : state.zone ? ZONES[state.zone].name + (state.zone === 'toxic' ? ' · 피해까지 ' + (5 - state.turns % 5) + '턴' : '') : '';
+  }
   const expended = state.phase === 'planning' ? 0 : game.frames.filter(f => f.kind === 'shot' || f.kind === 'support').length;
   scene.setAttachments(game.loadout, game.slots.length);
   scene.setLabRounds(Math.max(0, game.slots.filter(Boolean).length - expended));
@@ -59,12 +67,15 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
     event.type === 'shieldRestore' ? [[event.enemyId, event.amount] as const] : []));
   const projected = preview.find(f => f.kind === 'turn')?.state;
   const movementPercent = magazineMovementPercent(game.loadout, game.era);
-  const forecasts = state.playerHp !== undefined && state.phase === 'planning' && projected?.playerHp !== 0
+  const forecasts = preview.at(-1)?.state.phase !== 'victory' && state.playerHp !== undefined && state.phase === 'planning' && projected?.playerHp !== 0
     ? runThreatForecast(state.arena, projected?.enemies ?? state.enemies, movementPercent) : undefined;
   // 이번 턴에 앞선 감염체가 깎을 체력까지 반영해 사망 위험을 표시한다.
   const forecastHp = projected?.playerHp ?? state.playerHp ?? 0;
   let remainingHp = forecastHp;
-  el('.lab-targets').innerHTML = state.enemies
+  const strip = el('.lab-targets');
+  const previous = strip.querySelector<HTMLElement>('[aria-pressed=true]')?.dataset.target;
+  const scroll = strip.scrollLeft;
+  strip.innerHTML = state.enemies
     .filter((e) => e.hp > 0 || e.revivalPending)
     .map((e) => {
       const name = e.origin === 'division' ? '소형 잔존자' : MONSTERS[e.archetype].name;
@@ -92,7 +103,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
         e.ownerId ? '<span>새끼</span>' : '',
         e.wound ? `<span>${combatIcon('wound')} 상처 ${e.wound}</span>` : '',
         e.vulnerable ? `<span>${combatIcon('vulnerability')} 취약 +${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴</span>` : '',
-        e.explosionStack ? `<span title="${game.era === 'current' ? '전장의 모든 생존 감염체에 기존 폭발치만큼 피해 · 중심 폭발치 1 소모' : '기존 폭발치만큼 기폭'}">${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
+        e.explosionStack ? `<span title="${state.deck?.physical ? '전장의 모든 생존 감염체에 기존 폭발치만큼 피해 · 기폭 개조 시 소모 없음' : game.era === 'current' ? '전장의 모든 생존 감염체에 기존 폭발치만큼 피해 · 중심 폭발치 1 소모' : '기존 폭발치만큼 기폭'}">${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
       ].filter(Boolean);
       const recovered = restoredShields.get(e.id);
       const shield = e.maxShield ? `<span class="enemy-shield">${combatIcon('shield')} 보호막 ${e.shield} / ${e.maxShield}</span>
@@ -105,4 +116,10 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
         ${statuses.length ? `<em class="lab-target-statuses">${statuses.join('')}</em>` : ''}</button>`;
     })
     .join('') + (state.divisionQueue.length ? `<span class="spawn-queue">분열 대기 ${state.divisionQueue.length}마리</span>` : '');
+  strip.scrollLeft = scroll;
+  const selected = strip.querySelector<HTMLElement>('[aria-pressed=true]');
+  if (selected && previous !== state.targetId && strip.scrollWidth > strip.clientWidth) {
+    strip.scrollLeft += selected.getBoundingClientRect().left - strip.getBoundingClientRect().left
+      - (strip.clientWidth - selected.offsetWidth) / 2;
+  }
 }

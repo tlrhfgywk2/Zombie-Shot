@@ -7,6 +7,15 @@ import { pathToFileURL } from 'node:url';
 const preferred = ['reinforced', 'follow_up', 'finisher', 'wounding_round', 'serrated_round', 'split_round', 'shock_round', 'pulse_shock_round', 'reserve_shock_round'];
 
 export function playStep(game, entry) {
+  if (entry.copies) {
+    let next = game.playFourStep(entry);
+    while (next.phase !== 'entry' && next.phase !== 'death') {
+      const prior = next;
+      next = game.playFourStep(next);
+      assert.notEqual(next, prior);
+    }
+    return { next };
+  }
   const id = game.currentEncounter(entry).id;
   const active = game.enterEncounter(entry, id, 0, entry.revision);
   const fight = playFight(game, active);
@@ -50,9 +59,10 @@ async function measure() {
     assert.ok(Number.isSafeInteger(count) && count > 0);
     const mode = process.argv[4] === 'legacy' ? 'legacy' : 'deck';
     let run = game.createOperation(seed, 'LOCAL', seed, mode);
-    for (let i = 1; i <= count * game.FLOOR_SIZE && run.phase === 'entry'; i++) {
+    const size = game.floorSize(run.version);
+    for (let i = 1; i <= count * size && run.phase === 'entry'; i++) {
       run = playStep(game, run).next;
-      if (![8, 80, 400, 800, count * game.FLOOR_SIZE].includes(i) && run.phase !== 'death') continue;
+      if (![size, 10 * size, 50 * size, 100 * size, count * size].includes(i) && run.phase !== 'death') continue;
       const values = new Map();
       const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
       assert.ok(game.writeRun(run, storage));
@@ -61,7 +71,7 @@ async function measure() {
       const restored = game.readRun(storage, true, mode);
       const elapsed = Math.round(performance.now() - start);
       assert.deepEqual(restored, run);
-      console.log({ 방식: mode, 시드: seed, 마지막교전: game.positionLabel(i), 승리: run.encounters, 상태: run.phase,
+      console.log({ 방식: mode, 시드: seed, 마지막교전: game.positionLabel(i, run.version), 승리: run.encounters, 상태: run.phase,
         강화: run.attachmentLevels, 체력: run.hp, 보급권: run.credits, 저장바이트: Buffer.byteLength(raw), 재생밀리초: elapsed });
     }
   } finally { await server.close(); }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
 
-// 덱실험-2는 왼쪽 4발씩 장전하면 세 번째 턴 두 번째 발에 끝난다.
+// v004-1는 왼쪽 4발씩 장전하면 세 번째 턴 두 번째 발에 끝난다.
 async function verifyDeck(page) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
@@ -15,6 +15,9 @@ async function verifyDeck(page) {
   await click('[data-confirm-new]');
   await click('[data-enter]');
   const cards = loc('.lab-choices [data-copy]');
+  assert.match(await loc('.run-hud').innerText(), /1층\s*·\s*1\s*\/\s*4/);
+  assert.equal(await loc('[data-count]').count(), 0);
+  assert.equal(await cards.first().locator('[data-ammo-stat="heat"] b').innerText(), '+10');
   for (let turn = 0; turn < 3; turn++) {
     await loc('.run-content[data-phase="planning"] [data-copy]').first().waitFor();
     assert.equal(await cards.count(), 6);
@@ -29,16 +32,26 @@ async function verifyDeck(page) {
   await loc('[data-results]').waitFor();
   assert.equal(await loc('[data-stat="shots"]').innerText(), '10');
   await click('[data-results]');
-  await loc('[data-offer]').first().click();
   await loc('[data-shop-tab="buy"]').waitFor();
-  assert.match(await loc('.shop-toolbar').innerText(), /전체 14발/);
+  assert.equal(await loc('[data-offer-kind="ammo"]').count(), 3);
+  assert.equal(await loc('[data-shop-tab="duplicate"],[data-offer-kind="catalyst"]').count(), 0);
+  assert.match(await loc('.shop-toolbar').innerText(), /전체 13발/);
   await click('[data-shop-tab="remove"]');
-  await click('[data-open-remove="standard"]');
+  await loc('[data-open-remove="standard"]').first().click();
   await click('[data-confirm-ammo]');
   await loc('[data-credits]').filter({ hasText: /^0장$/ }).waitFor();
-  assert.match(await loc('.shop-toolbar').innerText(), /전체 13발/);
-  assert.ok(await loc('[data-open-remove="reinforced"]').isDisabled());
-  console.log('기본 작전 · 덱실험-2 · 매 턴 6발 · 12발 섞음 · 3턴 10발 사용 · 보상 추가와 표준탄 제거 확인');
+  assert.match(await loc('.shop-toolbar').innerText(), /전체 12발/);
+  assert.equal(await loc('[data-open-remove="reinforced"]').count(), 0);
+  await click('[data-advance]');
+  await loc('[data-route]').first().waitFor();
+  assert.equal(await loc('[data-route]').count(), 2);
+  await loc('[data-route]').nth(1).click();
+  await loc('[data-enter]').waitFor();
+  await page.reload();
+  await click('[data-continue]');
+  await loc('[data-enter]').waitFor();
+  assert.match(await loc('.run-content').innerText(), /위험 교전/);
+  console.log('기본 작전 · v004-1 · 매 턴 6발 · 12발 섞음 · 3턴 10발 사용 · 상점 3종과 표준탄 제거, 분기 재개 확인');
 }
 
 // 매 시도마다 독립된 브라우저 저장소에서 실제 공개 화면을 조작한다.
@@ -114,7 +127,7 @@ try {
     try {
       const url = new URL(address);
       url.searchParams.set('build', revision);
-      url.searchParams.set('seed', '덱실험-2');
+      url.searchParams.set('seed', 'v004-1');
       url.searchParams.set('check', String(attempt));
       const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 20000 });
       assert.ok(response?.ok(), '게시 페이지 응답 ' + response?.status());

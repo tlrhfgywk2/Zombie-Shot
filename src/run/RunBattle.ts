@@ -1,3 +1,4 @@
+import { ZONES } from '../prototype/tactics';
 import type { Recorder } from './debug/recorder';
 import { observedTurn } from './debug/report';
 import type { GamePresentation } from '../presentation/GamePresentation';
@@ -22,7 +23,9 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
   const setup = entrySetup(run);
   const ids = currentEncounter(run).appliedMutationIds!;
   const rules = ids.map(id => mutationDescription(id, runEra(run)));
-  const strip = rules.length ? `<details class="mutation-strip">
+  const { zone, kind } = currentEncounter(run);
+  const strip = zone ? `<details class="zone-strip"><summary data-conditions></summary><p>${ZONES[zone].detail}</p></details>`
+    : run.copies && kind === 'boss' && run.depth > 4 ? '<div class="zone-strip" data-conditions></div>' : rules.length ? `<details class="mutation-strip">
     <summary>${combatIcon('mutation')} 변이 ${rules.length} · ${rules.map(m => m.name).join(' · ')}</summary>
     ${rules.map(m => `<p><b>${m.name}</b> ${m.detail}</p>`).join('')}</details>` : '';
   root.innerHTML = `<div class="lab-columns"><section class="lab-field" aria-label="전투 상황">

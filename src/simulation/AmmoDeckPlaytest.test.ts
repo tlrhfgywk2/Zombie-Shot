@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { startDeck } from '../prototype/ammoDeck';
 import { resolveLabVolley, startLabEncounter } from '../prototype/labEncounter';
-import { createOperation, currentEncounter, encounterDeckSeed, enterEncounter, finishFight, type VolleyInput } from '../run/campaign';
+import { createV19Operation, currentEncounter, encounterDeckSeed, enterEncounter, finishFight, type VolleyInput } from '../run/campaign';
 import { stockSize } from '../run/inventory';
 
 // 새 작전 첫 조우 100회. 손 왼쪽부터 4발을 그대로 넣고 최초 표적을 유지한다.
@@ -11,7 +11,7 @@ it('6발 뽑기 표본과 첫 조우의 실제 발사 순서를 측정하고 원
   const sample = 2000;
   const fights = 100;
   for (let i = 0; i < sample; i++) {
-    const run = createOperation('덱실험-' + i);
+    const run = createV19Operation('덱실험-' + i);
     const context = encounterDeckSeed(run)!;
     const opening = startDeck(run.ownedAmmo, context);
     if (opening.hand.every(c => c.round === 'standard')) openings++;

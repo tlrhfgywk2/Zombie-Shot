@@ -1,15 +1,18 @@
+import { zoneIds, type Zone } from '../prototype/tactics';
 import { validPlacement } from '../prototype/labArena';
 import { floorHp } from '../prototype/floorHealth';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { compatibleMutations, mutationIds, type MutationId } from '../prototype/mutations';
 import type { StagePreset } from '../prototype/labPresets';
-import { boss, cluster, crossfire, danger, introductions, late, middle, singles } from './encounters';
+import { boss, escorts, cluster, crossfire, danger, introductions, late, middle, singles } from './encounters';
 import { shuffle } from './random';
 import { PLAYER_MAX_HP } from '../prototype/runEnemyTuning';
 
 export type AmmoMode = 'deck' | 'legacy';
-export const RUN_VERSION = 19;
-export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === RUN_VERSION;
+export const RUN_VERSION = 20;
+export const FOUR_GENERATION = 'endless-v2';
+export const FOUR_SIZE = 4;
+export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19 || version === RUN_VERSION;
 export const RUN_GENERATION = 'endless-v1';
 export const LINEAR_GENERATION = 'linear-ammo-v5';
 export const RUN_TUNING = {
@@ -50,13 +53,17 @@ export const ENCOUNTER_SCHEDULE: readonly ScheduleSlot[] = [
 
 export interface RunEncounter {
   id: string;
-  kind: ScheduleSlot['kind'];
+  kind: ScheduleSlot['kind'] | 'anomaly';
+  branch?: 1 | 2;
+  zone?: Zone;
+  generation?: typeof FOUR_GENERATION;
   stage: StagePreset;
   appliedMutationIds?: readonly MutationId[];
 }
 
 /** 진열 난수와 분리한다. 전체 조합이 유효한 다음 항목만 붙여 모든 길이의 접두사를 보장한다. */
 export function mutationOrder(seed: string, encounter: RunEncounter) {
+  if (encounter.generation === FOUR_GENERATION) return [];
   const priority = shuffle(mutationIds, seededRandom(seed + ':mutations:' + encounter.id + ':' + encounter.stage.id));
   const ids: MutationId[] = [];
   for (;;) {
@@ -72,14 +79,17 @@ const floorSlots: readonly ScheduleSlot[] = [
   { pool: latePool, kind: 'normal' }, finale,
 ];
 export const FLOOR_SIZE = floorSlots.length;
-export const floorAt = (depth: number) => Math.floor((depth - 1) / FLOOR_SIZE) + 1;
-export const positionAt = (depth: number) => (depth - 1) % FLOOR_SIZE + 1;
-export const positionLabel = (depth: number) => floorAt(depth) + '-' + positionAt(depth);
+export const floorSize = (version?: number) => version === RUN_VERSION ? FOUR_SIZE : FLOOR_SIZE;
+export const floorAt = (depth: number, version?: number) => Math.floor((depth - 1) / floorSize(version)) + 1;
+export const positionAt = (depth: number, version?: number) => (depth - 1) % floorSize(version) + 1;
+export const positionLabel = (depth: number, version?: number) => branchLabel(depth, version);
+export const branchLabel = (depth: number, version?: number, branch?: number) => version === RUN_VERSION
+  ? floorAt(depth, version) + '층 · ' + positionAt(depth, version) + (branch ? '-' + branch : '번째 교전')
+  : floorAt(depth, version) + '-' + positionAt(depth, version);
 
 function escortFormation(key: string, floor: number) {
   if (floor === 1) return boss;
-  const candidates = shuffle([...midPool, ...latePool].flatMap(s => s.enemies)
-    .filter(e => e.archetype !== 'broodmother'), seededRandom(key + ':escort'));
+  const candidates = shuffle(escorts, seededRandom(key + ':escort'));
   const enemies = boss.enemies.map((e, i) => {
     if (!i) return e;
     const { archetype, hp, overrides } = candidates[i - 1]!;
@@ -116,6 +126,39 @@ export function tuneFirstFloor(schedule: RunEncounter[], floor: number, fromDept
       }
     }
   }
+}
+
+/** 선택 전에는 두 후보만 계산하고, 확정된 전장만 이후 방문 이력에 남긴다. */
+export function routeOptions(seed: string, depth: number, visited: readonly RunEncounter[]): RunEncounter[] {
+  const floor = floorAt(depth, RUN_VERSION);
+  const slot = positionAt(depth, RUN_VERSION);
+  const seen = new Set(visited.map(e => e.stage.id));
+  const kinds: RunEncounter['kind'][] = slot === 1 ? ['normal'] : slot === 2 ? ['normal', 'danger']
+    : slot === 3 ? ['danger', 'anomaly'] : ['boss'];
+  const key = seed + ':' + FOUR_GENERATION + ':' + depth;
+  return kinds.map((kind, i) => {
+    const branch = i === 0 ? 1 : 2;
+    const id = 'encounter-' + depth + (kinds.length > 1 ? '-' + branch : '');
+    const pool = kind === 'boss' ? [boss] : kind !== 'normal' ? danger
+      : floor > 1 ? [...midPool, ...latePool] : slot === 1 ? singles : introductions;
+    const stage = structuredClone(chooseStage(pool, seen, key + ':route:' + branch, pool));
+    seen.add(stage.id);
+    if (kind === 'boss') stage.enemies = stage.enemies.slice(0, 1);
+    stage.name = stage.name.replace(/^위험 구역 · /, '');
+    for (const e of stage.enemies) {
+      e.floor = floor;
+      e.id = id + '-' + e.id;
+      if (e.ownerId) e.ownerId = id + '-' + e.ownerId;
+      e.hp = floorHp(e.hp, floor);
+      if (e.initialHp !== undefined) e.initialHp = floorHp(e.initialHp, floor);
+      e.position.z += RUN_TUNING.startingSetbackMeters;
+      if (floor === 1 && stage.id === 'bunker' && e.archetype === 'pouncer') e.position.z += 2;
+      if (floor === 1 && stage.id === 'platform' && e.archetype === 'artillery') e.overrides = { ...e.overrides, preparation: 2 };
+    }
+    const zone = zoneIds[Math.floor(seededRandom(key + ':zone')() * zoneIds.length)]!;
+    return { id, kind, stage, generation: FOUR_GENERATION, ...(kinds.length > 1 && { branch }),
+      ...(kind === 'anomaly' && { zone }) };
+  });
 }
 
 /** 전 층의 난수나 상점 이력을 순회하지 않는다. 현재 층 한 개만 저장한다. */
