@@ -280,6 +280,7 @@ export class CombatController {
   }
 
   reset(setup: LabSetup = this.starting) {
+    if (this.deckSeed?.copies && setup !== this.starting) return false;
     if (!validateSetup(setup, this.entryHp !== undefined, this.era) || !setup.stage.enemies.length) return false;
     this.cancel();
     this.starting = structuredClone(setup);

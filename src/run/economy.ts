@@ -149,8 +149,10 @@ export function offerPreview(run: AmmoInventory & { purchased: string[]; progres
     const item = attachmentDefinition(effect.item, era)!;
     if (!isAttachmentCompatible(effect.item, 'p220', undefined, era) || run.ownedAttachments.includes(effect.item)) reason ||= '장착 또는 보유 중';
     detail += run.attachments[item.slot] ? ' · 보관' : ' · 빈 슬롯에 장착';
-    if (effect.item === 'openingExtendedMagazine') detail += ' · 첫 턴 6칸 → 이후 4칸';
-    else if (item.slot === 'magazine') detail += ' · 장착 시 ' + getMagazineCapacity({ ...run.attachments, magazine: effect.item }, undefined, 'p220', era) + '칸';
+    if (item.slot === 'magazine') {
+      const size = (turn: number) => getMagazineCapacity({ ...run.attachments, magazine: effect.item }, undefined, 'p220', era, turn);
+      detail += effect.item === 'openingExtendedMagazine' ? ` · 첫 턴 ${size(0)}칸 → 이후 ${size(1)}칸` : ` · 장착 시 ${size(0)}칸`;
+    }
     if (!supportsAttachment(run.ownedAmmo, effect.item, era)) detail += ' · 현재 보유탄으로 발동 불가';
   }
   return { reason, disabled: !!reason, detail, overflow, discardOptions };

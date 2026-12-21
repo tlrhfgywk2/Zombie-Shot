@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { observedTurn } from '../run/debug/report';
+import { labTestSetup } from './labTestSetup';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { currentEncounter, createOperation, encounterDeckSeed } from '../run/campaign';
@@ -55,6 +57,70 @@ function conserve(state: LabEncounter, n: number) {
 }
 
 describe('환경은 해당 교전의 같은 판정기를 통과한다', () => {
+  it.each(['cold', 'hot', 'toxic', 'fog'] as const)('%s 환경의 예측·실사격·입력 재생이 일치한다', (zone) => {
+    const game = new CombatController(
+      labTestSetup({ magazine: [], attachments: {} }),
+      () => {},
+      5,
+      [],
+      'current',
+      encounterDeckSeed(createOperation('환경 재생'))
+    );
+    game.state = setup([['split_round', 'rapid'], 'standard', 'reinforced', 'copy'], zone, [], zone === 'hot' ? 100 : 0);
+    game.state.enemies[0]!.wound = 4;
+    game.state.enemies[0]!.explosionStack = 3;
+    if (zone === 'toxic') {
+      game.state.turns = 4;
+      game.state.playerHp = 1;
+    }
+    for (const c of game.state.deck!.hand) expect(game.edit(c.id, c.round, c.id)).toBe(true);
+    vi.useFakeTimers();
+    try {
+      const start = structuredClone(game.state);
+      const preview = game.preview();
+      expect(game.preview()).toBe(preview);
+      expect(game.state).toEqual(start);
+      expect(game.fire()).toBe(true);
+      vi.runAllTimers();
+      expect(game.frames).toEqual(preview);
+      const actual = observedTurn(start, game.history[0]!, game.frames, game.committedCells);
+      const input = JSON.parse(JSON.stringify(actual.input));
+      const replay = [...resolveLabVolley(start, input.magazine, {}, 'current', input)];
+      expect(observedTurn(start, input, replay, game.committedCells)).toEqual(actual);
+      expect(replay.at(-1)!.state.stats.damage).toEqual(game.state.stats.damage);
+      if (zone === 'hot') expect(actual.unfired).toEqual([1, 2, 3]);
+      if (zone === 'toxic') expect(actual.incoming.at(-1)).toMatchObject({ turn: 5, phase: 'end', enemy: 'poison', after: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('강제 냉각 입력은 사격 없이 예측과 동일한 한 턴만 재생한다', () => {
+    const game = new CombatController(
+      labTestSetup({ magazine: [], attachments: {} }),
+      () => {},
+      5,
+      [],
+      'current',
+      encounterDeckSeed(createOperation('강제 냉각 재생'))
+    );
+    game.state = setup(['standard', ['standard', 'preheat']], 'hot', ['reload'], 99);
+    const start = structuredClone(game.state);
+    const preview = game.preview();
+    vi.useFakeTimers();
+    try {
+      expect(game.fire()).toBe(false);
+      expect(game.cool()).toBe(true);
+      vi.runAllTimers();
+      expect(game.frames).toEqual(preview);
+      const turn = observedTurn(start, game.history[0]!, game.frames, game.committedCells);
+      expect(turn.input).toMatchObject({ forceCool: true, magazine: [], copyIds: [] });
+      expect(turn.fired).toHaveLength(0);
+      expect([...resolveLabVolley(start, [], {}, 'current', turn.input)]).toEqual(preview);
+      expect(game.state).toMatchObject({ turns: 1, weaponHeat: 58 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('저온의 냉각률과 접근·돌진·도약·강습·소환체, 예측 접촉 턴', () => {
     const state = setup(['standard'], 'cold', [], 90);
     expect(fire(state, [0]).turn.cooling).toBe(75);
@@ -285,6 +351,8 @@ describe('개조는 원본 탄의 판정과 독립된 실탄 속성', () => {
     game.undo();
     expect(game.canExchange).toBe(false);
     expect(game.equip('grip', 'texturedGrip')).toBe(false);
+    expect(game.reset(labTestSetup({ magazine: [], attachments: { grip: 'texturedGrip' } }))).toBe(false);
+    expect(game.canExchange).toBe(false);
     expect(game.clearAttachments()).toBe(false);
   });
   it('미사용 보존·예비 약실·확인 사살·보존탄은 ID로 합치고 8장과 연쇄를 추가한다', () => {

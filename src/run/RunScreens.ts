@@ -114,7 +114,9 @@ const carriedRounds = (run: RunState) => Object.keys(run.ownedAmmo).filter(r => 
 export function kit(run: RunState) {
   const effects = new AttachmentEffects(combatLoadout(run), runEra(run));
   const stock = carriedRounds(run);
-  return `<details class="run-kit" data-inventory-revision="${run.revision}"><summary>휴대 장비 <span>P220 · <span data-mag-capacity>${run.phase !== 'combat' && run.attachments.magazine === 'openingExtendedMagazine' ? '6→4' : getMagazineCapacity(run.attachments, undefined, 'p220', runEra(run))}</span>칸</span><span>${deckCount(run)}특수탄 ${capacityCount(run)}</span></summary>
+  const size = (turn: number) => getMagazineCapacity(run.attachments, undefined, 'p220', runEra(run), turn);
+  const displaySize = run.phase !== 'combat' && size(0) !== size(1) ? size(0) + '→' + size(1) : size(0);
+  return `<details class="run-kit" data-inventory-revision="${run.revision}"><summary>휴대 장비 <span>P220 · <span data-mag-capacity>${displaySize}</span>칸</span><span>${deckCount(run)}특수탄 ${capacityCount(run)}</span></summary>
     <div class="kit-grid"><section><h3>휴대 탄약 <span>${capacityCount(run)}</span></h3>
     <ul><li data-ammo-info><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard', false, effects, { physical: isFour(run) })}</span>${run.ammoMode ? ammoStock(run.standardCount ?? PREVIOUS_STANDARDS, { unit: '발' }) : ammoStock(Infinity)}</li>
     ${stock.map(r => `<li data-ammo-info><span class="kit-ammo">${ammo[r].name}${ammoStats(r, false, effects, { deckMode: !!run.ammoMode })}</span><span class="kit-quantity">${ammoStock(run.ownedAmmo[r] ?? 0, { unit: '발' })}
