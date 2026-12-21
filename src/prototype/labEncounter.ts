@@ -1,3 +1,6 @@
+import { bossDead, reinforce } from './reinforcements';
+import { overheated, type Perk, type Zone } from './tactics';
+import { exchangeCard, retainUnused } from './ammoDeck';
 import { isV17OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { EXPLOSION_BALANCE } from './combatBalance';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
@@ -34,6 +37,9 @@ export interface LabStats {
 }
 
 export interface LabEncounter extends WeaponShock {
+  zone?: Zone;
+  perks?: readonly Perk[];
+  bossFloor?: number;
   enemies: LabEnemy[];
   mutations: readonly MutationId[];
   divisionQueue: DivisionSpawn[];
@@ -82,12 +88,30 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
     stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0,
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0, ...(isV17OrLater(era) && { shock: 0 }) }, activations: {} },
   };
+  if (deckSeed?.copies) {
+    state.zone = deckSeed.zone;
+    state.perks = deckSeed.perks;
+    state.bossFloor = deckSeed.bossFloor;
+    for (const e of enemies) e.zone = state.zone;
+    const log: Activation[] = [];
+    state.weaponHeat = new AttachmentEffects(loadout, era).adjust('openingHeat', state.weaponHeat, log);
+    recordActivations(state.stats, log);
+  }
   if (deckSeed) {
     state.deck = startDeck(state.ownedAmmo, deckSeed, { openingMagazine: loadout.magazine === 'openingExtendedMagazine' });
+    state.weaponHeat += state.deck.openingHeat ?? 0;
     state.remainingAmmo = countRounds(state.deck.hand);
   }
   applyPlanningEffects(state, loadout, era);
   return state;
+}
+
+export function quickExchange(start: LabEncounter, id: number, reserved: readonly number[] = []) {
+  if (start.phase !== 'planning' || !start.deck || !start.perks?.includes('quick') || reserved.includes(id)) return start;
+  const deck = structuredClone(start.deck);
+  const heat = exchangeCard(deck, id);
+  if (heat === undefined) return start;
+  return { ...start, deck, remainingAmmo: countRounds(deck.hand), weaponHeat: start.weaponHeat + heat };
 }
 
 export function selectStartingTarget(state: LabEncounter, id: string): LabEncounter {
@@ -169,19 +193,32 @@ function recordEvents(stats: LabStats, events: readonly LabEvent[]) {
 
 /** The generator owns a private working copy. Published frames never alias it or one another. */
 export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], loadout: LoadoutSnapshot = {},
-  era: BalanceEra = start.enemies[0]?.era ?? 'current', replayRules?: ReplayRules & { copyIds?: readonly number[] }): Generator<LabFrame, void> {
+  era: BalanceEra = start.enemies[0]?.era ?? 'current', replayRules?: ReplayRules & { copyIds?: readonly number[]; forceCool?: boolean }): Generator<LabFrame, void> {
   if (start.phase !== 'planning') return;
-  if (slots.length > getMagazineCapacity(loadout, undefined, 'p220', era, start.turns)) return;
-  const locked = lockMagazine(slots, slots.length, era);
+  const capacity = getMagazineCapacity(loadout, undefined, 'p220', era, start.turns);
+  const forceCool = replayRules?.forceCool === true;
+  if (slots.length > capacity || forceCool !== overheated(start) ||
+      (forceCool && (slots.length || replayRules?.dischargeIndex !== undefined))) return;
+  const locked = forceCool ? [] : lockMagazine(slots, slots.length, era);
   const available = start.deck ? countRounds(start.deck.hand) : start.remainingAmmo;
   if (!locked || !canReserve(available, locked, era) || !start.enemies.some(e => e.hp > 0)) return;
   const copyIds = start.deck && (replayRules?.copyIds ?? firstCopies(start.deck, locked));
   if (start.deck && !matchesHand(start.deck, locked, copyIds)) return;
   const keep = new Set<number>();
+  const fired = new Set<number>();
+  const mods = start.deck?.physical ? copyIds!.map(id => start.deck!.hand.find(c => c.id === id)?.mod) : undefined;
+  const extraDraws = start.perks?.includes('reload') && locked.length && locked.length < capacity ? 2 : 0;
+  let confirmed = false;
+  function confirmKill(index: number, events: LabEvent[]) {
+    if (!confirmed && copyIds && start.perks?.includes('confirm') && events.some(e => e.type === 'death')) {
+      keep.add(copyIds[index]!);
+      confirmed = true;
+    }
+  }
   const state = structuredClone(start);
   state.phase = 'firing';
   retarget(state);
-  const magazine = magazineResolution(locked, loadout, start.bank, era, replayRules, start.weaponCharge, !!state.deck);
+  const magazine = magazineResolution(locked, loadout, start.bank, era, { ...replayRules, mods, zone: start.zone }, start.weaponCharge, !!state.deck);
   if (!magazine.validSelection) return;
   const echoes: { shotIndex: number; targetId: string; power: number; heat: number }[] = [];
 
@@ -189,6 +226,10 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   function finish(outcome: 'victory' | 'defeat') {
     retarget(state);
     state.phase = outcome;
+    if (outcome === 'victory' && state.bossFloor) {
+      state.enemies = state.enemies.filter(e => !e.hp);
+      state.targetId = '';
+    }
     delete state.bank;
     delete state.effects;
     if (state.deck && state.deck.hand.length) {
@@ -207,7 +248,8 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     return frame({ kind: outcome });
   }
   for (const [index, round] of locked.entries()) {
-    if (state.playerHp === 0 || !state.enemies.some(e => e.hp > 0)) break;
+    if (state.playerHp === 0 || bossDead(state) || overheated(state) || !state.enemies.some(e => e.hp > 0)) break;
+    if (copyIds) fired.add(copyIds[index]!);
     state.stats.cartridges++;
     state.stats.usedAmmo[round] = (state.stats.usedAmmo[round] ?? 0) + 1;
     if (isSupport(round)) {
@@ -222,6 +264,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     }
     const targetId = state.targetId;
     const { shot, echoPower, events } = fireCartridge(state, magazine, index, era);
+    confirmKill(index, events);
     if (copyIds && shot.preserved) {
       shot.retainedCopyId = copyIds[index]!;
       keep.add(shot.retainedCopyId);
@@ -244,7 +287,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   }
 
   for (const pending of echoes) {
-    if (state.playerHp === 0) break;
+    if (state.playerHp === 0 || bossDead(state)) break;
     const target = state.enemies.find(e => e.id === pending.targetId && e.hp > 0);
     if (!target) continue;
     const result = magazine.echo(target, pending.power, pending.heat);
@@ -254,17 +297,20 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     recordDamage(state.stats, result.hit);
     const events = settleDeaths(state, living => magazine.flash(living, result.activations),
       () => damagePlayer(state, 'rupture', BURST_SAC.damage));
+    confirmKill(pending.shotIndex, events);
     recordActivations(state.stats, result.activations);
     recordEvents(state.stats, events);
     retarget(state);
     yield frame({ kind: 'echo', echo, targetId: pending.targetId }, events);
   }
 
-  const { cooling: ordinaryCooling, activations } = magazine.cool(state.weaponHeat);
+  const { cooling: ordinaryCooling, activations } = forceCool
+    ? { cooling: state.weaponHeat - 50, activations: [] } : magazine.cool(state.weaponHeat);
   const cooling = mutationCooling(ordinaryCooling, state.weaponHeat, state.mutations);
   state.bank = magazine.support.prepared;
   delete state.effects;
   if (state.deck) {
+    retainUnused(state.deck, fired, keep, !!state.perks?.includes('reserve'), state.turns);
     discardHand(state.deck, keep);
     state.remainingAmmo = countRounds(state.deck.hand);
   }
@@ -278,7 +324,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     yield finish('defeat');
     return;
   }
-  if (!hasOpposition(state)) {
+  if (bossDead(state) || !hasOpposition(state)) {
     yield finish('victory');
     return;
   }
@@ -308,15 +354,24 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
       return;
     }
   }
+  if (state.zone === 'toxic' && state.turns % 5 === 0) {
+    damagePlayer(state, 'poison', 1);
+    if (!state.playerHp) {
+      yield finish('defeat');
+      return;
+    }
+  }
   state.enemies = state.enemies.map(tickVulnerability);
+  if (state.bossFloor) state.enemies = state.enemies.filter(e => e.hp > 0);
   const events = beginPlanning(state);
+  reinforce(state, events);
   recordEvents(state.stats, events);
   retarget(state);
   applyPlanningEffects(state, loadout, era);
   state.phase = 'planning';
   magazine.beginNextTurn(state);
   if (state.deck) {
-    dealHand(state.deck);
+    state.weaponHeat += dealHand(state.deck, extraDraws);
     state.remainingAmmo = countRounds(state.deck.hand);
   }
   yield frame({ kind: 'cleanup' }, events);

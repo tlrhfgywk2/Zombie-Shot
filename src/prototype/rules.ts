@@ -1,3 +1,5 @@
+import { operationAmmo } from './ammoCatalog';
+import { MODS, ZONES, type Mod, type Zone } from './tactics';
 import { isV17OrLater, isV16OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { AttachmentEffects, decayVulnerability, highestDirectHit, type Activation } from './attachmentEffects';
@@ -130,7 +132,7 @@ export interface ReplayRules {
 
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
-  { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyAutoDischarge, legacyDoublingShock, legacyGrants, legacyPreserve, dischargeIndex }: ReplayRules = {},
+  { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyAutoDischarge, legacyDoublingShock, legacyGrants, legacyPreserve, dischargeIndex, mods, zone }: ReplayRules & { mods?: (Mod | undefined)[]; zone?: Zone } = {},
   startCharge: Charge = 0, deckMode = false) {
   if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
   const revised = isV12OrLater(era);
@@ -159,7 +161,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
 
   function activate(round: SupportRound, index: number, weapon: { weaponHeat: number; hasFired: boolean }) {
     const activations: Activation[] = [];
-    const heat = weapon.hasFired ? weapon.weaponHeat : equipment.adjust('openingHeat', weapon.weaponHeat, activations);
+    const heat = weapon.hasFired || mods ? weapon.weaponHeat : equipment.adjust('openingHeat', weapon.weaponHeat, activations);
     const result = support.activate(round, index, heat);
     if (deckMode && round === 'preserve_round' && result.applied) result.note = retainSpecial ? deckPreserve.summary : '첫 타격 +10';
     if (!historical && result.applied) {
@@ -167,6 +169,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       if (round === 'insulate_round') result.heatAfter += 20;
     }
     result.heatAfter += equipment.adjust('heatOnShot', 0, activations, { shot: index + 1 });
+    if (mods?.[index] === 'incendiary') result.heatAfter += MODS.incendiary.value;
     previousRound = round;
     previousFamily = undefined;
     setupBefore = !historical && result.applied;
@@ -210,7 +213,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       }
     }
     const { source, bonus } = effect;
-    let heatBefore = weapon.hasFired ? weapon.weaponHeat : equipment.adjust('openingHeat', weapon.weaponHeat, activations);
+    let heatBefore = weapon.hasFired || mods ? weapon.weaponHeat : equipment.adjust('openingHeat', weapon.weaponHeat, activations);
     const vent = source === 'vent_round' ? Math.min(heatBefore, 20) : 0;
     heatBefore -= vent;
     const converted = source === 'transmute_round' ? Math.min(4, state.wound) : 0;
@@ -240,6 +243,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     }
     for (let i = 0; i < (effect.linkedHits ?? 0); i++) baseHits.push(historical ? 4 : 6);
     if (pending.has('repeat_round') && base) baseHits.push(base);
+    const mod = mods?.[index];
+    if (mod === 'rapid' && base > 0) baseHits.push(MODS.rapid.value);
     const terminal = pending.has('terminal_round') && base
       ? (source === 'finisher' && !bonus ? base : 0) + (historical ? 0 : (locked.length - index - 1) * 5) : 0;
     const preserved = pending.has('preserve_round') && round !== 'standard' && (historical || !!source);
@@ -268,7 +273,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const payload = definition && 'stack' in definition ? { ...definition, stack: definition.stack * amplified,
       adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified }
       : isV13OrLater(era) && source === 'pain' ? { stack: 0, vulnerabilityFactor: ammo.pain.bonusFactor } : undefined;
-    const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps, payload, equipment, activations, affectedIndices, lanes,
+    const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps,
+      mod === 'sustain' ? { stack: 0, ...payload, stackCost: 0 } : payload, equipment, activations, affectedIndices, lanes,
       conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith,
       manual ? 'current' : isV16OrLater(era) ? 'v16' : revised ? 'v15' : legacyDetonation ? 'pre-detonation-fix' : 'v11',
       releasing ? { charge: chargeBefore, percent, legacyFullDamage, legacyPartial: !encounterShock } : undefined);
@@ -282,7 +288,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const baseDamage = baseHits.slice(0, attemptedHits).reduce((sum, value) => sum + value, 0);
     const damage = hits.reduce<ExactAmount>((sum, hit) => addAmount(sum, hit.damage),
       addAmount(shockAllocation?.damage ?? 0, explosion?.hits.find(entry => entry.lane === origin)?.hit.damage ?? 0));
-    previousDamage = hits.reduce((sum, hit) => sum + hit.modifiedDamage, 0);
+    previousDamage = hits.reduce((sum, hit) => sum + (hit.beforeHeatZone ?? hit.modifiedDamage), 0);
     const after = state.hp;
     const applied = source === 'vulnerability' && after > 0;
     const woundApplied = after > 0 && definition && 'wound' in definition ? definition.wound * amplified : 0;
@@ -292,8 +298,8 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const stackApplied = impact.stackGrants.length > 0;
     setupBefore = historical ? applied && !hits.length && !explosion?.hits.length
       : applied || woundApplied > 0 || (after > 0 && converted > 0) || stackApplied;
-    const intrinsicHeat = ammo[round].heat * (pending.has('overheat_round') ? 2 : 1);
-    const heatAfter = heatBefore + (revised
+    const intrinsicHeat = (mods && round === 'standard' ? operationAmmo.standard.heat : ammo[round].heat) * (pending.has('overheat_round') ? 2 : 1);
+    const heatAfter = heatBefore + (mod === 'incendiary' ? MODS.incendiary.value : 0) + (revised
       ? equipment.adjust('heatOnAttack', intrinsicHeat, activations, { shot: support.attacks + 1 })
       : equipment.adjust('heatOnShot', intrinsicHeat, activations, { shot: index + 1 }));
     previousRound = round;
@@ -344,8 +350,9 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
 
   function cool(weaponHeat: number) {
     const activations: Activation[] = [];
-    const rate = support.pending.has('insulate_round') ? WEAPON_HEAT_BALANCE.turnCoolingBps
+    const ordinaryRate = support.pending.has('insulate_round') ? WEAPON_HEAT_BALANCE.turnCoolingBps
       : equipment.adjust('coolingRateBps', WEAPON_HEAT_BALANCE.turnCoolingBps, activations);
+    const rate = zone ? Math.min(10000, Math.max(0, ordinaryRate + ZONES[zone].coolingBps)) : ordinaryRate;
     const cooling = support.pending.has('insulate_round') ? 0
       : equipment.adjust('cooling', weaponHeat * (rate / 10_000), activations, { max: weaponHeat });
     return { cooling, activations };

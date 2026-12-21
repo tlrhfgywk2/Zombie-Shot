@@ -1,3 +1,4 @@
+import type { Zone } from './tactics';
 import { MUTATION_TUNING } from './mutations';
 import { AttachmentEffects, type Activation } from './attachmentEffects';
 import { EXPLOSION_BALANCE, explosionConsumptionPercent } from './combatBalance';
@@ -15,6 +16,7 @@ export interface Vulnerability extends VulnerabilityGrant {
 }
 
 export interface DamageTarget {
+  zone?: Zone;
   revivalPending?: boolean;
   shield?: number;
   hp: number;
@@ -47,6 +49,7 @@ export interface DamageInstance extends DamageAllocation {
   impactBonus: number;
   appliedTransferBps: number;
   modifiedDamage: number;
+  beforeHeatZone?: number;
   woundDamage: number;
   shockDamage?: ExactAmount;
   /** 분배·흡수·초과 피해 차감 전 피해량. 방출이 있으면 직접 타격과 방출의 합계. */
@@ -74,7 +77,7 @@ function spendShock({ charge, percent, legacyPartial, legacyFullDamage }: ShockR
     const needed = (remaining * 100n - 50n + rate - 1n) / rate;
     if (needed < spent) spent = needed;
   }
-  return { chargeSpent: exactAmount(spent), shockDamage: exactAmount((spent * rate + 50n) / 100n) };
+  return { chargeSpent: exactAmount(spent), shockDamage: exactAmount((spent * rate * (primary.zone === 'hot' ? 110n : 100n) + 5000n) / 10000n) };
 }
 
 /** 분담분은 수치만 적용한다. 새로운 타격, 보정, 전이 이력을 만들지 않는다. */
@@ -106,8 +109,16 @@ export function resolveDamage<T extends DamageTarget>(state: T, source: Exclude<
   const percent = typeof power === 'number' ? state.vulnerable?.percent ?? 0 : power.vulnerabilityPercent;
   // 직접·반향 피해의 열과 취약은 한 번에 반올림한다. 다른 피해에는 표적의 취약만 적용한다.
   const amplify = (value: number) => percent ? Math.round(value * (100 + percent) / 100) : value;
-  const modified = typeof power === 'number' ? amplify(power)
-    : Math.round(power.base * (100 + percent) * power.heatPercent / 10_000);
+  const scaled = (value: number, heat = 100, climate = 100) =>
+    Math.round(value * (100 + percent) * heat * climate / 1_000_000);
+  const base = typeof power === 'number' ? power : power.base;
+  const heat = typeof power === 'number' ? 100 : power.heatPercent;
+  const hot = state.zone === 'hot';
+  const direct = source !== 'explosion' && source !== 'burst' && source !== 'environment';
+  let modified = hot ? scaled(base, heat, 110)
+    : typeof power === 'number' ? amplify(power) : Math.round(base * (100 + percent) * heat / 10_000);
+  if (modified > 0 && state.zone === 'fog' && direct) modified = Math.max(1, modified - 2);
+  if (modified > 0 && state.zone === 'toxic' && source === 'explosion') modified++;
   if (state.hp <= 0 || state.phase === 'victory' || state.phase === 'defeat' || !(modified > 0)) return;
   if (!Number.isInteger(modified)) throw new RangeError('보정 피해는 반올림이 끝난 정수여야 합니다.');
   if (!Number.isSafeInteger(ownTransferBps) || ownTransferBps < 0) throw new RangeError('전이율은 0 이상의 정수 베이시스 포인트여야 합니다.');
@@ -121,13 +132,15 @@ export function resolveDamage<T extends DamageTarget>(state: T, source: Exclude<
   const inherited = qualifies && previous
     ? Number(BigInt(previous.finalDamage) * BigInt(appliedTransferBps) / 10_000n) : 0;
   const impactBonus = amplify(inherited);
-  const woundDamage = source === 'explosion' && !legacyExplosionWounds ? 0 : amplify(state.wound);
+  let woundDamage = source === 'explosion' && !legacyExplosionWounds ? 0
+    : hot ? scaled(state.wound, 100, 110) : amplify(state.wound);
+  if (state.zone === 'toxic' && woundDamage > 0) woundDamage++;
   const damage = modified + woundDamage + impactBonus;
   const forwarded = shareLane === undefined ? 0 : Math.floor(damage * MUTATION_TUNING.share / 100);
   // 공생은 비충격 피해만 분담한다. 과거 부분 방출의 소모량에만 분담 후 피해를 쓴다.
   const shockDamage = releaseShock?.(damage - forwarded) ?? 0;
   const { next, allocation } = allocate(state, addAmount(damage - forwarded, shockDamage));
-  const hit: DamageInstance = { source, modifiedDamage: modified, ownTransferBps, appliedTransferBps, impactBonus,
+  const hit: DamageInstance = { source, modifiedDamage: modified, ...(hot && { beforeHeatZone: scaled(base, heat) }), ownTransferBps, appliedTransferBps, impactBonus,
     woundDamage, damage: addAmount(damage, shockDamage), ...(shockDamage && { shockDamage }), ...allocation };
   if (next.hp > 0 && qualifies) {
     next.previousQualifyingHit = { finalDamage: damage, ownTransferBps };
