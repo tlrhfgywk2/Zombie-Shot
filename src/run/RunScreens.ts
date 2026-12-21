@@ -7,7 +7,7 @@ import { upgradePanel } from './RunUpgrade';
 import { MUTATIONS } from '../prototype/mutations';
 import { equipmentName, resolvedAttachment, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { MONSTERS } from '../prototype/labArena';
-import { mutationOrder, floorSize, RUN_VERSION, positionAt, floorAt, positionLabel, RUN_TUNING, type AmmoMode } from './content';
+import { mutationOrder, floorSize, RUN_VERSION, positionAt, floorAt, positionLabel, branchLabel, RUN_TUNING, type AmmoMode } from './content';
 import { combatCredits, paidRemoval, ammoOptions, isCurrentOffer, rerollCost, type RunOffer } from './economy';
 import { combatIcon } from '../prototype/CombatIcons';
 import { combatStats, damageReport } from './CombatResults';
@@ -21,20 +21,27 @@ import type { RunRecord } from './save';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
 
+function hudEncounter(run: RunState) {
+  if (run.phase === 'route') return '경로';
+  if (!isEndless(run)) return '조우';
+  const { branch, kind } = currentEncounter(run);
+  return branch ? positionAt(run.depth, run.version) + '-' + branch : encounterLabel[kind].split(' ')[0];
+}
+
 export const progressLabel = (run: RunState) => isEndless(run)
   ? `${floorAt(run.depth, run.version)}층 · ${positionAt(run.depth, run.version)}/${floorSize(run.version)}` : `${run.depth} / ${run.schedule.length}`;
-const location = (run: RunState) => isEndless(run) ? positionLabel(run.depth, run.version) : run.depth + '번째 조우';
+const location = (run: RunState) => isEndless(run) ? branchLabel(run.depth, run.version, currentEncounter(run)?.branch) : run.depth + '번째 조우';
 const floorClear = (run: RunState) => isEndless(run) && currentEncounter(run).kind === 'boss' && run.hp > 0;
 
 const modeLabel = (mode: AmmoMode) => mode === 'deck' ? `${HAND_SIZE}발 뽑기` : '기존 재고 방식';
 
-export function titleScreen(save: RunState | null, best = 0, mode: AmmoMode = 'deck', otherSave = false) {
+export function titleScreen(save: RunState | null, best = 0, mode: AmmoMode = 'deck', otherSave = false, version = save?.version ?? RUN_VERSION) {
   return `<section class="operation-cover">
     <div class="cover-art"></div>
     <div class="cover-brief"><span class="sector-label">무한 작전 · P220 · ${modeLabel(mode)}</span>
       <h1>동굴<br><em>돌파</em></h1>
       <p>층마다 성채수를 쓰러뜨리고 더 깊이 내려가세요.</p>
-      ${best ? `<p class="sector-label">최고 도달 ${positionLabel(best, mode === 'deck' ? save?.version ?? RUN_VERSION : undefined)}</p>` : ''}
+      ${best ? `<p class="sector-label">최고 도달 ${positionLabel(best, mode === 'deck' ? version : undefined)}</p>` : ''}
       <div class="cover-actions">${save ? `<button class="primary" data-continue>이어하기 <span>→</span></button>
         <small>${progressLabel(save)} · 체력 ${save.hp}/${save.maxHp}${save.phase === 'combat' ? ' · 조우 진입부터 재개' : ''}</small>` : ''}
         <button class="${save ? '' : 'primary'}" data-new>새 작전${mode === 'deck' ? ' · v0.04' : ''} <span>↗</span></button>
@@ -65,7 +72,7 @@ export function newOperationScreen(replacing: boolean, seed: string, history: re
 
 export function statusStrip(run: RunState) {
   return `<div class="operation-status"><span class="player-health">체력 <b><strong data-hp>${run.hp}</strong> / ${run.maxHp}</b><meter data-hp-bar min="0" max="${run.maxHp}" value="${run.hp}" aria-label="남은 체력"></meter></span>
-    <span>보급권 <b data-credits>${run.credits}장</b></span><span class="floor-hud"><b>${progressLabel(run)}</b> ${run.phase === 'route' ? '경로' : isEndless(run) ? encounterLabel[currentEncounter(run).kind].split(' ')[0] : '조우'}</span></div>`;
+    <span>보급권 <b data-credits>${run.credits}장</b></span><span class="floor-hud"><b>${progressLabel(run)}</b> ${hudEncounter(run)}</span></div>`;
 }
 
 
@@ -297,7 +304,7 @@ function campaignSummary(run: RunState, best: number) {
     <p>완료한 층 ${cleared}개</p><p>이번 층 · ${totals(floor)}</p><p>누적 · ${totals(fights)}</p>
     <p>체력 ${run.hp}/${run.maxHp} · 보급권 ${run.credits}장${isFour(run) ? '' : ` · 변이 촉진제 ${run.catalysts}개`}</p>
     ${run.log.map(a => a.type === 'firstAid' ? `<p>${positionLabel(parseInt(a.visit.slice(10)), run.version)} 응급처치 · 체력 +${a.healing} → ${a.hp} · 보급권 −${a.cost}장</p>`
-      : a.type === 'fight' && a.result.healing !== undefined ? `<p>${positionLabel(parseInt(a.encounterId.slice(10)), run.version)} ${encounterLabel[a.kind]} · 체력 +${a.result.healing} → ${a.result.hp} · 보급권 ${isFour(run) ? a.settlement.totalCredits + '장' : creditText(a.settlement)}</p>` : '').join('')}
+      : a.type === 'fight' && a.result.healing !== undefined ? `<p>${branchLabel(parseInt(a.encounterId.slice(10)), run.version, Number(a.encounterId.split('-')[2]))} ${encounterLabel[a.kind]} · 체력 +${a.result.healing} → ${a.result.hp} · 보급권 ${isFour(run) ? a.settlement.totalCredits + '장' : creditText(a.settlement)}</p>` : '').join('')}
     ${isFour(run) ? '' : `<p>선택 변이 · ${[...mutations].map(id => MUTATIONS[id].name).join(' · ') || '없음'}</p>`}
     <p>${stock.join(' · ') || '표준탄'}</p>
     <p>${run.ownedAttachments.map(id => equipmentName(id, run.attachmentLevels)

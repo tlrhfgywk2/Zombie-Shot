@@ -181,7 +181,7 @@ export function mountRun(root: HTMLElement) {
     if (atHome) {
       content.innerHTML = configuring
         ? newOperationScreen(playing(save), new URLSearchParams(location.search).get('seed')?.slice(0, 96) ?? '', readRunHistory(save, localStorage, mode), mode)
-        : titleScreen(playing(save) ? save : null, best, mode, !!readPlayableRun(localStorage, false, otherMode));
+        : titleScreen(playing(save) ? save : null, best, mode, !!readPlayableRun(localStorage, false, otherMode), version);
       if (!configuring && mode === 'deck') {
         if (historical) {
           el('[data-new]').textContent = 'v0.04 작전으로 →';
@@ -339,7 +339,7 @@ export function mountRun(root: HTMLElement) {
     lastClick = { screen, x: event.clientX, y: event.clientY, time: event.timeStamp };
     const d = b.dataset;
     if ((d.guide === 'ammo' || d.guide === 'gear') && menu && !configuring) {
-      showFieldGuide(main, d.guide, mode);
+      showFieldGuide(main, d.guide, mode, mode === 'deck' && !historical);
     } else if (('resumeOld' in d && menu) || (historical && 'new' in d)) {
       const url = new URL(location.href);
       if (historical) url.searchParams.delete('rules');
@@ -349,7 +349,11 @@ export function mountRun(root: HTMLElement) {
       const url = new URL(location.href);
       url.searchParams.delete('rules');
       if (otherMode === 'legacy') url.searchParams.set('ammoMode', 'legacy');
-      else url.searchParams.delete('ammoMode');
+      else {
+        url.searchParams.delete('ammoMode');
+        if (!readPlayableRun(localStorage, false, 'deck', RUN_VERSION) && readPlayableRun(localStorage, false, 'deck', 19))
+          url.searchParams.set('rules', 'v19');
+      }
       url.hash = 'continue';
       location.assign(url);
     } else if ('new' in d) {

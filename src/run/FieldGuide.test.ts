@@ -15,6 +15,11 @@ it('저장이 없어도 현행 탄종과 부착물을 중복 없이 모두 열�
   expect([...items.matchAll(/data-guide-item="([^"]+)"/g)].map(m => m[1]).sort()).toEqual([...ATTACHMENT_ORDER].sort());
   expect(rounds).toContain('공격탄');
   expect(rounds).toContain('지원탄');
+  expect(rounds).toContain('탄약 개조');
+  expect(rounds.split('</article>')[0]).toContain('+10');
+  const oldDeck = guideMarkup('ammo', 'deck', false);
+  expect(oldDeck.split('</article>')[0]).toContain('+14');
+  expect(oldDeck).not.toContain('탄약 개조');
   expect(rounds).toContain(deckPreserve.detail);
   expect(rounds).toContain('탄창의 마지막 탄일 때 기본 피해 2배');
   for (const item of Object.values(ATTACHMENT_DEFINITIONS)) expect(items).toContain(item.summary);

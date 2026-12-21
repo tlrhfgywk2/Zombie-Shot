@@ -35,6 +35,11 @@
 .overwrite { color: #ffbf98; font-weight: 700; }
 .mod-badge { color: #a5e5fa; font-weight: 700; white-space: nowrap; }
 .deck-planner .lab-slots [data-slot] > .mod-badge, .ammo-hand .mod-badge { color: #a5e5fa; font-size: .88rem; }
+.deck-planner .lab-slots [data-slot] > .mod-badge, .ammo-hand .mod-badge { align-self: end; }
+@media (min-width:1001px) {
+  .deck-planner .lab-slots:has(.mod-badge) [data-slot] { grid-template-rows: 1.2em 19px minmax(2.5em,auto) 1fr auto; }
+  .ammo-hand .lab-choices:has(.mod-badge) button { grid-template-rows: 22px minmax(2.5em,auto) 1fr auto; }
+}
 .deck-planner [data-blocked] .slot-value { color: #ff9979; font-weight: bold; }
 .deck-planner [data-cool] { background: #9ee4f0; color: #102327; }
 .campaign .lab-targets:has(> :nth-child(4)) {
@@ -42,6 +47,7 @@
 }
 .campaign .lab-targets:has(> :nth-child(4)) .target-card { flex: 1 0 190px; scroll-snap-align: center; }
 @media (max-width:760px) {
+  .campaign .shop-tabs:has([data-shop-tab=remove]):not(:has([data-shop-tab=duplicate])) { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .routes { grid-template-columns: 1fr; gap: 10px; }
   .routes article { gap: 10px; padding: 12px; }
   .routes li { padding: 4px 6px; font-size: .9rem; }

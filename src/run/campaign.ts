@@ -30,7 +30,7 @@ export interface FightResult {
   shots: number;
   hits: number;
   deathCause?: DeathCause;
-  details?: Pick<LabStats, 'damage' | 'hpRemoved' | 'absorbed' | 'overkill' | 'kills' | 'usedAmmo'> & { consumedSpecial: number };
+  details?: Pick<LabStats, 'damage' | 'hpRemoved' | 'absorbed' | 'overkill' | 'kills' | 'usedAmmo'> & { consumedSpecial: number; waves?: number };
 }
 export interface VolleyInput {
   targetId: string;
@@ -144,8 +144,8 @@ export function createOperation(seed: string, buildId = 'LOCAL', instanceId = se
   delete run.capacity;
   delete run.catalysts;
   delete run.catalystVisit;
-  const copies = [...Array<Round>(BASE_STANDARDS).fill('standard'), 'vulnerability' as const,
-    'reinforced' as const, 'reinforced' as const].map((round, id) => ({ id, round }));
+  const specials = Object.entries(T.deckStartingAmmo).flatMap(([round, count]) => Array<Round>(count).fill(round as Round));
+  const copies = [...Array<Round>(BASE_STANDARDS).fill('standard'), ...specials].map((round, id) => ({ id, round }));
   return { ...run, version: RUN_VERSION, generation: FOUR_GENERATION, scheduleGeneration: FOUR_GENERATION,
     copies, nextId: copies.length, perks: [], manual: false, schedule: routeOptions(seed, 1, []) };
 }
@@ -182,6 +182,7 @@ function record(run: RunState, action: Action, changes: Partial<RunState>): RunS
 }
 
 export function mutationLimit(run: RunState) {
+  if (isFour(run)) return 0;
   return Math.min(run.catalysts ?? 0, mutationOrder(run.seed, currentEncounter(run)).length);
 }
 
@@ -250,6 +251,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   const result: FightResult = { hp: state.playerHp!, damageTaken: state.stats.damageTaken, turns: state.turns,
     shots: state.stats.cartridges, hits: state.stats.hits, ...(state.deathCause && { deathCause: state.deathCause }),
     ...(showResults && { details: { damage, hpRemoved, absorbed, overkill, kills, usedAmmo,
+      ...(state.bossFloor && { waves: state.stats.summons / 2 }),
       consumedSpecial: state.deck ? stockSize(usedAmmo) : stockSize(state.ownedAmmo) - stockSize(state.finalStock!) } }),
   };
   const won = state.phase === 'victory' && result.hp > 0;

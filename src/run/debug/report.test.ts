@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CombatController } from '../../prototype/CombatController';
-import { resolveLabVolley, startLabEncounter } from '../../prototype/labEncounter';
+import { playFourStep, playFourFight } from '../../simulation/FourEncounterPolicy';
+import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../../prototype/labEncounter';
 import { labTestSetup } from '../../prototype/labTestSetup';
 import type { EnemySetup } from '../../prototype/labArena';
-import { acknowledgeResults, advanceRun, combatLoadout, createV19Operation, createRun, currentEncounter, encounterDeckSeed,
+import { acknowledgeResults, advanceRun, combatLoadout, createOperation, createV19Operation, createRun, currentEncounter, encounterDeckSeed,
   enterEncounter, finishFight, firstAid, type RunState } from '../campaign';
 import { readPlayableRun, readRun } from '../save';
 import { addTurn, beginAttempt, boundReport, committed, describeReport, newReport, observedTurn } from './report';
@@ -50,6 +51,34 @@ function play(recorder?: Recorder, retry = false) {
 }
 
 describe('개발자 실전 기록', () => {
+  it('두 번째 수문에서 사망하면 분기·개조·증원까지 원래 순서로 재현한다', () => {
+    let run = createOperation('v004-0');
+    for (let i = 0; i < 100 && (run.depth < 8 || run.phase !== 'combat'); i++) run = playFourStep(run);
+    expect(run).toMatchObject({ depth: 8, phase: 'combat' });
+    const report = newReport(run, 'LOCAL', true);
+    beginAttempt(report, run);
+    const attempt = report.attempts[0]!;
+    expect(attempt.entry).toMatchObject({ floor: 2, slot: 4, branches: [0, 1, 1, 0] });
+    expect(attempt.entry.copies!.some(c => c.mod)).toBe(true);
+    const kit = combatLoadout(run);
+    const { stage, id } = currentEncounter(run);
+    let state = startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, [], 'current', kit, encounterDeckSeed(run));
+    const { volleys } = playFourFight(run);
+    for (const input of volleys) {
+      if (input.exchangeId !== undefined) state = quickExchange(state, input.exchangeId);
+      const start = selectStartingTarget(state, input.targetId);
+      const frames = [...resolveLabVolley(start, input.magazine, kit, 'current', input)];
+      addTurn(attempt, observedTurn(start, input, frames, input.magazine.map((_, i) => i)));
+      state = frames.at(-1)!.state;
+    }
+    expect(state.stats.summons).toBe(4);
+    const death = finishFight(run, id, volleys, run.revision);
+    committed(report, death);
+    expect(verifyFailure(JSON.parse(JSON.stringify(report)))).toContain('사망 교전 일치');
+    attempt.entry.branches![1] = 0;
+    expect(() => verifyFailure(report)).toThrow('선택 경로 오류');
+  });
+
   it('미리보기·재시도·저장 검증은 합산하지 않으며 실제 JSON 재생의 첫 차이를 알린다', async () => {
     const store = memory();
     const recorder = new Recorder('LOCAL', 'deck', Promise.resolve(store));

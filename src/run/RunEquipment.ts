@@ -20,8 +20,11 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
     const stored = run.ownedAttachments.filter(id => id !== current && isAttachmentCompatible(id, 'p220', selected, runEra(run)));
     const owned = current ? [current, ...stored] : stored;
     const name = (id: AttachmentId) => equipmentName(id, run.attachmentLevels, runEra(run));
-    const size = (magazine?: AttachmentId) => magazine === 'openingExtendedMagazine' ? (run.ammoMode ? `첫 턴 뽑기 +${OPENING_DRAW_BONUS}발 · 6칸` : '첫 턴 6칸')
-      : getMagazineCapacity({ ...run.attachments, magazine }, undefined, 'p220', runEra(run)) + '칸';
+    const size = (magazine?: AttachmentId) => {
+      const capacity = getMagazineCapacity({ ...run.attachments, magazine }, undefined, 'p220', runEra(run), 0);
+      const opening = run.ammoMode ? `첫 턴 뽑기 +${OPENING_DRAW_BONUS}발 · ` : '첫 턴 ';
+      return (magazine === 'openingExtendedMagazine' ? opening : '') + capacity + '칸';
+    };
     const capacity = (item?: AttachmentId) => selected === 'magazine'
       ? ` · 탄창 ${size(run.attachments.magazine)} → ${size(item)}` : '';
     dialog.innerHTML = `<div class="panel-heading"><h2 id="equipment-title">부착물 관리${locked ? ' · 열람' : ''}</h2><button data-close>닫기</button></div>

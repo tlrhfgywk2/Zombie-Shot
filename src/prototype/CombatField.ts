@@ -103,7 +103,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
         e.ownerId ? '<span>새끼</span>' : '',
         e.wound ? `<span>${combatIcon('wound')} 상처 ${e.wound}</span>` : '',
         e.vulnerable ? `<span>${combatIcon('vulnerability')} 취약 +${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴</span>` : '',
-        e.explosionStack ? `<span title="${game.era === 'current' ? '전장의 모든 생존 감염체에 기존 폭발치만큼 피해 · 중심 폭발치 1 소모' : '기존 폭발치만큼 기폭'}">${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
+        e.explosionStack ? `<span title="${state.deck?.physical ? '전장의 모든 생존 감염체에 기존 폭발치만큼 피해 · 기폭 개조 시 소모 없음' : game.era === 'current' ? '전장의 모든 생존 감염체에 기존 폭발치만큼 피해 · 중심 폭발치 1 소모' : '기존 폭발치만큼 기폭'}">${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
       ].filter(Boolean);
       const recovered = restoredShields.get(e.id);
       const shield = e.maxShield ? `<span class="enemy-shield">${combatIcon('shield')} 보호막 ${e.shield} / ${e.maxShield}</span>

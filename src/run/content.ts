@@ -82,7 +82,10 @@ export const FLOOR_SIZE = floorSlots.length;
 export const floorSize = (version?: number) => version === RUN_VERSION ? FOUR_SIZE : FLOOR_SIZE;
 export const floorAt = (depth: number, version?: number) => Math.floor((depth - 1) / floorSize(version)) + 1;
 export const positionAt = (depth: number, version?: number) => (depth - 1) % floorSize(version) + 1;
-export const positionLabel = (depth: number, version?: number) => floorAt(depth, version) + '-' + positionAt(depth, version);
+export const positionLabel = (depth: number, version?: number) => branchLabel(depth, version);
+export const branchLabel = (depth: number, version?: number, branch?: number) => version === RUN_VERSION
+  ? floorAt(depth, version) + '층 · ' + positionAt(depth, version) + (branch ? '-' + branch : '번째 교전')
+  : floorAt(depth, version) + '-' + positionAt(depth, version);
 
 function escortFormation(key: string, floor: number) {
   if (floor === 1) return boss;

@@ -5,7 +5,7 @@ import { PREVIOUS_STANDARDS } from '../../prototype/ammoDeck';
 import { BURST_SAC } from '../../prototype/runEnemyTuning';
 import { combatLoadout, currentEncounter, runEra, type RunState, type VolleyInput } from '../campaign';
 import { MODS } from '../../prototype/tactics';
-import { floorAt, positionAt, positionLabel } from '../content';
+import { floorAt, positionAt, branchLabel } from '../content';
 import { ammoOptions } from '../economy';
 
 export const SCHEMA = 1;
@@ -23,7 +23,7 @@ export const boundaries = (run: Partial<RunState>) => {
 
 function entry(run: RunState) {
   const { depth, revision, hp, maxHp, credits, ownedAmmo, ownedAttachments, attachments, attachmentLevels, capacity, catalysts } = run;
-  return { depth, floor: floorAt(depth, run.version), slot: positionAt(depth),
+  return { depth, floor: floorAt(depth, run.version), slot: positionAt(depth, run.version),
     ...(run.copies && { copies: run.copies, perks: run.perks, branches: run.schedule.map(e => e.branch ?? 0) }), revision, encounter: currentEncounter(run),
     hp, maxHp, credits, capacity, catalysts, ownedAmmo, standard: run.ammoMode ? run.standardCount ?? PREVIOUS_STANDARDS : null,
     ownedAttachments, attachments, attachmentLevels, loadout: combatLoadout(run), era: runEra(run), boundaries: boundaries(run) };
@@ -257,7 +257,7 @@ export function describeReport(report: Report) {
   const rows = [`BUILD ${report.build} · v${report.version} · ${report.resumed ? '이어하기' : '새 작전'}`,
     `시드 ${report.seed}${report.partial ? ' · 부분 기록 (이전 정보 누락)' : ''}${report.truncated ? ' · 오래된 상세 생략' : ''}`];
   if (a) {
-    rows.push(`\n${positionLabel(a.entry.depth, report.version)} ${a.entry.encounter.stage.name} · 시도 ${a.attempt}`);
+    rows.push(`\n${branchLabel(a.entry.depth, report.version, a.entry.encounter.branch)} ${a.entry.encounter.stage.name} · 시도 ${a.attempt}`);
     if (fatal) rows.push(`${fatal.turn}턴 ${fatal.phase === 'firing' ? '사격 중' : fatal.phase === 'end' ? '턴 종료' : '적 행동'} · ${source(fatal)} (${fatal.enemyId})`,
       `체력 ${fatal.before} → ${fatal.after} · 원피해 ${fatal.raw} · 실제 ${fatal.lost} · 초과 ${fatal.overkill}`,
       `이전 교전 손실 ${report.partial ? '일부 누락 · 관측 ' : ''}${totals.lost - a.loss} · 이번 교전 마무리 전 ${a.loss - fatal.lost} · 마지막 피해 ${fatal.lost}`);
@@ -270,7 +270,7 @@ export function describeReport(report: Report) {
   else rows.push('턴 기록 없음');
   rows.push('\n교전별 기록');
   for (const attempt of report.attempts) {
-    rows.push(`${positionLabel(attempt.entry.depth, report.version)} ${attempt.entry.encounter.stage.name} · ${attempt.attempt}차`
+    rows.push(`${branchLabel(attempt.entry.depth, report.version, attempt.entry.encounter.branch)} ${attempt.entry.encounter.stage.name} · ${attempt.attempt}차`
       + (attempt.status === 'abandoned' ? ' (재시작 · 누계 제외)' : attempt.status === 'active' ? ' (진행 중)' : '')
       + `\n손실 ${attempt.loss} · ${groups(attempt.sources)} · 회복 ${attempt.result?.healing ?? 0} · 응급처치 ${attempt.aid ?? 0}`);
   }

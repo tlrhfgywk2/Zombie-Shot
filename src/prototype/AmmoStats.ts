@@ -1,3 +1,4 @@
+import { MODS, type Mod } from './tactics';
 import { deckPreserve, operationAmmo } from './ammoCatalog';
 import { isV16OrLater } from '../data/previousAttachmentBalance';
 import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
@@ -27,7 +28,7 @@ function damageHits(bases: readonly number[], label: string, detail?: string) {
   return ammoStat('damage', value, [label, ...bases.map((base, i) => `${i + 1}타 ${number(base)}`), detail].filter(Boolean).join(' · '));
 }
 
-export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot?: Shot, deckMode = false) {
+export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot?: Shot, deckMode = false, mod?: Mod) {
   const d = ammoForEra(effects.era)[shot?.source ?? round];
   const detail = d === ammo.relay_round ? d.detail.replace('75%', effects.adjust('inheritancePercent', 75, []) + '%')
     : 'detail' in d ? d.detail : undefined;
@@ -38,10 +39,11 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
   if (round === 'copy') return copy(effects);
   if (d.role === 'support') return ammoStat('support', d.scope, deckMode && round === 'preserve_round' ? deckPreserve.detail : d.detail);
   const bases = 'secondHit' in d ? [d.base, d.secondHit] : Array<number>('hits' in d ? d.hits : 1).fill(d.base);
+  if (d.base && mod === 'rapid') bases.push(MODS.rapid.value);
   if (d.base) {
     const highestHit = highestDirectHit(bases);
     const adjusted = bases.map((base, hit) => effects.direct(base, { hit, hits: bases.length, originalBase: base, highestHit }));
-    if (adjusted.some((base, i) => base !== bases[i])) return damageHits(adjusted, '장착 효과 반영 기본 피해', detail);
+    if (mod === 'rapid' || adjusted.some((base, i) => base !== bases[i])) return damageHits(adjusted, '장착 효과 반영 기본 피해', detail);
   }
   if ('secondHit' in d) return ammoStat('damage', `${d.base}→${d.secondHit}`, `기본 피해 · 첫 타격 ${d.base}, 두 번째 타격 ${d.secondHit}`);
   if ('hits' in d) return ammoStat('damage', `${d.base}×${d.hits}`, `기본 피해 ${d.base}씩 ${d.hits}회 타격`);
@@ -50,15 +52,16 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
 
 // Interactive cards provide their own focus target. Static rows get one stop for the entire stat group.
 export function ammoStats(round: Round, insideButton = false, effects = new AttachmentEffects(),
-  context?: { physical?: boolean; deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
+  context?: { mod?: Mod; physical?: boolean; deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
   const shot = context?.shot;
   const d = context?.deckMode && round === 'preserve_round' ? deckPreserve : ammoForEra(effects.era)[shot?.source ?? round];
   const stats: string[] = [];
   if (d.role === 'support') stats.push(ammoStat('support', context?.hand ? d.summary : d.scope + ' · ' + d.summary,
     context?.supportDetail ? `${context.supportDetail} · ${d.detail}` : d.detail));
   else {
-    if (round !== 'copy' || shot?.directBases.length) stats.push(ammoDamage(round, effects, shot));
-    const heat = shot ? shot.heatAfter - shot.heatBefore : context?.physical && round === 'standard' ? operationAmmo.standard.heat : ammo[round].heat;
+    if (round !== 'copy' || shot?.directBases.length) stats.push(ammoDamage(round, effects, shot, context?.deckMode, context?.mod));
+    const intrinsic = context?.physical && round === 'standard' ? operationAmmo.standard.heat : ammo[round].heat;
+    const heat = shot ? shot.heatAfter - shot.heatBefore : intrinsic + (context?.mod === 'incendiary' ? MODS.incendiary.value : 0);
     stats.push(ammoStat('heat', '+' + number(heat), shot
       ? `발열 +${number(heat)} · 타격 시 열 ${number(shot.heatBefore)} (타격 피해 ${heatMultiplierLabel(shot.heatBefore)})`
       : undefined));
@@ -103,7 +106,7 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   }
   if (d.role === 'attack' && (round !== 'copy' || shot?.source)) {
     if (isV16OrLater(effects.era)) {
-      const retained = 'stackCost' in d && d.stackCost === 0;
+      const retained = context?.mod === 'sustain' || ('stackCost' in d && d.stackCost === 0);
       if (retained || shot?.explosion) stats.push(ammoStat('consumption', retained ? '0' : '1',
         `기폭 시 중심 폭발치 ${retained ? '유지' : '1 소모'} · ${effects.era === 'current' ? '전장의 모든 생존 감염체에' : '3 m 이내에'} 기존 폭발치만큼 피해 · 상처 피해 없음`));
     } else {

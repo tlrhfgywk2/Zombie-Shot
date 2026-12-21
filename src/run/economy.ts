@@ -72,7 +72,7 @@ export function shopOffers(seed: string, encounterId: string, rerolls: number, b
   const setId = encounterId + '/shop/' + rerolls;
   const key = seed + ':' + setId;
   const rounds = sampleRounds(key + ':ammo', roundsForEra(era)).slice(0, bag.copies ? 3 : 2);
-  // 중첩 증폭탄이 먼저 나왔다면 두 번째 상품까지 포함해 실제로 증폭할 수 있도록 한다.
+  // 중첩 증폭탄은 보유탄 또는 이번 진열과 실제로 조합할 수 있어야 한다.
   if ((isV12OrLater(era) || era === 'v11') && rounds.includes('amplify_round') && !usableSupport('amplify_round', bag.ownedAmmo, false, era)) {
     const slot = rounds[0] === 'amplify_round' ? 1 : 0;
     const pool = roundsForEra(era).filter(id => usableSupport('amplify_round', { [id]: 1 }, false, era));

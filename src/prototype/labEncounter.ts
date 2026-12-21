@@ -79,6 +79,7 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
   mutations: readonly MutationId[] = [], era: BalanceEra = 'current', loadout: LoadoutSnapshot = {}, deckSeed?: DeckSeed): LabEncounter {
   if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
   if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0 || playerHp > playerMaxHp(era))) throw new RangeError('진입 체력이 올바르지 않습니다.');
+  if (deckSeed?.copies && mutations.length) throw new Error('4교전 작전에는 변이를 적용할 수 없습니다.');
   const enemies = initialEnemies(stage.enemies, playerHp !== undefined, mutations, era);
   const state: LabEncounter = {
     arena: { ...stage.arena }, enemies, playerHp, mutations, divisionQueue: [],
@@ -315,7 +316,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     state.remainingAmmo = countRounds(state.deck.hand);
   }
   state.turns++;
-  state.weaponHeat -= cooling;
+  state.weaponHeat = forceCool ? 50 : state.weaponHeat - cooling;
   state.enemies = state.enemies.map(magazine.endTurn);
   recordActivations(state.stats, activations);
   yield frame({ kind: 'turn', cooling, activations });
@@ -382,6 +383,10 @@ export function frameDelayMs(frame: LabFrame): number {
   if (!frame.state.enemies.some(e => e.hp > 0)) {
     return hasOpposition(frame.state) && (frame.kind === 'shot' || frame.kind === 'echo') ? 650 : 0;
   }
-  if (frame.kind === 'approach') return frame.lethal ? 0 : 500;
+  if (frame.kind === 'approach') {
+    if (frame.lethal) return 0;
+    const count = frame.state.enemies.length;
+    return frame.state.bossFloor && count > 4 ? Math.max(80, Math.floor(2000 / count)) : 500;
+  }
   return frame.kind === 'support' || frame.kind === 'shot' || frame.kind === 'echo' ? 300 : 0;
 }

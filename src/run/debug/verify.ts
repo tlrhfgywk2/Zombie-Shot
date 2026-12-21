@@ -2,9 +2,10 @@ import { getMagazineCapacity } from '../../combat/AttachmentLoadout';
 import { BASE_STANDARDS, PREVIOUS_STANDARDS, matchesHand } from '../../prototype/ammoDeck';
 import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../../prototype/labEncounter';
 import { combatLoadout, createV19Operation, createOperation, createRun, currentEncounter, encounterDeckSeed, historicalGrants, finishFight, runEra } from '../campaign';
+import { isRound } from '../../prototype/ammoCatalog';
 import { countRounds } from '../../prototype/ammoDeck';
 import { compatible, perkIds } from '../../prototype/tactics';
-import { FOUR_GENERATION, RUN_VERSION, routeOptions, floorAt, generateFloor, isEndlessVersion, mutationOrder, positionAt, RUN_GENERATION } from '../content';
+import { FOUR_GENERATION, RUN_VERSION, routeOptions, floorAt, generateFloor, isEndlessVersion, mutationOrder, positionAt, branchLabel, RUN_GENERATION } from '../content';
 import { boundaries, observedTurn, SCHEMA, type Report } from './report';
 
 function check(path: string, actual: unknown, recorded: unknown) {
@@ -49,13 +50,13 @@ export function verifyFailure(report: Report) {
   Object.assign(run, rules, { revision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts,
     phase: 'combat', encounters: depth - 1, schedule: generateFloor(report.seed, e.floor, rules.setbackFromDepth ?? Infinity) });
   if (run.version === RUN_VERSION) {
-    if (!e.copies || !e.branches || !e.perks || e.branches.length !== e.slot ||
+    if (report.ammoMode !== 'deck' || !e.copies || !e.branches || !e.perks || e.branches.length !== e.slot ||
       new Set(e.copies.map(c => c.id)).size !== e.copies.length ||
-      e.copies.some(c => !Number.isSafeInteger(c.id) || c.id < 0 || (c.mod && !compatible(c.mod, c.round))) ||
+      e.copies.some(c => !Number.isSafeInteger(c.id) || c.id < 0 || !isRound(c.round) || (c.mod && !compatible(c.mod, c.round))) ||
       new Set(e.perks).size !== e.perks.length || e.perks.some(p => !perkIds.includes(p))) throw Error('실탄·특성 기록 오류');
     const { standard, ...counts } = countRounds(e.copies);
     check('탄약', counts, ownedAmmo);
-    check('표준탄', standard, e.standard);
+    check('표준탄', standard ?? 0, e.standard);
     run.copies = e.copies;
     run.perks = e.perks;
     run.schedule = [];
@@ -134,5 +135,5 @@ export function verifyFailure(report: Report) {
   if (!report.totals) throw Error('누적 체력·보급권 누락');
   check('체력 합계', report.initialHp - report.totals.lost + report.totals.healed + report.totals.otherHp, report.hp);
   check('보급권 합계', report.initialCredits + report.totals.credits, report.credits);
-  return `사망 교전 일치 · ${e.floor}-${e.slot} ${encounter.stage.name} · ${fatal.turn}턴 ${fatal.enemyId} · 체력 ${fatal.before} → 0 · 보급권 ${settled.credits}장`;
+  return `사망 교전 일치 · ${branchLabel(e.depth, report.version, encounter.branch)} ${encounter.stage.name} · ${fatal.turn}턴 ${fatal.enemyId} · 체력 ${fatal.before} → 0 · 보급권 ${settled.credits}장`;
 }

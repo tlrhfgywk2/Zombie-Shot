@@ -99,7 +99,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       confirm.setAttribute('data-confirm-ammo', '');
       find('[data-operation]').textContent = mode === 'remove' ? '이번 작전의 덱에서 영구 제거' : mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
       find('h2').textContent = ammo[round].name + (copy ? ' #' + (copy.id + 1) : '');
-      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)), { deckMode: !!run.ammoMode, physical: !!run.copies });
+      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)), { deckMode: !!run.ammoMode, physical: !!run.copies, mod: copy?.mod });
       const terms = find('[data-terms]');
       terms.hidden = mode !== 'sell' && !copy?.mod;
       terms.textContent = copy?.mod ? MODS[copy.mod].name + ' 개조도 함께 사라집니다.' : `1발당 보급권 ${preview.unitPrice}장`;

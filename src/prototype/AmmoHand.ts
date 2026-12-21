@@ -40,7 +40,7 @@ export function mountAmmoHand(root: HTMLElement, game: CombatController) {
   });
   root.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetails(); });
   let shownTurn = -1;
-  let exchanged: number | undefined;
+  let shownHand: Cartridge[] | undefined;
   let cards: HTMLButtonElement[] = [];
   return (effects: AttachmentEffects, planning: boolean) => {
     const { deck, turns } = game.state;
@@ -49,8 +49,8 @@ export function mountAmmoHand(root: HTMLElement, game: CombatController) {
     fill.textContent = cells.length + '/' + game.slots.length;
     undo.disabled = !game.canUndo;
     if (!planning) closeDetails();
-    if (turns !== shownTurn || cards.length !== deck.hand.length || exchanged !== deck.exchanged) {
-      exchanged = deck.exchanged;
+    if (turns !== shownTurn || cards.length !== deck.hand.length || (planning && shownHand !== deck.hand)) {
+      shownHand = deck.hand;
       shownTurn = turns;
       for (const zone of ['draw', 'discard'] as const) {
         const details = root.querySelector<HTMLDetailsElement>(`[data-pile="${zone}"]`)!;
@@ -68,7 +68,7 @@ export function mountAmmoHand(root: HTMLElement, game: CombatController) {
         const d = ammo[round];
         return `<button data-round="${round}" data-copy="${id}" data-family="${d.family}" data-ammo-info>
           <span class="hand-action"><i class="round-mark" aria-hidden="true"></i><span></span></span>
-          <b class="lab-ammo-name">${d.name}</b>${ammoStats(round, true, effects, { deckMode: true, hand: true, physical: deck.physical })}${modBadge(mod)}</button>`;
+          <b class="lab-ammo-name">${d.name}</b>${ammoStats(round, true, effects, { deckMode: true, hand: true, physical: deck.physical, mod })}${modBadge(mod)}</button>`;
       }).join('');
       cards = [...choices.querySelectorAll('button')];
     }
