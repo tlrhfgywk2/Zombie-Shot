@@ -3,7 +3,7 @@ import { CombatController } from '../../prototype/CombatController';
 import { resolveLabVolley, startLabEncounter } from '../../prototype/labEncounter';
 import { labTestSetup } from '../../prototype/labTestSetup';
 import type { EnemySetup } from '../../prototype/labArena';
-import { acknowledgeResults, advanceRun, combatLoadout, createOperation, createRun, currentEncounter, encounterDeckSeed,
+import { acknowledgeResults, advanceRun, combatLoadout, createV19Operation, createRun, currentEncounter, encounterDeckSeed,
   enterEncounter, finishFight, firstAid, type RunState } from '../campaign';
 import { readPlayableRun, readRun } from '../save';
 import { addTurn, beginAttempt, boundReport, committed, describeReport, newReport, observedTurn } from './report';
@@ -18,7 +18,7 @@ function memory() {
 }
 function play(recorder?: Recorder, retry = false) {
   vi.useFakeTimers();
-  const run = createOperation('회복-0');
+  const run = createV19Operation('회복-0');
   recorder?.attach(run, false);
   const active = enterEncounter(run, currentEncounter(run).id, 0, 0);
   recorder?.commit(run, active);
@@ -64,7 +64,7 @@ describe('개발자 실전 기록', () => {
     expect(report.attempts[1]!.turns).toHaveLength(9);
     expect(describeReport(report)).toContain('이번 교전 마무리 전 4');
     const restored = new Recorder('LOCAL', 'deck', Promise.resolve(store));
-    restored.attach(createOperation('다음'), false);
+    restored.attach(createV19Operation('다음'), false);
     await restored.ready();
     expect(verifyFailure(restored.failed!)).toContain('사망 교전 일치');
     expect(restored.current!.seed).toBe('다음');
@@ -95,7 +95,7 @@ describe('개발자 실전 기록', () => {
   });
 
   it('중간 진입은 관측 시작 HP에서 위험 회복과 상점 결제만 한 번씩 합산한다', () => {
-    const start: RunState = { ...createOperation('부분'), phase: 'combat', revision: 7, depth: 4, hp: 3 };
+    const start: RunState = { ...createV19Operation('부분'), phase: 'combat', revision: 7, depth: 4, hp: 3 };
     const encounter = currentEncounter(start);
     encounter.appliedMutationIds = [];
     encounter.stage.enemies = [{ ...encounter.stage.enemies[0]!, archetype: 'remnant', hp: 1 }];

@@ -3,7 +3,7 @@ import { countRounds, dealHand, discardHand, startDeck } from '../prototype/ammo
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
 import { labTestSetup } from '../prototype/labTestSetup';
 import type { Round } from '../prototype/ammoCatalog';
-import { acknowledgeResults, advanceRun, cancelExchange, createOperation, currentEncounter, encounterDeckSeed,
+import { acknowledgeResults, advanceRun, cancelExchange, createV19Operation, currentEncounter, encounterDeckSeed,
   enterEncounter, finishFight, removeOwnedAmmo, rerollShop, takeOffer, type RunState, type VolleyInput } from './campaign';
 import { ammoOptions, ammoRemovalPreview, offerPreview } from './economy';
 import { stockSize } from './inventory';
@@ -12,7 +12,7 @@ import { serializeRun } from './saveLog';
 import prior from './fixtures/v19-five-draw.json';
 
 const reload = (run: RunState) => readRun({ getItem: () => serializeRun(run) }, true, 'deck');
-const shop = { ...createOperation('정비'), phase: 'shop' as const, credits: 3 };
+const shop = { ...createV19Operation('정비'), phase: 'shop' as const, credits: 3 };
 const remove = (run: RunState, round: Round, quantity = 1) => removeOwnedAmmo(run, run.revision, 'remove', round, quantity);
 const deck = (run: RunState) => startDeck(run.ownedAmmo, encounterDeckSeed(run)!);
 
@@ -97,7 +97,7 @@ describe('상점의 영구 제거', () => {
   });
 
   it('실제 1층 수입으로 표준탄을 전부 제거하면 2층 진입·저장·재시작에서도 0발이다', () => {
-    let entry = createOperation('정비-4');
+    let entry = createV19Operation('정비-4');
     for (let i = 0; i < 8; i++) {
       let visit = winToShop(entry, true);
       while (visit.credits >= 2) {
@@ -116,7 +116,7 @@ describe('상점의 영구 제거', () => {
   });
 
   it('실제 교전·상점·진열 교체·재개에서 잔량과 다음 손을 재현하고 조작된 비용은 거부한다', () => {
-    const one = winToShop(createOperation('덱실험-2'));
+    const one = winToShop(createV19Operation('덱실험-2'));
     const two = winToShop(advanceRun(one, one.revision));
     const paid = remove(remove(two, 'standard'), 'reinforced');
     const shuffled = rerollShop(paid, paid.revision);

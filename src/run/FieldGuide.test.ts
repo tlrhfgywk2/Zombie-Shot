@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER } from '../data/attachmentDefinitions';
 import { ammo, deckPreserve } from '../prototype/ammoCatalog';
-import { createOperation } from './campaign';
+import { createV19Operation } from './campaign';
 import { guideMarkup } from './FieldGuide';
 import { kit, offersScreen, titleScreen } from './RunScreens';
 
@@ -24,7 +24,7 @@ it('저장이 없어도 현행 탄종과 부착물을 중복 없이 모두 열�
 });
 
 it('덱 방식은 보상·상점에서 폐기가 없고 재고 방식은 판매와 폐기를 유지한다', () => {
-  const shop = { ...createOperation('도감'), phase: 'shop' as const, credits: 1 };
+  const shop = { ...createV19Operation('도감'), phase: 'shop' as const, credits: 1 };
   expect(kit(shop)).not.toContain('data-open-discard');
   expect(kit({ ...shop, phase: 'reward' })).not.toContain('data-open-discard');
   const list = offersScreen(shop, 'remove');
@@ -33,7 +33,7 @@ it('덱 방식은 보상·상점에서 폐기가 없고 재고 방식은 판매�
   expect(list).toContain('보급권 부족');
   expect(list).not.toContain('판매');
   expect(offersScreen(shop, 'sell')).not.toContain('data-open-sell');
-  const legacy = { ...createOperation('도감', 'LOCAL', '재고', 'legacy'), phase: 'shop' as const };
+  const legacy = { ...createV19Operation('도감', 'LOCAL', '재고', 'legacy'), phase: 'shop' as const };
   expect(kit(legacy)).toContain('data-open-discard');
   expect(offersScreen(legacy, 'sell')).toContain('data-open-sell');
 });

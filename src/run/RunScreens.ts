@@ -65,7 +65,7 @@ export function statusStrip(run: RunState) {
     <span>보급권 <b data-credits>${run.credits}장</b></span><span class="floor-hud"><b>${progressLabel(run)}</b> ${isEndless(run) ? encounterLabel[currentEncounter(run).kind].split(' ')[0] : '조우'}</span></div>`;
 }
 
-const encounterLabel = { normal: '일반 교전', danger: '위험 교전', boss: '보스 교전' };
+const encounterLabel = { anomaly: '이상 구역', normal: '일반 교전', danger: '위험 교전', boss: '보스 교전' };
 
 function creditText({ baseVictoryCredits, mutationBonus, dangerBonus, totalCredits }: ReturnType<typeof combatCredits>) {
   return `${totalCredits}장 · 기본 ${baseVictoryCredits} + 변이 ${mutationBonus}` + (dangerBonus === undefined ? '' : ` + 위험 ${dangerBonus}`);
@@ -222,7 +222,7 @@ function duplicationPanel(run: RunState, selection?: string) {
     : options.find(o => o.id === (run.pending?.offerId ?? selection)) ?? options[0];
   return `<div class="duplication-panel">
     <div><span class="sector-label">탄약 복제 · 방문당 ${RUN_TUNING.duplicationsPerShop}회</span>
-      <p>복제 비용 ${combatIcon('credits')} 보급권 ${RUN_TUNING.prices.duplication}장 · 남은 공간 ${run.capacity - stockSize(run.ownedAmmo)}발</p>
+      <p>복제 비용 ${combatIcon('credits')} 보급권 ${RUN_TUNING.prices.duplication}장 · 남은 공간 ${run.capacity! - stockSize(run.ownedAmmo)}발</p>
       ${done ? '<strong role="status">이번 상점에서 복제 완료</strong>' : ''}
       ${selected ? `<label>${done ? '복제한 탄약' : '복제할 탄약 선택'}<select data-duplicate-choice ${run.pending || done ? 'disabled' : ''}>
         ${options.map(o => o.effect.kind === 'ammo' ? `<option value="${o.id}" ${o === selected ? 'selected' : ''}>${o.name} · ${run.ownedAmmo[o.effect.round]}발</option>` : '').join('')}
