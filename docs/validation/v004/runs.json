@@ -1,0 +1,739 @@
+{
+  "samples": 12,
+  "rows": [
+    {
+      "seed": "v004-0",
+      "path": "11",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 4,
+          "tickets": 1,
+          "won": true,
+          "turns": 8,
+          "waves": 0
+        },
+        {
+          "floor": 2,
+          "hp": 4,
+          "tickets": 2,
+          "won": false,
+          "turns": 7,
+          "waves": 2
+        }
+      ],
+      "depth": 8,
+      "credits": 2,
+      "cause": "shockwave"
+    },
+    {
+      "seed": "v004-0",
+      "path": "21",
+      "bosses": [],
+      "depth": 2,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-0",
+      "path": "12",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 4,
+          "tickets": 0,
+          "won": true,
+          "turns": 8,
+          "waves": 0
+        },
+        {
+          "floor": 2,
+          "hp": 5,
+          "tickets": 0,
+          "won": false,
+          "turns": 7,
+          "waves": 2
+        }
+      ],
+      "zone": "hot",
+      "depth": 8,
+      "credits": 0,
+      "cause": "shockwave"
+    },
+    {
+      "seed": "v004-0",
+      "path": "22",
+      "bosses": [],
+      "depth": 2,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-1",
+      "path": "11",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 4,
+          "tickets": 1,
+          "won": true,
+          "turns": 6,
+          "waves": 0
+        },
+        {
+          "floor": 2,
+          "hp": 3,
+          "tickets": 2,
+          "won": true,
+          "turns": 6,
+          "waves": 2
+        }
+      ],
+      "depth": 9,
+      "credits": 5,
+      "cause": null
+    },
+    {
+      "seed": "v004-1",
+      "path": "21",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 4,
+          "tickets": 1,
+          "won": true,
+          "turns": 6,
+          "waves": 0
+        }
+      ],
+      "depth": 7,
+      "credits": 3,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-1",
+      "path": "12",
+      "bosses": [],
+      "zone": "cold",
+      "depth": 3,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-1",
+      "path": "22",
+      "bosses": [],
+      "zone": "cold",
+      "depth": 3,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-2",
+      "path": "11",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 3,
+          "tickets": 1,
+          "won": false,
+          "turns": 7,
+          "waves": 0
+        }
+      ],
+      "depth": 4,
+      "credits": 1,
+      "cause": "shockwave"
+    },
+    {
+      "seed": "v004-2",
+      "path": "21",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 5,
+          "tickets": 0,
+          "won": true,
+          "turns": 8,
+          "waves": 0
+        },
+        {
+          "floor": 2,
+          "hp": 4,
+          "tickets": 2,
+          "won": true,
+          "turns": 8,
+          "waves": 2
+        }
+      ],
+      "depth": 9,
+      "credits": 5,
+      "cause": null
+    },
+    {
+      "seed": "v004-2",
+      "path": "12",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 2,
+          "tickets": 0,
+          "won": false,
+          "turns": 6,
+          "waves": 0
+        }
+      ],
+      "zone": "hot",
+      "depth": 4,
+      "credits": 0,
+      "cause": "shockwave"
+    },
+    {
+      "seed": "v004-2",
+      "path": "22",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 3,
+          "tickets": 0,
+          "won": true,
+          "turns": 8,
+          "waves": 0
+        }
+      ],
+      "zone": "toxic",
+      "depth": 7,
+      "credits": 3,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-3",
+      "path": "11",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 4,
+          "tickets": 1,
+          "won": true,
+          "turns": 7,
+          "waves": 0
+        }
+      ],
+      "depth": 7,
+      "credits": 2,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-3",
+      "path": "21",
+      "bosses": [],
+      "depth": 3,
+      "credits": 1,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-3",
+      "path": "12",
+      "bosses": [],
+      "zone": "fog",
+      "depth": 3,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-3",
+      "path": "22",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 5,
+          "tickets": 0,
+          "won": true,
+          "turns": 9,
+          "waves": 0
+        }
+      ],
+      "zone": "fog",
+      "depth": 5,
+      "credits": 3,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-4",
+      "path": "11",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 5,
+          "tickets": 0,
+          "won": true,
+          "turns": 7,
+          "waves": 0
+        }
+      ],
+      "depth": 7,
+      "credits": 3,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-4",
+      "path": "21",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 5,
+          "tickets": 0,
+          "won": true,
+          "turns": 8,
+          "waves": 0
+        }
+      ],
+      "depth": 6,
+      "credits": 3,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-4",
+      "path": "12",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 4,
+          "tickets": 0,
+          "won": true,
+          "turns": 7,
+          "waves": 0
+        }
+      ],
+      "zone": "fog",
+      "depth": 7,
+      "credits": 3,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-4",
+      "path": "22",
+      "bosses": [],
+      "zone": "toxic",
+      "depth": 3,
+      "credits": 1,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-5",
+      "path": "11",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 3,
+          "tickets": 1,
+          "won": false,
+          "turns": 8,
+          "waves": 0
+        }
+      ],
+      "depth": 4,
+      "credits": 1,
+      "cause": "shockwave"
+    },
+    {
+      "seed": "v004-5",
+      "path": "21",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 4,
+          "tickets": 1,
+          "won": true,
+          "turns": 8,
+          "waves": 0
+        },
+        {
+          "floor": 2,
+          "hp": 5,
+          "tickets": 3,
+          "won": true,
+          "turns": 9,
+          "waves": 3
+        }
+      ],
+      "depth": 9,
+      "credits": 6,
+      "cause": null
+    },
+    {
+      "seed": "v004-5",
+      "path": "12",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 4,
+          "tickets": 0,
+          "won": false,
+          "turns": 8,
+          "waves": 0
+        }
+      ],
+      "zone": "toxic",
+      "depth": 4,
+      "credits": 0,
+      "cause": "shockwave"
+    },
+    {
+      "seed": "v004-5",
+      "path": "22",
+      "bosses": [],
+      "zone": "toxic",
+      "depth": 3,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-6",
+      "path": "11",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 4,
+          "tickets": 1,
+          "won": false,
+          "turns": 8,
+          "waves": 0
+        }
+      ],
+      "depth": 4,
+      "credits": 1,
+      "cause": "shockwave"
+    },
+    {
+      "seed": "v004-6",
+      "path": "21",
+      "bosses": [],
+      "depth": 2,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-6",
+      "path": "12",
+      "bosses": [],
+      "zone": "hot",
+      "depth": 3,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-6",
+      "path": "22",
+      "bosses": [],
+      "depth": 2,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-7",
+      "path": "11",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 4,
+          "tickets": 1,
+          "won": false,
+          "turns": 7,
+          "waves": 0
+        }
+      ],
+      "depth": 4,
+      "credits": 1,
+      "cause": "shockwave"
+    },
+    {
+      "seed": "v004-7",
+      "path": "21",
+      "bosses": [],
+      "depth": 3,
+      "credits": 1,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-7",
+      "path": "12",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 5,
+          "tickets": 0,
+          "won": true,
+          "turns": 9,
+          "waves": 0
+        },
+        {
+          "floor": 2,
+          "hp": 5,
+          "tickets": 1,
+          "won": true,
+          "turns": 7,
+          "waves": 2
+        }
+      ],
+      "zone": "hot",
+      "depth": 9,
+      "credits": 4,
+      "cause": null
+    },
+    {
+      "seed": "v004-7",
+      "path": "22",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 5,
+          "tickets": 0,
+          "won": true,
+          "turns": 8,
+          "waves": 0
+        },
+        {
+          "floor": 2,
+          "hp": 4,
+          "tickets": 0,
+          "won": true,
+          "turns": 7,
+          "waves": 2
+        }
+      ],
+      "zone": "hot",
+      "depth": 9,
+      "credits": 3,
+      "cause": null
+    },
+    {
+      "seed": "v004-8",
+      "path": "11",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 5,
+          "tickets": 0,
+          "won": true,
+          "turns": 8,
+          "waves": 0
+        },
+        {
+          "floor": 2,
+          "hp": 4,
+          "tickets": 2,
+          "won": true,
+          "turns": 6,
+          "waves": 2
+        }
+      ],
+      "depth": 9,
+      "credits": 5,
+      "cause": null
+    },
+    {
+      "seed": "v004-8",
+      "path": "21",
+      "bosses": [],
+      "depth": 2,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-8",
+      "path": "12",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 4,
+          "tickets": 0,
+          "won": false,
+          "turns": 7,
+          "waves": 0
+        }
+      ],
+      "zone": "cold",
+      "depth": 4,
+      "credits": 0,
+      "cause": "shockwave"
+    },
+    {
+      "seed": "v004-8",
+      "path": "22",
+      "bosses": [],
+      "depth": 2,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-9",
+      "path": "11",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 5,
+          "tickets": 0,
+          "won": true,
+          "turns": 7,
+          "waves": 0
+        },
+        {
+          "floor": 2,
+          "hp": 3,
+          "tickets": 0,
+          "won": true,
+          "turns": 5,
+          "waves": 1
+        }
+      ],
+      "depth": 9,
+      "credits": 3,
+      "cause": null
+    },
+    {
+      "seed": "v004-9",
+      "path": "21",
+      "bosses": [],
+      "depth": 2,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-9",
+      "path": "12",
+      "bosses": [],
+      "zone": "toxic",
+      "depth": 3,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-9",
+      "path": "22",
+      "bosses": [],
+      "depth": 2,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-10",
+      "path": "11",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 4,
+          "tickets": 1,
+          "won": true,
+          "turns": 8,
+          "waves": 0
+        },
+        {
+          "floor": 2,
+          "hp": 4,
+          "tickets": 2,
+          "won": false,
+          "turns": 5,
+          "waves": 1
+        }
+      ],
+      "depth": 8,
+      "credits": 2,
+      "cause": "artillery"
+    },
+    {
+      "seed": "v004-10",
+      "path": "21",
+      "bosses": [],
+      "depth": 2,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-10",
+      "path": "12",
+      "bosses": [],
+      "zone": "fog",
+      "depth": 3,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-10",
+      "path": "22",
+      "bosses": [],
+      "depth": 2,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-11",
+      "path": "11",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 3,
+          "tickets": 1,
+          "won": true,
+          "turns": 7,
+          "waves": 0
+        },
+        {
+          "floor": 2,
+          "hp": 5,
+          "tickets": 3,
+          "won": true,
+          "turns": 7,
+          "waves": 2
+        }
+      ],
+      "depth": 9,
+      "credits": 6,
+      "cause": null
+    },
+    {
+      "seed": "v004-11",
+      "path": "21",
+      "bosses": [],
+      "depth": 3,
+      "credits": 0,
+      "cause": "contact"
+    },
+    {
+      "seed": "v004-11",
+      "path": "12",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 2,
+          "tickets": 0,
+          "won": false,
+          "turns": 5,
+          "waves": 0
+        }
+      ],
+      "zone": "hot",
+      "depth": 4,
+      "credits": 0,
+      "cause": "shockwave"
+    },
+    {
+      "seed": "v004-11",
+      "path": "22",
+      "bosses": [
+        {
+          "floor": 1,
+          "hp": 2,
+          "tickets": 0,
+          "won": false,
+          "turns": 6,
+          "waves": 0
+        }
+      ],
+      "zone": "hot",
+      "depth": 4,
+      "credits": 0,
+      "cause": "shockwave"
+    }
+  ]
+}

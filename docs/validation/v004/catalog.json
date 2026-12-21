@@ -1,0 +1,502 @@
+{
+  "version": 20,
+  "catalog": {
+    "standard": {
+      "role": "attack",
+      "name": "표준탄",
+      "family": "HEALTH",
+      "base": 6,
+      "heat": 10
+    },
+    "reinforced": {
+      "role": "attack",
+      "name": "강화탄",
+      "family": "HEALTH",
+      "base": 16,
+      "heat": 3
+    },
+    "split_round": {
+      "role": "attack",
+      "name": "분열탄",
+      "family": "HEALTH",
+      "base": 3,
+      "hits": 3,
+      "heat": 5
+    },
+    "follow_up": {
+      "role": "attack",
+      "name": "후속탄",
+      "family": "HEALTH",
+      "base": 8,
+      "previousRatio": 0.5,
+      "heat": 5
+    },
+    "finisher": {
+      "role": "attack",
+      "name": "종결탄",
+      "family": "HEALTH",
+      "base": 8,
+      "lastBonus": 1,
+      "heat": 12
+    },
+    "execution": {
+      "role": "attack",
+      "name": "처형탄",
+      "family": "HEALTH",
+      "base": 6,
+      "threshold": 30,
+      "bonus": 2.5,
+      "heat": 9
+    },
+    "resonance": {
+      "role": "attack",
+      "name": "동조탄",
+      "family": "HEALTH",
+      "base": 6,
+      "perRound": 4,
+      "heat": 4
+    },
+    "mixed": {
+      "role": "attack",
+      "name": "혼합탄",
+      "family": "HEALTH",
+      "base": 8,
+      "perType": 2,
+      "heat": 6
+    },
+    "vulnerability": {
+      "role": "attack",
+      "name": "취약탄",
+      "family": "HEALTH",
+      "base": 0,
+      "percent": 25,
+      "turns": 2,
+      "heat": 5
+    },
+    "pain": {
+      "role": "attack",
+      "name": "약점탄",
+      "family": "HEALTH",
+      "base": 10,
+      "bonusFactor": 2,
+      "heat": 7
+    },
+    "wounding_round": {
+      "role": "attack",
+      "name": "절개탄",
+      "family": "WOUND",
+      "base": 9,
+      "wound": 4,
+      "heat": 5
+    },
+    "serrated_round": {
+      "role": "attack",
+      "name": "톱니탄",
+      "family": "WOUND",
+      "base": 3,
+      "wound": 6,
+      "heat": 5
+    },
+    "explosive": {
+      "role": "attack",
+      "name": "폭발탄",
+      "family": "EXPLOSION",
+      "base": 10,
+      "heat": 9,
+      "stack": 4
+    },
+    "highExplosive": {
+      "role": "attack",
+      "name": "고폭탄",
+      "family": "EXPLOSION",
+      "base": 6,
+      "heat": 5,
+      "stack": 6
+    },
+    "dispersal": {
+      "role": "attack",
+      "name": "확산탄",
+      "family": "EXPLOSION",
+      "base": 5,
+      "heat": 5,
+      "stack": 3,
+      "adjacentStack": 5
+    },
+    "copy": {
+      "role": "attack",
+      "name": "복제탄",
+      "family": "HEALTH",
+      "base": 0,
+      "heat": 0
+    },
+    "vent_round": {
+      "role": "attack",
+      "name": "방열탄",
+      "family": "HEALTH",
+      "base": 8,
+      "heat": 0,
+      "detail": "열을 최대 20 소모해 첫 타격에 더하고 남은 열로 피해를 계산합니다."
+    },
+    "transmute_round": {
+      "role": "attack",
+      "name": "상처 전환탄",
+      "family": "HEALTH",
+      "base": 6,
+      "heat": 4,
+      "detail": "상처를 최대 4 소모합니다. 기폭 후 표적이 생존하면 소모량의 세 배를 폭발치로 부여합니다."
+    },
+    "amplify_round": {
+      "role": "support",
+      "family": "SUPPORT",
+      "base": 0,
+      "heat": 0,
+      "name": "중첩 증폭탄",
+      "scope": "다음 탄",
+      "summary": "중첩 ×2",
+      "detail": "고유 상처·폭발치 부여량을 두 배로 늘립니다. 확산탄은 주 표적과 다른 생존 감염체 모두에게 적용됩니다."
+    },
+    "lead_round": {
+      "role": "support",
+      "family": "SUPPORT",
+      "base": 0,
+      "heat": 0,
+      "name": "선도탄",
+      "scope": "남은 탄",
+      "summary": "첫 타격 +6",
+      "detail": "첫 발로 장전하면 뒤따르는 공격탄마다 첫 타격의 기본 피해가 6 증가합니다."
+    },
+    "overheat_round": {
+      "role": "support",
+      "family": "SUPPORT",
+      "base": 0,
+      "heat": 0,
+      "name": "과열탄",
+      "scope": "남은 탄",
+      "summary": "열 +12 · 발열 ×2",
+      "detail": "즉시 열을 12 얻고 이후 공격탄의 고유 발열을 두 배로 늘립니다."
+    },
+    "insulate_round": {
+      "role": "support",
+      "family": "SUPPORT",
+      "base": 0,
+      "heat": 0,
+      "name": "축열탄",
+      "scope": "턴 종료",
+      "summary": "냉각 0 · 열 +20",
+      "detail": "즉시 열을 20 얻고 이번 턴 종료 시 냉각을 건너뜁니다. 적은 평소처럼 행동합니다."
+    },
+    "preserve_round": {
+      "role": "support",
+      "family": "SUPPORT",
+      "base": 0,
+      "heat": 0,
+      "name": "보존탄",
+      "scope": "다음 특수 공격탄",
+      "summary": "손패 유지 · 첫 타격 +10",
+      "detail": "이번 턴에 발사하는 다음 특수 공격탄의 첫 타격 피해 +10. 그 탄은 버리지 않고 다음 턴 손패에 남깁니다. 표준탄과 원본 없는 복제탄은 건너뜁니다."
+    },
+    "shock_round": {
+      "role": "attack",
+      "name": "충격탄",
+      "family": "SHOCK",
+      "base": 4,
+      "heat": 5,
+      "charge": 5,
+      "chargeCount": 1
+    },
+    "pulse_shock_round": {
+      "role": "attack",
+      "name": "맥동 충격탄",
+      "family": "SHOCK",
+      "base": 3,
+      "hits": 2,
+      "heat": 5,
+      "charge": 2,
+      "chargeCount": 2
+    },
+    "reserve_shock_round": {
+      "role": "attack",
+      "name": "축전탄",
+      "family": "SHOCK",
+      "base": 2,
+      "heat": 5,
+      "charge": 3,
+      "lastCharge": 8,
+      "chargeCount": 1
+    }
+  },
+  "mods": {
+    "standard": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "reinforced": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "split_round": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "follow_up": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "finisher": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "execution": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "resonance": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "mixed": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "vulnerability": [
+      "incendiary",
+      "retain",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "pain": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "wounding_round": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "serrated_round": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "explosive": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "highExplosive": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "dispersal": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "copy": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "vent_round": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "transmute_round": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "amplify_round": [
+      "incendiary",
+      "retain",
+      "preheat",
+      "light"
+    ],
+    "lead_round": [
+      "incendiary",
+      "retain",
+      "preheat",
+      "light"
+    ],
+    "overheat_round": [
+      "incendiary",
+      "retain",
+      "preheat",
+      "light"
+    ],
+    "insulate_round": [
+      "incendiary",
+      "retain",
+      "preheat",
+      "light"
+    ],
+    "preserve_round": [
+      "incendiary",
+      "retain",
+      "preheat",
+      "light"
+    ],
+    "shock_round": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "pulse_shock_round": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ],
+    "reserve_shock_round": [
+      "incendiary",
+      "retain",
+      "rapid",
+      "preheat",
+      "light",
+      "sustain"
+    ]
+  },
+  "effects": {
+    "incendiary": {
+      "icon": "♨",
+      "name": "소이",
+      "value": 10,
+      "detail": "발사 후 추가 열 +10"
+    },
+    "retain": {
+      "icon": "◇",
+      "name": "보존",
+      "detail": "미발사 시 이 실탄을 다음 턴까지 보존"
+    },
+    "rapid": {
+      "icon": "»",
+      "name": "속사",
+      "value": 2,
+      "detail": "직접 타격 후 같은 대상에 기본 피해 2 한 번 추가"
+    },
+    "preheat": {
+      "icon": "↑",
+      "name": "예열",
+      "value": 8,
+      "detail": "새로 뽑을 때 열 +8"
+    },
+    "light": {
+      "icon": "＋",
+      "name": "경량",
+      "detail": "새로 뽑을 때 한 발 더 뽑기"
+    },
+    "sustain": {
+      "icon": "✹",
+      "name": "기폭",
+      "detail": "기폭 시 폭발치 소모 없음"
+    }
+  },
+  "perks": {
+    "quick": {
+      "name": "빠른 손",
+      "detail": "매 턴 한 번, 장전하지 않은 손패 한 발을 버리고 새로 뽑습니다."
+    },
+    "reload": {
+      "name": "전술적 재장전",
+      "detail": "한 칸 이상 비우고 사격하면 다음 턴에 두 발 더 뽑습니다."
+    },
+    "reserve": {
+      "name": "예비 약실",
+      "detail": "쓰지 않은 탄 중 한 발을 무작위로 다음 턴까지 보존합니다."
+    },
+    "confirm": {
+      "name": "확인 사살",
+      "detail": "매 턴 처음으로 적을 처치한 실탄을 다음 턴 손에 돌려받습니다."
+    }
+  },
+  "zones": {
+    "cold": {
+      "name": "저온지대",
+      "detail": "냉각률 +25%p · 모든 이동 거리 −10%",
+      "coolingBps": 2500
+    },
+    "hot": {
+      "name": "고온지대",
+      "detail": "냉각률 −10%p · 적이 받는 피해 +10% · 열 100 초과 시 발사 불가, 강제 냉각으로 한 턴을 써서 열 50",
+      "coolingBps": -1000
+    },
+    "toxic": {
+      "name": "독성지대",
+      "detail": "5턴마다 체력 −1 · 상처와 폭발 피해 각각 +1",
+      "coolingBps": 0
+    },
+    "fog": {
+      "name": "안개지대",
+      "detail": "직접 타격마다 피해 −2 (최소 1) · 원거리 준비 +1턴",
+      "coolingBps": 0
+    }
+  }
+}
