@@ -1,3 +1,4 @@
+import { modBadge, overheated, ZONES } from './tactics';
 import { chainBonus, chargeForecast, placementFeedback, slotValue } from './PlacementFeedback';
 import { formatCharge, formatGrant } from './weaponCharge';
 import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
@@ -168,9 +169,10 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
   mode: 'laboratory' | 'extraction' = 'laboratory') {
   const laboratory = mode === 'laboratory';
   const deckMode = !!game.state.deck;
+  let exchanging = false;
   root.classList.toggle('deck-planner', deckMode);
   const rounds = Object.keys(ammo).filter(r => isRoundForEra(r, 'v17') && isRoundForEra(r, game.era));
-  root.innerHTML = `<div class="planner-head"><h2>P220 <small>${deckMode ? '발사 순서' : '탄창'}</small>${deckMode ? ' <span data-fill></span>' : ''}</h2><span data-grip-name data-ammo-info tabindex="0" role="group" hidden></span><span data-selected></span></div>
+  root.innerHTML = `<div class="planner-head"><h2>P220 <small>${deckMode ? '발사 순서' : '탄창'}</small>${deckMode ? ' <span data-fill></span>' : ''}</h2><span data-grip-name data-ammo-info tabindex="0" role="group" hidden></span><span data-selected></span>${game.state.perks?.includes('quick') ? '<button data-quick>빠른 손</button>' : ''}</div>
     <div class="lab-slots" aria-label="발사 순서"></div>
     <output class="volley-effects" aria-live="polite"></output>
     <div class="lab-edit"><button data-shift="-1" aria-label="앞 칸으로 이동">←</button><button data-shift="1" aria-label="뒤 칸으로 이동">→</button><button data-clear>칸 비우기</button>${deckMode ? '<button data-undo>되돌리기</button>' : ''}</div>
@@ -212,7 +214,14 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     }
     message.textContent = '';
     if (button.hasAttribute('data-fire')) {
-      game.fire();
+      exchanging = false;
+      if (game.canCool) game.cool();
+      else game.fire();
+      return;
+    }
+    if (button.hasAttribute('data-quick')) {
+      exchanging = !exchanging;
+      render();
       return;
     }
     if (recipe !== undefined) {
@@ -229,6 +238,11 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     } else if (isRoundForEra(round, game.era)) {
       const copy = deckMode ? Number(button.dataset.copy) : undefined;
       const occupied = copy === undefined ? -1 : game.reservedCell(copy);
+      if (exchanging && copy !== undefined && occupied < 0) {
+        exchanging = false;
+        game.exchange(copy);
+        return;
+      }
       if (occupied >= 0) {
         selected = occupied;
         game.edit(selected, null);
@@ -243,7 +257,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
   function keydown(e: KeyboardEvent) {
     if (
       !active() ||
-      e.defaultPrevented ||
+      e.defaultPrevented || document.querySelector('dialog[open]') ||
       e.isComposing ||
       e.repeat ||
       e.ctrlKey ||
@@ -274,6 +288,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     root.dispatchEvent(new Event('ammo-redraw', { bubbles: true }));
     if (deckMode && game.state.phase === 'planning' && planningTurn !== game.state.turns) {
       planningTurn = game.state.turns;
+      exchanging = false;
       selected = 0;
     }
     selected = Math.min(selected, game.slots.length - 1);
@@ -287,6 +302,16 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     const state = game.state;
     const planning = state.phase === 'planning';
     if (renderHand) allCards = renderHand(effects, planning);
+    const quick = root.querySelector<HTMLButtonElement>('[data-quick]');
+    if (quick) {
+      if (!game.canExchange) exchanging = false;
+      quick.disabled = !game.canExchange;
+      quick.textContent = exchanging ? '교환 취소' : '빠른 손';
+      quick.setAttribute('aria-pressed', String(exchanging));
+      if (exchanging) allCards.forEach(button => {
+        if (button.getAttribute('aria-pressed') === 'false') button.querySelector('.hand-action span')!.textContent = '교환';
+      });
+    }
     const snapshot = game.snapshot;
     const predicted = preview.filter(f => f.kind === 'shot' || f.kind === 'support');
     const fired = game.frames.filter(f => f.kind === 'shot' || f.kind === 'support');
@@ -356,13 +381,16 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const echo = echoes.find(f => f.kind === 'echo' && f.echo.shotIndex === shotIndex);
         const supportDetail = (planning ? forecasts : records).get(shotIndex)?.text;
         const detail = r ? ammoStats(r, true, effects, {
-          deckMode, shot, labels: frame?.state.enemies.map(e => targetName(e.id)), supportDetail, chargeForecast: forecast,
+          physical: state.deck?.physical, deckMode, shot, labels: frame?.state.enemies.map(e => targetName(e.id)), supportDetail, chargeForecast: forecast,
           modifiers: shot?.activations.filter(a => a.kind === 'baseDamage' && a.id !== game.loadout.grip)
             .map(a => a.afterKill ? `경량 총열 · 처치 후 첫 타격 +${chainBonus(shot)} ${planning ? '예상' : '적용'}` : activationText(a)),
           echo: echo?.kind === 'echo' ? echo.echo.hit : undefined,
           resourceDetail: shot && frame ? resourceNote(shot, frame.state.enemies.map(enemy => targetName(enemy.id)), false) : undefined,
         }) : '';
-        const unfired = r !== null && (
+        const blocked = planning && r !== null && shotIndex >= predicted.length &&
+          (game.canCool || (!!predicted.length && overheated(predicted.at(-1)!.state) &&
+            predicted.at(-1)!.state.enemies.some(e => e.hp > 0) && predicted.at(-1)!.state.playerHp !== 0));
+        const unfired = blocked || r !== null && (
           (!planning && (state.phase !== 'firing' || !state.enemies.some(e => e.hp > 0)) && !activated.has(shotIndex)) ||
           (planning && predicted.length > 0 && shotIndex >= predicted.length));
         const warning = planning && forecasts.get(shotIndex)?.warning;
@@ -382,11 +410,11 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         return `<div class="magazine-cell">${release}<button ${recipient && r ? 'data-recipient' : ''} ${activating && r ? 'data-activating' : ''}
           data-slot="${i}" data-round-id="${r ?? ''}" data-family="${r ? ammo[r].family : ''}" aria-pressed="${i === selected}"
           ${planning ? '' : 'disabled'} ${r || possible ? 'data-ammo-info' : ''} ${badge ? 'data-grip-bonus' : ''}
-          ${unfired ? 'data-unfired' : ''} ${possible ? 'data-grip-possible' : ''}>
+          ${blocked ? 'data-blocked' : ''} ${unfired ? 'data-unfired' : ''} ${possible ? 'data-grip-possible' : ''}>
           <small>${i + 1}<span class="sr-only">번 칸</span>${relationship}</small>
           <i class="round-mark"></i><b>${r ? ammo[r].name : '빈 칸'}</b>
-          <span class="slot-value">${unfired ? (deckMode ? '미발사' : '') : r ? slotValue(r, effects, shot, planning, deckMode) : '—'}</span>
-          ${badge || ''}${possible ? '<em class="grip-cue">' + combatIcon('grip') + '</em>' : ''}
+          <span class="slot-value">${blocked ? '열 차단' : unfired ? (deckMode ? '미발사' : '') : r ? slotValue(r, effects, shot, planning, deckMode) : '—'}</span>
+          ${modBadge(game.copyAt(i)?.mod)}${badge || ''}${possible ? '<em class="grip-cue">' + combatIcon('grip') + '</em>' : ''}
           ${r ? `<template data-ammo-details>${unfired ? '' : detail}</template>` : ''}</button></div>`;
       })
       .join('');
@@ -410,7 +438,12 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
       const dest = selected + Number(b.dataset.shift ?? 0);
       b.disabled = !planning || dest < 0 || dest >= game.slots.length;
     });
-    el<HTMLButtonElement>('[data-fire]').disabled = !game.canFire;
+    const fire = el<HTMLButtonElement>('[data-fire]');
+    fire.disabled = !game.canFire && !game.canCool;
+    fire.textContent = game.canCool ? '강제 냉각' : '발사';
+    fire.toggleAttribute('data-cool', game.canCool);
+    if (game.canCool) fire.removeAttribute('aria-keyshortcuts');
+    else fire.setAttribute('aria-keyshortcuts', 'R');
     const options: { label: string; rounds: readonly Round[] }[] = deckMode ? [] : [
       ...(laboratory ? [{ label: '추천 탄창', rounds: snapshot.build.magazine },
         ...(snapshot.build.recipes ?? []).map((rounds, i) => ({ label: `배열 ${i + 2}`, rounds }))] : []),
@@ -424,8 +457,11 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
       )
       .join('');
     if (focusedRecipe !== undefined && planning) root.querySelector<HTMLElement>(`[data-recipe="${focusedRecipe}"]`)?.focus({ preventScroll: true });
-    el('[data-preview]').innerHTML = predicted.length
-      ? `<ol>${preview
+    const climate = state.zone ? '<p>' + ZONES[state.zone].name + ' · ' + ZONES[state.zone].detail + '</p>' : '';
+    const poison = state.zone === 'toxic' && (state.turns + 1) % 5 === 0
+      && (outcome?.phase === 'planning' || outcome?.deathCause === 'poison');
+    el('[data-preview]').innerHTML = climate + (predicted.length || game.canCool
+      ? `<ol>${game.canCool ? '<li>강제 냉각 · 발사 없음</li>' : ''}${preview
           .map((f) => {
             const bursts = f.events.flatMap(event => event.type === 'burst' ? event.hits.map(({ targetId, hit }) =>
               `<li>파열 → ${targetName(targetId)} · ${loss(hit)}</li>`) : event.type === 'rupture' && event.damage
@@ -448,10 +484,10 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
               : '';
             return line + bursts;
           })
-          .join('')}</ol>`
+          .join('')}${poison ? '<li>독성지대 · 체력 −1</li>' : ''}</ol>`
       : planning
         ? '탄약을 한 발 이상 장전하세요.'
-        : '사격 준비 중 확인할 수 있습니다.';
+        : '사격 준비 중 확인할 수 있습니다.');
     el('[data-log]').innerHTML = game.frames.length
       ? `<ol>${game.frames
           .map((f) => {

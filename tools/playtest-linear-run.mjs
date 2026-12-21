@@ -6,12 +6,17 @@ export async function loadGame(server) {
   const modules = await Promise.all([
     'run/campaign', 'run/content', 'run/economy', 'run/save', 'run/inventory',
     'prototype/labEncounter', 'prototype/mutations', 'run/encounters', 'prototype/labStock',
-    'prototype/rules', 'combat/AttachmentLoadout', 'simulation/DecisionPolicy',
+    'simulation/FourEncounterPolicy', 'prototype/tactics', 'prototype/rules', 'combat/AttachmentLoadout', 'simulation/DecisionPolicy',
   ].map(path => server.ssrLoadModule('/src/' + path + '.ts')));
   return Object.assign({}, ...modules);
 }
 
 export function playFight(g, run, opening, priorities = [], chooseDischarge) {
+  if (run.copies) {
+    if (opening || priorities.length || chooseDischarge) throw Error('개조 덱은 실탄별 입력이 필요합니다.');
+    const { state, volleys } = g.playFourFight(run);
+    return { volleys, stats: state.stats, turns: state.turns, hp: state.playerHp, cause: state.deathCause, shots: state.stats.cartridges };
+  }
   const encounter = g.currentEncounter(run);
   const loadout = g.combatLoadout(run);
   const era = run.scheduleGeneration ? g.runEra(run) : 'current';

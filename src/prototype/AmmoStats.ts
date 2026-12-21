@@ -1,4 +1,4 @@
-import { deckPreserve } from './ammoCatalog';
+import { deckPreserve, operationAmmo } from './ammoCatalog';
 import { isV16OrLater } from '../data/previousAttachmentBalance';
 import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
 import { heatMultiplierLabel, html } from './labDom';
@@ -50,7 +50,7 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
 
 // Interactive cards provide their own focus target. Static rows get one stop for the entire stat group.
 export function ammoStats(round: Round, insideButton = false, effects = new AttachmentEffects(),
-  context?: { deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
+  context?: { physical?: boolean; deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
   const shot = context?.shot;
   const d = context?.deckMode && round === 'preserve_round' ? deckPreserve : ammoForEra(effects.era)[shot?.source ?? round];
   const stats: string[] = [];
@@ -58,7 +58,7 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     context?.supportDetail ? `${context.supportDetail} · ${d.detail}` : d.detail));
   else {
     if (round !== 'copy' || shot?.directBases.length) stats.push(ammoDamage(round, effects, shot));
-    const heat = shot ? shot.heatAfter - shot.heatBefore : ammo[round].heat;
+    const heat = shot ? shot.heatAfter - shot.heatBefore : context?.physical && round === 'standard' ? operationAmmo.standard.heat : ammo[round].heat;
     stats.push(ammoStat('heat', '+' + number(heat), shot
       ? `발열 +${number(heat)} · 타격 시 열 ${number(shot.heatBefore)} (타격 피해 ${heatMultiplierLabel(shot.heatBefore)})`
       : undefined));

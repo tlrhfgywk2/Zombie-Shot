@@ -13,7 +13,7 @@ function ammoGroups(mode: AmmoMode) {
     cards: rounds.filter(r => ammo[r].role === role).map(r =>
       `<article class="offer-card" data-guide-round="${r}" data-family="${ammo[r].family}">
         <h3><i class="round-mark" aria-hidden="true"></i>${ammo[r].name}</h3>
-        ${ammoStats(r, true, undefined, { deckMode: mode === 'deck' })}</article>`),
+        ${ammoStats(r, true, undefined, { deckMode: mode === 'deck', physical: mode === 'deck' })}</article>`),
   }));
 }
 

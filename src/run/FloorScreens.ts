@@ -1,0 +1,85 @@
+import { knownAmmo } from '../prototype/ammoCatalog';
+import { MONSTERS } from '../prototype/labArena';
+import { html } from '../prototype/labDom';
+import { MODS, PERKS, ZONES, canModify, modBadge } from '../prototype/tactics';
+import { currentEncounter, remainingPerks, type RunState } from './campaign';
+import { floorAt, positionAt, type RunEncounter } from './content';
+
+export const encounterLabel = { anomaly: '이상 구역', normal: '일반 교전', danger: '위험 교전', boss: '보스 교전' };
+
+export function prize(run: RunState, kind: RunEncounter['kind']) {
+  switch (kind) {
+    case 'normal': return '보급권 +2장';
+    case 'danger': return '보급권 +2장 · 체력 +1 · 특수탄 3종 중 1발';
+    case 'anomaly': return remainingPerks(run).length ? '전술 교범 · 보스 처치 후 사용' : '획득 가능한 특성 없음';
+    case 'boss': return '보급권 +3장 · 체력 완전 회복 · 탄약 개조';
+  }
+}
+
+function environment(e: RunEncounter) {
+  if (!e.zone) return '';
+  const zone = ZONES[e.zone];
+  return `<p class="zone-info"><b>${zone.name}</b> ${zone.detail}</p>`;
+}
+
+export function routeScreen(run: RunState) {
+  const pos = positionAt(run.depth, run.version);
+  return `<section class="run-panel floor-choice" data-inventory-revision="${run.revision}">
+    <span class="sector-label">${floorAt(run.depth, run.version)}층 · ${pos}번째 교전</span>
+    <h1>경로 선택</h1>
+    <div class="routes">${run.routes!.map(e => `<article data-kind="${e.kind}">
+      <span class="sector-label">${pos}-${e.branch} · ${encounterLabel[e.kind]}</span>
+      <h2>${html(e.stage.name)}</h2>
+      <ul>${e.stage.enemies.map(enemy => `<li>${MONSTERS[enemy.archetype].name} <b>${enemy.hp}</b></li>`).join('')}</ul>
+      ${environment(e)}<strong>${prize(run, e.kind)}</strong>
+      <button data-route="${e.id}">${pos}-${e.branch} 선택 →</button></article>`).join('')}</div>
+    </section>`;
+}
+
+export function entryBrief(run: RunState) {
+  const encounter = currentEncounter(run);
+  const position = positionAt(run.depth, run.version);
+  const last = run.log.at(-1);
+  const modified = last?.type === 'modify' && run.copies?.find(c => c.id === last.copyId);
+  const perk = (last?.type === 'modify' || last?.type === 'skipMod') && run.perks?.length &&
+    [...run.log].reverse().find(a => a.type === 'perk' || a.type === 'fight');
+  return `<div class="floor-route four-route">${[1,2,3,4].map((n,i) => {
+    const step = run.schedule[i];
+    return `<span data-kind="${step?.kind ?? ''}" aria-current="${position === n ? 'step' : 'false'}">${n}${step?.branch ? '-' + step.branch : ''}</span>`;
+  }).join('')}</div>
+  ${perk && perk.type === 'perk' ? `<p class="floor-receipt">특성 획득 · ${PERKS[perk.perk].name}</p>` : ''}
+  ${modified ? `<p class="floor-receipt">${knownAmmo[modified.round].name} #${modified.id + 1} ${modBadge(modified.mod)} 개조 완료</p>` : ''}
+  ${environment(encounter)}
+  ${encounter.kind === 'boss' ? `<p>성채수 처치 시 승리${run.depth > 4 ? ' · 2턴 종료부터 3턴마다 호위 2기 증원' : ''}</p>` : ''}
+  <div class="entry-credits"><b>${prize(run, encounter.kind)}</b></div>`;
+}
+
+export function perkScreen(run: RunState) {
+  return `<section class="run-panel floor-choice" data-inventory-revision="${run.revision}">
+    <span class="sector-label">전술 교범 · 장전</span><h1>전술 특성 선택</h1>
+    <div class="floor-offers">${run.perkOffers!.map(p => `<button data-perk="${p}">
+      <strong>${PERKS[p].name}</strong><span>${PERKS[p].detail}</span></button>`).join('')}</div></section>`;
+}
+
+export function modScreen(run: RunState) {
+  const mod = run.selectedMod;
+  const target = run.copies!.find(c => c.id === run.selectedCopy);
+  const perk = run.log.at(-1);
+  const choice = !mod ? `<div class="floor-offers">${run.modOffers!.map(m =>
+    `<button data-mod="${m}"><strong>${modBadge(m)}</strong><span>${MODS[m].detail}</span></button>`).join('')}</div>`
+    : !target ? `<div class="copy-picker">${run.copies!.filter(c => canModify(mod, c)).map(c =>
+      `<button data-mod-copy="${c.id}"><b>${knownAmmo[c.round].name} #${c.id + 1}</b>${modBadge(c.mod)}</button>`).join('')}</div>`
+    : `<div class="mod-confirm"><h2>${knownAmmo[target.round].name} #${target.id + 1}</h2>
+       <p>${modBadge(target.mod) || '개조 없음'} → ${modBadge(mod)}</p>
+       ${target.mod ? '<p class="overwrite">기존 개조 효과가 사라집니다.</p>' : ''}
+       <button class="primary" data-mod-confirm>개조 확정 · 다음 층으로 →</button></div>`;
+  return `<section class="run-panel floor-choice" data-inventory-revision="${run.revision}">
+    <span class="sector-label">${floorAt(run.depth, run.version)}층 클리어 · 무료 1회</span>
+    <h1>탄약 개조</h1>
+    ${perk?.type === 'perk' ? `<p class="floor-receipt">특성 획득 · ${PERKS[perk.perk].name}</p>` : ''}
+    ${mod ? `<p>${modBadge(mod)} · ${MODS[mod].detail}</p>` : ''}
+    ${choice}
+    <div class="trade-navigation">${mod ? '<button data-mod-back>← 뒤로</button>' : ''}
+      <button data-mod-skip>개조 포기 · 다음 층으로 →</button></div>
+  </section>`;
+}

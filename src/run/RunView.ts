@@ -1,3 +1,7 @@
+import { modScreen, perkScreen, routeScreen } from './FloorScreens';
+import { selectCopy, selectMod, resolveModification, choosePerk, chooseRoute } from './campaign';
+import type { Perk, Mod } from '../prototype/tactics';
+import { RUN_VERSION } from './content';
 import { mountAmmoTooltips } from '../prototype/AmmoTooltips';
 import { Recorder } from './debug/recorder';
 import { mountReportPanel } from './debug/panel';
@@ -18,6 +22,7 @@ import '../prototype/combat.css';
 import '../prototype/laboratory.css';
 import './run.css';
 import './ammoDeck.css';
+import './floor.css';
 
 const playing = (run: RunState | null): run is RunState => !!run && run.phase !== 'death' && run.phase !== 'victory';
 
@@ -39,7 +44,10 @@ export function mountRun(root: HTMLElement) {
   const recorder = new URLSearchParams(location.search).get('runDebug') === '1' ? new Recorder(BUILD_ID, mode) : undefined;
   if (recorder) mountReportPanel(main, recorder);
   const otherMode = mode === 'legacy' ? 'deck' : 'legacy';
-  const saveKey = storageKeys(mode).save;
+  const historical = mode === 'deck' && new URLSearchParams(location.search).get('rules') === 'v19';
+  const version = historical ? 19 : RUN_VERSION;
+  const saveKey = storageKeys(mode, version).save;
+  const currentSave = () => readPlayableRun(localStorage, true, mode, mode === 'deck' ? version : undefined);
   let save: RunState | null = null;
   let best = 0;
   let stored: string | null = null;
@@ -48,7 +56,7 @@ export function mountRun(root: HTMLElement) {
   function readCheckpoint() {
     const bytes = localStorage.getItem(saveKey);
     if (save && bytes !== null && bytes === stored) return { ...save, activeMs: persistedMs };
-    return readPlayableRun(localStorage, true, mode);
+    return currentSave();
   }
   let persist = true;
   let menu = true;
@@ -59,8 +67,8 @@ export function mountRun(root: HTMLElement) {
   let shopTab: ShopTab = 'buy';
   let duplicateChoice: string | undefined;
   let upgradeChoice: string | undefined;
-  const transaction = mountAmmoTransaction(main, () => menu ? null : save, (revision, mode, round, quantity) => {
-    if (save && !menu) commit(removeOwnedAmmo(save, revision, mode, round, quantity));
+  const transaction = mountAmmoTransaction(main, () => menu ? null : save, (revision, mode, round, quantity, copyId) => {
+    if (save && !menu) commit(removeOwnedAmmo(save, revision, mode, round, quantity, undefined, copyId));
   }, revision => {
     if (save && !menu) commit(expandCapacity(save, revision));
   });
@@ -84,14 +92,14 @@ export function mountRun(root: HTMLElement) {
     notice.innerHTML = '저장 실패로 작전을 중단했습니다. 저장 공간과 권한을 확인한 뒤 마지막 저장에서 재개하세요. <button data-reload>다시 불러오기</button>';
   }
   try {
-    save = readPlayableRun(localStorage, true, mode);
+    save = currentSave();
     if (save && playing(save)) recorder?.attach(save, true);
     if (save?.phase === 'death' || save?.phase === 'victory') menu = false;
     if (location.hash === '#continue') {
       history.replaceState(null, '', location.pathname + location.search);
       if (playing(save)) menu = false;
     }
-    best = bestPosition(localStorage, mode);
+    best = bestPosition(localStorage, mode, version);
     persistedMs = save?.activeMs ?? 0;
     const raw = stored = localStorage.getItem(saveKey);
     if (!save && raw) notice.textContent = '저장된 작전을 읽을 수 없습니다. 새 작전을 시작하면 기존 기록을 복구용으로 보관합니다.';
@@ -110,7 +118,7 @@ export function mountRun(root: HTMLElement) {
         save = next;
         persistedMs = next.activeMs;
         stored = localStorage.getItem(saveKey);
-        best = bestPosition(localStorage, mode);
+        best = bestPosition(localStorage, mode, version);
         return true;
       }
     } catch { /* 저장소 자체 접근이 거절될 수 있다. */ }
@@ -174,6 +182,16 @@ export function mountRun(root: HTMLElement) {
       content.innerHTML = configuring
         ? newOperationScreen(playing(save), new URLSearchParams(location.search).get('seed')?.slice(0, 96) ?? '', readRunHistory(save, localStorage, mode), mode)
         : titleScreen(playing(save) ? save : null, best, mode, !!readPlayableRun(localStorage, false, otherMode));
+      if (!configuring && mode === 'deck') {
+        if (historical) {
+          el('[data-new]').textContent = 'v0.04 작전으로 →';
+        } else if (readPlayableRun(localStorage, false, mode, 19)) {
+          const button = document.createElement('button');
+          button.dataset.resumeOld = '';
+          button.textContent = '이전 8교전 작전 이어하기 →';
+          el('.cover-actions').append(button);
+        }
+      }
       el('.cover-art').append(canvas);
       const stage = getScene();
       stage.resetLabScene();
@@ -186,6 +204,9 @@ export function mountRun(root: HTMLElement) {
     }
     const run = save!;
     switch (run.phase) {
+      case 'route': content.innerHTML = routeScreen(run); break;
+      case 'perk': content.innerHTML = perkScreen(run); break;
+      case 'mod': content.innerHTML = modScreen(run); break;
       case 'entry': {
         const { stage } = currentEncounter(run);
         content.innerHTML = entryScreen(run);
@@ -319,8 +340,14 @@ export function mountRun(root: HTMLElement) {
     const d = b.dataset;
     if ((d.guide === 'ammo' || d.guide === 'gear') && menu && !configuring) {
       showFieldGuide(main, d.guide, mode);
+    } else if (('resumeOld' in d && menu) || (historical && 'new' in d)) {
+      const url = new URL(location.href);
+      if (historical) url.searchParams.delete('rules');
+      else { url.searchParams.set('rules', 'v19'); url.hash = 'continue'; }
+      location.assign(url);
     } else if ('resumeOther' in d && menu) {
       const url = new URL(location.href);
+      url.searchParams.delete('rules');
       if (otherMode === 'legacy') url.searchParams.set('ammoMode', 'legacy');
       else url.searchParams.delete('ammoMode');
       url.hash = 'continue';
@@ -346,8 +373,14 @@ export function mountRun(root: HTMLElement) {
       const shown = b.closest<HTMLElement>('[data-inventory-revision]')?.dataset.inventoryRevision;
       if (shown !== undefined && Number(shown) !== save.revision) return;
       const tab = 'closeDuplicate' in d || 'closeUpgrade' in d ? 'buy' : d.shopTab;
-      if (d.enter) {
-        const count = Number(el<HTMLSelectElement>('[data-count]').value);
+      if (d.route) commit(chooseRoute(save, d.route, Number(shown)));
+      else if (d.perk) commit(choosePerk(save, d.perk as Perk, Number(shown)));
+      else if (d.mod) commit(selectMod(save, d.mod as Mod, Number(shown)));
+      else if ('modCopy' in d) commit(selectCopy(save, Number(d.modCopy), Number(shown)));
+      else if ('modBack' in d) commit(save.selectedCopy == null ? selectMod(save, null, Number(shown)) : selectCopy(save, null, Number(shown)));
+      else if ('modConfirm' in d || 'modSkip' in d) commit(resolveModification(save, Number(shown), 'modSkip' in d));
+      else if (d.enter) {
+        const count = Number(el<HTMLSelectElement>('[data-count]')?.value ?? 0);
         commit(enterEncounter(save, d.enter, count, Number(shown)));
       } else if (tab === 'buy' || tab === 'sell' || tab === 'remove' || tab === 'duplicate' || tab === 'upgrade') {
         if (save.phase === 'shop' && !save.pending && shopTab !== tab) {
@@ -359,7 +392,7 @@ export function mountRun(root: HTMLElement) {
         commit(upgradeAttachment(save, d.upgrade as AttachmentId, Number(shown)));
       } else if (d.firstAid) commit(firstAid(save, d.firstAid, Number(shown)));
       else if ('expandCapacity' in d) transaction.openExpansion();
-      else if (isRoundForEra(d.openRemove, runEra(save))) transaction.open('remove', d.openRemove);
+      else if (isRoundForEra(d.openRemove, runEra(save))) transaction.open('remove', d.openRemove, d.physical === undefined ? undefined : Number(d.physical));
       else if (isRoundForEra(d.openDiscard, runEra(save))) transaction.open('discard', d.openDiscard);
       else if (isRoundForEra(d.openSell, runEra(save))) transaction.open('sell', d.openSell);
       else if ('manage' in d) equipment.show(save);
@@ -416,8 +449,8 @@ export function mountRun(root: HTMLElement) {
       if (event.key === storageKeys(otherMode).save && menu && !configuring) render();
       return;
     }
-    const next = readPlayableRun(localStorage, true, mode);
-    best = bestPosition(localStorage, mode);
+    const next = currentSave();
+    best = bestPosition(localStorage, mode, version);
     stored = null;
     if (next?.instanceId === save?.instanceId && next?.revision === save?.revision) return;
     save = next;

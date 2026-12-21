@@ -1,3 +1,4 @@
+import { modBadge, overheated } from './tactics';
 import { ammoInspectors, type Inspection } from './AmmoTooltips';
 import { ammoDamage } from './AmmoStats';
 import type { AttachmentEffects } from './attachmentEffects';
@@ -134,9 +135,13 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
             || (f.kind === 'support' && f.support.index === ordinal));
           const value = slot.querySelector<HTMLElement>('.slot-value')!;
           const title = slot.querySelector<HTMLElement>(':scope > b')!;
-          const previous = { value: value.innerHTML, title: title.textContent, family: slot.dataset.family!,
+          const mod = slot.querySelector('.mod-badge');
+          const previous = { value: value.innerHTML, blocked: slot.hasAttribute('data-blocked'), title: title.textContent, family: slot.dataset.family!,
             unfired: slot.hasAttribute('data-unfired'), recipient: slot.hasAttribute('data-recipient') };
           restore.push(() => {
+            slot.querySelector('.mod-badge')?.remove();
+            if (mod) slot.append(mod);
+            slot.toggleAttribute('data-blocked', previous.blocked);
             value.innerHTML = previous.value;
             title.textContent = previous.title;
             slot.dataset.family = previous.family;
@@ -144,13 +149,21 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
             slot.toggleAttribute('data-recipient', previous.recipient);
             delete slot.dataset.trial;
           });
+          if (i === selected) {
+            mod?.remove();
+            const copy = game.state.deck?.hand.find(c => c.id === Number(button.dataset.copy));
+            slot.insertAdjacentHTML('beforeend', modBadge(copy?.mod));
+          }
           slot.dataset.trial = id;
           slot.dataset.family = ammo[id].family;
           title.textContent = ammo[id].name;
           slot.toggleAttribute('data-recipient', false);
           slot.toggleAttribute('data-unfired', !frame);
           const shot = frame?.kind === 'shot' ? frame.shot : undefined;
-          value.innerHTML = frame ? slotValue(id, effects, shot, true, !!game.state.deck) : game.state.deck ? '미발사' : '';
+          const last = candidate.frames.filter(f => f.kind === 'shot' || f.kind === 'support').at(-1);
+          const blocked = !frame && last && overheated(last.state) && last.state.enemies.some(e => e.hp) && last.state.playerHp !== 0;
+          slot.toggleAttribute('data-blocked', !!blocked);
+          value.innerHTML = blocked ? '열 차단' : frame ? slotValue(id, effects, shot, true, !!game.state.deck) : game.state.deck ? '미발사' : '';
           if (bonuses.has(i) === shown.has(i)) return;
           const gain = shown.has(i);
           slot.dataset.change = gain ? 'gain' : 'loss';
