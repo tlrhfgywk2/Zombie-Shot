@@ -107,6 +107,9 @@ it('강제 적용 수·순서·판본·체력·과거 경계를 위조할 수 �
   expect(mutationLimit(run)).toBe(1);
   for (const n of [0,2,-1,NaN]) expect(enterEncounter(run,id,n,run.revision)).toBe(run);
   expect(enterEncounter(run,id,1,run.revision-1)).toBe(run);
+  const forged = structuredClone(run);
+  currentEncounter(forged).appliedMutationIds = ['division'];
+  expect(enterEncounter(forged,id,1,forged.revision)).toBe(forged);
   const active = playFourStep(run);
   const load = (data: unknown) => readRun({ getItem: () => JSON.stringify(data) },true,'deck',21);
   expect(load(load(active))).toEqual(active);

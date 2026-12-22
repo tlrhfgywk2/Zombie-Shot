@@ -85,9 +85,11 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
   if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0 || playerHp > playerMaxHp(era))) throw new RangeError('진입 체력이 올바르지 않습니다.');
   if (deckSeed?.rules === ELEVEN) {
     const floor = Math.ceil(deckSeed.depth / FOUR_SIZE);
+    const gate = deckSeed.depth % FOUR_SIZE === 0;
     if (!deckSeed.copies || playerHp === undefined || !matchesFloor(deckSeed.seed, deckSeed.depth, mutations) ||
         stage.id !== deckSeed.stageId || !stage.enemies.length || stage.enemies.some(e => !e.grid || e.floor !== floor) ||
-        deckSeed.bossFloor !== (deckSeed.depth % FOUR_SIZE === 0 ? floor : undefined)) {
+        deckSeed.bossFloor !== (gate ? floor : undefined) || (gate && stage.enemies.length !== 1) ||
+        stage.enemies.some(e => (e.archetype === 'colossus') !== gate)) {
       throw new Error('층별 전장 또는 돌연변이가 일치하지 않습니다.');
     }
   } else if (deckSeed?.copies && mutations.length) throw new Error('이전 4교전 작전에는 변이를 적용할 수 없습니다.');

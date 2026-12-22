@@ -24,7 +24,7 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
   onHealth: (hp: number, capacity: number) => void, onEnd: (volleys: VolleyInput[]) => void, recorder?: Recorder) {
   const setup = entrySetup(run);
   const ids = currentEncounter(run).appliedMutationIds!;
-  const rules = ids.map(id => mutationDescription(id, runEra(run), !!run.distanceRule));
+  const rules = isEleven(run) ? [] : ids.map(id => mutationDescription(id, runEra(run), !!run.distanceRule));
   const { zone, kind } = currentEncounter(run);
   const conditions = zone ? `<details class="zone-strip"><summary data-conditions></summary><p>${zoneDetail(zone, !!run.distanceRule)}</p></details>`
     : run.copies && kind === 'boss' && run.depth > 4 ? '<div class="zone-strip" data-conditions></div>' : '';

@@ -4,7 +4,7 @@ import { startLabEncounter, resolveLabVolley } from '../prototype/labEncounter';
 import { zoneDetail, ZONES } from '../prototype/tactics';
 import { mutationDescription } from '../prototype/mutations';
 import { labTestSetup } from '../prototype/labTestSetup';
-import { createOperation, createV19Operation, currentEncounter, encounterDeckSeed, enterEncounter } from './campaign';
+import { createOperation, createV20Operation, createV19Operation, currentEncounter, encounterDeckSeed, enterEncounter } from './campaign';
 import { readRun, storageKeys, writeRun } from './save';
 import { floorSize } from './content';
 import { shopOffers } from './economy';
@@ -21,7 +21,7 @@ function memory() {
 
 it('도감·장비 툴팁·상점 진열은 거리 판본에 맞고 추첨·가격은 동일하다', () => {
   const current = createOperation('탄창');
-  const prior = createOperation('탄창', 'LOCAL', '탄창', 'deck', 'meters');
+  const prior = createV20Operation('탄창', 'LOCAL', '탄창', 'deck', 'meters');
   const samples = { lightweightMagazine: 3, extendedMagazine: 8, tacticalMagazine: 47, openingExtendedMagazine: 343 };
   for (const [item, roll] of Object.entries(samples)) {
     const next = shopOffers(current.seed, 'encounter-1', roll, current).at(-1)!;

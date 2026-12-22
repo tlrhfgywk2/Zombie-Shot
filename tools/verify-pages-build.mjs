@@ -16,7 +16,7 @@ async function verifyDeck(page) {
   await click('[data-confirm-new]');
   await click('[data-enter]');
   const cards = loc('.lab-choices [data-copy]');
-  assert.match(await loc('.run-hud').innerText(), /1층\s*·\s*1\s*\/\s*4/);
+  assert.match(await loc('.run-hud').innerText(), /1\/11층\s*·\s*1\s*\/\s*4/);
   assert.equal(await loc('[data-count]').count(), 0);
   assert.equal(await cards.first().locator('[data-ammo-stat="heat"] b').innerText(), '+10');
   for (let turn = 0; turn < 3; turn++) {

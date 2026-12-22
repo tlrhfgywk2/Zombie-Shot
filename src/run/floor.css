@@ -133,6 +133,9 @@
 }
 .campaign .floor-mutations:hover { background: #354b31; }
 .combat-conditions { background: #17241e; }
+@media (min-width: 1001px) {
+  .campaign .combat-conditions + .run-scene-dock .lab-scene { height: clamp(285px, 36dvh, 410px); }
+}
 .combat-conditions .zone-strip { flex: 1; }
 .combat-conditions .floor-mutations { margin-left: auto; }
 .route-heading { margin-bottom: 14px; }
@@ -160,7 +163,8 @@
 @media (max-width: 760px) {
   .combat-conditions .zone-strip { padding-inline: 7px; font-size: .9rem; }
   .campaign .floor-mutations { padding-inline: 8px; }
-  .operation-status .goal { display: none; }
+  #mutation-list { max-height: 94dvh; padding-inline: 14px; }
+  #mutation-list li { padding-block: 7px; }
   .entry-roster > span { white-space: normal; }
   .entry-roster b { white-space: nowrap; }
 }

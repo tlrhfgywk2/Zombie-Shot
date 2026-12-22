@@ -182,3 +182,41 @@ it('저온지대에서 소환수·기동력·회복은 다른 변이와 함께 �
   expect(child.splitSpent).toBe(false);
   expect(s.divisionQueue).toHaveLength(0);
 });
+
+it('소환·분열·증원은 전장 보정 없이 개별 반올림 뒤 과잉 성장만 적용한다', () => {
+  for (let floor = 1; floor <= 11; floor++) {
+    const depth = 4 * floor - 1;
+    const tested = new Set<string>();
+    const expected = floor === 1 ? 1 : floor === 11 ? 2 : floor === 2 ? 3 : 4;
+    for (let n = 0; n < 1200 && tested.size < expected; n++) {
+      const seed = '생성-' + n;
+      const ids = floorMutations(seed,depth);
+      const growth = ids.includes('overgrowth');
+      const hp = (base: number) => {
+        const scaled = Math.floor((base * (floor + 9) + 5) / 10);
+        return growth ? Math.floor((scaled * 5 + 2) / 4) : scaled;
+      };
+      if (tested.has('소환' + growth) && (tested.has('분열' + growth) || !ids.includes('division'))) continue;
+      if (routeOptions(seed,depth,[],'grid-v1',21)[0]!.stage.id !== 'nest') continue;
+      const nest = encounter(depth,seed);
+      const mother = nest.enemies[1]!;
+      if (!tested.has('소환' + growth)) {
+        act(nest.arena,nest.enemies,mother,true);
+        expect(nest.enemies[2]).toMatchObject({ origin: 'summon', hp: hp(35), maxHp: hp(35), mutations: ids });
+        const gate = encounter(depth + 1,seed);
+        gate.turns = 2;
+        reinforce(gate,[]);
+        const pair = shuffle(escorts,seededRandom(gate.deck!.key + ':wave:1'));
+        expect(gate.enemies.slice(1).map(e => e.hp)).toEqual(floor === 1 ? [] : pair.slice(0,2).map(e => hp(e.hp)));
+        tested.add('소환' + growth);
+      }
+      if (ids.includes('division')) {
+        mother.hp = 0;
+        settleDeaths(nest);
+        expect(nest.enemies.find(e => e.origin === 'division')).toMatchObject({ hp: hp(12), maxHp: hp(12), mutations: ids });
+        tested.add('분열' + growth);
+      }
+    }
+    expect(tested.size).toBe(expected);
+  }
+});

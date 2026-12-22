@@ -17,7 +17,8 @@ export const RUN_VERSION = 21;
 export type DistanceRule = 'meters' | 'grid-v1';
 export const FOUR_GENERATION = 'endless-v2';
 export const fourVersion = (v: unknown): v is 20 | 21 => v === 20 || v === RUN_VERSION;
-export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19 || fourVersion(version);
+export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19 || version === 20;
+export const isFloorVersion = (version: unknown) => version === RUN_VERSION || isEndlessVersion(version);
 export const RUN_GENERATION = 'endless-v1';
 export const LINEAR_GENERATION = 'linear-ammo-v5';
 export const RUN_TUNING = {

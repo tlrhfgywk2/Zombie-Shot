@@ -31,7 +31,7 @@ function hudEncounter(run: RunState) {
 }
 
 export const progressLabel = (run: RunState) => isFloorRun(run)
-  ? `${floorAt(run.depth, run.version)}층 · ${positionAt(run.depth, run.version)}/${floorSize(run.version)}` : `${run.depth} / ${run.schedule.length}`;
+  ? `${floorAt(run.depth, run.version)}${isEleven(run) ? "/11" : ""}층 · ${positionAt(run.depth, run.version)}/${floorSize(run.version)}` : `${run.depth} / ${run.schedule.length}`;
 const location = (run: RunState) => isFloorRun(run) ? branchLabel(run.depth, run.version, currentEncounter(run)?.branch) : run.depth + '번째 조우';
 const floorClear = (run: RunState) => isFloorRun(run) && currentEncounter(run).kind === 'boss' && run.hp > 0;
 
@@ -54,6 +54,14 @@ export function titleScreen(save: RunState | null, best = 0, mode: AmmoMode = 'd
     </div></section>`;
 }
 
+function historyLabel(record: RunRecord) {
+  if (!('clearedDepth' in record)) return record.floor + '층 도달';
+  const depth = record.clearedDepth;
+  if (record.generation === ELEVEN) return depth === FINAL_DEPTH ? '작전 성공 · 44전' : depth + '전 완료';
+  const progress = depth ? positionLabel(depth, record.version) : '1-0';
+  return record.version === 20 ? '무한 · ' + progress : progress;
+}
+
 export function newOperationScreen(replacing: boolean, seed: string, history: readonly RunRecord[], mode: AmmoMode = 'deck') {
   return `<section class="operation-cover operation-setup">
     <div class="cover-art"></div>
@@ -68,14 +76,14 @@ export function newOperationScreen(replacing: boolean, seed: string, history: re
       <section class="operation-history" aria-label="이전 작전">
         <h3>이전 작전</h3>
         ${history.length ? `<div class="operation-history-heading"><span>최근순</span><span>시드</span><span>최종 클리어</span></div>
-          <ol>${history.map((record, index) => `<li><button type="button" data-use-seed="${html(record.seed)}" title="이 시드 사용"><span class="history-order">${index + 1}</span><span>${html(record.seed)}</span><strong>${'clearedDepth' in record ? (record.clearedDepth ? record.generation === ELEVEN ? record.clearedDepth === FINAL_DEPTH ? '작전 성공 · 44전' : record.clearedDepth + '전 완료' : positionLabel(record.clearedDepth, record.version) : '1-0') : `${record.floor}층 도달`}</strong></button></li>`).join('')}</ol>` : '<p>기록된 작전이 없습니다.</p>'}
+          <ol>${history.map((record, index) => `<li><button type="button" data-use-seed="${html(record.seed)}" title="이 시드 사용"><span class="history-order">${index + 1}</span><span>${html(record.seed)}</span><strong>${historyLabel(record)}</strong></button></li>`).join('')}</ol>` : '<p>기록된 작전이 없습니다.</p>'}
       </section>
     </div></section>`;
 }
 
 export function statusStrip(run: RunState) {
   return `<div class="operation-status"><span class="player-health">체력 <b><strong data-hp>${run.hp}</strong> / ${run.maxHp}</b><meter data-hp-bar min="0" max="${run.maxHp}" value="${run.hp}" aria-label="남은 체력"></meter></span>
-    <span>보급권 <b data-credits>${run.credits}장</b></span><span class="floor-hud"><b>${progressLabel(run)}</b>${isEleven(run) ? '<span class="goal">목표 11층</span>' : ''} ${hudEncounter(run)}</span></div>`;
+    <span>보급권 <b data-credits>${run.credits}장</b></span><span class="floor-hud"><b>${progressLabel(run)}</b> ${hudEncounter(run)}</span></div>`;
 }
 
 

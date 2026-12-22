@@ -142,9 +142,8 @@ export function createV19Operation(seed: string, buildId = 'LOCAL', instanceId =
   return mode === 'deck' ? { ...run, ammoMode: mode, openingDrawSince: 0, retentionSince: 0, startingStandards: BASE_STANDARDS, standardCount: BASE_STANDARDS, ownedAmmo: { ...T.deckStartingAmmo } } : run;
 }
 
-export function createOperation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck',
-  distanceRule?: DistanceRule): RunState {
-  return createDeckOperation(seed, buildId, instanceId, mode, distanceRule ?? 'grid-v1', distanceRule === 'meters' ? 20 : RUN_VERSION);
+export function createOperation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck'): RunState {
+  return createDeckOperation(seed, buildId, instanceId, mode, 'grid-v1', RUN_VERSION);
 }
 
 export function createV20Operation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck',
@@ -210,7 +209,7 @@ export function enterEncounter(run: RunState, encounterId: string, count: number
   const encounter = currentEncounter(run);
   if (run.phase !== 'entry' || revision !== run.revision || encounterId !== encounter.id ||
       !Number.isSafeInteger(count) || count < 0 || (isEleven(run)
-        ? encounter.generation !== ELEVEN || count !== mutationLimit(run)
+        ? encounter.generation !== ELEVEN || encounter.appliedMutationIds !== undefined || count !== mutationLimit(run)
         : count > (run.catalysts ?? 0))) return run;
   const appliedMutationIds = mutationOrder(run.seed, encounter).slice(0, count);
   if (appliedMutationIds.length !== count || (isEleven(run) && !matchesFloor(run.seed, run.depth, appliedMutationIds))) return run;

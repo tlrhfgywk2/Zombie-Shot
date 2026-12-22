@@ -44,19 +44,22 @@ export function physicalVolley(state: LabEncounter, kit: LoadoutSnapshot): Volle
   return { targetId, turn, magazine, copyIds: placed.map(c => c.id), ...(release >= 0 && { dischargeIndex: release }) };
 }
 
-export function playFourFight(run: RunState, observe?: (state: LabEncounter) => void) {
+export function playFourFight(run: RunState, observe?: (state: LabEncounter, beforePlanning?: LabEncounter) => void) {
   const encounter = currentEncounter(run);
   const kit = combatLoadout(run);
   let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, 'current', kit, encounterDeckSeed(run));
   const volleys: VolleyInput[] = [];
+  let beforePlanning: LabEncounter | undefined;
   while (state.phase === 'planning') {
-    observe?.(state);
+    observe?.(state, beforePlanning);
     const weak = state.deck!.hand.find(c => c.round === 'standard' && !c.mod);
     if (weak && !overheated(state)) state = quickExchange(state, weak.id);
     const input = physicalVolley(state, kit);
     if (state.deck!.exchanged !== undefined) input.exchangeId = state.deck!.exchanged;
     const targeted = selectStartingTarget(state, input.targetId);
-    const end = [...resolveLabVolley(targeted, input.magazine, kit, 'current', input)].at(-1);
+    const frames = [...resolveLabVolley(targeted, input.magazine, kit, 'current', input)];
+    const end = frames.at(-1);
+    if (observe) beforePlanning = frames.at(-2)?.state;
     if (!end) throw Error('실탄 또는 발사 입력 오류');
     state = end.state;
     volleys.push(input);

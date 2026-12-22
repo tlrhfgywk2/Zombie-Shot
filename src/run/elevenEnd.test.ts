@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { perkIds } from '../prototype/tactics';
 import { ammo } from '../prototype/ammoCatalog';
 import { resolveLabVolley, startLabEncounter } from '../prototype/labEncounter';
 import { playFourStep } from '../simulation/FourEncounterPolicy';
@@ -59,6 +60,11 @@ it('10층 교범·개조와 11층 마지막 교전에서 저장을 끊어도 승
         }
         seen.push(run.phase);
         run = resume(run);
+      }
+      if (run.phase === 'combat' && run.depth === 39) {
+        const exhausted = playFourStep({ ...run, perks: [...perkIds] });
+        expect(exhausted).toMatchObject({ phase: 'results', manual: false, credits: run.credits });
+        expect(acknowledgeResults(exhausted,exhausted.revision).phase).toBe('shop');
       }
       const next = ['shop','reward'].includes(run.phase) ? advanceRun(run,run.revision)
         : playFourStep(run,[1,run.depth >= 37 ? 2 : 1]);

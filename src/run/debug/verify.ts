@@ -6,7 +6,7 @@ import { createV20Operation, isEleven, combatLoadout, createV19Operation, create
 import { isRound } from '../../prototype/ammoCatalog';
 import { countRounds } from '../../prototype/ammoDeck';
 import { compatible, perkIds } from '../../prototype/tactics';
-import { fourVersion, FOUR_GENERATION, RUN_VERSION, routeOptions, floorAt, generateFloor, isEndlessVersion, mutationOrder, positionAt, branchLabel, RUN_GENERATION } from '../content';
+import { fourVersion, FOUR_GENERATION, RUN_VERSION, routeOptions, floorAt, generateFloor, isFloorVersion, mutationOrder, positionAt, branchLabel, RUN_GENERATION } from '../content';
 import { boundaries, observedTurn, SCHEMA, type Report } from './report';
 
 function check(path: string, actual: unknown, recorded: unknown) {
@@ -25,7 +25,7 @@ function check(path: string, actual: unknown, recorded: unknown) {
 
 /** 입구 스냅샷을 기준으로 사망 교전 하나를 재생한다. 그 이전 거래의 진위는 판정하지 않는다. */
 export function verifyFailure(report: Report) {
-  if (report?.schema !== SCHEMA || report.generation !== (report.version === RUN_VERSION ? ELEVEN : report.version === 20 ? FOUR_GENERATION : RUN_GENERATION) || !isEndlessVersion(report.version)
+  if (report?.schema !== SCHEMA || report.generation !== (report.version === RUN_VERSION ? ELEVEN : report.version === 20 ? FOUR_GENERATION : RUN_GENERATION) || !isFloorVersion(report.version)
     || !['deck', 'legacy'].includes(report.ammoMode) || typeof report.seed !== 'string') throw Error('지원하지 않는 작전 또는 보고서 판본');
   const a = report.attempts?.at(-1);
   if (!a?.entry || a.status !== 'death') throw Error('사망 교전 입구 기록 누락');
