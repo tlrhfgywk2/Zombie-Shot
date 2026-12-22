@@ -41,11 +41,11 @@ it('밀집한 보스와 호위가 움직이고 죽거나 화면을 회전해도 
     x: 0, z: 0, grid: { tile: i ? 7 : 4 },
   }));
   const anchors = () => {
-    const points: Vector3[] = [];
+    const points = new Set<Vector3>();
     scene.root.traverse(o => {
-      if (o instanceof Mesh && o.geometry instanceof RingGeometry) points.push(o.parent!.position);
+      if (o instanceof Mesh && o.geometry instanceof RingGeometry) points.add(o.parent!.position);
     });
-    return points;
+    return [...points];
   };
   scene.sync(targets, null);
   for (const aspect of [2, .8, 2]) {

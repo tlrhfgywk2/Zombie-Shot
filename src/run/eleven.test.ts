@@ -111,7 +111,7 @@ it('강제 적용 수·순서·판본·체력·과거 경계를 위조할 수 �
   currentEncounter(forged).appliedMutationIds = ['division'];
   expect(enterEncounter(forged,id,1,forged.revision)).toBe(forged);
   const active = playFourStep(run);
-  const load = (data: unknown) => readRun({ getItem: () => JSON.stringify(data) },true,'deck',21);
+  const load = (data: unknown) => readRun({ getItem: () => JSON.stringify(data) },true,'deck',RUN_VERSION);
   expect(load(load(active))).toEqual(active);
   expect(load({ ...active, generation: 'endless-v2' })).toBeNull();
   expect(load({ ...active, vulnerabilityStackingSince: 1 })).toBeNull();
@@ -140,5 +140,5 @@ it('ba16219의 실제 격자 2층 수문 저장과 사망 보고서는 20판 그
   expect(death.phase).toBe('death');
   writeRun(death,storage);
   expect(readRun(storage,true,'deck',20)).toEqual(death);
-  expect(readRun(storage,true,'deck',21)).toEqual(latest);
+  expect(readRun(storage,true,'deck',RUN_VERSION)).toEqual(latest);
 });

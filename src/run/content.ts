@@ -12,13 +12,15 @@ import { shuffle } from './random';
 import { PLAYER_MAX_HP } from '../prototype/runEnemyTuning';
 
 export type AmmoMode = 'deck' | 'legacy';
-export const RUN_VERSION = 21;
+export const RUN_VERSION = 22;
+export const elevenVersion = (v: unknown): v is 21 | 22 => v === 21 || v === RUN_VERSION;
+export const usesTileBlast = (version: number) => version >= 22;
 // 경로·저장 판본과 전투 거리 규칙을 독립적으로 유지한다.
 export type DistanceRule = 'meters' | 'grid-v1';
 export const FOUR_GENERATION = 'endless-v2';
-export const fourVersion = (v: unknown): v is 20 | 21 => v === 20 || v === RUN_VERSION;
+export const fourVersion = (v: unknown): v is 20 | 21 | 22 => v === 20 || elevenVersion(v);
 export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19 || version === 20;
-export const isFloorVersion = (version: unknown) => version === RUN_VERSION || isEndlessVersion(version);
+export const isFloorVersion = (version: unknown) => elevenVersion(version) || isEndlessVersion(version);
 export const RUN_GENERATION = 'endless-v1';
 export const LINEAR_GENERATION = 'linear-ammo-v5';
 export const RUN_TUNING = {
@@ -138,7 +140,7 @@ export function tuneFirstFloor(schedule: RunEncounter[], floor: number, fromDept
 /** 선택 전에는 두 후보만 계산하고, 확정된 전장만 이후 방문 이력에 남긴다. */
 export function routeOptions(seed: string, depth: number, visited: readonly RunEncounter[], distanceRule: DistanceRule = 'grid-v1',
   version = 20): RunEncounter[] {
-  const eleven = version === RUN_VERSION;
+  const eleven = elevenVersion(version);
   if (eleven && (!Number.isSafeInteger(depth) || depth < 1 || depth > FINAL_DEPTH || distanceRule !== 'grid-v1')) return [];
   const floor = floorAt(depth, RUN_VERSION);
   const slot = positionAt(depth, RUN_VERSION);

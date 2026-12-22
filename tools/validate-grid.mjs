@@ -85,6 +85,10 @@ async function check(width, height) {
   await page.locator('[data-target]').first().waitFor();
   assert.deepEqual(await page.locator('.tile-distance').allTextContents(), ['거리 6칸', '거리 7칸', '거리 7칸', '거리 8칸']);
   await capture('play');
+  assert.equal(await page.locator('[data-in-blast-range]').count(), 2);
+  await press('[data-target$="-e2"]');
+  assert.equal(await page.locator('[data-in-blast-range]').count(), 3);
+  await capture('play-7');
   await press('[data-home]');
   await press('[data-new]');
   await page.locator('#operation-seed').fill('v004-0');
@@ -131,11 +135,11 @@ async function check(width, height) {
     let stop;
     window.fixture = (name, turns, target, magazine, tile) => {
       stop?.();
-      const run = g.createV20Operation('거리-검증');
+      const run = g.createOperation('거리-검증');
       run.depth = name === 'extraction-gate' ? 8 : name === 'silo' ? 5 : name === 'service-door' ? 1 : 2;
       if (magazine) run.attachments = { magazine };
       for (let i = 0; i < 200; i++) {
-        const options = g.routeOptions(String(i), run.depth, []);
+        const options = g.routeOptions(String(i), run.depth, [], 'grid-v1', run.version);
         const e = options.find(o => o.stage.id === name);
         if (!e) continue;
         run.schedule = Array(g.positionAt(run.depth, run.version)).fill(e);
@@ -144,7 +148,7 @@ async function check(width, height) {
       run.phase = 'combat';
       const encounter = g.currentEncounter(run);
       if (encounter.stage.id !== name) throw Error('전장 누락');
-      encounter.appliedMutationIds = [];
+      encounter.appliedMutationIds = g.mutationOrder(run.seed, encounter).slice(0, g.mutationLimit(run));
       main.querySelector('.run-hud').innerHTML = g.statusStrip(run);
       main.querySelector('.kit-dock').innerHTML = g.kit(run);
       stop = g.mountRunBattle(content, canvas, scene, run, hp => {
@@ -180,14 +184,21 @@ async function check(width, height) {
         const clip = arena.target(e.id).project(scene.camera);
         return { id: e.id, x: rect.x + (clip.x + 1) * rect.width / 2, y: rect.y + (1 - clip.y) * rect.height / 2,
           tile: e.grid.tile, error: Math.abs(actor.model.root.position.z - g.tileDepth(e.grid.tile)),
-          ring: actor.ring.visible, selected: e.id === selected, dashed: arena.lines.dashed.visible };
+          secondary: actor.blastRing.visible, ring: actor.ring.visible, selected: e.id === selected, dashed: arena.lines.dashed.visible };
       });
     };
   });
   const points = () => page.evaluate(() => window.positions());
   const stable = async () => {
     await page.waitForFunction(() => window.positions().every(p => p.error < 1e-7 && p.ring === p.selected));
-    return points();
+    const formation = await points();
+    const center = formation.find(p => p.selected);
+    const expected = formation.filter(p => !p.selected && Math.abs(p.tile - center.tile) <= 1).map(p => p.id);
+    assert.deepEqual(formation.filter(p => p.secondary).map(p => p.id), expected);
+    assert.deepEqual(await page.locator('[data-in-blast-range][aria-description*="범위"]').evaluateAll(cards =>
+      cards.map(c => c.dataset.target)), expected);
+    assert.equal(await page.locator('[data-target][aria-pressed="true"]').count(), 1);
+    return formation;
   };
   async function setup(name, turns = 0, target = 0, magazine, tile) {
     await page.evaluate(args => window.fixture(...args), [name, turns, target, magazine, tile]);
@@ -218,7 +229,28 @@ async function check(width, height) {
   await capture('furnace');
   await aim();
   await press('[data-target$="-e3"]');
+  await stable();
   await capture('shared-7');
+  await page.locator('[data-target$="-e4"]').press('Enter');
+  assert.equal(await page.locator('[data-target$="-e4"]:focus').count(), 1);
+  assert.equal((await stable()).find(p => p.selected).tile, 8);
+  await capture('edge-8');
+  await page.evaluate(() => {
+    const game = window.controller;
+    game.state.enemies[3].hp = 1;
+    game.selectTarget(game.state.targetId);
+  });
+  await press('[data-copy][data-round=standard]');
+  const firing = await page.evaluate(() => {
+    document.querySelector('[data-fire]').click();
+    return [document.querySelectorAll('[data-in-blast-range]').length,
+      document.querySelectorAll('[data-target][aria-pressed=true]').length,
+      window.positions().some(p => p.secondary || p.ring)];
+  });
+  assert.deepEqual(firing, [0, 0, false]);
+  await page.waitForFunction(() => window.controller.state.phase === 'planning');
+  assert.equal((await stable()).length, 3);
+  await capture('retarget');
   assert.equal((await setup('bunker', 5))[0].tile, 4);
   assert.match(await page.locator('.target-card').innerText(), /돌진 3칸[\s\S]*다음 턴\s*피해 2/);
   await capture('charge-4');
@@ -251,6 +283,10 @@ async function check(width, height) {
   }
   assert.ok((await setup('extraction-gate', 5)).length >= 5);
   await capture('waves');
+  await press('[data-target^="escort-2"]');
+  await stable();
+  await capture('waves-switch');
+  if (touch) assert.ok(await page.locator('.lab-targets').evaluate(strip => strip.scrollLeft > 0));
   await aim();
   const before = await page.evaluate(() => JSON.stringify(window.controller.state));
   await page.setViewportSize({width: height, height: width});
@@ -271,6 +307,7 @@ async function check(width, height) {
     game.selectTarget(game.state.targetId);
   });
   for (let i = 0; i < 4; i++) await click(page.locator('[data-copy]').nth(i));
+  await stable();
   await capture('full');
   await setup('furnace');
   await page.evaluate(() => {

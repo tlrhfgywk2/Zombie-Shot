@@ -1,3 +1,5 @@
+import { tileBlastIndices } from './combatGrid';
+import { blastRange } from './ammoCatalog';
 import { nextWave } from './reinforcements';
 import { ZONES } from './tactics';
 import { isV17OrLater, isV16OrLater } from '../data/previousAttachmentBalance';
@@ -65,12 +67,25 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   detail.hidden = !selectedSteps;
   detail.innerHTML = selectedSteps?.map(({ intent, tile }, i) =>
     `<span><b>${i ? '다음' : '이번'}</b> ${intent} <strong>→ ${tile}칸</strong></span>`).join('') ?? '';
+  const planning = state.phase === 'planning';
+  const selectedId = planning ? state.targetId
+    : last?.kind === 'shot' || last?.kind === 'echo' ? last.targetId : null;
+  const secondary = new Set<string>();
+  if (planning && state.tileBlast) {
+    const origin = state.enemies.findIndex(e => e.id === selectedId);
+    for (const i of tileBlastIndices(state.enemies, origin)) {
+      if (i !== origin) secondary.add(state.enemies[i]!.id);
+    }
+  }
+  const blastHelp = game.era === 'current'
+    ? blastRange(state.tileBlast) + '에 기존 폭발치만큼 피해 · 중심 폭발치 1 소모' + (state.deck?.physical ? ' · 기폭 개조 시 소모 없음' : '')
+    : '기존 폭발치만큼 기폭';
   scene.setLabEnemies(
     state.enemies.map((e) => ({ ...e, ...e.position,
       rupture: e.grid && burstSacDanger(e) ? 'danger' : forecast?.steps.get(e.id)?.[0]?.danger ? 'approaching' : undefined,
       landing: forecast?.steps.get(e.id)?.[0]?.tile, defeated: projectedById.get(e.id)?.hp === 0,
-      small: e.origin === 'division', prepared: enemyPrepared(e) })),
-    state.targetId,
+      inBlastRange: secondary.has(e.id), small: e.origin === 'division', prepared: enemyPrepared(e) })),
+    selectedId,
     state.arena,
   );
   scene.setWeaponHeat(state.weaponHeat, kind === 'reset' || kind === 'victory' || kind === 'defeat');
@@ -87,6 +102,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   let remainingHp = forecastHp;
   const strip = el('.lab-targets');
   const previous = strip.querySelector<HTMLElement>('[aria-pressed=true]')?.dataset.target;
+  const keepFocus = strip.querySelector('[data-target]:focus-visible');
   const scroll = strip.scrollLeft;
   strip.innerHTML = state.enemies
     .filter((e) => e.hp > 0 || e.revivalPending)
@@ -124,13 +140,13 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
         e.ownerId ? '<span>새끼</span>' : '',
         e.wound ? `<span>${combatIcon('wound')} 상처 ${e.wound}</span>` : '',
         e.vulnerable ? `<span>${combatIcon('vulnerability')} 취약 +${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴</span>` : '',
-        e.explosionStack ? `<span title="${state.deck?.physical ? '전장의 모든 생존 감염체에 기존 폭발치만큼 피해 · 기폭 개조 시 소모 없음' : game.era === 'current' ? '전장의 모든 생존 감염체에 기존 폭발치만큼 피해 · 중심 폭발치 1 소모' : '기존 폭발치만큼 기폭'}">${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
+        e.explosionStack ? `<span title="${blastHelp}">${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
       ].filter(Boolean);
       const recovered = restoredShields.get(e.id);
       const shield = e.maxShield ? `<span class="enemy-shield">${combatIcon('shield')} 보호막 ${e.shield} / ${e.maxShield}</span>
         <i class="shield-bar" aria-hidden="true"><i style="width:${100 * e.shield / e.maxShield}%"></i></i>
         ${recovered ? `<span class="enemy-shield">↻ 보호막 +${recovered} 회복</span>` : ''}` : '';
-      return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${state.targetId === e.id}" ${state.phase === 'planning' ? '' : 'disabled'}>
+      return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${selectedId === e.id}" ${secondary.has(e.id) ? 'data-in-blast-range aria-description="폭발·확산탄 범위 안"' : ''} ${state.phase === 'planning' ? '' : 'disabled'}>
         <strong>${e.order} · ${name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} 체력</b>
         <i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i>
         ${shield}<span>${grid ? `<b class="tile-distance">${distance}</b>` : distance} · ${intent}</span>${warning}
@@ -139,7 +155,8 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
     .join('') + (state.divisionQueue.length ? `<span class="spawn-queue">분열 대기 ${state.divisionQueue.length}마리</span>` : '');
   strip.scrollLeft = scroll;
   const selected = strip.querySelector<HTMLElement>('[aria-pressed=true]');
-  if (selected && previous !== state.targetId && strip.scrollWidth > strip.clientWidth) {
+  if (planning && keepFocus) selected?.focus({ preventScroll: true });
+  if (selected && previous !== selectedId && strip.scrollWidth > strip.clientWidth) {
     strip.scrollLeft += selected.getBoundingClientRect().left - strip.getBoundingClientRect().left
       - (strip.clientWidth - selected.offsetWidth) / 2;
   }

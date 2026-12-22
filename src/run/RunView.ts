@@ -2,7 +2,7 @@ import { previewVitals } from './FloorMutations';
 import { modScreen, perkScreen, routeScreen } from './FloorScreens';
 import { isEleven, mutationLimit, selectCopy, selectMod, resolveModification, choosePerk, chooseRoute } from './campaign';
 import type { Perk, Mod } from '../prototype/tactics';
-import { RUN_VERSION } from './content';
+import { RUN_VERSION, usesTileBlast } from './content';
 import { mountAmmoTooltips } from '../prototype/AmmoTooltips';
 import { Recorder } from './debug/recorder';
 import { mountReportPanel } from './debug/panel';
@@ -46,9 +46,9 @@ export function mountRun(root: HTMLElement) {
   if (recorder) mountReportPanel(main, recorder);
   const otherMode = mode === 'legacy' ? 'deck' : 'legacy';
   const rules = mode === 'deck' && new URLSearchParams(location.search).get('rules');
-  const version = rules === 'v19' ? 19 : rules === 'v20' ? 20 : RUN_VERSION;
+  const version = rules === 'v19' ? 19 : rules === 'v20' ? 20 : rules === 'v21' ? 21 : RUN_VERSION;
   const historical = version !== RUN_VERSION;
-  const resumableDeck = () => [RUN_VERSION, 20, 19].find(v => readPlayableRun(localStorage, false, 'deck', v));
+  const resumableDeck = () => [RUN_VERSION, 21, 20, 19].find(v => readPlayableRun(localStorage, false, 'deck', v));
   const saveKey = storageKeys(mode, version).save;
   const currentSave = () => readPlayableRun(localStorage, true, mode, mode === 'deck' ? version : undefined);
   let save: RunState | null = null;
@@ -187,11 +187,11 @@ export function mountRun(root: HTMLElement) {
         : titleScreen(playing(save) ? save : null, best, mode, otherMode === 'deck' ? !!resumableDeck() : !!readPlayableRun(localStorage, false, otherMode), version);
       if (!configuring && mode === 'deck') {
         if (historical) el('[data-new]').textContent = '11층 작전으로 →';
-        for (const old of [20, 19]) {
+        for (const old of [21, 20, 19]) {
           if (old === version || !readPlayableRun(localStorage, false, mode, old)) continue;
           const button = document.createElement('button');
           button.dataset.resumeOld = 'v' + old;
-          button.textContent = old === 20 ? '이전 4교전 무한 작전 이어하기 →' : '이전 8교전 작전 이어하기 →';
+          button.textContent = old === 21 ? '이전 11층 작전 이어하기 →' : old === 20 ? '이전 4교전 무한 작전 이어하기 →' : '이전 8교전 작전 이어하기 →';
           el('.cover-actions').append(button);
         }
       }
@@ -342,7 +342,7 @@ export function mountRun(root: HTMLElement) {
     lastClick = { screen, x: event.clientX, y: event.clientY, time: event.timeStamp };
     const d = b.dataset;
     if ((d.guide === 'ammo' || d.guide === 'gear') && menu && !configuring) {
-      showFieldGuide(main, d.guide, mode, mode === 'deck' && (!historical || !!save?.distanceRule));
+      showFieldGuide(main, d.guide, mode, mode === 'deck' && (!historical || !!save?.distanceRule), mode === 'deck' && usesTileBlast(version));
     } else if (('resumeOld' in d && menu) || (historical && 'new' in d)) {
       const url = new URL(location.href);
       if (!d.resumeOld) url.searchParams.delete('rules');
@@ -453,7 +453,7 @@ export function mountRun(root: HTMLElement) {
   function externalChange(event: StorageEvent) {
     if (!persist || event.storageArea !== localStorage) return;
     if (event.key !== null && event.key !== saveKey) {
-      if (menu && !configuring && (event.key === storageKeys(otherMode).save || [19, 20].some(v => event.key === storageKeys('deck', v).save))) render();
+      if (menu && !configuring && (event.key === storageKeys(otherMode).save || [19, 20, 21].some(v => event.key === storageKeys('deck', v).save))) render();
       return;
     }
     const next = currentSave();

@@ -168,3 +168,13 @@
   .entry-roster > span { white-space: normal; }
   .entry-roster b { white-space: nowrap; }
 }
+
+.campaign .target-card[data-in-blast-range] { position: relative; }
+.campaign .target-card[data-in-blast-range]::before {
+  content: "";
+  position: absolute;
+  inset: 0 6px auto;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, #ffb952 0 8px, transparent 8px 12px);
+  pointer-events: none;
+}

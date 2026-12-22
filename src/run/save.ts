@@ -1,9 +1,9 @@
 import { ELEVEN, FINAL_DEPTH } from './eleven';
 import { BASE_STANDARDS, PREVIOUS_STANDARDS } from '../prototype/ammoDeck';
 import { parseRun, serializeRun } from './saveLog';
-import { isEleven, createV20Operation, isFloorRun, chooseRoute, choosePerk, selectMod, selectCopy, resolveModification, createV19Operation, firstAid, runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
+import { isEleven, createV21Operation, createV20Operation, isFloorRun, chooseRoute, choosePerk, selectMod, selectCopy, resolveModification, createV19Operation, firstAid, runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { ammoOptions, isCurrentOffer } from './economy';
-import { fourVersion, FOUR_GENERATION, tuneFirstFloor, floorAt, generateFloor, shiftStartingPositions, isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION, type AmmoMode } from './content';
+import { elevenVersion, fourVersion, FOUR_GENERATION, tuneFirstFloor, floorAt, generateFloor, shiftStartingPositions, isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION, type AmmoMode } from './content';
 import { EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import { attachmentDefinition, v11Attachment } from '../data/attachmentDefinitions';
 
@@ -20,8 +20,8 @@ export const BEST_KEY = 'zombie-shot.endless.best';
 export const RUN_HISTORY_KEY = 'zombie-shot.endless.history';
 const RUN_HISTORY_LIMIT = 10;
 export function storageKeys(mode: AmmoMode = 'legacy', version: number = RUN_VERSION) {
-  if (mode === 'deck' && version === RUN_VERSION) return {
-    save: 'zombie-shot.extraction.v21.eleven', history: RUN_HISTORY_KEY + '.eleven', best: BEST_KEY + '.eleven',
+  if (mode === 'deck' && elevenVersion(version)) return {
+    save: `zombie-shot.extraction.v${version}.eleven`, history: RUN_HISTORY_KEY + '.eleven', best: BEST_KEY + '.eleven',
   };
   if (mode === 'deck' && version === 20) return {
     save: 'zombie-shot.extraction.v20.deck-v2', history: RUN_HISTORY_KEY + '.deck-v2', best: BEST_KEY + '.deck-v2',
@@ -112,7 +112,7 @@ export function readRun(storage: Reader = localStorage, includeFinished = false,
   try {
     if (mode === 'deck') {
       const raw = storage.getItem(storageKeys(mode, version).save)
-        ?? (version === undefined ? storage.getItem(storageKeys(mode, 20).save) ?? storage.getItem(storageKeys(mode, 19).save) : null);
+        ?? (version === undefined ? storage.getItem(storageKeys(mode, 21).save) ?? storage.getItem(storageKeys(mode, 20).save) ?? storage.getItem(storageKeys(mode, 19).save) : null);
       const run = replaySavedRun(raw, includeFinished, 'deck');
       return version === undefined || version === run?.version ? run : null;
     }
@@ -149,14 +149,15 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
           data.vulnerabilityStackingSince > data.revision) return null;
     }
     if (fourVersion(data?.version) || data?.generation === FOUR_GENERATION || data?.generation === ELEVEN) {
-      const eleven = data.version === RUN_VERSION;
+      const eleven = elevenVersion(data.version);
       if (mode !== 'deck' || !fourVersion(data.version) || data.generation !== (eleven ? ELEVEN : FOUR_GENERATION) ||
           (eleven && (data.distanceRule !== 'grid-v1' || data.vulnerabilityStackingSince !== 0 || data.depth > FINAL_DEPTH)) ||
           typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
           !Number.isFinite(data.activeMs) || data.activeMs < 0 || !Array.isArray(data.log) || data.log.length !== data.revision ||
           (!includeFinished && ['death', 'victory'].includes(data.phase))) return null;
       if (data.distanceRule !== undefined && data.distanceRule !== 'grid-v1') return null;
-      let run = eleven ? createOperation(data.seed, data.buildId, data.instanceId)
+      let run = data.version === 21 ? createV21Operation(data.seed, data.buildId, data.instanceId)
+        : eleven ? createOperation(data.seed, data.buildId, data.instanceId)
         : createV20Operation(data.seed, data.buildId, data.instanceId, 'deck', data.distanceRule ?? 'meters');
       run.vulnerabilityStackingSince = data.vulnerabilityStackingSince;
       const verified: RunState['log'] = [];
@@ -374,7 +375,7 @@ function storedHistory(storage: Reader, mode: AmmoMode, version?: number): RunRe
     const records: unknown = JSON.parse(storage.getItem(storageKeys(mode, version).history) ?? '[]');
     if (!Array.isArray(records)) return [];
     return records.filter((record): record is RunRecord => record &&
-      (mode !== 'deck' || version !== RUN_VERSION || (record.version === RUN_VERSION && record.generation === ELEVEN && record.clearedDepth <= FINAL_DEPTH)) &&
+      (mode !== 'deck' || !elevenVersion(version) || (elevenVersion(record.version) && record.generation === ELEVEN && record.clearedDepth <= FINAL_DEPTH)) &&
       typeof record.instanceId === 'string' &&
       typeof record.seed === 'string' && (record.clearedDepth !== undefined
         ? Number.isSafeInteger(record.clearedDepth) && record.clearedDepth >= 0
@@ -393,8 +394,8 @@ function archiveRun(run: RunState, storage: Reader & Pick<Storage, 'setItem'>) {
 }
 
 export function readRunHistory(current: RunState | null, storage: Reader = localStorage, mode: AmmoMode = current?.ammoMode ?? 'legacy'): RunRecord[] {
-  const version = current?.version ?? (mode === 'deck' && !storage.getItem(storageKeys(mode).save)
-    ? storage.getItem(storageKeys(mode, 20).save) ? 20 : 19 : RUN_VERSION);
+  const version = current?.version ?? (mode === 'deck'
+    ? [RUN_VERSION, 21, 20].find(v => storage.getItem(storageKeys(mode, v).save)) ?? 19 : RUN_VERSION);
   const history = storedHistory(storage, mode, version).filter(record => record.instanceId !== current?.instanceId);
   if (current && isFloorRun(current) && (current.phase === 'death' || current.phase === 'victory')) {
     history.unshift(runRecord(current));

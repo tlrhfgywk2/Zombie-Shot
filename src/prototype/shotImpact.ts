@@ -166,7 +166,7 @@ export interface ExplosionEvent {
   hits: { lane: number; hit: DamageInstance }[];
 }
 
-/** 현재 기폭과 확산은 동일한 전장 스냅샷을 쓴다. 과거 원장만 거리·차선 범위를 적용한다. */
+/** 기폭과 확산이 같은 사격 직전 범위를 공유한다. 범위가 없는 이전 작전은 전장 전체 판정을 유지한다. */
 export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], origin: number, round: Round | null,
   directDamage: readonly (number | ((target: T) => DamagePower))[], transferBps = 0, payload?: ExplosionPayload,
   effects?: AttachmentEffects, log: Activation[] = [], affectedIndices?: readonly number[],
@@ -187,9 +187,9 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   }
 
   const fixedCost = rule === 'current' || rule === 'v16';
-  const area = rule === 'current' ? formation.flatMap((enemy, lane) => enemy.hp > 0 && !enemy.revivalPending ? [lane] : [])
-    : affectedIndices ?? formation.flatMap((enemy, lane) =>
-      enemy.hp > 0 && Math.abs(lane - origin) <= EXPLOSION_BALANCE.diagnosticLaneRadius ? [lane] : []);
+  const area = affectedIndices ?? formation.flatMap((enemy, lane) =>
+    enemy.hp > 0 && !enemy.revivalPending &&
+    (rule === 'current' || Math.abs(lane - origin) <= EXPLOSION_BALANCE.diagnosticLaneRadius) ? [lane] : []);
   const power = target.explosionStack;
   function release(primaryDamage: number) {
     if (!shock) return 0;
@@ -235,6 +235,7 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     explosion = { origin, power, hits: [] };
     for (const lane of area) {
       const enemy = formation[lane]!;
+      if (enemy.hp <= 0 || enemy.revivalPending) continue;
       const result = resolveDamage(enemy, 'explosion', payload?.vulnerabilityFactor
         ? { base: power, heatPercent: 100, vulnerabilityPercent: (enemy.vulnerable?.percent ?? 0) * payload.vulnerabilityFactor }
         : power, 0, undefined, [], undefined, undefined, !fixedCost);
@@ -253,7 +254,7 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   }
   for (const lane of area) {
     const enemy = formation[lane]!;
-    if (!enemy.hp) continue;
+    if (enemy.hp <= 0 || enemy.revivalPending) continue;
     const remaining = lane === origin ? remainingAtOrigin : enemy.explosionStack;
     const addition = lane === origin ? payload?.stack : payload?.adjacentStack;
     const amount = effects?.stackGrant(enemy, addition ?? 0, lane, log) ?? addition ?? 0;
