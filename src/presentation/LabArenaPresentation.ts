@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Archetype, Arena } from '../prototype/labArena';
-import { RangeLines, floorY, floorDepth, floorFront, floorHalfWidth, tileDepth, selectionColor } from './RangeLines';
+import { RangeLines, baseLines, floorY, floorDepth, floorFront, floorHalfWidth, tileDepth, selectionColor } from './RangeLines';
 import { createLabMonster } from './LabMonsters';
 
 export interface LabEnemyVisual {
@@ -15,6 +15,7 @@ export interface LabEnemyVisual {
   small?: boolean;
   grid?: { tile: number };
   landing?: number;
+  rupture?: 'approaching' | 'danger';
   defeated?: boolean;
 }
 
@@ -46,6 +47,8 @@ function removeEffect(mesh: THREE.Mesh) {
 export class LabArenaPresentation {
   readonly root = new THREE.Group();
   private readonly arena = new THREE.Group();
+  private readonly perimeter = new THREE.Group();
+  private lastLine = baseLines;
   private readonly lines = new RangeLines();
   private readonly actors = new Map<string, Actor>();
   private readonly effects: Effect[] = [];
@@ -58,7 +61,7 @@ export class LabArenaPresentation {
 
   constructor() {
     this.root.add(this.arena);
-    this.arena.add(this.lines.root);
+    this.arena.add(this.perimeter, this.lines.root);
     this.buildRange();
   }
 
@@ -76,7 +79,7 @@ export class LabArenaPresentation {
       object.position.set(...position);
       object.scale.set(...size);
       object.receiveShadow = true;
-      this.arena.add(object);
+      this.perimeter.add(object);
       return object;
     };
     // A physical perimeter is legible from the firing line without editor overlays.
@@ -124,6 +127,22 @@ export class LabArenaPresentation {
     const rim = new THREE.DirectionalLight(0xc4ddea, 1.45);
     rim.position.set(3.4, 6, -8);
     this.arena.add(rim);
+  }
+
+  get extension() {
+    return tileDepth(baseLines) - tileDepth(this.lastLine);
+  }
+
+  // 교전 중에는 넓히기만 한다. 앞쪽 사격선을 기준으로 벽과 바닥만 늘린다.
+  private setExtent(last: number) {
+    if (last === this.lastLine) return;
+    this.lastLine = last;
+    this.lines.setExtent(last);
+    // 카메라가 올라가도 앞쪽 천장 보가 가장 먼 표적을 가리지 않도록 여유를 둔다.
+    const scale = this.perimeter.scale;
+    scale.z = 1 + this.extension / floorDepth;
+    scale.y = 1 + this.extension * .075;
+    this.perimeter.position.set(0, floorY * (1 - scale.y), floorFront * (1 - scale.z));
   }
 
   resize(camera: THREE.PerspectiveCamera) {
@@ -208,6 +227,11 @@ export class LabArenaPresentation {
     const living = new Set<string>();
     const grid = enemies[0]?.grid ? this.gridFormation(enemies) : undefined;
     const projected = grid && enemies.some(e => e.defeated) ? this.gridFormation(enemies.filter(e => !e.defeated)) : grid;
+    if (grid) {
+      for (const enemy of enemies) {
+        if (enemy.grid && enemy.grid.tile > this.lastLine) this.setExtent(enemy.grid.tile);
+      }
+    }
     this.lines.root.visible = !!grid;
     this.lines.select();
     const formation = grid ? undefined : this.waveFormation(enemies);
@@ -249,6 +273,11 @@ export class LabArenaPresentation {
       if (enemy.prepared !== undefined) actor.prepared = enemy.prepared;
       actor.enemy = { ...enemy };
       actor.model.root.scale.setScalar(placement?.scale ?? (formation ? enemy.archetype === 'colossus' ? .88 : formation.scale : 1));
+      if (enemy.grid && enemy.archetype === 'burstSac') {
+        const color = enemy.rupture === 'danger' ? 0xff3930 : enemy.rupture ? 0xff7a20 : 0xffba46;
+        actor.model.organ.color.setHex(color);
+        actor.model.organ.emissive.setHex(color);
+      }
       actor.ring.visible = enemy.id === selected;
       if (actor.ring.visible && enemy.grid) {
         const tile = enemy.landing;
@@ -379,7 +408,9 @@ export class LabArenaPresentation {
       model.limbs.forEach((limb, index) => {
         limb.rotation.x = Math.sin(this.time * 6.8 + index * 2.32) * stride;
       });
-      model.organ.emissiveIntensity = actor.prepared ? .8 + Math.sin(this.time * 6) * .35 : .34 + recoil;
+      model.organ.emissiveIntensity = enemy.rupture
+        ? .72 + .25 * Math.sin(this.time * (enemy.rupture === 'danger' ? 6 : 3)) + recoil
+        : actor.prepared ? .8 + Math.sin(this.time * 6) * .35 : .34 + recoil;
     }
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const effect = this.effects[i]!;
@@ -400,6 +431,7 @@ export class LabArenaPresentation {
     this.actors.forEach((_, id) => this.removeActor(id));
     this.effects.forEach(effect => removeEffect(effect.mesh));
     this.effects.length = 0;
+    this.setExtent(baseLines);
     this.lines.root.visible = false;
     this.lines.select();
     this.fresh = true;

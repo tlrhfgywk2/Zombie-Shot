@@ -43,10 +43,12 @@ export function gridMovement(enemy: LabEnemy, action: EnemyAction, magazine: num
   if (!enemy.grid) return;
   const earned = earnedCredit(enemy, action, magazine);
   if (!earned) return;
-  let { tile, credit } = enemy.grid;
-  credit += earned;
+  return spendCredit(enemy.archetype, enemy.grid.tile, enemy.grid.credit + earned);
+}
+
+export function spendCredit(archetype: Archetype, tile: number, credit: number): GridPosition {
   while (tile > 0) {
-    const cost = tileCost(enemy.archetype, tile);
+    const cost = tileCost(archetype, tile);
     if (credit < cost) break;
     credit -= cost;
     tile--;

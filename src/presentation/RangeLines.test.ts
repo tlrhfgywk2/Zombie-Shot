@@ -68,3 +68,30 @@ it('밀집한 보스와 호위가 움직이고 죽거나 화면을 회전해도 
   scene.reset();
   expect(anchors()).toEqual([]);
 });
+
+it('먼 증원은 바닥과 선을 한꺼번에 늘린다. 사망 후에도 교전이 끝날 때까지 간격을 유지한다', () => {
+  const scene = new LabArenaPresentation();
+  const target = { id: 'escort', archetype: 'pouncer' as const, x: -6, z: 15, grid: { tile: 16 }, hp: 20, maxHp: 20 };
+  scene.sync([target], null);
+  expect(scene.extension).toBeCloseTo(tileDepth(13) - tileDepth(16));
+  expect(tileDepth(16)).toBeGreaterThan(floorFront - floorDepth - scene.extension);
+  const extended = scene.extension;
+  scene.sync([{ ...target, hp: 0 }], null);
+  scene.tick(.5);
+  expect(scene.extension).toBe(extended);
+  scene.reset();
+  expect(scene.extension).toBe(0);
+
+  const lines = new RangeLines();
+  const mesh = lines.root.children[0] as Mesh;
+  let disposed = 0;
+  mesh.geometry.addEventListener('dispose', () => disposed++);
+  lines.setExtent(16);
+  expect(disposed).toBe(1);
+  const geometry = mesh.geometry;
+  lines.setExtent(16);
+  expect(mesh.geometry).toBe(geometry);
+  expect(lines.root.children).toHaveLength(3);
+  geometry.computeBoundingBox();
+  expect(geometry.boundingBox!.min.z).toBeLessThan(tileDepth(16));
+});

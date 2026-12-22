@@ -5,7 +5,7 @@ import { startLabEncounter } from '../prototype/labEncounter';
 import { act, burstSacDanger, type LabEnemy } from '../prototype/labMonsters';
 import { reinforce } from '../prototype/reinforcements';
 import { routeOptions, type DistanceRule } from './content';
-import { gridHits, ruptureTurns } from './fixtures/gridTimings';
+import { gridStarts, gridHits, ruptureTurns } from './fixtures/gridTimings';
 
 const magazines = [undefined, 'tacticalMagazine', 'extendedMagazine', 'lightweightMagazine'] as const;
 const zones = [undefined, 'cold', 'fog'] as const;
@@ -55,7 +55,7 @@ function compare(rule: DistanceRule) {
       if (key.startsWith('wave')) {
         counts.reinforcement++;
         enemy = structuredClone(waves.get(id)!);
-        turn = 2;
+        // 6.2절은 교전의 3턴을 첫 행동으로 센다.
       } else {
         const state = startLabEncounter(stages.get(key)!, {}, undefined, 5);
         for (const e of state.enemies) e.zone = zone;
@@ -74,15 +74,17 @@ function compare(rule: DistanceRule) {
           expect(enemy.origin).toBe('summon');
         }
       }
-      expect(!!enemy.grid).toBe(rule === 'grid-v1');
       const label = [id, zone ?? '일반', magazine ?? '기본'].join(' ');
+      const [tile, points] = gridStarts[id]!;
+      expect(enemy.grid, label).toEqual(rule === 'grid-v1' ? { tile, credit: points * 100 } : undefined);
       let danger = 0;
       const living = [enemy];
       // 고립된 표적이 첫 피해까지 생존하게 한다. 실제 플레이어 체력·승패 코드는 변경하지 않는다.
       for (; turn < 50;) {
         turn++;
-        const { threat } = act(DEFAULT_ARENA, living, enemy, true, percent);
+        // 해당 턴 사격으로 처치하면 처음으로 파열 피해를 받는 시점이다.
         if (!danger && burstSacDanger(enemy)) danger = turn;
+        const { threat } = act(DEFAULT_ARENA, living, enemy, true, percent);
         if (!threat) continue;
         if (turn !== hit[0] || threat.damage !== hit[1]) differences.push(label + ' ' + turn + '/' + threat.damage);
         break;

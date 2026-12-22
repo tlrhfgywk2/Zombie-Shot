@@ -30,7 +30,7 @@ export function routeScreen(run: RunState) {
     <div class="routes">${run.routes!.map(e => `<article data-kind="${e.kind}">
       <span class="sector-label">${pos}-${e.branch} · ${encounterLabel[e.kind]}</span>
       <h2>${html(e.stage.name)}</h2>
-      <ul>${e.stage.enemies.map(enemy => `<li>${MONSTERS[enemy.archetype].name} <b>${enemy.hp}</b>${enemy.grid ? ' · 거리 ' + enemy.grid.tile : ''}</li>`).join('')}</ul>
+      <ul>${e.stage.enemies.map(enemy => `<li>${MONSTERS[enemy.archetype].name} <b>${enemy.hp}</b>${enemy.grid ? ' · 거리 ' + enemy.grid.tile + '칸' : ''}</li>`).join('')}</ul>
       ${environment(e)}<strong>${prize(run, e.kind)}</strong>
       <button data-route="${e.id}">${pos}-${e.branch} 선택 →</button></article>`).join('')}</div>
     </section>`;

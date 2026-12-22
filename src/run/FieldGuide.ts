@@ -1,3 +1,4 @@
+import { mobilityHelp } from './mobilityHelp';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ATTACHMENT_DEFINITIONS, KNOWN_ATTACHMENTS, ATTACHMENT_ORDER, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES,
   ATTACHMENT_SLOT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
@@ -50,7 +51,7 @@ export function guideMarkup(kind: 'ammo' | 'gear', mode: AmmoMode, physical = mo
     <nav aria-label="분류">${groups.map(({ title, cards }, i) =>
       `<button data-group="${i}">${title} <b>${cards.length}</b></button>`).join('')}</nav></header>
     <div class="guide-body" tabindex="0">${groups.map(({ title, cards }, i) =>
-      `<section><h2 tabindex="-1" id="group-${i}">${title}</h2><div>${cards.join('')}</div></section>`).join('')}</div>`;
+      `<section><h2 tabindex="-1" id="group-${i}">${title}${physical && kind === 'gear' && title === ATTACHMENT_SLOT_NAMES.magazine ? mobilityHelp() : ''}</h2><div>${cards.join('')}</div></section>`).join('')}</div>`;
 }
 
 /** 읽기 전용 도감. 작전 상태나 저장소에 접근하지 않는다. */

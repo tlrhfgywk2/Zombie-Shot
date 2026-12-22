@@ -26,6 +26,8 @@ export interface LabEnemy extends EnemySetup, DamageTarget {
   hiveStacks: number;
   summonsRemaining?: number;
   summonStage?: string;
+  /** 1·3턴 소환 직전 어미의 칸. 앞선 소환이 밀려도 두 기준점을 따로 보존한다. */
+  summonTiles?: number[];
   bossPhase?: 1 | 2;
 }
 
@@ -56,7 +58,7 @@ export function initialEnemies(specs: readonly EnemySetup[], run: boolean, mutat
 }
 
 // 대기 중 원본이 부활해 움직여도 분열 기준점은 첫 사망 위치로 유지한다.
-export type DivisionSpawn = Pick<LabEnemy, 'id' | 'position' | 'grid' | 'mutations' | 'floor' | 'era'>;
+export type DivisionSpawn = Pick<LabEnemy, 'id' | 'position' | 'grid' | 'mutations' | 'floor' | 'era' | 'zone'>;
 interface Battlefield {
   arena: Arena;
   enemies: LabEnemy[];
@@ -82,6 +84,7 @@ function drainDivision({ arena, enemies, divisionQueue }: Battlefield, events: L
     const position = nearbyPosition(arena, occupied, spec, radius(parent));
     if (!position) continue;
     const child = createLabEnemy({ ...spec, position, order: nextTargetOrder(enemies) }, true, parent.mutations, 'division', parent.era);
+    if (parent.grid) child.zone = parent.zone;
     enemies.push(child);
     occupied.push(child);
     divisionQueue.splice(divisionQueue.indexOf(parent), 1);
@@ -131,7 +134,7 @@ export function settleDeaths(field: Battlefield, onDeath?: (living: LabEnemy[]) 
   living.forEach(updateBossPhase);
   for (const dead of deaths) {
     onDeath?.(living);
-    if (onRealDeath(dead, living)) divisionQueue.push({ id: dead.id, floor: dead.floor, position: { ...dead.position }, ...(dead.grid && { grid: { ...dead.grid } }), mutations: dead.mutations, era: dead.era });
+    if (onRealDeath(dead, living)) divisionQueue.push({ id: dead.id, floor: dead.floor, position: { ...dead.position }, ...(dead.grid && { grid: { ...dead.grid }, zone: dead.zone }), mutations: dead.mutations, era: dead.era });
   }
   drainDivision(field, events);
   return events;
@@ -259,6 +262,9 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
       if (run && enemy.archetype === 'artillery') enemy.aiStep = 0;
       break;
     case 'summon': {
+      if (enemy.grid && (enemy.aiStep === 1 || enemy.aiStep === 3)) {
+        (enemy.summonTiles ??= []).push(enemy.grid.tile);
+      }
       let serial = enemies.length + 1;
       const prefix = enemy.floor ? 'spawn-' + enemy.id + '-' : 'spawn-';
       while (enemies.some(e => e.id === prefix + serial)) serial++;
@@ -270,7 +276,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
         action = 'skipSummon';
         break;
       }
-      if (enemy.grid) spawn.grid = summonGrid(enemy, enemies, position);
+      if (enemy.grid) spawn.grid = summonGrid(enemy, enemies);
       enemies.push({ ...createLabEnemy({ ...spawn, position, order: nextTargetOrder(enemies) }, run, enemy.mutations, 'summon', enemy.era), zone: enemy.zone });
       if (enemy.summonsRemaining !== undefined) enemy.summonsRemaining--;
       events.push({ type: 'spawn', enemyId: spawn.id, ownerId: enemy.id });
@@ -300,20 +306,27 @@ interface ProjectedAction {
 }
 
 /** 사격 후 생존 대형의 복제본에서만 다음 두 행동을 실행한다. */
-export function forecastActions(arena: Arena, enemies: readonly LabEnemy[], movementPercent = 100, hp = Infinity, poison = false) {
+export function forecastActions(arena: Arena, enemies: readonly LabEnemy[], movementPercent = 100, hp = Infinity,
+  poison = false, divisionQueue: readonly DivisionSpawn[] = []) {
   const threats = new Map<string, { inTurns: 1 | 2; threat: AttackThreat }>();
   const steps = new Map<string, ProjectedAction[]>();
-  const formation = structuredClone(enemies.filter(reserved));
+  const fatal = new Set<string>();
+  const grid = !!enemies[0]?.grid;
+  const formation = structuredClone(grid ? [...enemies] : enemies.filter(reserved));
   for (const inTurns of [1, 2] as const) {
     for (const enemy of formation.filter(e => e.hp > 0 && !e.awaitingPlanning)) {
       if (hp <= 0) break;
       const before = { ...enemy };
       const { action, threat } = act(arena, formation, enemy, true, movementPercent);
       if (threat) {
-        if (!threats.has(enemy.id)) threats.set(enemy.id, { inTurns, threat });
+        if (!threats.has(enemy.id)) {
+          threats.set(enemy.id, { inTurns, threat });
+          if (hp <= (threat.damage ?? Infinity)) fatal.add(enemy.id);
+        }
         hp -= threat.damage ?? 0;
       }
-      if (enemy.grid) {
+      // 다음 행동 단계에만 참여하는 새끼·부활체에 이번 행동의 도착선을 만들지 않는다.
+      if (enemy.grid && (inTurns === 1 || steps.has(enemy.id))) {
         const actions = steps.get(enemy.id) ?? [];
         actions.push({ intent: enemyIntent(before, movementPercent, action), tile: enemy.grid.tile, danger: burstSacDanger(enemy) });
         steps.set(enemy.id, actions);
@@ -321,10 +334,12 @@ export function forecastActions(arena: Arena, enemies: readonly LabEnemy[], move
     }
     if (inTurns === 1) {
       if (poison) hp--;
-      formation.forEach(regenerate);
+      if (hp <= 0) break;
+      if (grid) beginPlanning({ arena, enemies: formation, divisionQueue: structuredClone([...divisionQueue]) });
+      else formation.forEach(regenerate);
     }
   }
-  return { threats, steps };
+  return { threats, steps, fatal };
 }
 
 export function runThreatForecast(arena: Arena, enemies: readonly LabEnemy[], movementPercent = 100) {

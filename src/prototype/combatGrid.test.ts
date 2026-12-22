@@ -39,6 +39,7 @@ describe('거리와 기동력', () => {
   it('준비·소환·포격 중에는 이전 기동력을 보존한다', () => {
     for (const type of ['pouncer', 'colossus', 'artillery', 'broodmother'] as const) {
       const e = actor(type, 8, 8200);
+      if (type === 'broodmother') e.summonStage = 'nursery';
       if (type === 'colossus') e.aiStep = 1;
       act(DEFAULT_ARENA, [e], e, true);
       expect(e.grid).toEqual({ tile: 8, credit: 8200 });
@@ -68,6 +69,26 @@ describe('거리와 기동력', () => {
     const legacy = actor('remnant');
     legacy.mutations = ['lowTemperature'];
     expect(earnedCredit(legacy, 'move', 100)).toBe(10000);
+  });
+
+  it('가속·군체·광란의 합과 회복 후 재계산은 기존 잔여량·원거리 공격을 바꾸지 않는다', () => {
+    const e = actor('remnant', 7, 5100);
+    e.mutations = ['acceleration', 'hiveMind', 'frenzy', 'regeneration'];
+    e.hiveStacks = 2;
+    e.hp = 150;
+    expect(earnedCredit(e, 'move', 100)).toBe(14700);
+    e.hp = 75;
+    expect(earnedCredit(e, 'move', 100)).toBe(14950);
+    beginPlanning({ arena: DEFAULT_ARENA, enemies: [e], divisionQueue: [] });
+    expect(e.hp).toBe(90);
+    expect(earnedCredit(e, 'move', 100)).toBe(14892);
+    expect(e.grid).toEqual({ tile: 7, credit: 5100 });
+    const gun = actor('artillery');
+    gun.mutations = e.mutations;
+    gun.hiveStacks = 2;
+    gun.aiStep = 3;
+    expect(act(DEFAULT_ARENA, [gun], gun, true).threat?.damage).toBe(1);
+    expect(gun.grid).toEqual({ tile: 7, credit: 0 });
   });
 
   it('파열낭은 매 칸의 출발점에서 비용을 다시 정하고 1칸 이상 잔여량도 보존한다', () => {
@@ -182,6 +203,22 @@ describe('거리와 기동력', () => {
     expect(forecastActions(state.arena, killed.find(f => f.kind === 'turn')!.state.enemies).steps.size).toBe(0);
   });
 
+  it('독성 피해와 부활을 순서대로 반영하고 사망한 적에게 이번 이동을 표시하지 않는다', () => {
+    const state = battlefield(actor('remnant', 1));
+    const e = state.enemies[0]!;
+    e.mutations = ['undying'];
+    e.hp = 0;
+    settleDeaths(state);
+    const before = structuredClone(state);
+    const predict = (hp: number) => forecastActions(state.arena, state.enemies, 100, hp, true);
+    expect(predict(1).threats.size).toBe(0);
+    expect(predict(3).steps.size).toBe(0);
+    expect(predict(3).threats.get(e.id)?.inTurns).toBe(2);
+    expect(predict(3).fatal.has(e.id)).toBe(true);
+    expect(predict(4).fatal.has(e.id)).toBe(false);
+    expect(state).toEqual(before);
+  });
+
   it('동일한 탄창 편집·대상 변경·반복 예측이 카드와 기동력을 소모하지 않고 실제 프레임과 일치한다', () => {
     vi.useFakeTimers();
     try {
@@ -211,8 +248,8 @@ describe('거리와 기동력', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('빈자리가 나야 소환을 차감한다. 지연 후 실제 소환 위치를 사용하고 분열 대기는 사망 위치를 고정한다', () => {
-    const mother = actor('broodmother', 9);
+  it('소환이 밀리면 1·3턴 기준으로 어미가 추가로 전진한 칸만 뺀다', () => {
+    const mother = actor('broodmother', 10, 9000);
     mother.summonStage = 'nursery';
     const group = [mother, ...[2, 3, 4].map(order => actor('remnant', 4, 0, order))];
     const summon = () => act(DEFAULT_ARENA, group, mother, true);
@@ -222,8 +259,55 @@ describe('거리와 기동력', () => {
     expect(summon().action).toBe('move');
     expect(summon().action).toBe('summon');
     const child = group.at(-1)!;
-    expect(child.grid).toEqual(alternateGrid(child.position, 'remnant'));
+    expect(child.grid).toEqual({ tile: 9, credit: 5000 });
     expect(mother.summonsRemaining).toBe(1);
+    group[2]!.hp = 0;
+    expect(summon().action).toBe('move');
+    expect(summon().action).toBe('summon');
+    expect(group.at(-1)!.grid).toEqual({ tile: 10, credit: 9000 });
+    expect(mother.summonsRemaining).toBe(0);
+  });
+
+  it('오래 막힌 뒤 0칸에서 태어나도 처음에는 공격하지 않고 초기점을 보존한다', () => {
+    const mother = actor('broodmother', 10, 9000);
+    mother.summonStage = 'nursery';
+    const group = [mother, ...[2, 3, 4].map(order => actor('remnant', 4, 0, order))];
+    for (let i = 0; i < 32; i++) act(DEFAULT_ARENA, group, mother, true);
+    group[1]!.hp = 0;
+    const result = act(DEFAULT_ARENA, group, mother, true);
+    expect(result.action).toBe('summon');
+    expect(result.threat).toBeUndefined();
+    const child = group.at(-1)!;
+    expect(child.grid).toEqual({ tile: 0, credit: 5000 });
+    expect(child.aiStep).toBe(0);
+    expect(act(DEFAULT_ARENA, group, child, true).threat?.damage).toBe(2);
+  });
+
+  it('대체 증원만 논리 좌표로 환산하고 파열낭의 마지막 두 칸 비용까지 반영한다', () => {
+    expect(alternateGrid({ x: -6, z: 10 }, 'remnant')).toEqual({ tile: 12, credit: 3381 });
+    expect(alternateGrid({ x: 0, z: 3.12345 }, 'burstSac')).toEqual({ tile: 3, credit: 3766 });
+    expect(alternateGrid({ x: 0, z: 1.4 }, 'burstSac')).toEqual({ tile: 2, credit: 11000 });
+    expect(alternateGrid({ x: 0, z: 1.1 }, 'burstSac')).toEqual({ tile: 1, credit: 1500 });
+  });
+
+  it('저온 전술 탄창의 첫 5회와 경사로 돌진, 안개 속 반복 포격 주기를 지킨다', () => {
+    const e = actor('remnant');
+    e.zone = 'cold';
+    const ram = actor('rambeast', 8);
+    const gun = actor('artillery');
+    gun.zone = 'fog';
+    const sequence = (target: typeof e, turns: number, percent = 100) =>
+      Array.from({ length: turns }, () => {
+        const step = movement(target, undefined, percent);
+        const result = act(DEFAULT_ARENA, [target], target, true, percent);
+        return { step, damage: result.threat?.damage };
+      });
+    expect(sequence(e, 5, 90).map(a => a.step)).toEqual([0, 1, 1, 1, 1]);
+    expect(sequence(ram, 6).map(a => a.step)).toEqual([0, 0, 4, 0, 0, 4]);
+    expect(sequence(gun, 15).flatMap((a, i) => a.damage ? [i + 1] : [])).toEqual([5, 10, 15]);
+  });
+
+  it('분열 대기는 사망 위치를 고정한다', () => {
     const state = battlefield(actor('remnant', 6, 8500));
     state.enemies[0]!.mutations = ['division'];
     state.enemies[0]!.hp = 0;

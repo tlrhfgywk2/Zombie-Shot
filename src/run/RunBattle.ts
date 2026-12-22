@@ -1,3 +1,4 @@
+import { mobilityHelp } from './mobilityHelp';
 import { zoneDetail } from '../prototype/tactics';
 import type { Recorder } from './debug/recorder';
 import { observedTurn } from './debug/report';
@@ -29,7 +30,7 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
     <summary>${combatIcon('mutation')} 변이 ${rules.length} · ${rules.map(m => m.name).join(' · ')}</summary>
     ${rules.map(m => `<p><b>${m.name}</b> ${m.detail}</p>`).join('')}</details>` : '';
   root.innerHTML = `<div class="lab-columns"><section class="lab-field" aria-label="전투 상황">
-    <div class="field-head"><h2>${html(setup.stage.name)}</h2><strong data-phase-label role="status"></strong></div>
+    <div class="field-head"><h2>${html(setup.stage.name)}</h2>${run.distanceRule ? mobilityHelp() : ''}<strong data-phase-label role="status"></strong></div>
     ${strip}${combatField}</section><section class="lab-planner" aria-label="탄창 편집"></section></div>`;
   root.querySelector('.run-scene-dock')!.append(canvas);
   let active = true;

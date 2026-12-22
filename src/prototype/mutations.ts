@@ -24,10 +24,12 @@ export const MUTATIONS = {
 } as const;
 export type MutationId = keyof typeof MUTATIONS;
 const gridDetails: Partial<Record<MutationId, string>> = {
-  acceleration: `적 기동력 +${T.acceleration}%`,
-  hiveMind: `다른 적이 죽을 때마다 기동력 +${T.hive}% 누적`,
-  frenzy: `잃은 체력 비율의 제곱에 따라 기동력 최대 +${T.frenzy}%`,
-  division: `초기 적의 첫 사망 시 소형 잔존자 1마리 등장. 기본 체력 ${T.childHp}, 일반 잔존자보다 기동력 35% 감소`,
+  acceleration: `기동력 +${T.acceleration}%`,
+  hiveMind: `다른 감염체 사망 시 기동력 +${T.hive}% 누적`,
+  frenzy: `체력이 낮아질수록 기동력 증가 (최대 +${T.frenzy}%)`,
+  division: '첫 사망 시 소형 잔존자 1마리 생성',
+  undying: '첫 사망 후 다음 사격 준비 때 체력 1로 부활',
+  lowTemperature: `감염체 최대 체력 +${T.coldHp}% · 턴 종료 냉각량 +${T.coldCooling}%`,
 };
 export function mutationDescription(id: MutationId, era: BalanceEra, grid = false) {
   const detail = grid && gridDetails[id];

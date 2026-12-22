@@ -352,7 +352,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
       }
     }
     recordEvents(state.stats, events);
-    const intent = before && enemy.grid ? enemyIntent(before, magazine.movementPercent, action) + ' → 거리 ' + enemy.grid.tile : undefined;
+    const intent = before && enemy.grid ? enemyIntent(before, magazine.movementPercent, action) + ' → 거리 ' + enemy.grid.tile + '칸' : undefined;
     yield frame({ kind: 'approach', actorId: enemy.id, action, ...(intent && { intent }), damage, rawDamage, lethal }, events);
     if (lethal) {
       yield finish('defeat');

@@ -1,6 +1,6 @@
 /* global window, document, location */
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -16,7 +16,7 @@ async function check(width, height) {
   page.on('pageerror', error => { errors.push(error.message); console.error(error.message); });
   const click = async locator => touch ? locator.tap() : locator.click();
   const press = selector => click(page.locator(selector).first());
-  const capture = async name => {
+  const capture = async (name, grid = true) => {
     await page.mouse.move(2, 2);
     await page.evaluate(() => { document.querySelector('main').scrollTop = 0; window.scrollTo(0, 0); });
     await page.waitForTimeout(450);
@@ -29,7 +29,7 @@ async function check(width, height) {
     });
     console.log(width, name, JSON.stringify(result));
     assert.deepEqual(result.overflow, []);
-    assert.doesNotMatch(result.text, /\d\s*m\b|접근 0칸|잔여 기동력|이월|크레딧/);
+    if (grid) assert.doesNotMatch(result.text, /\d\s*m\b|접근 0칸|잔여 기동력|이월|크레딧/);
     assert.equal(await page.locator('[data-presentation-debug],.presentation-debug:not([hidden]),.debug-overlay:not([hidden])').count(), 0);
   };
 
@@ -37,7 +37,10 @@ async function check(width, height) {
   await page.goto(url);
   await press('[data-guide="gear"]');
   const gear = await page.locator('[data-guide-item="lightweightMagazine"]').innerText();
-  assert.match(gear, /기동력 −20% \(강습 제외\)/);
+  assert.match(gear, /감염체 기동력 −20% \(성채수 강습 제외\)/);
+  await press('.field-guide .mobility-help');
+  await page.locator('#mobility-tip:popover-open').waitFor();
+  await press('#mobility-tip button');
   await press('[data-close-guide]');
   await press('[data-new]');
   await page.locator('#operation-seed').fill('v004-0');
@@ -47,6 +50,11 @@ async function check(width, height) {
   await press('[data-enter]');
   await page.locator('[data-copy]').first().waitFor();
   await capture('empty');
+  await press('.field-head .mobility-help');
+  await page.locator('#mobility-tip:popover-open').waitFor();
+  assert.match(await page.locator('#mobility-tip').innerText(), /기동력이 높을수록 더 자주, 더 멀리 전진합니다/);
+  await capture('help');
+  await press('#mobility-tip button');
   await press('[data-copy][data-round=standard]');
   await capture('before');
   await press('[data-fire]');
@@ -56,7 +64,7 @@ async function check(width, height) {
   await page.reload();
   await press('[data-continue]');
   await page.locator('[data-copy]').first().waitFor();
-  assert.match(await page.locator('.target-card').innerText(), /거리 7/);
+  assert.match(await page.locator('.target-card').innerText(), /거리 7칸/);
   await capture('resume');
 
   // 입구에서 복구한 실제 손패로 정비 통로를 통과하고 두 번째 경로를 선택한다.
@@ -75,7 +83,7 @@ async function check(width, height) {
   await capture('route');
   await press('[data-enter]');
   await page.locator('[data-target]').first().waitFor();
-  assert.deepEqual(await page.locator('.tile-distance').allTextContents(), ['거리 6', '거리 7', '거리 7', '거리 8']);
+  assert.deepEqual(await page.locator('.tile-distance').allTextContents(), ['거리 6칸', '거리 7칸', '거리 7칸', '거리 8칸']);
   await capture('play');
   await press('[data-home]');
   await press('[data-new]');
@@ -83,8 +91,18 @@ async function check(width, height) {
   await press('[data-confirm-new]');
   await press('[data-enter]');
   await page.locator('[data-copy]').first().waitFor();
-  assert.match(await page.locator('.target-card').innerText(), /거리 7/);
+  assert.match(await page.locator('.target-card').innerText(), /거리 7칸/);
   await capture('restart');
+
+  // 빈 브라우저 컨텍스트의 테스트 저장소에서만 도입 전 수문 입구를 복구한다.
+  const old = readFileSync(new URL('../src/run/fixtures/v20-meter-gate.json', import.meta.url), 'utf8');
+  await page.evaluate(data => window.localStorage.setItem('zombie-shot.extraction.v20.deck-v2', data), old);
+  await page.reload();
+  await press('[data-continue]');
+  await page.locator('[data-copy]').first().waitFor();
+  assert.match(await page.locator('.target-card').innerText(), /\d\s*m\b/);
+  assert.equal(await page.locator('.mobility-help, .tile-distance').count(), 0);
+  await capture('legacy', false);
   assert.deepEqual(errors, []);
   if (process.argv.includes('--play')) return page.close();
 
@@ -111,10 +129,11 @@ async function check(width, height) {
     const scene = new g.GamePresentation(canvas);
     const content = main.querySelector('.run-content');
     let stop;
-    window.fixture = (name, turns, target) => {
+    window.fixture = (name, turns, target, magazine, tile) => {
       stop?.();
       const run = g.createOperation('거리-검증');
-      run.depth = name === 'extraction-gate' ? 8 : name === 'valve-cluster' ? 5 : 2;
+      run.depth = name === 'extraction-gate' ? 8 : name === 'silo' ? 5 : name === 'service-door' ? 1 : 2;
+      if (magazine) run.attachments = { magazine };
       for (let i = 0; i < 200; i++) {
         const options = g.routeOptions(String(i), run.depth, []);
         const e = options.find(o => o.stage.id === name);
@@ -147,6 +166,7 @@ async function check(width, height) {
         state.turns = turns;
       }
       state.playerHp = 5;
+      if (tile) state.enemies[target].grid.tile = tile;
       game.state = state;
       scene.resetLabScene();
       game.selectTarget(state.enemies[turns ? 0 : target].id);
@@ -169,8 +189,8 @@ async function check(width, height) {
     await page.waitForFunction(() => window.positions().every(p => p.error < 1e-7 && p.ring === p.selected));
     return points();
   };
-  async function setup(name, turns = 0, target = 0) {
-    await page.evaluate(args => window.fixture(...args), [name, turns, target]);
+  async function setup(name, turns = 0, target = 0, magazine, tile) {
+    await page.evaluate(args => window.fixture(...args), [name, turns, target, magazine, tile]);
     return stable();
   }
   const aim = async () => {
@@ -200,17 +220,35 @@ async function check(width, height) {
   await press('[data-target$="-e3"]');
   await capture('shared-7');
   assert.equal((await setup('bunker', 5))[0].tile, 4);
+  assert.match(await page.locator('.target-card').innerText(), /돌진 3칸[\s\S]*다음 턴\s*피해 2/);
   await capture('charge-4');
   assert.equal((await fire())[0].tile, 1);
+  assert.match(await page.locator('.target-card').innerText(), /접근 1칸[\s\S]*이번 턴\s*피해 2/);
   await capture('charge-1');
   assert.equal((await fire())[0].tile, 0);
   await capture('contact');
   assert.equal((await setup('furnace', 4))[0].tile, 3);
+  assert.match(await page.locator('.target-card').innerText(), /이동 후 파열 위험/);
   await capture('rupture-3');
   assert.equal((await fire())[0].tile, 2);
+  assert.match(await page.locator('.target-card').innerText(), /전진 준비[\s\S]*처치 시 피해 1/);
   await capture('rupture-2');
-  await setup('valve-cluster', 0, 3);
+  for (const magazine of ['tacticalMagazine', 'lightweightMagazine']) {
+    assert.equal((await setup('service-door', 0, 0, magazine))[0].dashed, false);
+    assert.match(await page.locator('.target-card').innerText(), /전진 준비/);
+    await capture(magazine);
+    assert.equal((await fire())[0].tile, 7);
+  }
+  assert.equal((await setup('furnace', 1, 2))[0].tile, 7);
+  await capture('leap-7');
+  assert.equal((await fire())[0].tile, 4);
+  await capture('leap-4');
+  assert.equal((await setup('silo'))[0].tile, 11);
   await capture('far');
+  for (const tile of [16, 22]) {
+    assert.equal((await setup('service-door', 0, 0, undefined, tile))[0].tile, tile);
+    await capture(tile === 16 ? 'extended' : 'extended-22');
+  }
   assert.ok((await setup('extraction-gate', 5)).length >= 5);
   await capture('waves');
   await aim();

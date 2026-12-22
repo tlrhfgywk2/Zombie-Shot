@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { playFourStep } from '../simulation/FourEncounterPolicy';
 import { startLabEncounter, resolveLabVolley } from '../prototype/labEncounter';
+import { zoneDetail, ZONES } from '../prototype/tactics';
+import { mutationDescription } from '../prototype/mutations';
 import { labTestSetup } from '../prototype/labTestSetup';
 import { createOperation, createV19Operation, currentEncounter, encounterDeckSeed, enterEncounter } from './campaign';
 import { readRun, storageKeys, writeRun } from './save';
@@ -27,16 +29,31 @@ it('도감·장비 툴팁·상점 진열은 거리 판본에 맞고 추첨·가�
     expect(next.effect).toEqual({ kind: 'attachment', item });
     expect(next.effect).toEqual(old.effect);
     expect(next.price).toBe(old.price);
-    expect(next.detail).toContain('적 기동력');
     expect(old.detail).toContain('적 이동');
-    if (item !== 'openingExtendedMagazine') expect(next.detail).toContain('강습 제외');
+    if (item === 'openingExtendedMagazine') {
+      expect(next.detail).toContain('첫 턴 용량 +2 · 드로우 +2');
+      expect(next.detail).not.toContain('기동력');
+    } else {
+      expect(next.detail).toContain('감염체 기동력');
+      expect(next.detail).toContain('성채수 강습 제외');
+    }
   }
   for (const run of [current, prior]) {
     run.attachments = { magazine: 'lightweightMagazine' };
-    const label = run.distanceRule ? '적 기동력 −20% (강습 제외)' : '적 이동 −20%';
+    const label = run.distanceRule ? '감염체 기동력 −20% (성채수 강습 제외)' : '적 이동 −20%';
     expect(kit(run)).toContain(label);
     expect(guideMarkup('gear', 'deck', !!run.distanceRule)).toContain(label);
   }
+});
+
+it('새 환경과 변이의 기동력 설명을 이전 저온 효과와 구분한다', () => {
+  expect(zoneDetail('cold', true)).toBe('냉각률 +25%p · 감염체 기동력 −10% (강습 포함)');
+  expect(zoneDetail('cold', false)).toBe(ZONES.cold.detail);
+  expect(zoneDetail('fog', true)).toBe('직접 타격 피해 −2 (최소 1) · 원거리 준비 +1턴');
+  expect(mutationDescription('hiveMind', 'current', true).detail).toBe('다른 감염체 사망 시 기동력 +15% 누적');
+  expect(mutationDescription('lowTemperature', 'current', true).detail).toBe('감염체 최대 체력 +10% · 턴 종료 냉각량 +25%');
+  expect(guideMarkup('gear', 'deck')).toContain('기동력이 높을수록 더 자주, 더 멀리 전진합니다.');
+  expect(guideMarkup('gear', 'legacy')).not.toContain('기동력');
 });
 
 it('eaec73c에서 기록한 2층 수문 입구와 사망 보고서를 기존 미터 규칙으로 검증한다', () => {

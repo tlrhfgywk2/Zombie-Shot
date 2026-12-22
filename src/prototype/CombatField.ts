@@ -59,14 +59,15 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   const victory = preview.at(-1)?.state.phase === 'victory';
   const forecast = !victory && state.phase === 'planning' && forecastHp > 0
     ? forecastActions(state.arena, projected?.enemies ?? state.enemies, movementPercent, grid ? forecastHp : Infinity,
-      state.zone === 'toxic' && (state.turns + 1) % 5 === 0) : undefined;
+      state.zone === 'toxic' && (state.turns + 1) % 5 === 0, projected?.divisionQueue ?? state.divisionQueue) : undefined;
   const selectedSteps = forecast?.steps.get(state.targetId);
   const detail = el('.grid-forecast');
   detail.hidden = !selectedSteps;
   detail.innerHTML = selectedSteps?.map(({ intent, tile }, i) =>
-    `<span><b>${i ? '다음' : '이번'}</b> ${intent} <strong>→ 거리 ${tile}</strong></span>`).join('') ?? '';
+    `<span><b>${i ? '다음' : '이번'}</b> ${intent} <strong>→ ${tile}칸</strong></span>`).join('') ?? '';
   scene.setLabEnemies(
     state.enemies.map((e) => ({ ...e, ...e.position,
+      rupture: e.grid && burstSacDanger(e) ? 'danger' : forecast?.steps.get(e.id)?.[0]?.danger ? 'approaching' : undefined,
       landing: forecast?.steps.get(e.id)?.[0]?.tile, defeated: projectedById.get(e.id)?.hp === 0,
       small: e.origin === 'division', prepared: enemyPrepared(e) })),
     state.targetId,
@@ -97,6 +98,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       const next = forecast?.steps.get(e.id)?.[0];
       const step = !grid && (acting.position.x || acting.position.z) ? movement(acting, undefined, movementPercent) : 0;
       const intent = e.awaitingPlanning ? '분열 직후 · 대기'
+        : grid && afterShot?.revivalPending ? '부활 대기'
         : grid && afterShot?.hp === 0 ? '처치 예상'
         : grid && victory ? '교전 종료'
         : next?.intent ?? (enemyIntent(acting, movementPercent) +
@@ -106,13 +108,13 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       if (danger) {
         const { inTurns, threat } = danger;
         const hp = inTurns === 1 ? remainingHp : forecastHp;
-        const fatal = hp > 0 && (threat.damage === undefined || hp <= threat.damage);
+        const fatal = grid ? forecast!.fatal.has(e.id) : hp > 0 && (threat.damage === undefined || hp <= threat.damage);
         if (inTurns === 1) remainingHp -= threat.damage ?? hp;
         const attack = threat.damage === undefined ? '접촉 즉사' : `피해 ${threat.damage}${fatal ? ' · 치명' : ''}`;
-        warning = `<span class="threat-forecast" data-threat-turn="${inTurns}"><span>${inTurns === 1 ? '이번 턴' : '다음 턴'} 예상</span> <strong${fatal && inTurns === 1 ? ' class="fatal-intent"' : ''}>${attack}</strong></span>`;
+        warning = `<span class="threat-forecast" data-threat-turn="${inTurns}"><span>${inTurns === 1 ? '이번 턴' : '다음 턴'}${grid ? '' : ' 예상'}</span> <strong${fatal && inTurns === 1 ? ' class="fatal-intent"' : ''}>${attack}</strong></span>`;
       }
       const currentSac = e.archetype === 'burstSac' && isV16OrLater(game.era);
-      const distance = e.grid ? `거리 ${e.grid.tile}` : currentSac ? stepFormat.format(Math.hypot(e.position.x, e.position.z)) + '\u00a0m' : distanceLabel(e.position).replace(' m', '\u00a0m');
+      const distance = e.grid ? `거리 ${e.grid.tile}칸` : currentSac ? stepFormat.format(Math.hypot(e.position.x, e.position.z)) + '\u00a0m' : distanceLabel(e.position).replace(' m', '\u00a0m');
       if (e.grid && burstSacDanger(e)) warning += `<span class="threat-forecast" data-rupture-warning><strong class="fatal-intent">처치 시 피해 ${BURST_SAC.damage}${state.playerHp === 1 ? ' · 치명' : ''}</strong></span>`;
       else if (next?.danger) warning += '<span class="threat-forecast" data-rupture-warning>이동 후 파열 위험</span>';
       else if (burstSacDanger(e)) warning += `<span class="threat-forecast" data-rupture-warning><strong class="fatal-intent">사망 파열 · ${state.playerHp === undefined ? '작전 ' : ''}${BURST_SAC.damage} 피해${state.playerHp === 1 ? ' · 치명' : ''}</strong></span>`;
