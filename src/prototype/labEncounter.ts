@@ -68,9 +68,9 @@ type LabStep = { kind: 'support'; support: SupportActivation } | { kind: 'shot';
 export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 
 // 준비 단계 진입 시에만 호출한다. 대상 선택과 탄창 미리보기는 이 상태를 읽기만 한다.
-function applyPlanningEffects(state: LabEncounter, loadout: LoadoutSnapshot, era: BalanceEra) {
+function applyPlanningEffects(state: LabEncounter, loadout: LoadoutSnapshot, era: BalanceEra, legacyVulnerability = false) {
   if (!isV13OrLater(era) || !loadout.rail) return;
-  const effects = new AttachmentEffects(loadout, era);
+  const effects = new AttachmentEffects(loadout, era, legacyVulnerability);
   recordActivations(state.stats, effects.applyPlanningVulnerability(state.enemies, state.turns,
     enemy => Math.hypot(enemy.position.x, enemy.position.z)));
 }
@@ -368,7 +368,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   reinforce(state, events);
   recordEvents(state.stats, events);
   retarget(state);
-  applyPlanningEffects(state, loadout, era);
+  applyPlanningEffects(state, loadout, era, replayRules?.legacyVulnerability);
   state.phase = 'planning';
   magazine.beginNextTurn(state);
   if (state.deck) {

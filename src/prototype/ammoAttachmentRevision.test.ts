@@ -209,7 +209,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     expect(result.end.stats.damage.explosion).toBe(10 + 13 + 17 + 21);
   });
 
-  it('취약탄은 실제 직접 타격 없이 전장 전체에 기폭하고 이후 취약을 갱신한다', () => {
+  it('취약탄과 복제탄은 직접 타격 없이 전장 전체에 기폭한 뒤 중심의 취약 시간을 누적한다', () => {
     const s = splash();
     const result = volley(['vulnerability', 'copy'], {}, s);
     expect(result.shots.map(shot => shot.hits)).toEqual([[], []]);
@@ -218,7 +218,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
       [490, 9, { percent: 25, remaining: 2 }], [490, 7, null], [490, 9, null],
     ]);
     expect(result.shots[1]!.explosion?.hits.map(h => h.hit.damage)).toEqual([11, 9, 9]);
-    expect(result.end.enemies[0]!.vulnerable).toEqual({ percent: 25, remaining: 1 });
+    expect(result.end.enemies[0]!.vulnerable).toEqual({ percent: 25, remaining: 3 });
     expect(volley(['copy', 'amplify_round'], {}, s).end.enemies[0]!.explosionStack).toBe(10);
     s.enemies[0]!.shield = 8;
     expect(volley(['vulnerability'], {}, s).shots[0]!.explosion?.hits[0]?.hit).toMatchObject({ absorbed: 8, removed: 2 });

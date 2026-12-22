@@ -46,6 +46,19 @@ const pathCases = [
   [2, 2, 7, 7, 1, 1],
 ] as const;
 describe('판본 20 실전 경로별 원장 재생', () => {
+  it('기존 저장을 이어갈 때 확정된 전투 뒤부터 취약을 누적하고 재저장해도 기준을 유지한다', () => {
+    const start = createOperation('v004-0');
+    expect(start.vulnerabilityStackingSince).toBe(0);
+    const entered = enterEncounter(start, currentEncounter(start).id, 0, start.revision);
+    const previous = playFourStep(entered, [1, 1]);
+    expect(previous.log.at(-1)?.type).toBe('fight');
+    delete previous.vulnerabilityStackingSince;
+    const resumed = reload(previous)!;
+    expect(resumed).toEqual({ ...previous, vulnerabilityStackingSince: previous.revision });
+    const next = playFourStep(resumed, [1, 1]);
+    expect(reload(next)).toEqual(next);
+    expect(reload({ ...next, vulnerabilityStackingSince: next.revision + 1 })).toBeNull();
+  });
   it.each(pathCases)('%i번 · %i번 선택', (a, b, seed, tickets, rewards, manuals) => {
     let run = createOperation('v004-' + seed);
     expect(run).toMatchObject({ version: 20, depth: 1, hp: 5, credits: 0, standardCount: 10, perks: [], manual: false });

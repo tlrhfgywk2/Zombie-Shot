@@ -84,7 +84,7 @@ describe('v17 충격 특수탄 획득·원장', () => {
   it('배가 시절의 실제 두 교전은 당시 정산으로 검증하고 재저장해도 경계가 이동하지 않는다', () => {
     const read = (data: unknown) => readRun({ getItem: () => JSON.stringify(data) }, true);
     const resumed = read(doubling);
-    expect(resumed).toEqual({ ...doubling, encounterShockSince: doubling.revision });
+    expect(resumed).toEqual({ ...doubling, encounterShockSince: doubling.revision, vulnerabilityStackingSince: doubling.revision });
     expect(read(resumed)).toEqual(resumed);
     for (const encounterShockSince of [0, -1, 0.5, doubling.revision + 1, null]) {
       expect(read({ ...doubling, encounterShockSince })).toBeNull();

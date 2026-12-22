@@ -51,7 +51,7 @@ describe('탄 순서와 한 번의 최종 반올림', () => {
     const result = volley(['vulnerability', 'copy', 'resonance', 'mixed']);
     expect(result.damage).toEqual([0, 0, 13, 22]);
     expect(result.shots[1]).toMatchObject({ round: 'copy', source: 'vulnerability', applied: true });
-    expect(result.end.vulnerable).toEqual(vulnerable);
+    expect(result.end.vulnerable).toEqual({ percent: 25, remaining: 3 });
   });
   it('첫 칸과 그 직후의 복제탄에는 이전 탄창의 피해나 효과가 남지 않는다', () => {
     const start = volley(['standard', 'standard', 'standard', 'vulnerability']).end;
@@ -101,11 +101,11 @@ describe('취약과 접근 순서', () => {
     expect(next.shots.map(shot => shot.percent)).toEqual([25, 25, 25, 25]);
     expect(next.end.vulnerable).toBeNull();
   });
-  it('취약 재적용은 두 턴으로 갱신하고 강도를 유지한다', () => {
+  it('취약이 1턴 남았을 때 취약탄 두 발은 각각 2턴을 더하고 턴 종료에 한 번만 감소한다', () => {
     const result = volley(['vulnerability', 'vulnerability', 'standard', 'standard'], { ...healthy, vulnerable });
     expect(result.damage).toEqual([0, 0, 8, 9]);
-    for (const frame of result.frames.slice(0, 2)) expect(frame.state.vulnerable).toEqual({ percent: 25, remaining: 2 });
-    expect(result.end.vulnerable).toEqual(vulnerable);
+    expect(result.shots.slice(0, 2).map(s => s.vulnerabilityTurns)).toEqual([3, 5]);
+    expect(result.end.vulnerable).toEqual({ percent: 25, remaining: 4 });
   });
   it('접촉 직전 체력 30은 승리, 31은 즉시 패배한다', () => {
     expect(volley(ordinary, { ...healthy, distance: 1, hp: 30 }).end).toMatchObject({ phase: 'victory', distance: 1, actions: 0, turns: 1 });
@@ -394,7 +394,7 @@ describe('무기 열', () => {
     const result = volley(['reinforced', 'vulnerability'], { ...healthy, vulnerable, weaponHeat: 53 });
     expect(result.shots[0]).toMatchObject({ percent: 25, heatBefore: 53, damage: 31 });
     expect(result.shots[1]).toMatchObject({ damage: 0, heatBefore: 56, heatAfter: 61 });
-    expect(result.end.vulnerable).toEqual(vulnerable);
+    expect(result.end.vulnerable).toEqual({ percent: 25, remaining: 2 });
   });
 
   it('복제탄을 포함해 기록에 기본·발열 전·최종 피해를 따로 보존한다', () => {
