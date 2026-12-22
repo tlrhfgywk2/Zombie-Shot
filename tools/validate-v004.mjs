@@ -54,7 +54,7 @@ async function inspect(width, height) {
       0
     );
   };
-  await page.goto(url);
+  await page.goto(url + '?rules=v20');
   await loc('[data-new]').waitFor();
   const restore = async (name) => {
     await page.evaluate(([key, run]) => localStorage.setItem(key, JSON.stringify(run)), [key, examples[name]]);
@@ -78,7 +78,7 @@ async function inspect(width, height) {
   await click('[data-enter]');
   await loc('[data-copy]').first().waitFor();
   assert.equal(await loc('[data-copy][data-round=standard] [data-ammo-stat=heat] b').first().innerText(), '+14');
-  await page.goto(url);
+  await page.goto(url + '?rules=v20');
   await loc('[data-continue]').waitFor();
   await restore('route3');
   await click('[data-route]', 1);
@@ -181,7 +181,7 @@ async function inspect(width, height) {
       stop?.();
       scene.resetLabScene();
       host.scrollTop = 0;
-      const run = g.createOperation('브라우저-경계');
+      const run = g.createV20Operation('브라우저-경계');
       run.phase = 'combat';
       run.hp = 5;
       run.perks = ['quick', 'reload', 'reserve', 'confirm'];

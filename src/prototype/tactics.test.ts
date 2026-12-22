@@ -3,7 +3,7 @@ import { observedTurn } from '../run/debug/report';
 import { labTestSetup } from './labTestSetup';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
-import { currentEncounter, createOperation, encounterDeckSeed } from '../run/campaign';
+import { currentEncounter, createV20Operation, encounterDeckSeed } from '../run/campaign';
 import { escorts, singles } from '../run/encounters';
 import { routeOptions } from '../run/content';
 import { type Round } from './ammoCatalog';
@@ -25,7 +25,7 @@ function setup(cards: Input[], zone?: Zone, perks: Perk[] = [], heat = 0, kit: L
   stage.enemies[0]!.overrides = { approach: 0 };
   stage.initialHeat = heat;
   const state = startLabEncounter(stage, {}, undefined, 5, [], 'current', kit, {
-    ...encounterDeckSeed(createOperation('물리'))!,
+    ...encounterDeckSeed(createV20Operation('물리'))!,
     copies: copies(cards),
     perks,
     zone,
@@ -64,7 +64,7 @@ describe('환경은 해당 교전의 같은 판정기를 통과한다', () => {
       5,
       [],
       'current',
-      encounterDeckSeed(createOperation('환경 재생'))
+      encounterDeckSeed(createV20Operation('환경 재생'))
     );
     game.state = setup([['split_round', 'rapid'], 'standard', 'reinforced', 'copy'], zone, [], zone === 'hot' ? 100 : 0);
     game.state.enemies[0]!.wound = 4;
@@ -101,7 +101,7 @@ describe('환경은 해당 교전의 같은 판정기를 통과한다', () => {
       5,
       [],
       'current',
-      encounterDeckSeed(createOperation('강제 냉각 재생'))
+      encounterDeckSeed(createV20Operation('강제 냉각 재생'))
     );
     game.state = setup(['standard', ['standard', 'preheat']], 'hot', ['reload'], 99);
     const start = structuredClone(game.state);
@@ -321,7 +321,7 @@ describe('개조는 원본 탄의 판정과 독립된 실탄 속성', () => {
     expect(next.deck!.discard.map((c) => c.id)).toEqual([1]);
     conserve(next, 5);
     expect(quickExchange(next, 0)).toBe(next);
-    const start = createOperation('수정');
+    const start = createV20Operation('수정');
     const kit = {
       version: 1 as const,
       weapon: 'p220' as const,
@@ -419,7 +419,7 @@ function survive(floor: number, turns: number) {
     [],
     'current',
     {},
-    { ...encounterDeckSeed(createOperation('증원'))!, bossFloor: floor, copies: copies(['preserve_round', 'standard']) }
+    { ...encounterDeckSeed(createV20Operation('증원'))!, bossFloor: floor, copies: copies(['preserve_round', 'standard']) }
   );
   let state = s;
   expect(state.enemies).toHaveLength(1);

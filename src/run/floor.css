@@ -119,3 +119,48 @@
 #mobility-tip b { color: #82ede7; }
 #mobility-tip p { color: inherit; margin: .6em 0 1em; }
 #mobility-tip button { display: block; margin-left: auto; }
+
+.route-heading, .combat-conditions, #mutation-list header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.campaign .floor-mutations, .next-mutation {
+  color: #e0f6a5; background: #263827; border: 1px solid #596c44;
+  font-size: var(--combat-value-size); line-height: 1.5; text-align: left;
+}
+.campaign .floor-mutations {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 42px; padding: 6px 12px; white-space: nowrap;
+}
+.campaign .floor-mutations:hover { background: #354b31; }
+.combat-conditions { background: #17241e; }
+.combat-conditions .zone-strip { flex: 1; }
+.combat-conditions .floor-mutations { margin-left: auto; }
+.route-heading { margin-bottom: 14px; }
+.route-heading h1 { margin: 0; }
+#mutation-list {
+  margin: auto; padding: 0 20px; width: min(530px, 94vw); max-height: 84dvh;
+  color: #e6ede4; background: #15221c; border: 1px solid #687d55;
+  font-size: var(--combat-value-size); line-height: 1.55; word-break: keep-all;
+  overscroll-behavior: contain; box-shadow: 0 16px 48px #0009;
+}
+#mutation-list::backdrop { background: #06100ba8; }
+#mutation-list header { position: sticky; top: 0; background: #15221c; padding: 14px 0; }
+#mutation-list strong { font-size: var(--combat-value-prominent); color: var(--acid); }
+#mutation-list ol { margin: 0 0 14px; padding-left: 1.7em; }
+#mutation-list li { padding-block: 9px; border-top: 1px solid #36483b; }
+#mutation-list li::marker { color: #abb9ad; font-variant-numeric: tabular-nums; }
+#mutation-list b, .next-mutation b { color: var(--acid); margin-right: .35em; }
+.next-mutation { padding: 12px 14px; margin: 14px 0; border-left: 3px solid var(--acid); }
+.next-mutation div { color: #e7ebdf; margin-top: 6px; }
+.outcome .cleared-count { font-size: var(--combat-value-prominent); color: var(--acid); font-weight: 750; }
+.entry-roster:has(.tile-distance) { display: flex; gap: 5px 12px; justify-content: center; flex-wrap: wrap; }
+.entry-roster > span { color: #dee8df; font-size: var(--combat-value-size); }
+.entry-roster b { margin-inline-start: 4px; }
+.entry-roster .roster-shield, .routes .roster-shield { color: #96e4e5; }
+@media (max-width: 760px) {
+  .combat-conditions .zone-strip { padding-inline: 7px; font-size: .9rem; }
+  .campaign .floor-mutations { padding-inline: 8px; }
+  .operation-status .goal { display: none; }
+  .entry-roster > span { white-space: normal; }
+  .entry-roster b { white-space: nowrap; }
+}

@@ -4,7 +4,7 @@ import { createServer } from 'vite';
 // 첫 번째 경로로 2층 수문까지만 비교한다. 미터 작전의 실제 발사 입력을 격자에서 재생한다.
 const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 try {
-  const { createOperation, finishFight } = await server.ssrLoadModule('/src/run/campaign.ts');
+  const { createV20Operation, finishFight } = await server.ssrLoadModule('/src/run/campaign.ts');
   const { playFourStep } = await server.ssrLoadModule('/src/simulation/FourEncounterPolicy.ts');
   const results = [];
   for (const rule of ['meters', 'grid-v1']) {
@@ -12,7 +12,7 @@ try {
     const causes = { contact: '접촉', shockwave: '충격파', artillery: '포격', rupture: '파열', poison: '독성' };
     for (let i = 0; i < 32; i++) {
       const seed = 'v004-' + i;
-      let run = createOperation(seed, 'LOCAL', seed, 'deck', rule);
+      let run = createV20Operation(seed, 'LOCAL', seed, 'deck', rule);
       const inputs = results[i] ?? [];
       while (run.phase !== 'death' && !(run.depth === 8 && run.phase === 'results')) {
         if (run.phase === 'combat' && run.depth === 4) summary.첫수문++;

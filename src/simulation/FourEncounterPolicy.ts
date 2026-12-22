@@ -4,7 +4,7 @@ import { ammo, dischargeEligible, isRound, type Round } from '../prototype/ammoC
 import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from '../prototype/labEncounter';
 import { canModify, overheated, type Mod, type PhysicalRound } from '../prototype/tactics';
 import { acknowledgeResults, advanceRun, choosePerk, chooseRoute, combatLoadout, currentEncounter,
-  encounterDeckSeed, enterEncounter, finishFight, firstAid, rerollShop, resolveModification, selectCopy,
+  encounterDeckSeed, enterEncounter, mutationLimit, finishFight, firstAid, rerollShop, resolveModification, selectCopy,
   selectMod, takeOffer, type RunState, type VolleyInput } from '../run/campaign';
 import { positionAt } from '../run/content';
 import { ammoOptions, type RunOffer } from '../run/economy';
@@ -44,12 +44,13 @@ export function physicalVolley(state: LabEncounter, kit: LoadoutSnapshot): Volle
   return { targetId, turn, magazine, copyIds: placed.map(c => c.id), ...(release >= 0 && { dischargeIndex: release }) };
 }
 
-export function playFourFight(run: RunState) {
+export function playFourFight(run: RunState, observe?: (state: LabEncounter) => void) {
   const encounter = currentEncounter(run);
   const kit = combatLoadout(run);
-  let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, [], 'current', kit, encounterDeckSeed(run));
+  let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, 'current', kit, encounterDeckSeed(run));
   const volleys: VolleyInput[] = [];
   while (state.phase === 'planning') {
+    observe?.(state);
     const weak = state.deck!.hand.find(c => c.round === 'standard' && !c.mod);
     if (weak && !overheated(state)) state = quickExchange(state, weak.id);
     const input = physicalVolley(state, kit);
@@ -77,7 +78,7 @@ export function playFourStep(run: RunState, path: readonly number[] = [1, 1]): R
       const branch = path[positionAt(run.depth, run.version) - 2]!;
       return chooseRoute(run, run.routes![branch - 1]!.id, rev);
     }
-    case 'entry': return enterEncounter(run, currentEncounter(run).id, 0, rev);
+    case 'entry': return enterEncounter(run, currentEncounter(run).id, mutationLimit(run), rev);
     case 'combat': return finishFight(run, currentEncounter(run).id, playFourFight(run).volleys, rev);
     case 'results': return acknowledgeResults(run, rev);
     case 'reward': {
@@ -95,6 +96,7 @@ export function playFourStep(run: RunState, path: readonly number[] = [1, 1]): R
     }
     case 'perk': return choosePerk(run, run.perkOffers![0]!, rev);
     case 'mod': {
+      if (!run.modOffers?.length) return resolveModification(run, rev, true);
       if (!run.selectedMod) {
         const order: Mod[] = ['rapid', 'preheat', 'incendiary', 'light', 'retain', 'sustain'];
         return selectMod(run, order.find(m => run.modOffers!.includes(m))!, rev);

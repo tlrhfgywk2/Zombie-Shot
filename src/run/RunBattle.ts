@@ -1,3 +1,4 @@
+import { mutationPanel } from './FloorMutations';
 import { mobilityHelp } from './mobilityHelp';
 import { zoneDetail } from '../prototype/tactics';
 import type { Recorder } from './debug/recorder';
@@ -10,7 +11,7 @@ import type { LabFrame } from '../prototype/labEncounter';
 import type { LabSetup } from '../prototype/labPresets';
 import { mutationDescription } from '../prototype/mutations';
 import { combatIcon } from '../prototype/CombatIcons';
-import { combatLoadout, encounterDeckSeed, runEra, currentEncounter, type VolleyInput, type RunState } from './campaign';
+import { isEleven, combatLoadout, encounterDeckSeed, runEra, currentEncounter, type VolleyInput, type RunState } from './campaign';
 import { html } from '../prototype/labDom';
 
 function entrySetup(run: RunState): LabSetup {
@@ -25,10 +26,13 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
   const ids = currentEncounter(run).appliedMutationIds!;
   const rules = ids.map(id => mutationDescription(id, runEra(run), !!run.distanceRule));
   const { zone, kind } = currentEncounter(run);
-  const strip = zone ? `<details class="zone-strip"><summary data-conditions></summary><p>${zoneDetail(zone, !!run.distanceRule)}</p></details>`
-    : run.copies && kind === 'boss' && run.depth > 4 ? '<div class="zone-strip" data-conditions></div>' : rules.length ? `<details class="mutation-strip">
+  const conditions = zone ? `<details class="zone-strip"><summary data-conditions></summary><p>${zoneDetail(zone, !!run.distanceRule)}</p></details>`
+    : run.copies && kind === 'boss' && run.depth > 4 ? '<div class="zone-strip" data-conditions></div>' : '';
+  const mutations = isEleven(run) ? mutationPanel(run) : rules.length ? `<details class="mutation-strip">
     <summary>${combatIcon('mutation')} 변이 ${rules.length} · ${rules.map(m => m.name).join(' · ')}</summary>
     ${rules.map(m => `<p><b>${m.name}</b> ${m.detail}</p>`).join('')}</details>` : '';
+  const strip = isEleven(run) && (mutations || conditions)
+    ? `<div class="combat-conditions">${conditions}${mutations}</div>` : conditions + mutations;
   root.innerHTML = `<div class="lab-columns"><section class="lab-field" aria-label="전투 상황">
     <div class="field-head"><h2>${html(setup.stage.name)}</h2>${run.distanceRule ? mobilityHelp() : ''}<strong data-phase-label role="status"></strong></div>
     ${strip}${combatField}</section><section class="lab-planner" aria-label="탄창 편집"></section></div>`;

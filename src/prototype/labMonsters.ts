@@ -1,7 +1,8 @@
+import type { ELEVEN } from '../run/eleven';
 import { summonGrid } from '../run/gridSpawns';
 import { gridMovement, playerDistance, RUPTURE_TILES } from './combatGrid';
 import { isV16OrLater } from '../data/previousAttachmentBalance';
-import { floorHp } from './floorHealth';
+import { floorHp, operationHp } from './floorHealth';
 import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { movementDistance, MUTATION_TUNING as T, onRealDeath, rangedDamage, regenerate, restoreShield, spawnVitals, type MutationId } from './mutations';
 import { ammo } from './rules';
@@ -16,7 +17,8 @@ export interface LabEnemy extends EnemySetup, DamageTarget {
   shield: number;
   maxShield: number;
   mutations: readonly MutationId[];
-  origin: 'initial' | 'summon' | 'division';
+  origin: 'initial' | 'summon' | 'division' | 'escort';
+  rules?: typeof ELEVEN;
   life: number;
   settledLife: number;
   revivalSpent: boolean;
@@ -58,7 +60,7 @@ export function initialEnemies(specs: readonly EnemySetup[], run: boolean, mutat
 }
 
 // 대기 중 원본이 부활해 움직여도 분열 기준점은 첫 사망 위치로 유지한다.
-export type DivisionSpawn = Pick<LabEnemy, 'id' | 'position' | 'grid' | 'mutations' | 'floor' | 'era' | 'zone'>;
+export type DivisionSpawn = Pick<LabEnemy, 'id' | 'position' | 'grid' | 'mutations' | 'floor' | 'era' | 'zone' | 'rules'>;
 interface Battlefield {
   arena: Arena;
   enemies: LabEnemy[];
@@ -78,12 +80,13 @@ function drainDivision({ arena, enemies, divisionQueue }: Battlefield, events: L
   const occupied = enemies.filter(reserved);
   for (const parent of [...divisionQueue]) {
     if (occupied.length >= MAX_LIVING) break;
-    const spec: EnemySetup = { id: 'split-' + parent.id, order: 0, archetype: 'remnant', hp: floorHp(T.childHp, parent.floor), floor: parent.floor,
+    const spec: EnemySetup = { id: 'split-' + parent.id, order: 0, archetype: 'remnant', hp: parent.rules ? operationHp(T.childHp, parent.floor!) : floorHp(T.childHp, parent.floor), floor: parent.floor,
       position: parent.position, ...(parent.grid && { grid: { tile: parent.grid.tile, credit: 0 } }), overrides: { approach: T.childStep } };
     while (enemies.some(e => e.id === spec.id)) spec.id += '-';
     const position = nearbyPosition(arena, occupied, spec, radius(parent));
     if (!position) continue;
     const child = createLabEnemy({ ...spec, position, order: nextTargetOrder(enemies) }, true, parent.mutations, 'division', parent.era);
+    if (parent.rules) child.rules = parent.rules;
     if (parent.grid) child.zone = parent.zone;
     enemies.push(child);
     occupied.push(child);
@@ -134,7 +137,7 @@ export function settleDeaths(field: Battlefield, onDeath?: (living: LabEnemy[]) 
   living.forEach(updateBossPhase);
   for (const dead of deaths) {
     onDeath?.(living);
-    if (onRealDeath(dead, living)) divisionQueue.push({ id: dead.id, floor: dead.floor, position: { ...dead.position }, ...(dead.grid && { grid: { ...dead.grid }, zone: dead.zone }), mutations: dead.mutations, era: dead.era });
+    if (onRealDeath(dead, living)) divisionQueue.push({ id: dead.id, ...(dead.rules && { rules: dead.rules }), floor: dead.floor, position: { ...dead.position }, ...(dead.grid && { grid: { ...dead.grid }, zone: dead.zone }), mutations: dead.mutations, era: dead.era });
   }
   drainDivision(field, events);
   return events;
@@ -151,7 +154,8 @@ export function beginPlanning(field: Battlefield) {
   }
   for (const enemy of enemies) {
     if (!enemy.revivalPending) continue;
-    const position = nearbyPosition(arena, enemies.filter(reserved), enemy, radius(enemy));
+    // 격자 작전의 부활은 같은 개체다. 이동으로 논리 좌표가 겹쳐도 예약된 자리에서 일어난다.
+    const position = enemy.rules ? enemy.position : nearbyPosition(arena, enemies.filter(reserved), enemy, radius(enemy));
     if (!position) throw new RangeError('부활 위치를 확보할 수 없습니다.');
     enemy.position = position;
     enemy.life++;
@@ -269,7 +273,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
       const prefix = enemy.floor ? 'spawn-' + enemy.id + '-' : 'spawn-';
       while (enemies.some(e => e.id === prefix + serial)) serial++;
       const spawn: EnemySetup = { id: prefix + serial, order: 0, archetype: 'remnant',
-        hp: floorHp(stats.summonHp, enemy.floor), floor: enemy.floor,
+        hp: enemy.rules ? operationHp(stats.summonHp, enemy.floor!) : floorHp(stats.summonHp, enemy.floor), floor: enemy.floor,
         position: enemy.position, ownerId: enemy.id };
       const position = spawnPosition(arena, enemies.filter(reserved), spawn, enemy.position);
       if (!position) {
@@ -277,7 +281,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
         break;
       }
       if (enemy.grid) spawn.grid = summonGrid(enemy, enemies);
-      enemies.push({ ...createLabEnemy({ ...spawn, position, order: nextTargetOrder(enemies) }, run, enemy.mutations, 'summon', enemy.era), zone: enemy.zone });
+      enemies.push({ ...createLabEnemy({ ...spawn, position, order: nextTargetOrder(enemies) }, run, enemy.mutations, 'summon', enemy.era), ...(enemy.rules && { rules: enemy.rules }), zone: enemy.zone });
       if (enemy.summonsRemaining !== undefined) enemy.summonsRemaining--;
       events.push({ type: 'spawn', enemyId: spawn.id, ownerId: enemy.id });
       break;

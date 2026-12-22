@@ -4,7 +4,7 @@ import { playFourStep, playFourFight } from '../../simulation/FourEncounterPolic
 import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../../prototype/labEncounter';
 import { labTestSetup } from '../../prototype/labTestSetup';
 import type { EnemySetup } from '../../prototype/labArena';
-import { acknowledgeResults, advanceRun, combatLoadout, createOperation, createV19Operation, createRun, currentEncounter, encounterDeckSeed,
+import { acknowledgeResults, advanceRun, combatLoadout, createV20Operation, createV19Operation, createRun, currentEncounter, encounterDeckSeed,
   enterEncounter, finishFight, firstAid, type RunState } from '../campaign';
 import { readPlayableRun, readRun } from '../save';
 import { addTurn, beginAttempt, boundReport, committed, describeReport, newReport, observedTurn } from './report';
@@ -52,7 +52,7 @@ function play(recorder?: Recorder, retry = false) {
 
 describe('개발자 실전 기록', () => {
   it('두 번째 수문에서 사망하면 분기·개조·증원까지 원래 순서로 재현한다', () => {
-    let run = createOperation('v004-0');
+    let run = createV20Operation('v004-0');
     for (let i = 0; i < 100 && (run.depth < 8 || run.phase !== 'combat'); i++) run = playFourStep(run);
     expect(run).toMatchObject({ depth: 8, phase: 'combat' });
     const report = newReport(run, 'LOCAL', true);

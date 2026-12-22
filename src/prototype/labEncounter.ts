@@ -1,3 +1,4 @@
+import { ELEVEN, FOUR_SIZE, matchesFloor } from '../run/eleven';
 import { playerDistance } from './combatGrid';
 import { bossDead, reinforce } from './reinforcements';
 import { overheated, type Perk, type Zone } from './tactics';
@@ -32,12 +33,14 @@ export interface LabStats {
   overkill: ExactAmount;
   kills: number;
   summons: number;
+  waves?: number;
   /** Attempted damage, including overkill. The damage channels partition total attempted damage. */
   damage: Record<'direct' | 'echo' | 'wound' | 'impact' | 'explosion' | 'burst', number> & { shock?: ExactAmount };
   activations: Partial<Record<AttachmentId, number>>;
 }
 
 export interface LabEncounter extends WeaponShock {
+  rules?: typeof ELEVEN;
   zone?: Zone;
   perks?: readonly Perk[];
   bossFloor?: number;
@@ -80,7 +83,14 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
   mutations: readonly MutationId[] = [], era: BalanceEra = 'current', loadout: LoadoutSnapshot = {}, deckSeed?: DeckSeed): LabEncounter {
   if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
   if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0 || playerHp > playerMaxHp(era))) throw new RangeError('진입 체력이 올바르지 않습니다.');
-  if (deckSeed?.copies && mutations.length) throw new Error('4교전 작전에는 변이를 적용할 수 없습니다.');
+  if (deckSeed?.rules === ELEVEN) {
+    const floor = Math.ceil(deckSeed.depth / FOUR_SIZE);
+    if (!deckSeed.copies || playerHp === undefined || !matchesFloor(deckSeed.seed, deckSeed.depth, mutations) ||
+        stage.id !== deckSeed.stageId || !stage.enemies.length || stage.enemies.some(e => !e.grid || e.floor !== floor) ||
+        deckSeed.bossFloor !== (deckSeed.depth % FOUR_SIZE === 0 ? floor : undefined)) {
+      throw new Error('층별 전장 또는 돌연변이가 일치하지 않습니다.');
+    }
+  } else if (deckSeed?.copies && mutations.length) throw new Error('이전 4교전 작전에는 변이를 적용할 수 없습니다.');
   const enemies = initialEnemies(stage.enemies, playerHp !== undefined, mutations, era);
   for (const e of enemies) if (e.grid && e.archetype === 'broodmother') e.summonStage = stage.id;
   const state: LabEncounter = {
@@ -92,6 +102,10 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0, ...(isV17OrLater(era) && { shock: 0 }) }, activations: {} },
   };
   if (deckSeed?.copies) {
+    if (deckSeed.rules) {
+      state.rules = deckSeed.rules;
+      for (const e of enemies) e.rules = state.rules;
+    }
     state.zone = deckSeed.zone;
     state.perks = deckSeed.perks;
     state.bossFloor = deckSeed.bossFloor;
@@ -230,7 +244,8 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     retarget(state);
     state.phase = outcome;
     if (outcome === 'victory' && state.bossFloor) {
-      state.enemies = state.enemies.filter(e => !e.hp);
+      state.enemies = state.enemies.filter(e => !e.hp && (!state.rules || e.archetype === 'colossus'));
+      state.divisionQueue = [];
       state.targetId = '';
     }
     delete state.bank;
@@ -367,7 +382,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     }
   }
   state.enemies = state.enemies.map(tickVulnerability);
-  if (state.bossFloor) state.enemies = state.enemies.filter(e => e.hp > 0);
+  if (state.bossFloor) state.enemies = state.enemies.filter(e => e.hp > 0 || e.revivalPending);
   const events = beginPlanning(state);
   reinforce(state, events);
   recordEvents(state.stats, events);

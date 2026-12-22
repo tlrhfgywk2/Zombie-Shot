@@ -58,7 +58,7 @@ it('새 환경과 변이의 기동력 설명을 이전 저온 효과와 구분�
 
 it('eaec73c에서 기록한 2층 수문 입구와 사망 보고서를 기존 미터 규칙으로 검증한다', () => {
   const storage = memory();
-  storage.setItem(storageKeys('deck').save, JSON.stringify(gate));
+  storage.setItem(storageKeys('deck', 20).save, JSON.stringify(gate));
   const run = readRun(storage, false, 'deck')!;
   expect(run).toEqual(gate);
   expect(floorSize(run.version)).toBe(4);

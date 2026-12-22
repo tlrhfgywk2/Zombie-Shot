@@ -1,5 +1,6 @@
+import { previewVitals } from './FloorMutations';
 import { modScreen, perkScreen, routeScreen } from './FloorScreens';
-import { selectCopy, selectMod, resolveModification, choosePerk, chooseRoute } from './campaign';
+import { isEleven, mutationLimit, selectCopy, selectMod, resolveModification, choosePerk, chooseRoute } from './campaign';
 import type { Perk, Mod } from '../prototype/tactics';
 import { RUN_VERSION } from './content';
 import { mountAmmoTooltips } from '../prototype/AmmoTooltips';
@@ -44,8 +45,10 @@ export function mountRun(root: HTMLElement) {
   const recorder = new URLSearchParams(location.search).get('runDebug') === '1' ? new Recorder(BUILD_ID, mode) : undefined;
   if (recorder) mountReportPanel(main, recorder);
   const otherMode = mode === 'legacy' ? 'deck' : 'legacy';
-  const historical = mode === 'deck' && new URLSearchParams(location.search).get('rules') === 'v19';
-  const version = historical ? 19 : RUN_VERSION;
+  const rules = mode === 'deck' && new URLSearchParams(location.search).get('rules');
+  const version = rules === 'v19' ? 19 : rules === 'v20' ? 20 : RUN_VERSION;
+  const historical = version !== RUN_VERSION;
+  const resumableDeck = () => [RUN_VERSION, 20, 19].find(v => readPlayableRun(localStorage, false, 'deck', v));
   const saveKey = storageKeys(mode, version).save;
   const currentSave = () => readPlayableRun(localStorage, true, mode, mode === 'deck' ? version : undefined);
   let save: RunState | null = null;
@@ -181,14 +184,14 @@ export function mountRun(root: HTMLElement) {
     if (atHome) {
       content.innerHTML = configuring
         ? newOperationScreen(playing(save), new URLSearchParams(location.search).get('seed')?.slice(0, 96) ?? '', readRunHistory(save, localStorage, mode), mode)
-        : titleScreen(playing(save) ? save : null, best, mode, !!readPlayableRun(localStorage, false, otherMode), version);
+        : titleScreen(playing(save) ? save : null, best, mode, otherMode === 'deck' ? !!resumableDeck() : !!readPlayableRun(localStorage, false, otherMode), version);
       if (!configuring && mode === 'deck') {
-        if (historical) {
-          el('[data-new]').textContent = 'v0.04 작전으로 →';
-        } else if (readPlayableRun(localStorage, false, mode, 19)) {
+        if (historical) el('[data-new]').textContent = '11층 작전으로 →';
+        for (const old of [20, 19]) {
+          if (old === version || !readPlayableRun(localStorage, false, mode, old)) continue;
           const button = document.createElement('button');
-          button.dataset.resumeOld = '';
-          button.textContent = '이전 8교전 작전 이어하기 →';
+          button.dataset.resumeOld = 'v' + old;
+          button.textContent = old === 20 ? '이전 4교전 무한 작전 이어하기 →' : '이전 8교전 작전 이어하기 →';
           el('.cover-actions').append(button);
         }
       }
@@ -214,7 +217,7 @@ export function mountRun(root: HTMLElement) {
         const presentation = getScene();
         presentation.resetLabScene();
         presentation.setAttachments(run.attachments);
-        presentation.setLabEnemies(stage.enemies.map(e => ({ ...e, ...e.position, maxHp: e.hp })), null, stage.arena);
+        presentation.setLabEnemies(stage.enemies.map(e => ({ ...e, ...e.position, ...previewVitals(run, e) })), null, stage.arena);
         break;
       }
       case 'combat': {
@@ -339,11 +342,11 @@ export function mountRun(root: HTMLElement) {
     lastClick = { screen, x: event.clientX, y: event.clientY, time: event.timeStamp };
     const d = b.dataset;
     if ((d.guide === 'ammo' || d.guide === 'gear') && menu && !configuring) {
-      showFieldGuide(main, d.guide, mode, mode === 'deck' && !historical);
+      showFieldGuide(main, d.guide, mode, mode === 'deck' && (!historical || !!save?.distanceRule));
     } else if (('resumeOld' in d && menu) || (historical && 'new' in d)) {
       const url = new URL(location.href);
-      if (historical) url.searchParams.delete('rules');
-      else { url.searchParams.set('rules', 'v19'); url.hash = 'continue'; }
+      if (!d.resumeOld) url.searchParams.delete('rules');
+      else { url.searchParams.set('rules', d.resumeOld); url.hash = 'continue'; }
       location.assign(url);
     } else if ('resumeOther' in d && menu) {
       const url = new URL(location.href);
@@ -351,8 +354,8 @@ export function mountRun(root: HTMLElement) {
       if (otherMode === 'legacy') url.searchParams.set('ammoMode', 'legacy');
       else {
         url.searchParams.delete('ammoMode');
-        if (!readPlayableRun(localStorage, false, 'deck', RUN_VERSION) && readPlayableRun(localStorage, false, 'deck', 19))
-          url.searchParams.set('rules', 'v19');
+        const target = resumableDeck();
+        if (target && target !== RUN_VERSION) url.searchParams.set('rules', 'v' + target);
       }
       url.hash = 'continue';
       location.assign(url);
@@ -384,7 +387,7 @@ export function mountRun(root: HTMLElement) {
       else if ('modBack' in d) commit(save.selectedCopy == null ? selectMod(save, null, Number(shown)) : selectCopy(save, null, Number(shown)));
       else if ('modConfirm' in d || 'modSkip' in d) commit(resolveModification(save, Number(shown), 'modSkip' in d));
       else if (d.enter) {
-        const count = Number(el<HTMLSelectElement>('[data-count]')?.value ?? 0);
+        const count = isEleven(save) ? mutationLimit(save) : Number(el<HTMLSelectElement>('[data-count]')?.value ?? 0);
         commit(enterEncounter(save, d.enter, count, Number(shown)));
       } else if (tab === 'buy' || tab === 'sell' || tab === 'remove' || tab === 'duplicate' || tab === 'upgrade') {
         if (save.phase === 'shop' && !save.pending && shopTab !== tab) {
@@ -450,7 +453,7 @@ export function mountRun(root: HTMLElement) {
   function externalChange(event: StorageEvent) {
     if (!persist || event.storageArea !== localStorage) return;
     if (event.key !== null && event.key !== saveKey) {
-      if (event.key === storageKeys(otherMode).save && menu && !configuring) render();
+      if (menu && !configuring && (event.key === storageKeys(otherMode).save || [19, 20].some(v => event.key === storageKeys('deck', v).save))) render();
       return;
     }
     const next = currentSave();

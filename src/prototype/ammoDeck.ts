@@ -1,3 +1,4 @@
+import type { ELEVEN } from '../run/eleven';
 import { MODS, type PhysicalRound, type Perk, type Zone } from './tactics';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { shuffle } from '../run/random';
@@ -9,6 +10,7 @@ export const HAND_SIZE = 6;
 export const OPENING_DRAW_BONUS = 2;
 export const PREVIOUS_STANDARDS = 8;
 export type DeckSeed = {
+  rules?: typeof ELEVEN;
   copies?: readonly Cartridge[];
   perks?: readonly Perk[];
   zone?: Zone;

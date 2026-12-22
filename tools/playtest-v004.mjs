@@ -17,7 +17,7 @@ try {
       [2, 2],
     ]) {
       const seed = 'v004-' + i;
-      let run = g.createOperation(seed);
+      let run = g.createV20Operation(seed);
       const row = { seed, path: path.join(''), bosses: [] };
       rows.push(row);
       while (run.phase !== 'death' && run.depth <= 8) {
@@ -67,7 +67,7 @@ try {
     const mods = Object.fromEntries(Object.keys(catalog).map((r) => [r, g.modIds.filter((m) => g.compatible(m, r))]));
     writeFileSync(
       process.argv[5],
-      JSON.stringify({ version: g.RUN_VERSION, catalog, mods, effects: g.MODS, perks: g.PERKS, zones: g.ZONES }, null, 2) + '\n'
+      JSON.stringify({ version: 20, catalog, mods, effects: g.MODS, perks: g.PERKS, zones: g.ZONES }, null, 2) + '\n'
     );
   }
   for (const path of ['11', '21', '12', '22']) {
