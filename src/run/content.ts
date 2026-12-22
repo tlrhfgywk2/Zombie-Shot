@@ -1,3 +1,4 @@
+import { initialGrid } from './gridSpawns';
 import { zoneIds, type Zone } from '../prototype/tactics';
 import { validPlacement } from '../prototype/labArena';
 import { floorHp } from '../prototype/floorHealth';
@@ -10,6 +11,8 @@ import { PLAYER_MAX_HP } from '../prototype/runEnemyTuning';
 
 export type AmmoMode = 'deck' | 'legacy';
 export const RUN_VERSION = 20;
+// 경로·저장 판본과 전투 거리 규칙을 독립적으로 유지한다.
+export type DistanceRule = 'meters' | 'grid-v1';
 export const FOUR_GENERATION = 'endless-v2';
 export const FOUR_SIZE = 4;
 export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19 || version === RUN_VERSION;
@@ -129,7 +132,7 @@ export function tuneFirstFloor(schedule: RunEncounter[], floor: number, fromDept
 }
 
 /** 선택 전에는 두 후보만 계산하고, 확정된 전장만 이후 방문 이력에 남긴다. */
-export function routeOptions(seed: string, depth: number, visited: readonly RunEncounter[]): RunEncounter[] {
+export function routeOptions(seed: string, depth: number, visited: readonly RunEncounter[], distanceRule: DistanceRule = 'grid-v1'): RunEncounter[] {
   const floor = floorAt(depth, RUN_VERSION);
   const slot = positionAt(depth, RUN_VERSION);
   const seen = new Set(visited.map(e => e.stage.id));
@@ -151,6 +154,8 @@ export function routeOptions(seed: string, depth: number, visited: readonly RunE
       if (e.ownerId) e.ownerId = id + '-' + e.ownerId;
       e.hp = floorHp(e.hp, floor);
       if (e.initialHp !== undefined) e.initialHp = floorHp(e.initialHp, floor);
+      if (distanceRule === 'grid-v1') e.grid = initialGrid(stage.id, e.order, floor);
+      // 별도 평면 좌표는 적 사이의 근접 판정·빈 소환 자리 검색에만 사용한다.
       e.position.z += RUN_TUNING.startingSetbackMeters;
       if (floor === 1 && stage.id === 'bunker' && e.archetype === 'pouncer') e.position.z += 2;
       if (floor === 1 && stage.id === 'platform' && e.archetype === 'artillery') e.overrides = { ...e.overrides, preparation: 2 };

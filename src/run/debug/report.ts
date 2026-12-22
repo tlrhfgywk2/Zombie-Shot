@@ -31,9 +31,9 @@ function entry(run: RunState) {
 
 function snapshot(state: LabEncounter) {
   return { hp: state.playerHp, targetId: state.targetId, heat: state.weaponHeat, charge: state.weaponCharge, ...(state.weaponChargeRate && { chargeRate: state.weaponChargeRate }), phase: state.phase,
-    enemies: state.enemies.map(({ id, archetype, position, hp, shield, wound, explosionStack, vulnerable, origin,
+    enemies: state.enemies.map(({ id, archetype, position, grid, hp, shield, wound, explosionStack, vulnerable, origin,
       aiStep, bossPhase, life, hiveStacks, revivalPending, awaitingPlanning, summonsRemaining }) => ({
-      id, archetype, position, hp, shield, wound, explosionStack, vulnerable, origin, aiStep, bossPhase, life, hiveStacks,
+      id, archetype, position, ...(grid && { grid }), hp, shield, wound, explosionStack, vulnerable, origin, aiStep, bossPhase, life, hiveStacks,
       revivalPending, awaitingPlanning, summonsRemaining,
     })) };
 }
@@ -77,7 +77,7 @@ export function observedTurn(start: LabEncounter, choice: VolleyInput, frames: L
     if (f.kind === 'approach') {
       const actor = f.state.enemies.find(e => e.id === f.actorId)!;
       const action = f.action === 'ranged' ? (actor.bossPhase === 2 ? 'shockwave' : 'artillery') : f.action;
-      actions.push({ frame, actorId: actor.id, action, position: actor.position });
+      actions.push({ frame, actorId: actor.id, action, position: actor.position, ...(actor.grid && { grid: actor.grid }) });
       damage(actor.id, action, f.rawDamage, f.damage);
     }
     if (f.kind === 'shot' || f.kind === 'support') {
@@ -132,6 +132,7 @@ export interface Report {
   schema: typeof SCHEMA;
   build: string;
   initialBuild: string;
+  distanceRule?: RunState['distanceRule'];
   version: RunState['version'];
   generation: RunState['scheduleGeneration'];
   seed: string;
@@ -157,7 +158,7 @@ export interface Report {
 }
 
 export function newReport(run: RunState, build: string, resumed: boolean): Report {
-  return { schema: SCHEMA, build, initialBuild: run.buildId, version: run.version, generation: run.scheduleGeneration,
+  return { schema: SCHEMA, build, ...(run.distanceRule && { distanceRule: run.distanceRule }), initialBuild: run.buildId, version: run.version, generation: run.scheduleGeneration,
     seed: run.seed, runId: run.instanceId, ammoMode: run.ammoMode ?? 'legacy', resumed, partial: resumed && run.revision > 0,
     truncated: false, startRevision: run.revision, revision: run.revision, initialHp: run.hp, initialCredits: run.credits,
     hp: run.hp, credits: run.credits, balance: boundaries(run), initialOffers: decisions(run),

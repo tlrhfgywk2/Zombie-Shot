@@ -7,6 +7,13 @@ export const ZONES = {
   fog: { name: '안개지대', detail: '직접 타격마다 피해 −2 (최소 1) · 원거리 준비 +1턴', coolingBps: 0 },
 } as const;
 export type Zone = keyof typeof ZONES;
+const gridZones: Record<Zone, string> = {
+  cold: '냉각률 +25%p · 감염체 기동력 −10% (강습 포함)',
+  hot: '냉각률 −10%p · 감염체가 받는 피해 +10% · 열 100 초과 시 발사 불가, 강제 냉각으로 한 턴을 써서 열 50',
+  toxic: ZONES.toxic.detail,
+  fog: '직접 타격 피해 −2 (최소 1) · 원거리 준비 +1턴',
+};
+export const zoneDetail = (zone: Zone, grid: boolean) => grid ? gridZones[zone] : ZONES[zone].detail;
 export const zoneIds = Object.keys(ZONES) as Zone[];
 export const overheated = (state: { zone?: Zone; weaponHeat: number }) => state.zone === 'hot' && state.weaponHeat > 100;
 

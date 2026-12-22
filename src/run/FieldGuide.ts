@@ -1,5 +1,6 @@
+import { mobilityHelp } from './mobilityHelp';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES,
+import { ATTACHMENT_DEFINITIONS, KNOWN_ATTACHMENTS, ATTACHMENT_ORDER, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES,
   ATTACHMENT_SLOT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { ammoStats } from '../prototype/AmmoStats';
 import { MODS, modIds, modBadge } from '../prototype/tactics';
@@ -18,11 +19,11 @@ function ammoGroups(mode: AmmoMode, physical: boolean) {
   }));
 }
 
-function gearGroups(mode: AmmoMode) {
+function gearGroups(mode: AmmoMode, grid: boolean) {
   return ATTACHMENT_SLOT_ORDER.map(slot => ({
     title: ATTACHMENT_SLOT_NAMES[slot],
     cards: ATTACHMENT_ORDER.filter(id => isAttachmentCompatible(id, 'p220', slot)).map(id => {
-      const item = ATTACHMENT_DEFINITIONS[id];
+      const item = grid ? ATTACHMENT_DEFINITIONS[id] : KNOWN_ATTACHMENTS[id];
       let extra: string;
       if ('step' in item) {
         const percent = item.modifiers[0]!.kind.endsWith('Percent');
@@ -42,7 +43,7 @@ function gearGroups(mode: AmmoMode) {
 }
 
 export function guideMarkup(kind: 'ammo' | 'gear', mode: AmmoMode, physical = mode === 'deck') {
-  const groups = kind === 'ammo' ? ammoGroups(mode, physical) : gearGroups(mode);
+  const groups = kind === 'ammo' ? ammoGroups(mode, physical) : gearGroups(mode, physical);
   if (physical && kind === 'ammo') groups.push({ title: '탄약 개조', cards: modIds.map(mod =>
     `<article class="offer-card"><h3>${modBadge(mod)}</h3><p>${MODS[mod].detail}</p></article>`) });
   return `<header><div><h2 id="guide-title">${kind === 'ammo' ? '탄약' : '부착물'}</h2>
@@ -50,7 +51,7 @@ export function guideMarkup(kind: 'ammo' | 'gear', mode: AmmoMode, physical = mo
     <nav aria-label="분류">${groups.map(({ title, cards }, i) =>
       `<button data-group="${i}">${title} <b>${cards.length}</b></button>`).join('')}</nav></header>
     <div class="guide-body" tabindex="0">${groups.map(({ title, cards }, i) =>
-      `<section><h2 tabindex="-1" id="group-${i}">${title}</h2><div>${cards.join('')}</div></section>`).join('')}</div>`;
+      `<section><h2 tabindex="-1" id="group-${i}">${title}${physical && kind === 'gear' && title === ATTACHMENT_SLOT_NAMES.magazine ? mobilityHelp() : ''}</h2><div>${cards.join('')}</div></section>`).join('')}</div>`;
 }
 
 /** 읽기 전용 도감. 작전 상태나 저장소에 접근하지 않는다. */

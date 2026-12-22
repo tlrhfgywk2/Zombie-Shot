@@ -1,3 +1,4 @@
+import { playerDistance } from './combatGrid';
 import { bossDead, reinforce } from './reinforcements';
 import { overheated, type Perk, type Zone } from './tactics';
 import { exchangeCard, retainUnused } from './ammoDeck';
@@ -7,7 +8,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { arenaNeighbors, MAX_LIVING, type Arena } from './labArena';
 import type { StagePreset } from './labPresets';
-import { act, beginPlanning, enemyThreat, entersSecondPhase, hasOpposition, initialEnemies, settleDeaths, type DeathCause, type DivisionSpawn, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
+import { act, beginPlanning, enemyIntent, enemyThreat, entersSecondPhase, hasOpposition, initialEnemies, settleDeaths, type DeathCause, type DivisionSpawn, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
 import { canReserve, restoreStock, spendRound, type AmmoStock } from './labStock';
 import type { SupportActivation } from './supportEffects';
 import { isSupport, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type ReplayRules, type Round, type Shot } from './rules';
@@ -63,7 +64,7 @@ export interface LabEncounter extends WeaponShock {
 type LabStep = { kind: 'support'; support: SupportActivation } | { kind: 'shot'; shot: Shot; targetId: string }
   | { kind: 'echo'; echo: EchoHit; targetId: string }
   | { kind: 'turn'; cooling: number; activations: Activation[] }
-  | { kind: 'approach'; actorId: string; action: EnemyAction; damage: number; rawDamage: number; lethal: boolean }
+  | { kind: 'approach'; actorId: string; action: EnemyAction; intent?: string; damage: number; rawDamage: number; lethal: boolean }
   | { kind: 'victory' | 'defeat' | 'cleanup' };
 export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 
@@ -71,8 +72,8 @@ export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 function applyPlanningEffects(state: LabEncounter, loadout: LoadoutSnapshot, era: BalanceEra, legacyVulnerability = false) {
   if (!isV13OrLater(era) || !loadout.rail) return;
   const effects = new AttachmentEffects(loadout, era, legacyVulnerability);
-  recordActivations(state.stats, effects.applyPlanningVulnerability(state.enemies, state.turns,
-    enemy => Math.hypot(enemy.position.x, enemy.position.z)));
+  const targets = state.enemies[0]?.grid ? [...state.enemies].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)) : state.enemies;
+  recordActivations(state.stats, effects.applyPlanningVulnerability(targets, state.turns, playerDistance));
 }
 
 export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number,
@@ -81,6 +82,7 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
   if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0 || playerHp > playerMaxHp(era))) throw new RangeError('진입 체력이 올바르지 않습니다.');
   if (deckSeed?.copies && mutations.length) throw new Error('4교전 작전에는 변이를 적용할 수 없습니다.');
   const enemies = initialEnemies(stage.enemies, playerHp !== undefined, mutations, era);
+  for (const e of enemies) if (e.grid && e.archetype === 'broodmother') e.summonStage = stage.id;
   const state: LabEncounter = {
     arena: { ...stage.arena }, enemies, playerHp, mutations, divisionQueue: [],
     targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',
@@ -333,6 +335,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   state.phase = 'approach';
   for (const enemy of eligible) {
     if (enemy.hp <= 0) continue;
+    const before = enemy.grid && { ...enemy };
     const { action, events, threat } = act(state.arena, state.enemies, enemy, state.playerHp !== undefined, magazine.movementPercent);
     let damage = 0;
     let rawDamage = 0;
@@ -349,7 +352,8 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
       }
     }
     recordEvents(state.stats, events);
-    yield frame({ kind: 'approach', actorId: enemy.id, action, damage, rawDamage, lethal }, events);
+    const intent = before && enemy.grid ? enemyIntent(before, magazine.movementPercent, action) + ' → 거리 ' + enemy.grid.tile + '칸' : undefined;
+    yield frame({ kind: 'approach', actorId: enemy.id, action, ...(intent && { intent }), damage, rawDamage, lethal }, events);
     if (lethal) {
       yield finish('defeat');
       return;

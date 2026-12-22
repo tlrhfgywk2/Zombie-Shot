@@ -1,7 +1,7 @@
 import { knownAmmo } from '../prototype/ammoCatalog';
 import { MONSTERS } from '../prototype/labArena';
 import { html } from '../prototype/labDom';
-import { MODS, PERKS, ZONES, canModify, modBadge } from '../prototype/tactics';
+import { MODS, PERKS, ZONES, zoneDetail, canModify, modBadge } from '../prototype/tactics';
 import { currentEncounter, remainingPerks, type RunState } from './campaign';
 import { floorAt, positionAt, type RunEncounter } from './content';
 
@@ -19,7 +19,7 @@ export function prize(run: RunState, kind: RunEncounter['kind']) {
 function environment(e: RunEncounter) {
   if (!e.zone) return '';
   const zone = ZONES[e.zone];
-  return `<p class="zone-info"><b>${zone.name}</b> ${zone.detail}</p>`;
+  return `<p class="zone-info"><b>${zone.name}</b> ${zoneDetail(e.zone, !!e.stage.enemies[0]?.grid)}</p>`;
 }
 
 export function routeScreen(run: RunState) {
@@ -30,7 +30,7 @@ export function routeScreen(run: RunState) {
     <div class="routes">${run.routes!.map(e => `<article data-kind="${e.kind}">
       <span class="sector-label">${pos}-${e.branch} · ${encounterLabel[e.kind]}</span>
       <h2>${html(e.stage.name)}</h2>
-      <ul>${e.stage.enemies.map(enemy => `<li>${MONSTERS[enemy.archetype].name} <b>${enemy.hp}</b></li>`).join('')}</ul>
+      <ul>${e.stage.enemies.map(enemy => `<li>${MONSTERS[enemy.archetype].name} <b>${enemy.hp}</b>${enemy.grid ? ' · 거리 ' + enemy.grid.tile + '칸' : ''}</li>`).join('')}</ul>
       ${environment(e)}<strong>${prize(run, e.kind)}</strong>
       <button data-route="${e.id}">${pos}-${e.branch} 선택 →</button></article>`).join('')}</div>
     </section>`;

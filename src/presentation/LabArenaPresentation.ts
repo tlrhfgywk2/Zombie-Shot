@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Archetype, Arena } from '../prototype/labArena';
+import { RangeLines, baseLines, floorY, floorDepth, floorFront, floorHalfWidth, tileDepth, selectionColor } from './RangeLines';
 import { createLabMonster } from './LabMonsters';
 
 export interface LabEnemyVisual {
@@ -12,6 +13,10 @@ export interface LabEnemyVisual {
   prepared?: boolean;
   ownerId?: string;
   small?: boolean;
+  grid?: { tile: number };
+  landing?: number;
+  rupture?: 'approaching' | 'danger';
+  defeated?: boolean;
 }
 
 interface Actor {
@@ -27,14 +32,10 @@ interface Actor {
   death: number | null;
   birth: number;
   prepared: boolean;
+  side: number;
 }
 
 type Effect = { mesh: THREE.Mesh; age: number; duration: number; update: (t: number) => void };
-const floorY = -.68;
-const floorHalfWidth = 5;
-const floorDepth = 9.8;
-const floorFront = 1.35;
-
 function removeEffect(mesh: THREE.Mesh) {
   mesh.removeFromParent();
   mesh.geometry.dispose();
@@ -46,15 +47,21 @@ function removeEffect(mesh: THREE.Mesh) {
 export class LabArenaPresentation {
   readonly root = new THREE.Group();
   private readonly arena = new THREE.Group();
+  private readonly perimeter = new THREE.Group();
+  private lastLine = baseLines;
+  private readonly lines = new RangeLines();
   private readonly actors = new Map<string, Actor>();
   private readonly effects: Effect[] = [];
   private bounds: Pick<Arena, 'halfWidth' | 'depth'> = { halfWidth: 8, depth: 16 };
   private selected: string | null = null;
   private fresh = true;
+  private cameraDepth = 7.6;
+  private viewDepth = 7.6;
   private time = 0;
 
   constructor() {
     this.root.add(this.arena);
+    this.arena.add(this.perimeter, this.lines.root);
     this.buildRange();
   }
 
@@ -72,7 +79,7 @@ export class LabArenaPresentation {
       object.position.set(...position);
       object.scale.set(...size);
       object.receiveShadow = true;
-      this.arena.add(object);
+      this.perimeter.add(object);
       return object;
     };
     // A physical perimeter is legible from the firing line without editor overlays.
@@ -122,18 +129,72 @@ export class LabArenaPresentation {
     this.arena.add(rim);
   }
 
+  get extension() {
+    return tileDepth(baseLines) - tileDepth(this.lastLine);
+  }
+
+  // 교전 중에는 넓히기만 한다. 앞쪽 사격선을 기준으로 벽과 바닥만 늘린다.
+  private setExtent(last: number) {
+    if (last === this.lastLine) return;
+    this.lastLine = last;
+    this.lines.setExtent(last);
+    // 카메라가 올라가도 앞쪽 천장 보가 가장 먼 표적을 가리지 않도록 여유를 둔다.
+    const scale = this.perimeter.scale;
+    scale.z = 1 + this.extension / floorDepth;
+    scale.y = 1 + this.extension * .075;
+    this.perimeter.position.set(0, floorY * (1 - scale.y), floorFront * (1 - scale.z));
+  }
+
   resize(camera: THREE.PerspectiveCamera) {
     const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
     const nearDepth = camera.position.z - floorFront;
     const fitDepth = (floorHalfWidth + .6) / (Math.tan(halfFov) * camera.aspect * .96);
     this.arena.position.z = -Math.max(0, fitDepth - nearDepth);
+    this.cameraDepth = camera.position.z - this.arena.position.z;
+    const depth = this.cameraDepth - (camera.position.y - floorY) * Math.tan(camera.rotation.x);
+    if (this.viewDepth !== depth) {
+      this.viewDepth = depth;
+      if (this.lines.root.visible) {
+        const living = [...this.actors.values()].filter(a => a.death === null);
+        this.sync(living.map(a => a.enemy), this.selected);
+      }
+    }
     this.arena.updateMatrixWorld(true);
   }
 
-  private place(enemy: Pick<LabEnemyVisual, 'x' | 'z'>) {
+  private place(enemy: Pick<LabEnemyVisual, 'x' | 'z' | 'grid'>) {
     return new THREE.Vector3(
-      enemy.x * floorHalfWidth / this.bounds.halfWidth, floorY + .016, floorFront - enemy.z * floorDepth / this.bounds.depth,
+      enemy.grid ? 0 : enemy.x * floorHalfWidth / this.bounds.halfWidth, floorY + .016,
+      enemy.grid ? tileDepth(enemy.grid.tile) : floorFront - enemy.z * floorDepth / this.bounds.depth,
     );
+  }
+
+  // 격자에서는 원근을 고려해 화면 가로폭을 나눈다. 앞뒤로 자리를 바꾸지 않는다.
+  private gridFormation(enemies: readonly LabEnemyVisual[]) {
+    const living = enemies.filter(e => e.hp > 0);
+    const slots = new Map<string, { x: number; scale: number }>();
+    if (living.length < 2) return slots;
+    const widths: Record<Archetype, number> = {
+      remnant: .69, pouncer: .91, rambeast: 1.12, artillery: 1, burstSac: .86, broodmother: 1.49, colossus: 2.42,
+    };
+    const width = (e: LabEnemyVisual) => widths[e.archetype] * (e.ownerId || e.small ? .75 : 1);
+    const total = living.reduce((sum, e) => sum + width(e), 0);
+    const span = Math.min(4.45, total * 1.4);
+    let x = -span;
+    const side = (e: LabEnemyVisual) => e.archetype === 'colossus' ? -2 : this.actors.get(e.id)?.side ?? Math.sign(e.x);
+    for (const e of living.sort((a, b) => side(a) - side(b))) {
+      const half = width(e) * span / total;
+      slots.set(e.id, { x: x + half, scale: Math.min(1, span / total) });
+      x += half * 2;
+    }
+    return slots;
+  }
+
+  private gridPlace(slot: { x: number; scale: number }, tile: number) {
+    const z = tileDepth(tile);
+    const perspective = Math.min(1, (this.viewDepth - z) / (this.viewDepth - tileDepth(11)));
+    return { position: new THREE.Vector3(slot.x * perspective, floorY + .016, z),
+      scale: slot.scale * Math.min(1, perspective * 1.23) };
   }
 
   // 수문 근접 전열은 접촉한 적이 모두 같은 자리에 겹친다. 화면에서만 좌우와 뒤로
@@ -164,7 +225,16 @@ export class LabArenaPresentation {
     if (arena) this.bounds = arena;
     this.selected = selected;
     const living = new Set<string>();
-    const formation = this.waveFormation(enemies);
+    const grid = enemies[0]?.grid ? this.gridFormation(enemies) : undefined;
+    const projected = grid && enemies.some(e => e.defeated) ? this.gridFormation(enemies.filter(e => !e.defeated)) : grid;
+    if (grid) {
+      for (const enemy of enemies) {
+        if (enemy.grid && enemy.grid.tile > this.lastLine) this.setExtent(enemy.grid.tile);
+      }
+    }
+    this.lines.root.visible = !!grid;
+    this.lines.select();
+    const formation = grid ? undefined : this.waveFormation(enemies);
     for (const enemy of enemies) {
       if (enemy.hp <= 0) continue;
       living.add(enemy.id);
@@ -173,7 +243,9 @@ export class LabArenaPresentation {
         this.removeActor(enemy.id);
         actor = undefined;
       }
-      const destination = formation?.slots.get(enemy.id) ?? this.place(enemy);
+      const slot = grid?.get(enemy.id);
+      const placement = slot && enemy.grid && this.gridPlace(slot, enemy.grid.tile);
+      const destination = placement?.position ?? formation?.slots.get(enemy.id) ?? this.place(enemy);
       if (formation && enemy.archetype === 'colossus') {
         destination.x = -2.8;
         destination.z = Math.min(0, destination.z);
@@ -181,14 +253,14 @@ export class LabArenaPresentation {
       if (!actor) {
         const model = createLabMonster(enemy.archetype, !!enemy.ownerId || !!enemy.small);
         const ring = new THREE.Mesh(new THREE.RingGeometry(model.radius + .04, model.radius + .16, 40),
-          new THREE.MeshBasicMaterial({ color: 0xc6ff65, toneMapped: false, side: THREE.DoubleSide }));
+          new THREE.MeshBasicMaterial({ color: selectionColor, toneMapped: false, side: THREE.DoubleSide }));
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = .014;
         model.root.add(ring);
         model.root.position.copy(destination);
         this.arena.add(model.root);
         actor = { enemy, model, ring, destination, origin: destination.clone(), move: 1, action: '', actionTime: 0,
-          hurt: 0, death: null, birth: this.fresh ? 1 : 0, prepared: false };
+          hurt: 0, death: null, side: Math.sign(enemy.x), birth: this.fresh ? 1 : 0, prepared: false };
         this.actors.set(enemy.id, actor);
       } else {
         if (enemy.hp < actor.enemy.hp) actor.hurt = 1;
@@ -200,9 +272,23 @@ export class LabArenaPresentation {
       }
       if (enemy.prepared !== undefined) actor.prepared = enemy.prepared;
       actor.enemy = { ...enemy };
-      actor.model.root.scale.setScalar(formation ? enemy.archetype === 'colossus' ? .88 : formation.scale : 1);
+      actor.model.root.scale.setScalar(placement?.scale ?? (formation ? enemy.archetype === 'colossus' ? .88 : formation.scale : 1));
+      if (enemy.grid && enemy.archetype === 'burstSac') {
+        const color = enemy.rupture === 'danger' ? 0xff3930 : enemy.rupture ? 0xff7a20 : 0xffba46;
+        actor.model.organ.color.setHex(color);
+        actor.model.organ.emissive.setHex(color);
+      }
       actor.ring.visible = enemy.id === selected;
-      actor.model.rig.rotation.y = Math.atan2(-enemy.x, Math.max(.1, enemy.z)) + (enemy.archetype === 'remnant' ? .06 : .30);
+      if (actor.ring.visible && enemy.grid) {
+        const tile = enemy.landing;
+        const projectedSlot = projected?.get(enemy.id);
+        const landing = tile === undefined || tile === enemy.grid.tile ? undefined
+          : projectedSlot ? this.gridPlace(projectedSlot, tile).position : new THREE.Vector3(0, floorY, tileDepth(tile));
+        this.lines.select(actor.model.root.position, actor.model.radius * actor.model.root.scale.x, landing);
+      }
+      const facing = grid ? Math.atan2(-destination.x, this.cameraDepth - destination.z)
+        : Math.atan2(-enemy.x, Math.max(.1, enemy.z));
+      actor.model.rig.rotation.y = facing + (enemy.archetype === 'remnant' ? .06 : .30);
       const integrity = Math.max(0, enemy.hp / enemy.maxHp);
       actor.model.plates.forEach((plate, index, all) => {
         // Damage removes plates gradually while retaining the body as a single target.
@@ -303,6 +389,7 @@ export class LabArenaPresentation {
       actor.hurt = Math.max(0, actor.hurt - dt * 5.5);
       actor.birth = Math.min(1, actor.birth + dt * 4);
       model.root.position.lerpVectors(actor.origin, actor.destination, THREE.MathUtils.smoothstep(actor.move, 0, 1));
+      if (actor.ring.visible && enemy.grid) this.lines.follow(model.root.position);
       const beat = Math.sin(this.time * 3 + enemy.z) * .018;
       const travel = Math.sin(actor.move * Math.PI);
       const reaction = Math.sin(actor.actionTime * Math.PI);
@@ -321,7 +408,9 @@ export class LabArenaPresentation {
       model.limbs.forEach((limb, index) => {
         limb.rotation.x = Math.sin(this.time * 6.8 + index * 2.32) * stride;
       });
-      model.organ.emissiveIntensity = actor.prepared ? .8 + Math.sin(this.time * 6) * .35 : .34 + recoil;
+      model.organ.emissiveIntensity = enemy.rupture
+        ? .72 + .25 * Math.sin(this.time * (enemy.rupture === 'danger' ? 6 : 3)) + recoil
+        : actor.prepared ? .8 + Math.sin(this.time * 6) * .35 : .34 + recoil;
     }
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const effect = this.effects[i]!;
@@ -342,6 +431,9 @@ export class LabArenaPresentation {
     this.actors.forEach((_, id) => this.removeActor(id));
     this.effects.forEach(effect => removeEffect(effect.mesh));
     this.effects.length = 0;
+    this.setExtent(baseLines);
+    this.lines.root.visible = false;
+    this.lines.select();
     this.fresh = true;
     this.selected = null;
     this.bounds = { halfWidth: 8, depth: 16 };

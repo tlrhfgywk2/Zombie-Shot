@@ -149,7 +149,8 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
           typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
           !Number.isFinite(data.activeMs) || data.activeMs < 0 || !Array.isArray(data.log) || data.log.length !== data.revision ||
           (!includeFinished && data.phase === 'death')) return null;
-      let run = createOperation(data.seed, data.buildId, data.instanceId);
+      if (data.distanceRule !== undefined && data.distanceRule !== 'grid-v1') return null;
+      let run = createOperation(data.seed, data.buildId, data.instanceId, 'deck', data.distanceRule ?? 'meters');
       run.vulnerabilityStackingSince = data.vulnerabilityStackingSince;
       const verified: RunState['log'] = [];
       for (const action of data.log) {

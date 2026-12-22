@@ -8,6 +8,7 @@ import { RUN_TUNING as T, type RunEncounter } from './content';
 import { canSpareRound, ammoOverflow, rollRunAttachment, stockSize, supportsAttachment, type CarriedGear } from './inventory';
 
 export interface Inventory extends CarriedGear {
+  distanceRule?: 'grid-v1';
   credits: number;
   catalysts?: number;
   catalystVisit?: string | null;
@@ -48,10 +49,10 @@ export function ammoOptions(run: Inventory & { phase: string; depth: number; pro
   }));
 }
 
-const gearOffer = (id: string, item: AttachmentId, era: BalanceEra): RunOffer => ({
+const gearOffer = (id: string, item: AttachmentId, era: BalanceEra, grid: boolean): RunOffer => ({
   id, name: attachmentDefinition(item, era)!.name,
   detail: (era === 'original' ? PREVIOUS_ATTACHMENT_BALANCE[item]?.summary : undefined)
-    ?? ((era === 'original' || era === 'expanded') ? EXPANDED_ATTACHMENT_BALANCE[item]?.summary : undefined) ?? attachmentDefinition(item, era)!.summary,
+    ?? ((era === 'original' || era === 'expanded') ? EXPANDED_ATTACHMENT_BALANCE[item]?.summary : undefined) ?? attachmentDefinition(item, era, grid)!.summary,
   effect: { kind: 'attachment', item },
   price: T.prices.attachment[attachmentDefinition(item, era)!.rarity],
 });
@@ -80,7 +81,7 @@ export function shopOffers(seed: string, encounterId: string, rerolls: number, b
   }
   const gear = rollRunAttachment(bag, seededRandom(key + ':gear'), [], era);
   const offers: RunOffer[] = [...rounds.map(r => ammoOffer(setId + '/' + r, r, T.prices.ammo, era)), gear
-    ? gearOffer(setId + '/' + gear, gear, era)
+    ? gearOffer(setId + '/' + gear, gear, era, bag.distanceRule === 'grid-v1')
     : { id: setId + '/empty', name: '부착물', detail: '제공 가능한 부착물 없음', effect: { kind: 'unavailable' }, price: 0 }];
   if (bag.copies) return offers;
   return [...offers, { id: encounterId + '/shop/catalyst', name: '변이 촉진제', detail: '이번 작전 동안 변이 한도 +1 · 소모되지 않음',

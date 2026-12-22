@@ -1,3 +1,5 @@
+import { summonGrid } from '../run/gridSpawns';
+import { gridMovement, playerDistance, RUPTURE_TILES } from './combatGrid';
 import { isV16OrLater } from '../data/previousAttachmentBalance';
 import { floorHp } from './floorHealth';
 import type { BalanceEra } from '../data/previousAttachmentBalance';
@@ -23,6 +25,9 @@ export interface LabEnemy extends EnemySetup, DamageTarget {
   awaitingPlanning: boolean;
   hiveStacks: number;
   summonsRemaining?: number;
+  summonStage?: string;
+  /** 1·3턴 소환 직전 어미의 칸. 앞선 소환이 밀려도 두 기준점을 따로 보존한다. */
+  summonTiles?: number[];
   bossPhase?: 1 | 2;
 }
 
@@ -53,7 +58,7 @@ export function initialEnemies(specs: readonly EnemySetup[], run: boolean, mutat
 }
 
 // 대기 중 원본이 부활해 움직여도 분열 기준점은 첫 사망 위치로 유지한다.
-export type DivisionSpawn = Pick<LabEnemy, 'id' | 'position' | 'mutations' | 'floor' | 'era'>;
+export type DivisionSpawn = Pick<LabEnemy, 'id' | 'position' | 'grid' | 'mutations' | 'floor' | 'era' | 'zone'>;
 interface Battlefield {
   arena: Arena;
   enemies: LabEnemy[];
@@ -63,7 +68,7 @@ interface Battlefield {
 const reserved = (e: LabEnemy) => e.hp > 0 || e.revivalPending;
 const radius = (e: Pick<LabEnemy, 'position'>) => Math.hypot(e.position.x, e.position.z);
 export const burstSacDanger = (enemy: LabEnemy) => isV16OrLater(enemy.era) && enemy.archetype === 'burstSac'
-  && radius(enemy) <= BURST_SAC.radiusMeters;
+  && (enemy.grid ? enemy.grid.tile <= RUPTURE_TILES : radius(enemy) <= BURST_SAC.radiusMeters);
 
 export function hasOpposition(field: Battlefield) {
   return field.enemies.some(reserved) || field.divisionQueue.length > 0;
@@ -74,11 +79,12 @@ function drainDivision({ arena, enemies, divisionQueue }: Battlefield, events: L
   for (const parent of [...divisionQueue]) {
     if (occupied.length >= MAX_LIVING) break;
     const spec: EnemySetup = { id: 'split-' + parent.id, order: 0, archetype: 'remnant', hp: floorHp(T.childHp, parent.floor), floor: parent.floor,
-      position: parent.position, overrides: { approach: T.childStep } };
+      position: parent.position, ...(parent.grid && { grid: { tile: parent.grid.tile, credit: 0 } }), overrides: { approach: T.childStep } };
     while (enemies.some(e => e.id === spec.id)) spec.id += '-';
     const position = nearbyPosition(arena, occupied, spec, radius(parent));
     if (!position) continue;
     const child = createLabEnemy({ ...spec, position, order: nextTargetOrder(enemies) }, true, parent.mutations, 'division', parent.era);
+    if (parent.grid) child.zone = parent.zone;
     enemies.push(child);
     occupied.push(child);
     divisionQueue.splice(divisionQueue.indexOf(parent), 1);
@@ -128,7 +134,7 @@ export function settleDeaths(field: Battlefield, onDeath?: (living: LabEnemy[]) 
   living.forEach(updateBossPhase);
   for (const dead of deaths) {
     onDeath?.(living);
-    if (onRealDeath(dead, living)) divisionQueue.push({ id: dead.id, floor: dead.floor, position: { ...dead.position }, mutations: dead.mutations, era: dead.era });
+    if (onRealDeath(dead, living)) divisionQueue.push({ id: dead.id, floor: dead.floor, position: { ...dead.position }, ...(dead.grid && { grid: { ...dead.grid }, zone: dead.zone }), mutations: dead.mutations, era: dead.era });
   }
   drainDivision(field, events);
   return events;
@@ -189,19 +195,31 @@ export function enemyPrepared(enemy: LabEnemy): boolean {
   return enemy.hp > 0 && enemy.aiStep > 0 && preparationActions.has(nextAction(enemy, enemy.aiStep - 1));
 }
 
-export function enemyIntent(enemy: LabEnemy): string {
-  const action = nextAction(enemy);
+export function enemyIntent(enemy: LabEnemy, movementPercent = 100, action = nextAction(enemy)): string {
   if (enemy.bossPhase === 2) return action === 'windup' ? '2단계 · 충격파 준비' : '2단계 · 충격파';
   const preparation = enemyStats(enemy).preparation + Number(enemy.zone === 'fog' && enemy.archetype === 'artillery');
   const labels: Record<EnemyAction, string> = {
-    move: radius(enemy) === 0 ? '근접 공격' : '접근', prepare: '도약 준비', leap: '도약', brace: '돌진 준비', charge: '돌진',
+    move: playerDistance(enemy) === 0 ? '근접 공격' : '접근', prepare: '도약 준비', leap: '도약', brace: '돌진 준비', charge: '돌진',
     aim: '포격 준비', ranged: '포격', summon: '소환', skipSummon: '소환 대기', windup: '강습 준비', heavyAdvance: '강습',
   };
-  const label = action === 'aim' ? `포격 준비 ${enemy.aiStep + 1}/${preparation}` : labels[action];
+  let label = action === 'aim' ? `포격 준비 ${enemy.aiStep + 1}/${preparation}` : labels[action];
+  if (enemy.grid) {
+    const step = movement(enemy, action, movementPercent);
+    if (step) label += ' ' + step + '칸';
+    else if (action === 'move' && enemy.grid.tile > 0) label = '전진 준비';
+  }
   return enemy.bossPhase === 1 ? `1단계 · ${label}` : label;
 }
 
 export function movement(enemy: LabEnemy, action = nextAction(enemy), movementPercent = 100) {
+  if (enemy.grid) {
+    const destination = gridMovement(enemy, action, movementPercent);
+    return destination ? enemy.grid.tile - destination.tile : 0;
+  }
+  return meterMovement(enemy, action, movementPercent);
+}
+
+function meterMovement(enemy: LabEnemy, action: EnemyAction, movementPercent: number) {
   const climate = enemy.zone === 'cold' ? 0.9 : 1;
   const scaled = (base: number) => movementDistance(enemy, movementPercent === 100 ? base : base * movementPercent / 100) * climate;
   if (action === 'move') return scaled(enemyStats(enemy).approach);
@@ -220,10 +238,12 @@ export function enemyThreat(enemy: LabEnemy, action = nextAction(enemy), movemen
     const cause = enemy.bossPhase === 2 ? 'shockwave' : 'artillery';
     return { kind: 'ranged', cause, damage: rangedDamage(enemy, (isV16OrLater(enemy.era) ? RUN_RANGED_DAMAGE : LEGACY_RANGED_DAMAGE)[cause]) };
   }
-  const distance = Math.hypot(enemy.position.x, enemy.position.z);
-  const step = movement(enemy, action, movementPercent);
-  const contact = step > 0 && Math.max(0, distance - step) <= contactDistance(enemy);
-  if (!contact) return;
+  if (enemy.grid) {
+    if (gridMovement(enemy, action, movementPercent)?.tile !== 0) return;
+  } else {
+    const step = meterMovement(enemy, action, movementPercent);
+    if (step <= 0 || Math.max(0, radius(enemy) - step) > contactDistance(enemy)) return;
+  }
   if (enemy.era !== 'current') return { kind: 'contact' };
   if (action === 'move' || action === 'leap' || action === 'charge' || action === 'heavyAdvance') {
     return { kind: 'contact', damage: RUN_MELEE_DAMAGE[action] };
@@ -242,6 +262,9 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
       if (run && enemy.archetype === 'artillery') enemy.aiStep = 0;
       break;
     case 'summon': {
+      if (enemy.grid && (enemy.aiStep === 1 || enemy.aiStep === 3)) {
+        (enemy.summonTiles ??= []).push(enemy.grid.tile);
+      }
       let serial = enemies.length + 1;
       const prefix = enemy.floor ? 'spawn-' + enemy.id + '-' : 'spawn-';
       while (enemies.some(e => e.id === prefix + serial)) serial++;
@@ -253,6 +276,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
         action = 'skipSummon';
         break;
       }
+      if (enemy.grid) spawn.grid = summonGrid(enemy, enemies);
       enemies.push({ ...createLabEnemy({ ...spawn, position, order: nextTargetOrder(enemies) }, run, enemy.mutations, 'summon', enemy.era), zone: enemy.zone });
       if (enemy.summonsRemaining !== undefined) enemy.summonsRemaining--;
       events.push({ type: 'spawn', enemyId: spawn.id, ownerId: enemy.id });
@@ -262,8 +286,10 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
     case 'leap':
     case 'charge':
     case 'heavyAdvance': {
-      const distance = Math.hypot(enemy.position.x, enemy.position.z);
-      const step = movement(enemy, action, movementPercent);
+      if (enemy.grid) enemy.grid = gridMovement(enemy, action, movementPercent) ?? enemy.grid;
+      // 감염체끼리의 근접 판정과 소환 공간은 기존 논리 좌표로만 계산한다.
+      const distance = radius(enemy);
+      const step = meterMovement(enemy, action, movementPercent);
       const remaining = Math.max(0, distance - step);
       const scale = distance > 0 ? remaining / distance : 0;
       enemy.position = { x: enemy.position.x * scale, z: enemy.position.z * scale };
@@ -273,20 +299,49 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
   return { action, threat, events };
 }
 
-/** First attack of each visible survivor if the formation and boss phase are left undisturbed. */
+interface ProjectedAction {
+  intent: string;
+  tile: number;
+  danger: boolean;
+}
+
+/** 사격 후 생존 대형의 복제본에서만 다음 두 행동을 실행한다. */
+export function forecastActions(arena: Arena, enemies: readonly LabEnemy[], movementPercent = 100, hp = Infinity,
+  poison = false, divisionQueue: readonly DivisionSpawn[] = []) {
+  const threats = new Map<string, { inTurns: 1 | 2; threat: AttackThreat }>();
+  const steps = new Map<string, ProjectedAction[]>();
+  const fatal = new Set<string>();
+  const grid = !!enemies[0]?.grid;
+  const formation = structuredClone(grid ? [...enemies] : enemies.filter(reserved));
+  for (const inTurns of [1, 2] as const) {
+    for (const enemy of formation.filter(e => e.hp > 0 && !e.awaitingPlanning)) {
+      if (hp <= 0) break;
+      const before = { ...enemy };
+      const { action, threat } = act(arena, formation, enemy, true, movementPercent);
+      if (threat) {
+        if (!threats.has(enemy.id)) {
+          threats.set(enemy.id, { inTurns, threat });
+          if (hp <= (threat.damage ?? Infinity)) fatal.add(enemy.id);
+        }
+        hp -= threat.damage ?? 0;
+      }
+      // 다음 행동 단계에만 참여하는 새끼·부활체에 이번 행동의 도착선을 만들지 않는다.
+      if (enemy.grid && (inTurns === 1 || steps.has(enemy.id))) {
+        const actions = steps.get(enemy.id) ?? [];
+        actions.push({ intent: enemyIntent(before, movementPercent, action), tile: enemy.grid.tile, danger: burstSacDanger(enemy) });
+        steps.set(enemy.id, actions);
+      }
+    }
+    if (inTurns === 1) {
+      if (poison) hp--;
+      if (hp <= 0) break;
+      if (grid) beginPlanning({ arena, enemies: formation, divisionQueue: structuredClone([...divisionQueue]) });
+      else formation.forEach(regenerate);
+    }
+  }
+  return { threats, steps, fatal };
+}
+
 export function runThreatForecast(arena: Arena, enemies: readonly LabEnemy[], movementPercent = 100) {
-  const forecast = new Map<string, { inTurns: 1 | 2; threat: AttackThreat }>();
-  const formation = structuredClone(enemies.filter(reserved));
-  const visible = formation.filter(e => e.hp > 0 && !e.awaitingPlanning);
-  for (const enemy of visible) {
-    const { threat } = act(arena, formation, enemy, true, movementPercent);
-    if (threat) forecast.set(enemy.id, { inTurns: 1, threat });
-  }
-  formation.forEach(regenerate);
-  for (const enemy of visible) {
-    if (forecast.has(enemy.id)) continue;
-    const threat = enemyThreat(enemy, undefined, movementPercent);
-    if (threat) forecast.set(enemy.id, { inTurns: 2, threat });
-  }
-  return forecast;
+  return forecastActions(arena, enemies, movementPercent).threats;
 }

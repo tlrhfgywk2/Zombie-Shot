@@ -60,3 +60,62 @@
   .deck-planner [data-cool] { font-size: .88rem; word-break: keep-all; }
   .deck-planner [data-quick] { min-height: 36px; padding: 4px 8px; }
 }
+
+/* 바닥의 실선·점선과 같은 색을 사용한다. */
+.grid-forecast:not([hidden]) {
+  display: flex;
+  align-items: stretch;
+  border-block: 1px solid #39483e;
+  background: #121b17;
+  font-size: var(--combat-value-size);
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+}
+.grid-forecast span { flex: 1; padding: 7px 10px; text-align: center; }
+.grid-forecast span + span { border-left: 1px solid #39483e; }
+.grid-forecast b { color: #bed0c4; margin-right: .3em; }
+.grid-forecast strong { white-space: nowrap; color: #82ede7; }
+.grid-forecast span + span strong { color: #e3e9dc; }
+.tile-distance { color: #ecf0e6; white-space: nowrap; }
+.target-card[aria-pressed=true] .tile-distance { color: var(--acid); }
+.entry-roster .tile-distance { font-size: var(--combat-value-size); }
+@media (max-width: 760px) {
+  .grid-forecast span { padding: 5px 2px; font-size: .9rem; }
+  .grid-forecast b { margin: 0; }
+}
+
+.entry-roster > span { white-space: nowrap; }
+.campaign [data-grid] .target-card > span { word-break: keep-all; }
+@media (min-width: 1280px) {
+  .campaign [data-grid] .lab-targets:has(> :nth-child(4)):not(:has(> :nth-child(6))) .target-card {
+    flex: 1 1 0;
+    padding: 8px;
+  }
+}
+
+.campaign .mobility-help {
+  margin-inline-start: .4em;
+  padding: 4px 8px;
+  min-height: 32px;
+  font-size: 1rem;
+  color: #b5e4de;
+  border-color: #42605a;
+  white-space: nowrap;
+}
+.mobility-help span { color: #82ede7; font-weight: bold; }
+#mobility-tip {
+  margin: auto;
+  width: min(360px, 90vw);
+  padding: 18px;
+  border: 1px solid #608783;
+  background: #14231f;
+  box-shadow: 0 10px 48px #000a;
+  color: #e6eee8;
+  font-weight: normal;
+  font-size: var(--combat-value-size, 1rem);
+  line-height: 1.55;
+  word-break: keep-all;
+}
+#mobility-tip b { color: #82ede7; }
+#mobility-tip p { color: inherit; margin: .6em 0 1em; }
+#mobility-tip button { display: block; margin-left: auto; }

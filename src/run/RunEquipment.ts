@@ -35,7 +35,7 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
       <h3>${ATTACHMENT_SLOT_NAMES[selected]}</h3><ul>${owned.map(id =>
         `<li><strong>${name(id)}</strong>
         <small><span class="attachment-rarity" data-rarity="${items[id].rarity}">${ATTACHMENT_RARITY_NAMES[items[id].rarity]}</span> · ${current === id ? '장착 중' : '보관'}</small>
-        <p>${resolvedAttachment(id, run.attachmentLevels, runEra(run))!.summary}</p>${locked ? '' : `<button data-item="${id}">${current === id ? '해제' + capacity() : '장착' + capacity(id)}</button>`}
+        <p>${resolvedAttachment(id, run.attachmentLevels, runEra(run), !!run.distanceRule)!.summary}</p>${locked ? '' : `<button data-item="${id}">${current === id ? '해제' + capacity() : '장착' + capacity(id)}</button>`}
         ${isEndless(run) && canUpgrade(id) && run.phase === 'shop' && !run.pending ? `<button data-preview-upgrade="${id}">강화 보기</button>` : ''}</li>`).join('')}</ul>
       ${owned.length ? '' : '<p>보유 부착물 없음</p>'}`;
     dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close();

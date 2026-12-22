@@ -33,7 +33,8 @@ export function verifyFailure(report: Report) {
   if (!e.encounter?.appliedMutationIds || !e.boundaries || !Number.isSafeInteger(e.credits) || !Number.isSafeInteger(e.hp)) {
     throw Error('진입 변이·잔액·체력 또는 규칙 경계 누락');
   }
-  const run = report.version === RUN_VERSION ? createOperation(report.seed, report.build, report.runId)
+  if (report.distanceRule !== undefined && (report.version !== RUN_VERSION || report.distanceRule !== 'grid-v1')) throw Error('지원하지 않는 거리 규칙');
+  const run = report.version === RUN_VERSION ? createOperation(report.seed, report.build, report.runId, 'deck', report.distanceRule ?? 'meters')
     : report.ammoMode === 'deck' ? createV19Operation(report.seed, report.build, report.runId)
     : createRun(report.seed, report.build, report.runId, RUN_GENERATION, report.version);
   check('판본', run.version, report.version);
@@ -61,7 +62,7 @@ export function verifyFailure(report: Report) {
     run.perks = e.perks;
     run.schedule = [];
     for (const [i, branch] of e.branches.entries()) {
-      const options = routeOptions(run.seed, depth - e.slot + i + 1, run.schedule);
+      const options = routeOptions(run.seed, depth - e.slot + i + 1, run.schedule, run.distanceRule ?? 'meters');
       const selected = options.find(o => (o.branch ?? 0) === branch);
       if (!selected) throw Error('선택 경로 오류');
       run.schedule.push(selected);

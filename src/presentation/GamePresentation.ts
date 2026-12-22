@@ -36,6 +36,8 @@ export class GamePresentation {
   private readonly scene = new THREE.Scene();
   private readonly legacyFloor = new THREE.Group();
   private labArena?: LabArenaPresentation;
+  private gridView = false;
+  private gridExtension = 0;
   private readonly camera = new THREE.PerspectiveCamera(43, 1, 0.1, 100);
   private readonly renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   private readonly clock = new THREE.Clock();
@@ -265,7 +267,13 @@ export class GamePresentation {
 
   setLabEnemies(enemies: readonly LabEnemyVisual[], selectedId: string | null, bounds?: Pick<Arena, 'halfWidth' | 'depth'>): void {
     const arena = this.getLabArena();
+    const grid = !!enemies[0]?.grid;
     arena.sync(enemies, selectedId, bounds);
+    if (this.gridView !== grid || this.gridExtension !== arena.extension) {
+      this.gridView = grid;
+      this.gridExtension = arena.extension;
+      this.resize();
+    }
     if (selectedId && this.prototypeFlash <= 0) this.aimPistolAtTarget(arena.target(selectedId));
   }
 
@@ -1448,13 +1456,20 @@ export class GamePresentation {
     this.layout = getPresentationLayout(width, height, viewportMode);
     if (this.labArena) {
       this.layout.pistolScale *= .76;
-      this.layout.cameraPosition.y = 2.75;
-      this.layout.cameraTarget.y = .64;
+      // 칸을 세기 쉽도록 전투 바닥을 조금 더 내려다본다.
+      this.layout.cameraPosition.y = this.gridView ? 4.3 : 2.75;
+      this.layout.cameraTarget.y = this.gridView ? -.08 : .64;
+      if (this.gridExtension) {
+        this.layout.cameraPosition.y += this.gridExtension * .22;
+        this.layout.cameraPosition.z += this.gridExtension * .4;
+        this.layout.cameraTarget.z -= this.gridExtension * .33;
+      }
     }
     this.camera.position.copy(this.layout.cameraPosition);
     this.camera.lookAt(this.layout.cameraTarget);
     this.camera.aspect = Math.max(width, 1) / Math.max(height, 1);
     this.camera.fov = this.layout.cameraFov;
+    this.camera.far = 100 + this.gridExtension * 1.5;
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld(true);
     this.labArena?.resize(this.camera);

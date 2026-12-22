@@ -93,7 +93,8 @@ export function entryScreen(run: RunState) {
   return `<div class="lab-columns entry-screen" data-inventory-revision="${run.revision}">
     <section class="lab-field"><div class="field-head"><h2>${html(stage.name)}</h2><strong>${encounterLabel[kind]}</strong></div>
       <div class="run-scene-dock"></div>
-      <div class="entry-roster">${stage.enemies.map(e => MONSTERS[e.archetype].name).join(' · ')}</div>
+      <div class="entry-roster">${stage.enemies.map(e => e.grid
+        ? `<span>${MONSTERS[e.archetype].name} <b class="tile-distance">거리 ${e.grid.tile}칸</b></span>` : MONSTERS[e.archetype].name).join(' · ')}</div>
     </section>
     <section class="run-panel entry-controls">
       ${isFour(run) ? entryBrief(run) : `${isEndless(run) ? `<div class="floor-route" aria-label="${floorAt(run.depth, run.version)}층 경로">${run.schedule.map((step, i) =>
@@ -126,7 +127,7 @@ export function kit(run: RunState) {
       ${run.copies?.filter(c => c.mod).map(c => `<p>${ammo[c.round].name} #${c.id + 1} ${modBadge(c.mod)}</p>`).join('')}`
       : `<h3>변이 촉진제 ${run.catalysts}개</h3>`}<h3>부착물</h3><ul>${ATTACHMENT_SLOT_ORDER.map(slot => {
       const item = run.attachments[slot];
-      return `<li>${ATTACHMENT_SLOT_NAMES[slot]}<b title="${item ? html(resolvedAttachment(item, run.attachmentLevels, runEra(run))!.summary) : ''}">${item ? equipmentName(item, run.attachmentLevels, runEra(run)) : '빈 슬롯'}</b></li>`;
+      return `<li>${ATTACHMENT_SLOT_NAMES[slot]}<b title="${item ? html(resolvedAttachment(item, run.attachmentLevels, runEra(run), !!run.distanceRule)!.summary) : ''}">${item ? equipmentName(item, run.attachmentLevels, runEra(run)) : '빈 슬롯'}</b></li>`;
     }).join('')}</ul></section></div></details>
     <button data-manage ${isFour(run) || canManageAttachments(run.phase) ? '' : 'disabled'}>부착물 관리</button>`;
 }
@@ -184,7 +185,7 @@ function offerCard(run: RunState, o: RunOffer) {
         ? `조우당 보유량 ${owned}발${done ? '' : ` → ${owned + 1}발`}` : reward ? '' : `조우당 보유량 +${effect.amount}발`}</small>`
       : `${item ? `<span class="sector-label">${ATTACHMENT_SLOT_NAMES[item.slot]} · ${ATTACHMENT_RARITY_NAMES[item.rarity]}</span>` : effect.kind === 'catalyst'
         ? `<span class="sector-label">${combatIcon('mutation')} 방문당 1개 · 보유 ${run.catalysts}개</span>` : ''}
-        <h2>${html(o.name)}</h2><p>${html(p.detail)}${run.ammoMode && effect.kind === 'attachment' && effect.item === 'openingExtendedMagazine' ? ` · 첫 턴 뽑기 +${OPENING_DRAW_BONUS}발` : ''}</p>`}
+        <h2>${html(o.name)}</h2><p>${html(p.detail)}${!run.distanceRule && run.ammoMode && effect.kind === 'attachment' && effect.item === 'openingExtendedMagazine' ? ` · 첫 턴 뽑기 +${OPENING_DRAW_BONUS}발` : ''}</p>`}
     ${effect.kind === 'unavailable' ? '' : `<div class="offer-control">
       ${exchanging ? `<label>보유 한도 초과 · ${run.ammoMode ? '덱에서 제거할' : '폐기할'} 탄약 1발<select data-exchange><option value="">탄종 선택</option>
         ${p.discardOptions.map(r => `<option value="${r}">${ammo[r].name} (${run.ownedAmmo[r]}발) −1발</option>`).join('')}</select></label>

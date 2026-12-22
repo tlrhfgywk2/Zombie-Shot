@@ -1,4 +1,4 @@
-import { modBadge, overheated, ZONES } from './tactics';
+import { modBadge, overheated, ZONES, zoneDetail } from './tactics';
 import { chainBonus, chargeForecast, placementFeedback, slotValue } from './PlacementFeedback';
 import { formatCharge, formatGrant } from './weaponCharge';
 import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
@@ -84,7 +84,7 @@ const eventNames: Record<Activation['kind'], string> = {
   heatOnAttack: '공격탄 추가 열',
   coolingRateBps: '냉각률',
   woundLossRateBps: '상처 감소율',
-  movementPercent: '이동 거리',
+  movementPercent: '기동력',
   openingVulnerability: '시작 취약', turnVulnerability: '매 턴 취약', preventWoundDecay: '상처 유지', vulnerableStacks: '폭발치',
   vulnerabilityTurns: '취약 지속시간',
   vulnerabilityPercent: '취약 증폭률',
@@ -94,6 +94,7 @@ const eventNames: Record<Activation['kind'], string> = {
   inheritancePercent: '직전 피해 계승률',
 };
 function activationText(event: Activation) {
+  if (event.kind === 'movementPercent') return `${ATTACHMENT_DEFINITIONS[event.id].name} · 기동력 ${event.after > event.before ? '+' : ''}${event.after - event.before}%`;
   const unit = event.kind.endsWith('Bps') ? 100 : 1;
   const percent = unit === 100 || event.kind.endsWith('Percent') ? '%' : '';
   const hit = event.hit === undefined ? '' : `${event.hit + 1}타 · `;
@@ -457,7 +458,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
       )
       .join('');
     if (focusedRecipe !== undefined && planning) root.querySelector<HTMLElement>(`[data-recipe="${focusedRecipe}"]`)?.focus({ preventScroll: true });
-    const climate = state.zone ? '<p>' + ZONES[state.zone].name + ' · ' + ZONES[state.zone].detail + '</p>' : '';
+    const climate = state.zone ? '<p>' + ZONES[state.zone].name + ' · ' + zoneDetail(state.zone, !!state.enemies[0]?.grid) + '</p>' : '';
     const poison = state.zone === 'toxic' && (state.turns + 1) % 5 === 0
       && (outcome?.phase === 'planning' || outcome?.deathCause === 'poison');
     el('[data-preview]').innerHTML = climate + (predicted.length || game.canCool
@@ -502,7 +503,8 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
                 ? echoRecord(f.echo, targetName(f.targetId))
                 : f.kind === 'turn'
                   ? `<li>냉각 −${heatFormat.format(f.cooling)} · 열 ${heatFormat.format(f.state.weaponHeat)} ${f.activations.map(activationText).join(' · ')}</li>`
-                  : '';
+                  : f.kind === 'approach' && f.intent
+                    ? `<li>${targetName(f.actorId)} · ${f.intent}${f.damage ? ' · 피해 ' + f.damage : ''}</li>` : '';
             const ruptures = f.events.flatMap(event => event.type === 'rupture' && event.damage
               ? [`<li>${targetName(event.enemyId)} 사망 파열 · 체력 −${event.damage}</li>`] : []);
             return line + ruptures.join('');

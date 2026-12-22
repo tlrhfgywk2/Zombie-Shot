@@ -24,7 +24,7 @@ export function decisionTarget(state: LabEncounter, policy: DecisionPolicy = 'P2
     return threat?.kind === 'contact' || (threat?.kind === 'ranged' && state.playerHp! <= threat.damage);
   });
   const close = ordered.find(e => {
-    const distance = Math.round(10 * Math.hypot(e.position.x, e.position.z)) / 10;
+    const distance = e.grid?.tile ?? Math.round(10 * Math.hypot(e.position.x, e.position.z)) / 10;
     return e.archetype !== 'artillery' && !enemyIntent(e).startsWith('2단계')
       && distance <= (e.archetype === 'remnant' ? 2.1 : 1.8);
   });

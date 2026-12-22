@@ -10,7 +10,7 @@ import type { MutationId } from '../prototype/mutations';
 import type { DeathCause } from '../prototype/labMonsters';
 import type { HistoricalGrants } from '../prototype/ammoCatalog';
 import type { Round } from '../prototype/rules';
-import { routeOptions, FOUR_GENERATION, positionAt, floorAt, generateFloor, LINEAR_GENERATION, generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type AmmoMode, type RunEncounter, type ScheduleGeneration } from './content';
+import { routeOptions, FOUR_GENERATION, positionAt, floorAt, generateFloor, LINEAR_GENERATION, generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type DistanceRule, type AmmoMode, type RunEncounter, type ScheduleGeneration } from './content';
 import { ammoReward } from './ammoRewards';
 import { ammoOptions, ammoRemovalPreview, combatCredits, offerPreview, paidRerollCost, rerollCost, type Progression, safePhase, shopOffers,
   type AmmoRemovalMode, type Inventory, type RunOffer } from './economy';
@@ -139,7 +139,8 @@ export function createV19Operation(seed: string, buildId = 'LOCAL', instanceId =
   return mode === 'deck' ? { ...run, ammoMode: mode, openingDrawSince: 0, retentionSince: 0, startingStandards: BASE_STANDARDS, standardCount: BASE_STANDARDS, ownedAmmo: { ...T.deckStartingAmmo } } : run;
 }
 
-export function createOperation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck'): RunState {
+export function createOperation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck',
+  distanceRule: DistanceRule = 'grid-v1'): RunState {
   const run = createV19Operation(seed, buildId, instanceId, mode);
   if (mode === 'legacy') return run;
   delete run.capacity;
@@ -148,7 +149,8 @@ export function createOperation(seed: string, buildId = 'LOCAL', instanceId = se
   const specials = Object.entries(T.deckStartingAmmo).flatMap(([round, count]) => Array<Round>(count).fill(round as Round));
   const copies = [...Array<Round>(BASE_STANDARDS).fill('standard'), ...specials].map((round, id) => ({ id, round }));
   return { ...run, version: RUN_VERSION, generation: FOUR_GENERATION, scheduleGeneration: FOUR_GENERATION,
-    copies, nextId: copies.length, perks: [], manual: false, schedule: routeOptions(seed, 1, []) };
+    ...(distanceRule === 'grid-v1' && { distanceRule }),
+    copies, nextId: copies.length, perks: [], manual: false, schedule: routeOptions(seed, 1, [], distanceRule) };
 }
 
 export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
@@ -313,7 +315,7 @@ export function advanceRun(run: RunState, revision: number, era: BalanceEra = ru
   if (run.phase === 'reward') return openShop(next, era);
   const depth = run.depth + 1;
   if (isFour(run)) {
-    const routes = routeOptions(run.seed, depth, run.schedule);
+    const routes = routeOptions(run.seed, depth, run.schedule, run.distanceRule ?? 'meters');
     const empty = { ...next, depth, rerolls: 0, offers: [], purchased: [] };
     return routes.length > 1 ? { ...empty, phase: 'route', routes }
       : { ...empty, phase: 'entry', schedule: [...run.schedule, routes[0]!] };
@@ -520,5 +522,5 @@ export function resolveModification(run: RunState, revision: number, skip = fals
   }
   const depth = run.depth + 1;
   return record(run, action, { copies, depth, phase: 'entry', selectedCopy: undefined, selectedMod: undefined,
-    modOffers: undefined, schedule: routeOptions(run.seed, depth, []) });
+    modOffers: undefined, schedule: routeOptions(run.seed, depth, [], run.distanceRule ?? 'meters') });
 }
