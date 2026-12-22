@@ -93,7 +93,8 @@ export function entryScreen(run: RunState) {
   return `<div class="lab-columns entry-screen" data-inventory-revision="${run.revision}">
     <section class="lab-field"><div class="field-head"><h2>${html(stage.name)}</h2><strong>${encounterLabel[kind]}</strong></div>
       <div class="run-scene-dock"></div>
-      <div class="entry-roster">${stage.enemies.map(e => MONSTERS[e.archetype].name).join(' · ')}</div>
+      <div class="entry-roster">${stage.enemies.map(e => e.grid
+        ? `<span>${MONSTERS[e.archetype].name} <b class="tile-distance">거리 ${e.grid.tile}</b></span>` : MONSTERS[e.archetype].name).join(' · ')}</div>
     </section>
     <section class="run-panel entry-controls">
       ${isFour(run) ? entryBrief(run) : `${isEndless(run) ? `<div class="floor-route" aria-label="${floorAt(run.depth, run.version)}층 경로">${run.schedule.map((step, i) =>
@@ -126,7 +127,7 @@ export function kit(run: RunState) {
       ${run.copies?.filter(c => c.mod).map(c => `<p>${ammo[c.round].name} #${c.id + 1} ${modBadge(c.mod)}</p>`).join('')}`
       : `<h3>변이 촉진제 ${run.catalysts}개</h3>`}<h3>부착물</h3><ul>${ATTACHMENT_SLOT_ORDER.map(slot => {
       const item = run.attachments[slot];
-      return `<li>${ATTACHMENT_SLOT_NAMES[slot]}<b title="${item ? html(resolvedAttachment(item, run.attachmentLevels, runEra(run))!.summary) : ''}">${item ? equipmentName(item, run.attachmentLevels, runEra(run)) : '빈 슬롯'}</b></li>`;
+      return `<li>${ATTACHMENT_SLOT_NAMES[slot]}<b title="${item ? html(resolvedAttachment(item, run.attachmentLevels, runEra(run), !!run.distanceRule)!.summary) : ''}">${item ? equipmentName(item, run.attachmentLevels, runEra(run)) : '빈 슬롯'}</b></li>`;
     }).join('')}</ul></section></div></details>
     <button data-manage ${isFour(run) || canManageAttachments(run.phase) ? '' : 'disabled'}>부착물 관리</button>`;
 }

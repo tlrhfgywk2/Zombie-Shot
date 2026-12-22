@@ -187,14 +187,14 @@ export const ATTACHMENT_DEFINITIONS = {
   muzzleBrake: scalable(prior.muzzleBrake, { kind: 'heatOnAttack', from: 3, value: 5 }, 2,
     n => `매 턴 세 번째 공격탄부터 사격 후 열 +${n}`),
   linearCompensator: scalable(prior.linearCompensator, { kind: 'openingHeat', value: 18 }, 6, n => `교전 첫 발사 직전 열 +${n}`),
-  tacticalMagazine: item('tacticalMagazine', 'Tactical Magazine', '전술 탄창', 'magazine', 'common', '냉각률 35% · 적 이동 −10% · 강화 불가',
+  tacticalMagazine: item('tacticalMagazine', 'Tactical Magazine', '전술 탄창', 'magazine', 'common', '냉각률 35% · 적 기동력 −10% (강습 제외) · 강화 불가',
     { kind: 'coolingRateBps', value: -1500 }, { kind: 'movementPercent', value: -10 }),
-  extendedMagazine: item('extendedMagazine', 'Extended Magazine', '확장 탄창', 'magazine', 'advanced', '용량 +1 · 냉각률 80% · 적 이동 +15% · 강화 불가',
+  extendedMagazine: item('extendedMagazine', 'Extended Magazine', '확장 탄창', 'magazine', 'advanced', '용량 +1 · 냉각률 80% · 적 기동력 +15% (강습 제외) · 강화 불가',
     { kind: 'capacity', value: 1 }, { kind: 'coolingRateBps', value: 3000 }, { kind: 'movementPercent', value: 15 }),
-  lightweightMagazine: item('lightweightMagazine', 'Lightweight Magazine', '경량 탄창', 'magazine', 'advanced', '용량 −1 · 냉각률 15% · 적 이동 −20% · 강화 불가',
+  lightweightMagazine: item('lightweightMagazine', 'Lightweight Magazine', '경량 탄창', 'magazine', 'advanced', '용량 −1 · 냉각률 15% · 적 기동력 −20% (강습 제외) · 강화 불가',
     { kind: 'capacity', value: -1 }, { kind: 'coolingRateBps', value: -3500 }, { kind: 'movementPercent', value: -20 }),
   openingExtendedMagazine: item('openingExtendedMagazine', 'Opening Extended Magazine', '초동 확장 탄창', 'magazine', 'rare',
-    '교전 첫 턴만 용량 +2 · 냉각률 50% · 적 이동 기본 · 강화 불가', { kind: 'openingCapacity', value: 2 }),
+    '교전 첫 턴만 용량 +2 · 냉각률 50% · 적 기동력 기본 · 강화 불가', { kind: 'openingCapacity', value: 2 }),
   reflexSight: scalable(prior.reflexSight, { kind: 'baseDamage', condition: 'firstInEncounter', value: 4 }, 3,
     n => `교전 중 감염체별 최초 직접 타격 피해 +${n}`),
   openingSight: scalable(prior.openingSight, { kind: 'baseDamage', condition: 'threatening', value: 1 }, 1,
@@ -228,17 +228,27 @@ export const ATTACHMENT_DEFINITIONS = {
     n => `모두 다른 탄종이면 각 공격탄 첫 타격 +${n}`),
 };
 
+// 기존 작전의 상점 진열은 설명까지 원장과 일치해야 한다. 수치·추첨 순서는 공유한다.
+const meterAttachments = {
+  ...ATTACHMENT_DEFINITIONS,
+  tacticalMagazine: { ...ATTACHMENT_DEFINITIONS.tacticalMagazine, summary: '냉각률 35% · 적 이동 −10% · 강화 불가' },
+  extendedMagazine: { ...ATTACHMENT_DEFINITIONS.extendedMagazine, summary: '용량 +1 · 냉각률 80% · 적 이동 +15% · 강화 불가' },
+  lightweightMagazine: { ...ATTACHMENT_DEFINITIONS.lightweightMagazine, summary: '용량 −1 · 냉각률 15% · 적 이동 −20% · 강화 불가' },
+  openingExtendedMagazine: { ...ATTACHMENT_DEFINITIONS.openingExtendedMagazine, summary: '교전 첫 턴만 용량 +2 · 냉각률 50% · 적 이동 기본 · 강화 불가' },
+};
+
 export function canUpgrade(id: unknown): id is CurrentAttachmentId {
   return isCurrentAttachment(id) && 'step' in ATTACHMENT_DEFINITIONS[id];
 }
 
-function endlessAttachment(id: CurrentAttachmentId, era: BalanceEra) {
-  return era === 'v14' && id === 'lightweightBarrel' ? v14LightweightBarrel : ATTACHMENT_DEFINITIONS[id];
+function endlessAttachment(id: CurrentAttachmentId, era: BalanceEra, grid: boolean) {
+  if (grid) return ATTACHMENT_DEFINITIONS[id];
+  return era === 'v14' && id === 'lightweightBarrel' ? v14LightweightBarrel : meterAttachments[id];
 }
 
-export function resolvedAttachment(id: AttachmentId, levels?: AttachmentLevels, era: BalanceEra = 'current') {
+export function resolvedAttachment(id: AttachmentId, levels?: AttachmentLevels, era: BalanceEra = 'current', grid = false) {
   if (!isV14OrLater(era) || !isCurrentAttachment(id)) return attachmentDefinition(id, era);
-  const base = endlessAttachment(id, era);
+  const base = endlessAttachment(id, era, grid);
   const level = levels?.[id] ?? 0;
   if (!('step' in base) || !Number.isSafeInteger(level) || level <= 0) return base;
   const mod = base.modifiers[0]!;
@@ -263,11 +273,11 @@ const v13Order = Object.keys(V13_ATTACHMENTS) as (keyof typeof V13_ATTACHMENTS)[
 const v12Order = Object.keys(V12_ATTACHMENTS) as (keyof typeof V12_ATTACHMENTS)[];
 export const attachmentOrder = (era: BalanceEra): readonly AttachmentId[] =>
   isV14OrLater(era) ? ATTACHMENT_ORDER : era === 'v13' ? v13Order : era === 'v12' ? v12Order : V11_ATTACHMENT_ORDER;
-export const KNOWN_ATTACHMENTS = { ...V11_ATTACHMENTS, ...V12_ATTACHMENTS, ...V13_ATTACHMENTS, ...ATTACHMENT_DEFINITIONS };
+export const KNOWN_ATTACHMENTS = { ...V11_ATTACHMENTS, ...V12_ATTACHMENTS, ...V13_ATTACHMENTS, ...meterAttachments };
 export const isCurrentAttachment = (id: unknown): id is CurrentAttachmentId =>
   typeof id === 'string' && Object.hasOwn(ATTACHMENT_DEFINITIONS, id);
-export function attachmentDefinition(id: AttachmentId, era: BalanceEra = 'current') {
-  if (isV14OrLater(era)) return isCurrentAttachment(id) ? endlessAttachment(id, era) : undefined;
+export function attachmentDefinition(id: AttachmentId, era: BalanceEra = 'current', grid = false) {
+  if (isV14OrLater(era)) return isCurrentAttachment(id) ? endlessAttachment(id, era, grid) : undefined;
   if (era === 'v13') return Object.hasOwn(V13_ATTACHMENTS, id) ? V13_ATTACHMENTS[id as keyof typeof V13_ATTACHMENTS] : undefined;
   if (era === 'v12') return Object.hasOwn(V12_ATTACHMENTS, id) ? V12_ATTACHMENTS[id as keyof typeof V12_ATTACHMENTS] : undefined;
   return Object.hasOwn(V11_ATTACHMENTS, id) ? V11_ATTACHMENTS[id as keyof typeof V11_ATTACHMENTS] : undefined;

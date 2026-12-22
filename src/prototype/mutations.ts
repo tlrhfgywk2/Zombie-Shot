@@ -23,8 +23,18 @@ export const MUTATIONS = {
   acceleration: { name: '가속 변이', detail: `접근·도약·돌진·강습 이동 거리 +${T.acceleration}%` },
 } as const;
 export type MutationId = keyof typeof MUTATIONS;
-export const mutationDescription = (id: MutationId, era: BalanceEra) => id === 'hiveMind' && !isV16OrLater(era)
-  ? { ...MUTATIONS.hiveMind, detail: '다른 적이 죽을 때마다 이동과 원거리 피해 +10% 누적' } : MUTATIONS[id];
+const gridDetails: Partial<Record<MutationId, string>> = {
+  acceleration: `적 기동력 +${T.acceleration}%`,
+  hiveMind: `다른 적이 죽을 때마다 기동력 +${T.hive}% 누적`,
+  frenzy: `잃은 체력 비율의 제곱에 따라 기동력 최대 +${T.frenzy}%`,
+  division: `초기 적의 첫 사망 시 소형 잔존자 1마리 등장. 기본 체력 ${T.childHp}, 일반 잔존자보다 기동력 35% 감소`,
+};
+export function mutationDescription(id: MutationId, era: BalanceEra, grid = false) {
+  const detail = grid && gridDetails[id];
+  if (detail) return { ...MUTATIONS[id], detail };
+  return id === 'hiveMind' && !isV16OrLater(era)
+    ? { ...MUTATIONS.hiveMind, detail: '다른 적이 죽을 때마다 이동과 원거리 피해 +10% 누적' } : MUTATIONS[id];
+}
 export const mutationIds = Object.keys(MUTATIONS) as MutationId[];
 
 /** 단독 적의 분열체는 원본이 부활해야 함께 존재할 수 있다. 포격체 자체는 이동하지 않는다. */

@@ -1,4 +1,4 @@
-import { ZONES } from '../prototype/tactics';
+import { zoneDetail } from '../prototype/tactics';
 import type { Recorder } from './debug/recorder';
 import { observedTurn } from './debug/report';
 import type { GamePresentation } from '../presentation/GamePresentation';
@@ -22,9 +22,9 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
   onHealth: (hp: number, capacity: number) => void, onEnd: (volleys: VolleyInput[]) => void, recorder?: Recorder) {
   const setup = entrySetup(run);
   const ids = currentEncounter(run).appliedMutationIds!;
-  const rules = ids.map(id => mutationDescription(id, runEra(run)));
+  const rules = ids.map(id => mutationDescription(id, runEra(run), !!run.distanceRule));
   const { zone, kind } = currentEncounter(run);
-  const strip = zone ? `<details class="zone-strip"><summary data-conditions></summary><p>${ZONES[zone].detail}</p></details>`
+  const strip = zone ? `<details class="zone-strip"><summary data-conditions></summary><p>${zoneDetail(zone, !!run.distanceRule)}</p></details>`
     : run.copies && kind === 'boss' && run.depth > 4 ? '<div class="zone-strip" data-conditions></div>' : rules.length ? `<details class="mutation-strip">
     <summary>${combatIcon('mutation')} 변이 ${rules.length} · ${rules.map(m => m.name).join(' · ')}</summary>
     ${rules.map(m => `<p><b>${m.name}</b> ${m.detail}</p>`).join('')}</details>` : '';

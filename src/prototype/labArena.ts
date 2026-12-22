@@ -1,3 +1,5 @@
+import type { GridPosition } from './combatGrid';
+
 export interface Position { x: number; z: number }
 export interface Arena { halfWidth: number; depth: number; neighborRadius: number }
 export const DEFAULT_ARENA: Readonly<Arena> = Object.freeze({ halfWidth: 8, depth: 16, neighborRadius: 3 });
@@ -41,6 +43,7 @@ export interface EnemySetup {
   order: number;
   archetype: Archetype;
   position: Position;
+  grid?: GridPosition;
   hp: number;
   initialHp?: number;
   initialVulnerability?: number;

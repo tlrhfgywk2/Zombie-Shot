@@ -1,3 +1,4 @@
+import { tileCost } from './combatGrid';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
 import { isV14OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
@@ -22,9 +23,12 @@ const tuningValidators: Record<keyof MonsterStats, (v: unknown) => boolean> = {
   approach: nonnegative, advance: nonnegative, preparation: positiveInt, summonHp: positiveInt, burstDamage: integer, burstRadius: nonnegative,
 };
 function validEnemy(value: unknown): value is EnemySetup {
-  return record(value) && fields(value, ['id', 'floor', 'order', 'position', 'hp', 'archetype', 'overrides', 'ownerId', 'initialHp', 'initialVulnerability', 'initialExplosion'])
+  return record(value) && fields(value, ['id', 'floor', 'order', 'position', 'grid', 'hp', 'archetype', 'overrides', 'ownerId', 'initialHp', 'initialVulnerability', 'initialExplosion'])
     && label(value.id) && (value.floor === undefined || positiveInt(value.floor)) && integer(value.order) && label(value.archetype) && Object.hasOwn(MONSTERS, value.archetype)
     && record(value.position) && fields(value.position, ['x', 'z']) && finite(value.position.x) && finite(value.position.z)
+    && (value.grid === undefined || (record(value.grid) && fields(value.grid, ['tile', 'credit'])
+      && integer(value.grid.tile) && integer(value.grid.credit) && value.grid.credit < tileCost(value.archetype as EnemySetup['archetype'], value.grid.tile)
+      && (value.grid.tile > 0 || value.grid.credit === 0)))
     && positiveInt(value.hp) && (value.initialHp === undefined || (positiveInt(value.initialHp) && value.initialHp <= value.hp))
     && optionalInteger(value.initialVulnerability) && optionalInteger(value.initialExplosion)
     && (value.ownerId === undefined || label(value.ownerId))
@@ -38,7 +42,7 @@ export function validStage(value: unknown): value is StagePreset {
     || !Array.isArray(value.enemies) || value.enemies.length > MAX_LIVING || !value.enemies.every(validEnemy)) return false;
   const stage = value as unknown as StagePreset;
   const { enemies } = stage;
-  return usableArena(stage.arena) && new Set(enemies.map(e => e.id)).size === enemies.length && new Set(enemies.map(e => e.order)).size === enemies.length
+  return enemies.every(e => !!e.grid === !!enemies[0]?.grid) && usableArena(stage.arena) && new Set(enemies.map(e => e.id)).size === enemies.length && new Set(enemies.map(e => e.order)).size === enemies.length
     && enemies.every(e => validPlacement(stage.arena, enemies, e)
       && (e.ownerId === undefined || (e.archetype === 'remnant' && enemies.some(owner => owner.id === e.ownerId && owner.archetype === 'broodmother'))));
 }
@@ -61,7 +65,7 @@ export function validBuild(value: unknown): value is BuildPreset {
 }
 export function validateSetup(value: unknown, manualEntry = false, era: BalanceEra = 'current'): value is LabSetup {
   return record(value) && value.version === 1 && fields(value, ['version', 'stage', 'build', 'targetId'])
-    && validStage(value.stage) && checkBuild(value.build, manualEntry, era)
+    && validStage(value.stage) && (manualEntry || !value.stage.enemies[0]?.grid) && checkBuild(value.build, manualEntry, era)
     && (value.targetId === undefined || value.stage.enemies.some(e => e.id === value.targetId));
 }
 export function parseSetup(text: string): LabSetup {

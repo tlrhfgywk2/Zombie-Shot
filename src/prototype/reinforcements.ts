@@ -1,3 +1,4 @@
+import { alternateGrid, reinforcementGrid } from '../run/gridSpawns';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { escorts } from '../run/encounters';
 import { shuffle } from '../run/random';
@@ -22,11 +23,14 @@ export function reinforce(state: LabEncounter, events: LabEvent[]) {
       id: 'escort-' + wave + '-' + i, order: nextTargetOrder(state.enemies), archetype, floor, hp: floorHp(hp, floor),
       ...(overrides && { overrides }), position: i ? { x: 2.4, z: 10.5 } : { x: -2.2, z: 10 },
     };
+    const preferred = spawn.position;
     for (let cell = 0; !validPlacement(state.arena, living, spawn); cell++) {
       const z = 10 + Math.floor(cell / 7) * 2;
       state.arena.depth = Math.max(state.arena.depth, z + 2);
       spawn.position = { x: cell % 7 * 2 - 6, z };
     }
+    if (living[0]?.grid) spawn.grid = spawn.position === preferred
+      ? reinforcementGrid(i, archetype) : alternateGrid(spawn.position, archetype);
     const enemy = createLabEnemy(spawn, true);
     state.enemies.push(enemy);
     living.push(enemy);

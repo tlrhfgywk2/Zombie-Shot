@@ -7,6 +7,8 @@ export const ZONES = {
   fog: { name: '안개지대', detail: '직접 타격마다 피해 −2 (최소 1) · 원거리 준비 +1턴', coolingBps: 0 },
 } as const;
 export type Zone = keyof typeof ZONES;
+export const zoneDetail = (zone: Zone, grid: boolean) => grid && zone === 'cold'
+  ? '냉각률 +25%p · 적 기동력 −10% (강습 포함)' : ZONES[zone].detail;
 export const zoneIds = Object.keys(ZONES) as Zone[];
 export const overheated = (state: { zone?: Zone; weaponHeat: number }) => state.zone === 'hot' && state.weaponHeat > 100;
 
