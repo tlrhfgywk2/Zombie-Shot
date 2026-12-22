@@ -30,10 +30,11 @@ function entry(run: RunState) {
 }
 
 function snapshot(state: LabEncounter) {
-  return { hp: state.playerHp, targetId: state.targetId, heat: state.weaponHeat, charge: state.weaponCharge, ...(state.weaponChargeRate && { chargeRate: state.weaponChargeRate }), phase: state.phase,
-    enemies: state.enemies.map(({ id, archetype, position, grid, hp, shield, wound, explosionStack, vulnerable, origin,
+  return { ...(state.rules && { waves: state.stats.waves ?? 0, pending: state.divisionQueue.map(e => e.id) }),
+    hp: state.playerHp, targetId: state.targetId, heat: state.weaponHeat, charge: state.weaponCharge, ...(state.weaponChargeRate && { chargeRate: state.weaponChargeRate }), phase: state.phase,
+    enemies: state.enemies.map(({ id, archetype, position, grid, hp, maxHp, shield, revivalSpent, splitSpent, wound, explosionStack, vulnerable, origin,
       aiStep, bossPhase, life, hiveStacks, revivalPending, awaitingPlanning, summonsRemaining }) => ({
-      id, archetype, position, ...(grid && { grid }), hp, shield, wound, explosionStack, vulnerable, origin, aiStep, bossPhase, life, hiveStacks,
+      id, archetype, position, ...(grid && { grid }), ...(state.rules && { maxHp, revivalSpent, splitSpent }), hp, shield, wound, explosionStack, vulnerable, origin, aiStep, bossPhase, life, hiveStacks,
       revivalPending, awaitingPlanning, summonsRemaining,
     })) };
 }

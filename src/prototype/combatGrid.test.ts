@@ -7,7 +7,7 @@ import { act, beginPlanning, burstSacDanger, createLabEnemy, enemyIntent, enemyT
 import { labTestSetup } from './labTestSetup';
 import { reinforce } from './reinforcements';
 import { alternateGrid, initialGrid } from '../run/gridSpawns';
-import { createOperation, currentEncounter, encounterDeckSeed } from '../run/campaign';
+import { createV20Operation, currentEncounter, encounterDeckSeed } from '../run/campaign';
 import { routeOptions } from '../run/content';
 
 function actor(archetype: Archetype, tile = 7, credit = 0, order = 1) {
@@ -222,7 +222,7 @@ describe('거리와 기동력', () => {
   it('동일한 탄창 편집·대상 변경·반복 예측이 카드와 기동력을 소모하지 않고 실제 프레임과 일치한다', () => {
     vi.useFakeTimers();
     try {
-      const run = createOperation('격자');
+      const run = createV20Operation('격자');
       const stage = routeOptions('격자', 2, [])[1]!.stage;
       currentEncounter(run).stage = stage;
       const setup = labTestSetup({ ownedAmmo: run.ownedAmmo, magazine: [], attachments: { magazine: 'lightweightMagazine' } });
@@ -316,7 +316,7 @@ describe('거리와 기동력', () => {
   });
 
   it('다섯 기 이상인 수문도 증원 주기를 지키고 지정 지점이 막히면 실제 빈자리에 배치한다', () => {
-    const run = createOperation('호위');
+    const run = createV20Operation('호위');
     run.depth = 8;
     run.schedule[3] = routeOptions(run.seed, 8, [])[0]!;
     const state = startLabEncounter(currentEncounter(run).stage, {}, undefined, 5, [], 'current', {}, encounterDeckSeed(run));

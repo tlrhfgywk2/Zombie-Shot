@@ -6,6 +6,7 @@ import { setTimeout } from 'node:timers/promises';
 async function verifyDeck(page) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
+  assert.match(await loc('.cover-brief').innerText(), /11층 작전/);
   for (const [guide, selector, count] of [['ammo', '[data-guide-round]', 26], ['gear', '[data-guide-item]', 27]]) {
     await click('[data-guide="' + guide + '"]');
     assert.equal(await loc(selector).count(), count);
@@ -15,7 +16,7 @@ async function verifyDeck(page) {
   await click('[data-confirm-new]');
   await click('[data-enter]');
   const cards = loc('.lab-choices [data-copy]');
-  assert.match(await loc('.run-hud').innerText(), /1층\s*·\s*1\s*\/\s*4/);
+  assert.match(await loc('.run-hud').innerText(), /1\/11층\s*·\s*1\s*\/\s*4/);
   assert.equal(await loc('[data-count]').count(), 0);
   assert.equal(await cards.first().locator('[data-ammo-stat="heat"] b').innerText(), '+10');
   for (let turn = 0; turn < 3; turn++) {
@@ -51,7 +52,9 @@ async function verifyDeck(page) {
   await click('[data-continue]');
   await loc('[data-enter]').waitFor();
   assert.match(await loc('.run-content').innerText(), /위험 교전/);
-  console.log('기본 작전 · v004-1 · 매 턴 6발 · 12발 섞음 · 3턴 10발 사용 · 상점 3종과 표준탄 제거, 분기 재개 확인');
+  assert.doesNotMatch(await loc('.entry-credits').innerText(), /체력/);
+  assert.match(await loc('.entry-roster').innerText(), /체력/);
+  console.log('11층 작전 · v004-1 · 매 턴 6발 · 12발 섞음 · 3턴 10발 사용 · 상점 3종과 표준탄 제거, 분기 재개 확인');
 }
 
 // 매 시도마다 독립된 브라우저 저장소에서 실제 공개 화면을 조작한다.

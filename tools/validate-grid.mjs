@@ -98,7 +98,7 @@ async function check(width, height) {
   const old = readFileSync(new URL('../src/run/fixtures/v20-meter-gate.json', import.meta.url), 'utf8');
   await page.evaluate(data => window.localStorage.setItem('zombie-shot.extraction.v20.deck-v2', data), old);
   await page.reload();
-  await press('[data-continue]');
+  await press('[data-resume-old="v20"]');
   await page.locator('[data-copy]').first().waitFor();
   assert.match(await page.locator('.target-card').innerText(), /\d\s*m\b/);
   assert.equal(await page.locator('.mobility-help, .tile-distance').count(), 0);
@@ -131,7 +131,7 @@ async function check(width, height) {
     let stop;
     window.fixture = (name, turns, target, magazine, tile) => {
       stop?.();
-      const run = g.createOperation('거리-검증');
+      const run = g.createV20Operation('거리-검증');
       run.depth = name === 'extraction-gate' ? 8 : name === 'silo' ? 5 : name === 'service-door' ? 1 : 2;
       if (magazine) run.attachments = { magazine };
       for (let i = 0; i < 200; i++) {

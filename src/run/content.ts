@@ -1,7 +1,9 @@
 import { initialGrid } from './gridSpawns';
 import { zoneIds, type Zone } from '../prototype/tactics';
 import { validPlacement } from '../prototype/labArena';
-import { floorHp } from '../prototype/floorHealth';
+import { ELEVEN, FINAL_DEPTH, FOUR_SIZE, floorMutations } from './eleven';
+export { FOUR_SIZE } from './eleven';
+import { floorHp, operationHp } from '../prototype/floorHealth';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { compatibleMutations, mutationIds, type MutationId } from '../prototype/mutations';
 import type { StagePreset } from '../prototype/labPresets';
@@ -10,12 +12,13 @@ import { shuffle } from './random';
 import { PLAYER_MAX_HP } from '../prototype/runEnemyTuning';
 
 export type AmmoMode = 'deck' | 'legacy';
-export const RUN_VERSION = 20;
+export const RUN_VERSION = 21;
 // 경로·저장 판본과 전투 거리 규칙을 독립적으로 유지한다.
 export type DistanceRule = 'meters' | 'grid-v1';
 export const FOUR_GENERATION = 'endless-v2';
-export const FOUR_SIZE = 4;
-export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19 || version === RUN_VERSION;
+export const fourVersion = (v: unknown): v is 20 | 21 => v === 20 || v === RUN_VERSION;
+export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19 || version === 20;
+export const isFloorVersion = (version: unknown) => version === RUN_VERSION || isEndlessVersion(version);
 export const RUN_GENERATION = 'endless-v1';
 export const LINEAR_GENERATION = 'linear-ammo-v5';
 export const RUN_TUNING = {
@@ -59,13 +62,14 @@ export interface RunEncounter {
   kind: ScheduleSlot['kind'] | 'anomaly';
   branch?: 1 | 2;
   zone?: Zone;
-  generation?: typeof FOUR_GENERATION;
+  generation?: typeof FOUR_GENERATION | typeof ELEVEN;
   stage: StagePreset;
   appliedMutationIds?: readonly MutationId[];
 }
 
 /** 진열 난수와 분리한다. 전체 조합이 유효한 다음 항목만 붙여 모든 길이의 접두사를 보장한다. */
 export function mutationOrder(seed: string, encounter: RunEncounter) {
+  if (encounter.generation === ELEVEN) return floorMutations(seed, Number(encounter.id.split('-')[1]));
   if (encounter.generation === FOUR_GENERATION) return [];
   const priority = shuffle(mutationIds, seededRandom(seed + ':mutations:' + encounter.id + ':' + encounter.stage.id));
   const ids: MutationId[] = [];
@@ -82,11 +86,11 @@ const floorSlots: readonly ScheduleSlot[] = [
   { pool: latePool, kind: 'normal' }, finale,
 ];
 export const FLOOR_SIZE = floorSlots.length;
-export const floorSize = (version?: number) => version === RUN_VERSION ? FOUR_SIZE : FLOOR_SIZE;
+export const floorSize = (version?: number) => fourVersion(version) ? FOUR_SIZE : FLOOR_SIZE;
 export const floorAt = (depth: number, version?: number) => Math.floor((depth - 1) / floorSize(version)) + 1;
 export const positionAt = (depth: number, version?: number) => (depth - 1) % floorSize(version) + 1;
 export const positionLabel = (depth: number, version?: number) => branchLabel(depth, version);
-export const branchLabel = (depth: number, version?: number, branch?: number) => version === RUN_VERSION
+export const branchLabel = (depth: number, version?: number, branch?: number) => fourVersion(version)
   ? floorAt(depth, version) + '층 · ' + positionAt(depth, version) + (branch ? '-' + branch : '번째 교전')
   : floorAt(depth, version) + '-' + positionAt(depth, version);
 
@@ -132,7 +136,10 @@ export function tuneFirstFloor(schedule: RunEncounter[], floor: number, fromDept
 }
 
 /** 선택 전에는 두 후보만 계산하고, 확정된 전장만 이후 방문 이력에 남긴다. */
-export function routeOptions(seed: string, depth: number, visited: readonly RunEncounter[], distanceRule: DistanceRule = 'grid-v1'): RunEncounter[] {
+export function routeOptions(seed: string, depth: number, visited: readonly RunEncounter[], distanceRule: DistanceRule = 'grid-v1',
+  version = 20): RunEncounter[] {
+  const eleven = version === RUN_VERSION;
+  if (eleven && (!Number.isSafeInteger(depth) || depth < 1 || depth > FINAL_DEPTH || distanceRule !== 'grid-v1')) return [];
   const floor = floorAt(depth, RUN_VERSION);
   const slot = positionAt(depth, RUN_VERSION);
   const seen = new Set(visited.map(e => e.stage.id));
@@ -148,12 +155,14 @@ export function routeOptions(seed: string, depth: number, visited: readonly RunE
     seen.add(stage.id);
     if (kind === 'boss') stage.enemies = stage.enemies.slice(0, 1);
     stage.name = stage.name.replace(/^위험 구역 · /, '');
+    const group = kind === 'boss' ? 4 : kind !== 'normal' ? 3 : slot === 1 ? 1 : 2;
+    const scale = (hp: number) => eleven ? operationHp(hp, floor, group) : floorHp(hp, floor);
     for (const e of stage.enemies) {
       e.floor = floor;
       e.id = id + '-' + e.id;
       if (e.ownerId) e.ownerId = id + '-' + e.ownerId;
-      e.hp = floorHp(e.hp, floor);
-      if (e.initialHp !== undefined) e.initialHp = floorHp(e.initialHp, floor);
+      e.hp = scale(e.hp);
+      if (e.initialHp !== undefined) e.initialHp = scale(e.initialHp);
       if (distanceRule === 'grid-v1') e.grid = initialGrid(stage.id, e.order, floor);
       // 별도 평면 좌표는 적 사이의 근접 판정·빈 소환 자리 검색에만 사용한다.
       e.position.z += RUN_TUNING.startingSetbackMeters;
@@ -161,7 +170,7 @@ export function routeOptions(seed: string, depth: number, visited: readonly RunE
       if (floor === 1 && stage.id === 'platform' && e.archetype === 'artillery') e.overrides = { ...e.overrides, preparation: 2 };
     }
     const zone = zoneIds[Math.floor(seededRandom(key + ':zone')() * zoneIds.length)]!;
-    return { id, kind, stage, generation: FOUR_GENERATION, ...(kinds.length > 1 && { branch }),
+    return { id, kind, stage, generation: eleven ? ELEVEN : FOUR_GENERATION, ...(kinds.length > 1 && { branch }),
       ...(kind === 'anomaly' && { zone }) };
   });
 }

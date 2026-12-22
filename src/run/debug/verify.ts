@@ -1,11 +1,12 @@
+import { ELEVEN, FINAL_DEPTH } from '../eleven';
 import { getMagazineCapacity } from '../../combat/AttachmentLoadout';
 import { BASE_STANDARDS, PREVIOUS_STANDARDS, matchesHand } from '../../prototype/ammoDeck';
 import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../../prototype/labEncounter';
-import { combatLoadout, createV19Operation, createOperation, createRun, currentEncounter, encounterDeckSeed, historicalGrants, finishFight, runEra } from '../campaign';
+import { createV20Operation, isEleven, combatLoadout, createV19Operation, createOperation, createRun, currentEncounter, encounterDeckSeed, historicalGrants, finishFight, runEra } from '../campaign';
 import { isRound } from '../../prototype/ammoCatalog';
 import { countRounds } from '../../prototype/ammoDeck';
 import { compatible, perkIds } from '../../prototype/tactics';
-import { FOUR_GENERATION, RUN_VERSION, routeOptions, floorAt, generateFloor, isEndlessVersion, mutationOrder, positionAt, branchLabel, RUN_GENERATION } from '../content';
+import { fourVersion, FOUR_GENERATION, RUN_VERSION, routeOptions, floorAt, generateFloor, isFloorVersion, mutationOrder, positionAt, branchLabel, RUN_GENERATION } from '../content';
 import { boundaries, observedTurn, SCHEMA, type Report } from './report';
 
 function check(path: string, actual: unknown, recorded: unknown) {
@@ -24,7 +25,7 @@ function check(path: string, actual: unknown, recorded: unknown) {
 
 /** 입구 스냅샷을 기준으로 사망 교전 하나를 재생한다. 그 이전 거래의 진위는 판정하지 않는다. */
 export function verifyFailure(report: Report) {
-  if (report?.schema !== SCHEMA || report.generation !== (report.version === RUN_VERSION ? FOUR_GENERATION : RUN_GENERATION) || !isEndlessVersion(report.version)
+  if (report?.schema !== SCHEMA || report.generation !== (report.version === RUN_VERSION ? ELEVEN : report.version === 20 ? FOUR_GENERATION : RUN_GENERATION) || !isFloorVersion(report.version)
     || !['deck', 'legacy'].includes(report.ammoMode) || typeof report.seed !== 'string') throw Error('지원하지 않는 작전 또는 보고서 판본');
   const a = report.attempts?.at(-1);
   if (!a?.entry || a.status !== 'death') throw Error('사망 교전 입구 기록 누락');
@@ -33,8 +34,11 @@ export function verifyFailure(report: Report) {
   if (!e.encounter?.appliedMutationIds || !e.boundaries || !Number.isSafeInteger(e.credits) || !Number.isSafeInteger(e.hp)) {
     throw Error('진입 변이·잔액·체력 또는 규칙 경계 누락');
   }
-  if (report.distanceRule !== undefined && (report.version !== RUN_VERSION || report.distanceRule !== 'grid-v1')) throw Error('지원하지 않는 거리 규칙');
-  const run = report.version === RUN_VERSION ? createOperation(report.seed, report.build, report.runId, 'deck', report.distanceRule ?? 'meters')
+  if (report.distanceRule !== undefined && (!fourVersion(report.version) || report.distanceRule !== 'grid-v1')) throw Error('지원하지 않는 거리 규칙');
+  if (report.version === RUN_VERSION && (report.distanceRule !== 'grid-v1' || !Number.isSafeInteger(e.depth) ||
+      e.depth < 1 || e.depth > FINAL_DEPTH || e.catalysts !== undefined)) throw Error('11층 작전 규칙 오류');
+  const run = report.version === RUN_VERSION ? createOperation(report.seed, report.build, report.runId)
+    : report.version === 20 ? createV20Operation(report.seed, report.build, report.runId, 'deck', report.distanceRule ?? 'meters')
     : report.ammoMode === 'deck' ? createV19Operation(report.seed, report.build, report.runId)
     : createRun(report.seed, report.build, report.runId, RUN_GENERATION, report.version);
   check('판본', run.version, report.version);
@@ -43,6 +47,7 @@ export function verifyFailure(report: Report) {
   check('조우 순서', positionAt(e.depth, report.version), e.slot);
   check('규칙 경계', report.balance, e.boundaries);
   const { revision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts } = e;
+  if (isEleven(run)) check('11층 규칙 경계', boundaries(run), e.boundaries);
   const rules = boundaries(e.boundaries);
   if (rules.recoverySince === undefined || !Number.isSafeInteger(revision) || revision < 1 ||
     Object.values(rules).some(value => value !== undefined && (!Number.isSafeInteger(value) || value < 0 || value > revision))) {
@@ -50,7 +55,7 @@ export function verifyFailure(report: Report) {
   }
   Object.assign(run, rules, { revision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts,
     phase: 'combat', encounters: depth - 1, schedule: generateFloor(report.seed, e.floor, rules.setbackFromDepth ?? Infinity) });
-  if (run.version === RUN_VERSION) {
+  if (fourVersion(run.version)) {
     if (report.ammoMode !== 'deck' || !e.copies || !e.branches || !e.perks || e.branches.length !== e.slot ||
       new Set(e.copies.map(c => c.id)).size !== e.copies.length ||
       e.copies.some(c => !Number.isSafeInteger(c.id) || c.id < 0 || !isRound(c.round) || (c.mod && !compatible(c.mod, c.round))) ||
@@ -62,7 +67,7 @@ export function verifyFailure(report: Report) {
     run.perks = e.perks;
     run.schedule = [];
     for (const [i, branch] of e.branches.entries()) {
-      const options = routeOptions(run.seed, depth - e.slot + i + 1, run.schedule, run.distanceRule ?? 'meters');
+      const options = routeOptions(run.seed, depth - e.slot + i + 1, run.schedule, run.distanceRule ?? 'meters', run.version);
       const selected = options.find(o => (o.branch ?? 0) === branch);
       if (!selected) throw Error('선택 경로 오류');
       run.schedule.push(selected);
@@ -76,7 +81,7 @@ export function verifyFailure(report: Report) {
   const encounter = currentEncounter(run);
   if (!encounter || !Array.isArray(e.encounter.appliedMutationIds)) throw Error('조우 또는 적용 변이 기록 누락');
   const count = e.encounter.appliedMutationIds.length;
-  if (count > (catalysts ?? 0)) throw Error('진입 변이 수 불일치');
+  if (isEleven(run) ? count !== e.floor - 1 : count > (catalysts ?? 0)) throw Error('진입 변이 수 불일치');
   encounter.appliedMutationIds = mutationOrder(run.seed, encounter).slice(0, count);
   check('진입 배치', encounter, e.encounter);
   const era = runEra(run);

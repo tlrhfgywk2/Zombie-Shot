@@ -1,8 +1,9 @@
+import { ELEVEN, FINAL_DEPTH } from './eleven';
 import { BASE_STANDARDS, PREVIOUS_STANDARDS } from '../prototype/ammoDeck';
 import { parseRun, serializeRun } from './saveLog';
-import { isEndless, chooseRoute, choosePerk, selectMod, selectCopy, resolveModification, createV19Operation, firstAid, runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
+import { isEleven, createV20Operation, isFloorRun, chooseRoute, choosePerk, selectMod, selectCopy, resolveModification, createV19Operation, firstAid, runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { ammoOptions, isCurrentOffer } from './economy';
-import { FOUR_GENERATION, tuneFirstFloor, floorAt, generateFloor, shiftStartingPositions, isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION, type AmmoMode } from './content';
+import { fourVersion, FOUR_GENERATION, tuneFirstFloor, floorAt, generateFloor, shiftStartingPositions, isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION, type AmmoMode } from './content';
 import { EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
 import { attachmentDefinition, v11Attachment } from '../data/attachmentDefinitions';
 
@@ -20,6 +21,9 @@ export const RUN_HISTORY_KEY = 'zombie-shot.endless.history';
 const RUN_HISTORY_LIMIT = 10;
 export function storageKeys(mode: AmmoMode = 'legacy', version: number = RUN_VERSION) {
   if (mode === 'deck' && version === RUN_VERSION) return {
+    save: 'zombie-shot.extraction.v21.eleven', history: RUN_HISTORY_KEY + '.eleven', best: BEST_KEY + '.eleven',
+  };
+  if (mode === 'deck' && version === 20) return {
     save: 'zombie-shot.extraction.v20.deck-v2', history: RUN_HISTORY_KEY + '.deck-v2', best: BEST_KEY + '.deck-v2',
   };
   const suffix = mode === 'deck' ? '.deck-v1' : '';
@@ -108,7 +112,7 @@ export function readRun(storage: Reader = localStorage, includeFinished = false,
   try {
     if (mode === 'deck') {
       const raw = storage.getItem(storageKeys(mode, version).save)
-        ?? (version === undefined ? storage.getItem(storageKeys(mode, 19).save) : null);
+        ?? (version === undefined ? storage.getItem(storageKeys(mode, 20).save) ?? storage.getItem(storageKeys(mode, 19).save) : null);
       const run = replaySavedRun(raw, includeFinished, 'deck');
       return version === undefined || version === run?.version ? run : null;
     }
@@ -139,18 +143,21 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
     if (!raw) return null;
     const data = parseRun(raw);
     // 기존 저장은 확정된 전투까지만 이전 취약 규칙으로 재생한다.
-    if (data?.version === RUN_VERSION || data?.version === 19) {
+    if (data?.version === 20 || data?.version === 19) {
       if (data.vulnerabilityStackingSince === undefined) data.vulnerabilityStackingSince = data.revision;
       if (!Number.isSafeInteger(data.vulnerabilityStackingSince) || data.vulnerabilityStackingSince < 0 ||
           data.vulnerabilityStackingSince > data.revision) return null;
     }
-    if (data?.version === RUN_VERSION || data?.generation === FOUR_GENERATION) {
-      if (mode !== 'deck' || data.version !== RUN_VERSION || data.generation !== FOUR_GENERATION ||
+    if (fourVersion(data?.version) || data?.generation === FOUR_GENERATION || data?.generation === ELEVEN) {
+      const eleven = data.version === RUN_VERSION;
+      if (mode !== 'deck' || !fourVersion(data.version) || data.generation !== (eleven ? ELEVEN : FOUR_GENERATION) ||
+          (eleven && (data.distanceRule !== 'grid-v1' || data.vulnerabilityStackingSince !== 0 || data.depth > FINAL_DEPTH)) ||
           typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
           !Number.isFinite(data.activeMs) || data.activeMs < 0 || !Array.isArray(data.log) || data.log.length !== data.revision ||
-          (!includeFinished && data.phase === 'death')) return null;
+          (!includeFinished && ['death', 'victory'].includes(data.phase))) return null;
       if (data.distanceRule !== undefined && data.distanceRule !== 'grid-v1') return null;
-      let run = createOperation(data.seed, data.buildId, data.instanceId, 'deck', data.distanceRule ?? 'meters');
+      let run = eleven ? createOperation(data.seed, data.buildId, data.instanceId)
+        : createV20Operation(data.seed, data.buildId, data.instanceId, 'deck', data.distanceRule ?? 'meters');
       run.vulnerabilityStackingSince = data.vulnerabilityStackingSince;
       const verified: RunState['log'] = [];
       for (const action of data.log) {
@@ -358,6 +365,7 @@ export function bestPosition(storage: Reader = localStorage, mode: AmmoMode = 'l
 export type RunRecord = {
   instanceId: string;
   version?: number;
+  generation?: typeof ELEVEN;
   seed: string;
 } & ({ clearedDepth: number } | { floor: number });
 
@@ -365,7 +373,9 @@ function storedHistory(storage: Reader, mode: AmmoMode, version?: number): RunRe
   try {
     const records: unknown = JSON.parse(storage.getItem(storageKeys(mode, version).history) ?? '[]');
     if (!Array.isArray(records)) return [];
-    return records.filter((record): record is RunRecord => record && typeof record.instanceId === 'string' &&
+    return records.filter((record): record is RunRecord => record &&
+      (mode !== 'deck' || version !== RUN_VERSION || (record.version === RUN_VERSION && record.generation === ELEVEN && record.clearedDepth <= FINAL_DEPTH)) &&
+      typeof record.instanceId === 'string' &&
       typeof record.seed === 'string' && (record.clearedDepth !== undefined
         ? Number.isSafeInteger(record.clearedDepth) && record.clearedDepth >= 0
         : Number.isSafeInteger(record.floor) && record.floor > 0));
@@ -373,7 +383,8 @@ function storedHistory(storage: Reader, mode: AmmoMode, version?: number): RunRe
 }
 
 function runRecord(run: RunState): RunRecord {
-  return { instanceId: run.instanceId, seed: run.seed, ...(run.version === RUN_VERSION && { version: run.version }), clearedDepth: run.encounters };
+  return { instanceId: run.instanceId, seed: run.seed, ...(fourVersion(run.version) && { version: run.version }),
+    ...(isEleven(run) && { generation: ELEVEN }), clearedDepth: run.encounters };
 }
 
 function archiveRun(run: RunState, storage: Reader & Pick<Storage, 'setItem'>) {
@@ -382,9 +393,10 @@ function archiveRun(run: RunState, storage: Reader & Pick<Storage, 'setItem'>) {
 }
 
 export function readRunHistory(current: RunState | null, storage: Reader = localStorage, mode: AmmoMode = current?.ammoMode ?? 'legacy'): RunRecord[] {
-  const version = current?.version ?? (mode === 'deck' && !storage.getItem(storageKeys(mode).save) ? 19 : RUN_VERSION);
+  const version = current?.version ?? (mode === 'deck' && !storage.getItem(storageKeys(mode).save)
+    ? storage.getItem(storageKeys(mode, 20).save) ? 20 : 19 : RUN_VERSION);
   const history = storedHistory(storage, mode, version).filter(record => record.instanceId !== current?.instanceId);
-  if (current && isEndless(current) && (current.phase === 'death' || current.phase === 'victory')) {
+  if (current && isFloorRun(current) && (current.phase === 'death' || current.phase === 'victory')) {
     history.unshift(runRecord(current));
   }
   return history.slice(0, RUN_HISTORY_LIMIT);
@@ -392,7 +404,7 @@ export function readRunHistory(current: RunState | null, storage: Reader = local
 
 export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem'> = localStorage) {
   const keys = storageKeys(run.ammoMode, run.version);
-  let reached = isEndless(run) ? run.depth : 0;
+  let reached = isFloorRun(run) ? run.depth : 0;
   let previousHistory: string | null | undefined;
   try {
     if (run.revision === 0) {
@@ -401,7 +413,7 @@ export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem
       if (raw) {
         const prior = readRun(storage, true, run.ammoMode, run.version);
         if (!prior) storage.setItem(keys.save + '.recovery', raw);
-        else if (isEndless(prior)) {
+        else if (isFloorRun(prior)) {
           reached = Math.max(reached, prior.depth);
           // 새 저장으로 덮기 전에 이전 작전의 기록을 보존한다. 저장을 재시도해도 중복되지 않는다.
           if (prior.instanceId !== run.instanceId) {
@@ -424,7 +436,7 @@ export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem
   try {
     if (reached && reached > bestPosition(storage, run.ammoMode, run.version)) storage.setItem(keys.best, String(reached));
   } catch { /* 진행 중인 작전의 저장과 재개는 유지한다. */ }
-  if (isEndless(run) && (run.phase === 'death' || run.phase === 'victory')) {
+  if (isFloorRun(run) && (run.phase === 'death' || run.phase === 'victory')) {
     try { archiveRun(run, storage); } catch { /* 현재 저장에서 기록을 표시하고 새 작전 시작 때 재시도한다. */ }
   }
   return true;

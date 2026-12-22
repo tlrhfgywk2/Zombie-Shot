@@ -7,7 +7,7 @@ import {
   advanceRun,
   choosePerk,
   chooseRoute,
-  createOperation,
+  createV20Operation,
   currentEncounter,
   enterEncounter,
   expandCapacity,
@@ -47,7 +47,7 @@ const pathCases = [
 ] as const;
 describe('판본 20 실전 경로별 원장 재생', () => {
   it('기존 저장을 이어갈 때 확정된 전투 뒤부터 취약을 누적하고 재저장해도 기준을 유지한다', () => {
-    const start = createOperation('v004-0');
+    const start = createV20Operation('v004-0');
     expect(start.vulnerabilityStackingSince).toBe(0);
     const entered = enterEncounter(start, currentEncounter(start).id, 0, start.revision);
     const previous = playFourStep(entered, [1, 1]);
@@ -60,7 +60,7 @@ describe('판본 20 실전 경로별 원장 재생', () => {
     expect(reload({ ...next, vulnerabilityStackingSince: next.revision + 1 })).toBeNull();
   });
   it.each(pathCases)('%i번 · %i번 선택', (a, b, seed, tickets, rewards, manuals) => {
-    let run = createOperation('v004-' + seed);
+    let run = createV20Operation('v004-' + seed);
     expect(run).toMatchObject({ version: 20, depth: 1, hp: 5, credits: 0, standardCount: 10, perks: [], manual: false });
     expect(run).not.toHaveProperty('capacity');
     expect(run).not.toHaveProperty('catalysts');
@@ -155,7 +155,7 @@ describe('판본 20 실전 경로별 원장 재생', () => {
     expect(takeOffer(free, shop.offers[0]!.id, free.revision)).toBe(free);
   });
   it('두 층을 통과한 뒤에도 시드와 모든 확정 행동, 개조 및 기록 보존', () => {
-    let run = createOperation('v004-7');
+    let run = createV20Operation('v004-7');
     const values = new Map<string, string>();
     const storage = { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => values.set(k, v) };
     const old = storageKeys('deck', 19);
@@ -171,10 +171,10 @@ describe('판본 20 실전 경로별 원장 재생', () => {
     expect(run.copies!.filter((c) => c.mod)).toHaveLength(2);
     expect(writeRun(run, storage)).toBe(true);
     expect(readRun(storage, true, 'deck')).toEqual(run);
-    expect(bestPosition(storage, 'deck')).toBe(9);
+    expect(bestPosition(storage, 'deck', 20)).toBe(9);
     expect(storage.getItem(old.save)).toBe('구 저장');
     expect(bestPosition(storage, 'deck', 19)).toBe(73);
-    writeRun(createOperation('새 작전'), storage);
+    writeRun(createV20Operation('새 작전'), storage);
     expect(readRunHistory(null, storage, 'deck')[0]).toMatchObject({ version: 20, clearedDepth: 8 });
     expect([floorAt(9, 20), positionAt(9, 20), floorAt(9, 19)]).toEqual([3, 1, 2]);
     const corrupt = structuredClone(run);
@@ -187,7 +187,7 @@ describe('판본 20 실전 경로별 원장 재생', () => {
 });
 
 function realShop() {
-  let run = createOperation('v004-0');
+  let run = createV20Operation('v004-0');
   for (let i = 0; i < 3; i++) run = playFourStep(run);
   expect(run.phase).toBe('shop');
   return run;
@@ -223,7 +223,7 @@ describe('보유량과 거래 경계', () => {
     expect(run.pending).toBeNull();
     const seen = new Set<Round>();
     for (let i = 0; i < 300; i++) {
-      const types = shopOffers('진열', 'encounter-1', i, createOperation('신규')).flatMap((o) =>
+      const types = shopOffers('진열', 'encounter-1', i, createV20Operation('신규')).flatMap((o) =>
         o.effect.kind === 'ammo' ? [o.effect.round] : []
       );
       expect(new Set(types).size).toBe(3);
@@ -279,7 +279,7 @@ function won(run: RunState, depth: number, branch = 1) {
   return finishFight(active, stage.id, volleys, active.revision);
 }
 it('교범 3·3·2·1 선택 후 다섯째는 무보상, 매 층 개조 1회, 취소와 덮어쓰기', () => {
-  let run = createOperation('장전');
+  let run = createV20Operation('장전');
   for (let floor = 1; floor <= 5; floor++) {
     const depth = floor * 4;
     const branch: RunState = { ...run, phase: 'route', depth: depth - 1, routes: routeOptions(run.seed, depth - 1, []) };

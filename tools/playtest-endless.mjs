@@ -58,7 +58,7 @@ async function measure() {
     const count = Number(process.argv[3] ?? 100);
     assert.ok(Number.isSafeInteger(count) && count > 0);
     const mode = process.argv[4] === 'legacy' ? 'legacy' : 'deck';
-    let run = game.createOperation(seed, 'LOCAL', seed, mode);
+    let run = game.createV20Operation(seed, 'LOCAL', seed, mode);
     const size = game.floorSize(run.version);
     for (let i = 1; i <= count * size && run.phase === 'entry'; i++) {
       run = playStep(game, run).next;
@@ -66,7 +66,7 @@ async function measure() {
       const values = new Map();
       const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
       assert.ok(game.writeRun(run, storage));
-      const raw = values.get(game.storageKeys(mode).save);
+      const raw = values.get(game.storageKeys(mode,run.version).save);
       const start = performance.now();
       const restored = game.readRun(storage, true, mode);
       const elapsed = Math.round(performance.now() - start);

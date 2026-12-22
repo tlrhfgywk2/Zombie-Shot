@@ -2,7 +2,7 @@ import { OPENING_DRAW_BONUS } from '../prototype/ammoDeck';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
 import { equipmentName, resolvedAttachment, canUpgrade, KNOWN_ATTACHMENTS as items, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
-import { canManageAttachments, isEndless, runEra, type RunState } from './campaign';
+import { isEleven, canManageAttachments, isFloorRun, runEra, type RunState } from './campaign';
 
 export function mountEquipment(host: HTMLElement, apply: (revision: number, slot: AttachmentSlot, item: AttachmentId | null) => void,
   preview: (item: AttachmentId) => void) {
@@ -13,7 +13,7 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
   let selected: AttachmentSlot = 'barrel';
 
   function show(run: RunState) {
-    const locked = !canManageAttachments(run.phase);
+    const locked = !canManageAttachments(run.phase) || (isEleven(run) && (run.phase === 'death' || run.phase === 'victory'));
     if (locked && !run.copies) return;
     dialog.toggleAttribute('data-inspection', locked);
     const current = run.attachments[selected];
@@ -36,7 +36,7 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
         `<li><strong>${name(id)}</strong>
         <small><span class="attachment-rarity" data-rarity="${items[id].rarity}">${ATTACHMENT_RARITY_NAMES[items[id].rarity]}</span> · ${current === id ? '장착 중' : '보관'}</small>
         <p>${resolvedAttachment(id, run.attachmentLevels, runEra(run), !!run.distanceRule)!.summary}</p>${locked ? '' : `<button data-item="${id}">${current === id ? '해제' + capacity() : '장착' + capacity(id)}</button>`}
-        ${isEndless(run) && canUpgrade(id) && run.phase === 'shop' && !run.pending ? `<button data-preview-upgrade="${id}">강화 보기</button>` : ''}</li>`).join('')}</ul>
+        ${isFloorRun(run) && canUpgrade(id) && run.phase === 'shop' && !run.pending ? `<button data-preview-upgrade="${id}">강화 보기</button>` : ''}</li>`).join('')}</ul>
       ${owned.length ? '' : '<p>보유 부착물 없음</p>'}`;
     dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close();
     for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-equipment-slot]')) button.onclick = () => {
