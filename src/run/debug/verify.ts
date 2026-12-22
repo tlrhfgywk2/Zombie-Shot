@@ -103,6 +103,7 @@ export function verifyFailure(report: Report) {
     if (start.deck && (turn.input.turn !== start.turns || !matchesHand(start.deck, magazine, copyIds))) throw Error(path + ' 복사본 또는 턴 불일치');
     const frames = [...resolveLabVolley(start, magazine, loadout, era, { dischargeIndex, copyIds, forceCool: turn.input.forceCool,
       legacyDoublingShock: revision < (rules.encounterShockSince ?? Infinity),
+      legacyVulnerability: revision < (rules.vulnerabilityStackingSince ?? Infinity),
       legacyPreserve: rules.retentionSince === undefined, legacyGrants: historicalGrants(run) })];
     if (!frames.length) throw Error(path + ' 탄창 또는 방출 불일치');
     const replay = observedTurn(start, turn.input, frames, turn.cells);

@@ -123,6 +123,7 @@ export interface ReplayRules {
   legacyCarryoverWounds?: boolean;
   legacyAutoDischarge?: boolean;
   legacyDoublingShock?: boolean;
+  legacyVulnerability?: boolean;
   legacyInstantContact?: boolean;
   legacyGrants?: HistoricalGrants;
   legacyPreserve?: boolean;
@@ -132,7 +133,8 @@ export interface ReplayRules {
 
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
-  { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyAutoDischarge, legacyDoublingShock, legacyGrants, legacyPreserve, dischargeIndex, mods, zone }: ReplayRules & { mods?: (Mod | undefined)[]; zone?: Zone } = {},
+  { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyAutoDischarge, legacyDoublingShock, legacyVulnerability,
+    legacyGrants, legacyPreserve, dischargeIndex, mods, zone }: ReplayRules & { mods?: (Mod | undefined)[]; zone?: Zone } = {},
   startCharge: Charge = 0, deckMode = false) {
   if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
   const revised = isV12OrLater(era);
@@ -157,7 +159,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   let previousRound: Round | undefined;
   let firedDirectHitThisTurn = false;
   let killPending = false;
-  const equipment = new AttachmentEffects(loadout, era);
+  const equipment = new AttachmentEffects(loadout, era, legacyVulnerability);
 
   function activate(round: SupportRound, index: number, weapon: { weaponHeat: number; hasFired: boolean }) {
     const activations: Activation[] = [];
@@ -400,7 +402,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
   const magazine = magazineResolution(locked, loadout, start.bank, era, rules, start.weaponCharge);
   if (!magazine.validSelection) return;
   // 단일 표적 진단은 첫 탄창을 받을 때 장비가 정해진다. 게시한 프레임과 원본은 건드리지 않는다.
-  const equipment = new AttachmentEffects(loadout, era);
+  const equipment = new AttachmentEffects(loadout, era, rules?.legacyVulnerability);
   function prepare(target: Encounter) {
     const adjacent = target.adjacentTarget;
     equipment.applyPlanningVulnerability(adjacent ? [target, adjacent] : [target], target.turns, enemy => enemy.distance);

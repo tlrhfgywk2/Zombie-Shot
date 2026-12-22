@@ -138,12 +138,19 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
   try {
     if (!raw) return null;
     const data = parseRun(raw);
+    // 기존 저장은 확정된 전투까지만 이전 취약 규칙으로 재생한다.
+    if (data?.version === RUN_VERSION || data?.version === 19) {
+      if (data.vulnerabilityStackingSince === undefined) data.vulnerabilityStackingSince = data.revision;
+      if (!Number.isSafeInteger(data.vulnerabilityStackingSince) || data.vulnerabilityStackingSince < 0 ||
+          data.vulnerabilityStackingSince > data.revision) return null;
+    }
     if (data?.version === RUN_VERSION || data?.generation === FOUR_GENERATION) {
       if (mode !== 'deck' || data.version !== RUN_VERSION || data.generation !== FOUR_GENERATION ||
           typeof data.seed !== 'string' || typeof data.buildId !== 'string' || typeof data.instanceId !== 'string' ||
           !Number.isFinite(data.activeMs) || data.activeMs < 0 || !Array.isArray(data.log) || data.log.length !== data.revision ||
           (!includeFinished && data.phase === 'death')) return null;
       let run = createOperation(data.seed, data.buildId, data.instanceId);
+      run.vulnerabilityStackingSince = data.vulnerabilityStackingSince;
       const verified: RunState['log'] = [];
       for (const action of data.log) {
         const next = replay(run, action, runEra(run));
@@ -186,6 +193,7 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
     let run = mode === 'deck' ? createV19Operation(data.seed, data.buildId, data.instanceId)
       : createRun(data.seed, data.buildId, data.instanceId, legacy ? 'linear-7' : data.scheduleGeneration,
       endless ? data.version : 19);
+    if (run.version === 19) run.vulnerabilityStackingSince = data.vulnerabilityStackingSince;
     // 최초 표준탄 수를 고정한다. 행동이 하나도 없던 구 저장도 8발로 이어 간다.
     const arsenal = data.arsenalSince;
     if (arsenal !== undefined && (run.version !== 19 || !Number.isSafeInteger(arsenal)

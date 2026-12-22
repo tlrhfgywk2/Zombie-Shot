@@ -167,22 +167,38 @@ describe('부착물 강화 판정', () => {
   });
 });
 
-describe('취약 부여별 수명', () => {
-  it('전술 손전등과 취약탄의 65 → 25 → 만료, 상처와 폭발의 단일 보정', () => {
+describe('취약 지속시간 합산과 최고 취약률 유지', () => {
+  it('늦게 부여한 강한 취약도 남은 시간 전체에 적용하고 만료 후에는 새로 시작한다', () => {
+    const effects = new AttachmentEffects();
+    const active = effects.vulnerability({ percent: 25, remaining: 2 }, 1, [], 65);
+    expect(active).toEqual({ percent: 65, remaining: 3 });
+    expect(effects.vulnerability({ percent: 65, remaining: 0 }, 2)).toEqual({ percent: 25, remaining: 2 });
+  });
+  it('집광 손전등은 턴 종료 후 남은 취약에 매 턴 1턴씩 더한다', () => {
+    const kit = gear('focusedFlashlight');
+    const state = start(kit);
+    const first = volley(kit, ['vulnerability'], state);
+    expect(first.end.enemies[0]!.vulnerable).toEqual({ percent: 45, remaining: 3 });
+    expect(volley(kit, ['standard'], first.end).end.enemies[0]!.vulnerable).toEqual({ percent: 45, remaining: 3 });
+    const legacy = [...resolveLabVolley(state, ['vulnerability'], kit, 'current', { legacyVulnerability: true })];
+    expect(legacy.at(-1)!.state.enemies[0]!.vulnerable).toMatchObject({ percent: 45, remaining: 1 });
+  });
+  it('전술 손전등과 취약탄의 65%가 3턴 동안 유지되며 상처와 폭발에 한 번씩 적용된다', () => {
     const kit = gear('tacticalFlashlight');
     const state = start(kit);
     const first = volley(kit, ['vulnerability'], state);
-    expect(first.frames[0]!.state.enemies[0]!.vulnerable).toMatchObject({ percent: 65, remaining: 1 });
+    expect(first.frames[0]!.state.enemies[0]!.vulnerable).toEqual({ percent: 65, remaining: 3 });
     const target = first.end.enemies[0]!;
-    expect(target.vulnerable).toEqual({ percent: 25, remaining: 1 });
+    expect(target.vulnerable).toEqual({ percent: 65, remaining: 2 });
     target.wound = 4;
     target.explosionStack = 8;
     const second = volley(kit, ['standard'], first.end);
-    expect(second.shots[0]!.hits[0]).toMatchObject({ modifiedDamage: 8, woundDamage: 5 });
-    expect(second.shots[0]!.explosion!.hits[0]!.hit).toMatchObject({ modifiedDamage: 10, woundDamage: 0 });
-    expect(second.end.enemies[0]!.vulnerable).toBeNull();
+    expect(second.shots[0]!.hits[0]).toMatchObject({ modifiedDamage: 10, woundDamage: 7 });
+    expect(second.shots[0]!.explosion!.hits[0]!.hit).toMatchObject({ modifiedDamage: 13, woundDamage: 0 });
+    expect(second.end.enemies[0]!.vulnerable).toEqual({ percent: 65, remaining: 1 });
+    expect(volley(kit, ['standard'], second.end).end.enemies[0]!.vulnerable).toBeNull();
   });
-  it('동시 사망 두 번은 생존자에게만 발동하며 반복 미리보기 뒤에도 31 → 25 → 만료', () => {
+  it('동시 사망 두 건과 취약탄은 생존자에게만 31% 4턴을 부여하며 반복 미리보기로 늘지 않는다', () => {
     const kit = gear('highIntensityFlashlight', 1);
     const state = start(kit);
     const first = state.enemies[0]!;
@@ -196,21 +212,22 @@ describe('취약 부여별 수명', () => {
     expect(state.stats.activations).toEqual({});
     expect(result.end.stats.activations.highIntensityFlashlight).toBe(2);
     expect(result.frames[1]!.state.enemies.map(e => e.vulnerable?.percent)).toEqual([undefined, undefined, 31]);
-    expect(result.end.enemies[2]!.vulnerable).toEqual({ percent: 25, remaining: 1 });
-    expect(volley(kit, ['standard'], result.end).end.enemies[2]!.vulnerable).toBeNull();
+    expect(result.shots[1]!.vulnerabilityTurns).toBe(4);
+    expect(result.end.enemies[2]!.vulnerable).toEqual({ percent: 31, remaining: 3 });
   });
   it('5mW +5의 재부여 횟수는 표적마다 독립적으로 만료되며 원래 배율을 바꾸지 않는다', () => {
     const kit = gear('highPowerLaserSight');
     const result = volley(kit, ['vulnerability', 'vulnerability', 'copy']);
     expect(result.shots.map(s => s.appliedVulnerability)).toEqual([25, 50, 75]);
-    expect(result.end.enemies[0]!.vulnerable).toMatchObject({ streak: 2, grants: [{ percent: 25, remaining: 1 }] });
-    const expired = volley(kit, ['standard'], result.end).end;
+    expect(result.end.enemies[0]!.vulnerable).toMatchObject({ percent: 75, streak: 2, remaining: 5 });
+    let expired = result.end;
+    for (let i = 0; i < 5; i++) expired = volley(kit, ['standard'], expired).end;
     expect(expired.enemies[0]!.vulnerable).toBeNull();
     expect(volley(kit, ['vulnerability'], expired).shots[0]!.appliedVulnerability).toBe(25);
     const effects = new AttachmentEffects(kit);
     const layered = effects.vulnerability({ percent: 65, remaining: 1 }, 2);
     expect(layered.percent).toBe(90);
-    expect(tickVulnerability({ ...expired.enemies[0]!, vulnerable: layered }).vulnerable?.percent).toBe(50);
+    expect(tickVulnerability({ ...expired.enemies[0]!, vulnerable: layered }).vulnerable).toMatchObject({ percent: 90, remaining: 2 });
     expect(effects.vulnerability(null, 2).percent).toBe(25);
     expect(volley(gear('laserSight'), ['vulnerability', 'copy']).shots.map(s => s.appliedVulnerability)).toEqual([60, 60]);
   });

@@ -148,12 +148,14 @@ describe('전술 레일의 부여·갱신·감쇠 순서', () => {
     expect(focused.at(-1)?.state).toMatchObject({ vulnerable: { remaining: 1 }, adjacentTarget: { vulnerable: null } });
   });
 
-  it('취약의 개별 만료와 이전 자외선 손전등의 상처 보존을 구분한다', () => {
+  it('취약 누적과 이전 판본의 개별 만료·자외선 손전등 상처 보존을 구분한다', () => {
     const state = start();
     state.enemies[0]!.vulnerable = { percent: 45, remaining: 1 };
     const result = volley(['vulnerability'], { magazine: 'lightweightMagazine' }, state);
-    expect(result[0]!.state.enemies[0]!.vulnerable).toMatchObject({ percent: 45, remaining: 1 });
-    expect(result.at(-1)!.state.enemies[0]!.vulnerable).toEqual({ percent: 25, remaining: 1 });
+    expect(result[0]!.state.enemies[0]!.vulnerable).toEqual({ percent: 45, remaining: 3 });
+    expect(result.at(-1)!.state.enemies[0]!.vulnerable).toEqual({ percent: 45, remaining: 2 });
+    const previous = [...resolveLabVolley(state, ['vulnerability'], {}, 'current', { legacyVulnerability: true })];
+    expect(previous.at(-1)!.state.enemies[0]!.vulnerable).toEqual({ percent: 25, remaining: 1 });
     const target = state.enemies[0]!;
     target.wound = 5;
     target.explosionStack = 10;

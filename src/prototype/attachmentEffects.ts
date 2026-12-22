@@ -72,7 +72,7 @@ const conditions: Partial<Record<HitCondition, (c: HitContext, threshold: number
 
 type ScalarHook = Exclude<AttachmentModifier['kind'], 'baseDamage' | 'capacity' | 'highestBaseDamagePercent'>;
 
-// 최고 배율의 만료 시점만 노출하고 나머지 부여는 독립적으로 보존한다.
+// 이전 전투 기록은 증폭률별 만료 시점을 따로 보존한다.
 function strongest(grants: VulnerabilityGrant[], streak = 0, bonus = 0): Vulnerability | null {
   if (!grants.length) return null;
   const best = grants.reduce((a, b) => b.percent > a.percent ? b : a);
@@ -92,7 +92,7 @@ export class AttachmentEffects {
   private readonly modifiers;
   readonly killChain?: { name: string; summary: string };
 
-  constructor(loadout: LoadoutSnapshot = {}, readonly era: BalanceEra = 'current') {
+  constructor(loadout: LoadoutSnapshot = {}, readonly era: BalanceEra = 'current', private readonly legacyVulnerability = false) {
     this.modifiers = getEnabledAttachmentIds(loadout, undefined, 'p220', era).flatMap(id => {
       const previous = (era === 'original' ? PREVIOUS_ATTACHMENT_BALANCE[id]?.directModifiers : undefined)
         ?? ((era === 'original' || era === 'expanded') ? EXPANDED_ATTACHMENT_BALANCE[id]?.directModifiers : undefined);
@@ -134,11 +134,16 @@ export class AttachmentEffects {
   vulnerability(previous: Vulnerability | null, turns: number, log: Activation[] = [], flash?: number): Vulnerability {
     const percent = flash ?? this.adjust('vulnerabilityPercent', ammo.vulnerability.percent, log);
     const remaining = this.adjust('vulnerabilityTurns', turns, log);
-    if (!previous) return { percent, remaining };
+    if (!previous || previous.remaining <= 0) return { percent, remaining };
     if (this.era === 'v13') return { percent: Math.max(previous.percent, percent), remaining: Math.max(previous.remaining, remaining) };
     if (!isV14OrLater(this.era)) return { percent, remaining };
     const increment = this.adjust('reapplyPercent', 0, log);
     const streak = increment ? (previous.streak ?? 0) + 1 : 0;
+    if (this.era === 'current' && !this.legacyVulnerability) {
+      // 레이저 누적 보너스를 제외한 기본 취약률끼리 비교한 뒤 보너스를 한 번만 더한다.
+      const base = Math.max(previous.percent - (previous.bonus ?? 0), percent);
+      return strongest([{ percent: base, remaining: previous.remaining + remaining }], streak, increment * streak)!;
+    }
     const grants = previous.grants ?? [previous];
     const duration = grants.find(g => g.percent === percent)?.remaining ?? 0;
     return strongest([...grants.filter(g => g.percent !== percent), { percent, remaining: Math.max(remaining, duration) }],
