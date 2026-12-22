@@ -11,6 +11,7 @@ export const OPENING_DRAW_BONUS = 2;
 export const PREVIOUS_STANDARDS = 8;
 export type DeckSeed = {
   rules?: typeof ELEVEN;
+  tileBlast?: boolean;
   copies?: readonly Cartridge[];
   perks?: readonly Perk[];
   zone?: Zone;

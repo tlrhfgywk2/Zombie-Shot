@@ -131,7 +131,7 @@ it('증원은 원본 호위의 체력만 사용하며 4칸을 넘어도 두 기�
 it('네 자리의 동시 사망과 부활, 두 번째 파열, 분열 대기의 소진을 구별한다', () => {
   const s = findStage('furnace');
   const sac = s.enemies[0]!;
-  sac.grid!.tile = 2;
+  for (const enemy of s.enemies) enemy.grid!.tile = 2;
   sac.explosionStack = 500;
   const first = turn(s);
   expect(first.playerHp).toBe(4);

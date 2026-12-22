@@ -1,5 +1,5 @@
 import { MODS, type Mod } from './tactics';
-import { deckPreserve, operationAmmo } from './ammoCatalog';
+import { blastRange, deckPreserve, operationAmmo } from './ammoCatalog';
 import { isV16OrLater } from '../data/previousAttachmentBalance';
 import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
 import { heatMultiplierLabel, html } from './labDom';
@@ -52,7 +52,7 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
 
 // Interactive cards provide their own focus target. Static rows get one stop for the entire stat group.
 export function ammoStats(round: Round, insideButton = false, effects = new AttachmentEffects(),
-  context?: { mod?: Mod; physical?: boolean; deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
+  context?: { tileBlast?: boolean; mod?: Mod; physical?: boolean; deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
   const shot = context?.shot;
   const d = context?.deckMode && round === 'preserve_round' ? deckPreserve : ammoForEra(effects.era)[shot?.source ?? round];
   const stats: string[] = [];
@@ -100,15 +100,16 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     if (heater) stats.push(ammoStat('heat', '', '연속 가열기 · 추가 열 +' + (heater.after - heater.before) + ' 포함'));
   } else {
     if ('stack' in d && d.stack) stats.push(ammoStat('explosive', '+' + d.stack, '생존한 주 표적에 폭발치 +' + d.stack +
-      (effects.era === 'current' ? ' · 기폭 시 전장의 모든 생존 감염체에 기존 폭발치만큼 피해' : '')));
+      (effects.era === 'current' ? ` · 기폭 시 ${blastRange(context?.tileBlast)}에 기존 폭발치만큼 피해` : '')));
     if ('adjacentStack' in d) stats.push(ammoStat('spread', '+' + d.adjacentStack,
-      (effects.era === 'current' ? '주 표적을 제외한 전장의 모든 생존 감염체에 각각 폭발치 +' : '인접한 적에게 폭발치 +') + d.adjacentStack));
+      (context?.tileBlast ? '같은 칸과 앞뒤 1칸의 다른 생존 감염체마다 폭발치 +'
+        : effects.era === 'current' ? '주 표적을 제외한 전장의 모든 생존 감염체에 각각 폭발치 +' : '인접한 적에게 폭발치 +') + d.adjacentStack));
   }
   if (d.role === 'attack' && (round !== 'copy' || shot?.source)) {
     if (isV16OrLater(effects.era)) {
       const retained = context?.mod === 'sustain' || ('stackCost' in d && d.stackCost === 0);
       if (retained || shot?.explosion) stats.push(ammoStat('consumption', retained ? '0' : '1',
-        `기폭 시 중심 폭발치 ${retained ? '유지' : '1 소모'} · ${effects.era === 'current' ? '전장의 모든 생존 감염체에' : '3 m 이내에'} 기존 폭발치만큼 피해 · 상처 피해 없음`));
+        `기폭 시 중심 폭발치 ${retained ? '유지' : '1 소모'} · ${effects.era === 'current' ? blastRange(context?.tileBlast) + '에' : '3 m 이내에'} 기존 폭발치만큼 피해 · 상처 피해 없음`));
     } else {
       const base = explosionConsumptionPercent('consumptionMultiplier' in d || 'consumption' in d ? d : undefined);
       const consumption = effects.adjust('explosionConsumptionPercent', base, [], { max: 100 });

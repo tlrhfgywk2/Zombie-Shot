@@ -8,6 +8,15 @@ export interface GridPosition {
   credit: number;
 }
 
+// 사격 직전 배열 순서를 유지한다. 소환·분열로 생긴 개체는 다음 탄부터 조회한다.
+export function tileBlastIndices(enemies: readonly Pick<LabEnemy, 'grid' | 'hp' | 'revivalPending'>[], origin: number) {
+  const center = enemies[origin];
+  if (!center?.grid || center.hp <= 0 || center.revivalPending) return [];
+  const tile = center.grid.tile;
+  return enemies.flatMap((enemy, index) =>
+    enemy.hp > 0 && !enemy.revivalPending && enemy.grid && Math.abs(enemy.grid.tile - tile) <= 1 ? [index] : []);
+}
+
 export const TILE_COST = 10_000;
 export const RUPTURE_TILES = 2;
 const approach: Record<Archetype, number> = {

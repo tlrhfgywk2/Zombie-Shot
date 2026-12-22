@@ -1,5 +1,5 @@
 import { ELEVEN, FOUR_SIZE, matchesFloor } from '../run/eleven';
-import { playerDistance } from './combatGrid';
+import { playerDistance, tileBlastIndices } from './combatGrid';
 import { bossDead, reinforce } from './reinforcements';
 import { overheated, type Perk, type Zone } from './tactics';
 import { exchangeCard, retainUnused } from './ammoDeck';
@@ -41,6 +41,7 @@ export interface LabStats {
 
 export interface LabEncounter extends WeaponShock {
   rules?: typeof ELEVEN;
+  tileBlast?: boolean;
   zone?: Zone;
   perks?: readonly Perk[];
   bossFloor?: number;
@@ -106,6 +107,7 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
   if (deckSeed?.copies) {
     if (deckSeed.rules) {
       state.rules = deckSeed.rules;
+      if (deckSeed.tileBlast) state.tileBlast = true;
       for (const e of enemies) e.rules = state.rules;
     }
     state.zone = deckSeed.zone;
@@ -163,8 +165,9 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
   const revised = isV12OrLater(era);
   const radius = revised ? EXPLOSION_BALANCE.radiusMeters : state.arena.neighborRadius;
   const neighbors = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, radius);
-  const affected = magazine.fieldWide ? undefined
-    : state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : []);
+  const affected = state.tileBlast ? tileBlastIndices(state.enemies, origin)
+    : magazine.usesMeterRadius ? state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : [])
+    : undefined;
   const secondary = nearestLiving(neighbors, target);
   const result = magazine.fire(state.enemies, origin, index, state, affected, secondary && state.enemies.indexOf(secondary),
     state.mutations.includes('symbiosis') ? nearestLiving : undefined,

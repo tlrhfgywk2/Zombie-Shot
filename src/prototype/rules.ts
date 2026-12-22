@@ -380,7 +380,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     weapon.weaponCharge = addAmount(stored, encounterShock ? weapon.weaponChargeRate ?? 0 : stored);
   }
   return { fire, echo, cool, flash, activate, support, inherit, endTurn, movementPercent, validSelection, beginNextTurn,
-    fieldWide: manual };
+    usesMeterRadius: !manual };
 }
 
 export function endTargetTurn<T extends DamageTarget>(target: T, legacyWoundLossBps?: number): T {

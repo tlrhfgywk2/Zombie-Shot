@@ -5,6 +5,7 @@ import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentD
 import { mountAttachmentPanel } from './AttachmentPanel';
 import { AttachmentEffects, type Activation } from './attachmentEffects';
 import { heatMultiplierLabel } from './labDom';
+import { blastRange } from './ammoCatalog';
 import { ammoStock, ammoStats } from './AmmoStats';
 import { combatIcon } from './CombatIcons';
 import { handPanel, mountAmmoHand } from './AmmoHand';
@@ -139,7 +140,7 @@ function shotPreview(frame: Extract<LabFrame, { kind: 'shot' }>, targetName: (id
   const { shot, state } = frame;
   const labels = state.enemies.map(e => targetName(e.id));
   const parts = [ammo[shot.round].name + ' → ' + targetName(frame.targetId), combatIcon('damage') + ' 피해 ' + formatCharge(shot.damage)];
-  if (shot.explosion && state.enemies[0]?.era === 'current') parts.push(`전장의 모든 생존 감염체에 기폭 ${shot.explosion.power}`);
+  if (shot.explosion && state.enemies[0]?.era === 'current') parts.push(`${blastRange(state.tileBlast)}에 기폭 ${shot.explosion.power}`);
   if (shot.source === 'dispersal') {
     for (const grant of shot.stackGrants) parts.push(`${labels[grant.lane]} 폭발치 +${grant.amount}`);
   }
@@ -382,7 +383,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const echo = echoes.find(f => f.kind === 'echo' && f.echo.shotIndex === shotIndex);
         const supportDetail = (planning ? forecasts : records).get(shotIndex)?.text;
         const detail = r ? ammoStats(r, true, effects, {
-          mod: game.copyAt(i)?.mod, physical: state.deck?.physical, deckMode, shot, labels: frame?.state.enemies.map(e => targetName(e.id)), supportDetail, chargeForecast: forecast,
+          tileBlast: state.tileBlast, mod: game.copyAt(i)?.mod, physical: state.deck?.physical, deckMode, shot, labels: frame?.state.enemies.map(e => targetName(e.id)), supportDetail, chargeForecast: forecast,
           modifiers: shot?.activations.filter(a => a.kind === 'baseDamage' && a.id !== game.loadout.grip)
             .map(a => a.afterKill ? `경량 총열 · 처치 후 첫 타격 +${chainBonus(shot)} ${planning ? '예상' : '적용'}` : activationText(a)),
           echo: echo?.kind === 'echo' ? echo.echo.hit : undefined,

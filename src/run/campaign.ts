@@ -11,7 +11,7 @@ import type { MutationId } from '../prototype/mutations';
 import type { DeathCause } from '../prototype/labMonsters';
 import type { HistoricalGrants } from '../prototype/ammoCatalog';
 import type { Round } from '../prototype/rules';
-import { routeOptions, FOUR_GENERATION, positionAt, floorAt, generateFloor, LINEAR_GENERATION, generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type DistanceRule, type AmmoMode, type RunEncounter, type ScheduleGeneration } from './content';
+import { elevenVersion, usesTileBlast, routeOptions, FOUR_GENERATION, positionAt, floorAt, generateFloor, LINEAR_GENERATION, generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type DistanceRule, type AmmoMode, type RunEncounter, type ScheduleGeneration } from './content';
 import { ammoReward } from './ammoRewards';
 import { ammoOptions, ammoRemovalPreview, combatCredits, offerPreview, paidRerollCost, rerollCost, type Progression, safePhase, shopOffers,
   type AmmoRemovalMode, type Inventory, type RunOffer } from './economy';
@@ -78,7 +78,7 @@ export interface RunState extends Inventory {
   selectedMod?: Mod | null;
   selectedCopy?: number | null;
   nextId?: number;
-  version: typeof RUN_VERSION | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13;
+  version: typeof RUN_VERSION | 21 | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13;
   generation: typeof ELEVEN | typeof FOUR_GENERATION | typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
   upgradesUsed?: number;
@@ -146,13 +146,17 @@ export function createOperation(seed: string, buildId = 'LOCAL', instanceId = se
   return createDeckOperation(seed, buildId, instanceId, mode, 'grid-v1', RUN_VERSION);
 }
 
+export function createV21Operation(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
+  return createDeckOperation(seed, buildId, instanceId, 'deck', 'grid-v1', 21);
+}
+
 export function createV20Operation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck',
   distanceRule: DistanceRule = 'grid-v1'): RunState {
   return createDeckOperation(seed, buildId, instanceId, mode, distanceRule, 20);
 }
 
 function createDeckOperation(seed: string, buildId: string, instanceId: string, mode: AmmoMode,
-  distanceRule: DistanceRule, version: 20 | 21): RunState {
+  distanceRule: DistanceRule, version: 20 | 21 | 22): RunState {
   const run = createV19Operation(seed, buildId, instanceId, mode);
   if (mode === 'legacy') return run;
   delete run.capacity;
@@ -160,7 +164,7 @@ function createDeckOperation(seed: string, buildId: string, instanceId: string, 
   delete run.catalystVisit;
   const specials = Object.entries(T.deckStartingAmmo).flatMap(([round, count]) => Array<Round>(count).fill(round as Round));
   const copies = [...Array<Round>(BASE_STANDARDS).fill('standard'), ...specials].map((round, id) => ({ id, round }));
-  const generation = version === RUN_VERSION ? ELEVEN : FOUR_GENERATION;
+  const generation = elevenVersion(version) ? ELEVEN : FOUR_GENERATION;
   return { ...run, version, generation, scheduleGeneration: generation,
     ...(distanceRule === 'grid-v1' && { distanceRule }),
     copies, nextId: copies.length, perks: [], manual: false, schedule: routeOptions(seed, 1, [], distanceRule, version) };
@@ -171,6 +175,7 @@ export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
   const encounter = currentEncounter(run);
   return { seed: run.seed, depth: run.depth, encounterId: encounter.id, stageId: encounter.stage.id,
     ...(isEleven(run) && { rules: ELEVEN }),
+    ...(usesTileBlast(run.version) && { tileBlast: true }),
     ...(run.copies && { copies: run.copies, perks: run.perks, zone: encounter.zone,
       ...(encounter.kind === 'boss' && { bossFloor: floorAt(run.depth, run.version) }) }),
     standardCount: run.standardCount ?? PREVIOUS_STANDARDS, legacyDraw: run.arsenalSince === undefined,

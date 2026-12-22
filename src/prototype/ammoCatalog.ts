@@ -156,7 +156,7 @@ const v18Ammo = Object.fromEntries(Object.entries(v17ActiveAmmo).filter(([id]) =
 const previousV19Ammo = {
   ...v18Ammo, ...shockAmmo,
   wounding_round: { ...v18Ammo.wounding_round, wound: 4 },
-  amplify_round: { ...v18Ammo.amplify_round, detail: '고유 상처·폭발치 부여량을 두 배로 늘립니다. 확산탄은 주 표적과 다른 생존 감염체 모두에게 적용됩니다.' },
+  amplify_round: { ...v18Ammo.amplify_round, detail: '고유 상처·폭발치 부여량을 두 배로 늘립니다. 확산탄은 주 표적과 확산 범위 안의 다른 생존 감염체에게 적용됩니다.' },
 } as const;
 const recoveryAmmo = {
   ...previousV19Ammo,
@@ -179,6 +179,10 @@ const historicalAmmo = { ...v11Ammo, ...v12Ammo };
 const knownV15Ammo = { ...historicalAmmo, ...v15Ammo };
 const knownV16Ammo = { ...historicalAmmo, ...v16Ammo };
 const knownV17Ammo = { ...historicalAmmo, ...v17ActiveAmmo };
+export function blastRange(tileBlast?: boolean) {
+  return tileBlast ? '표적과 같은 칸 및 앞뒤 1칸의 모든 생존 감염체' : '전장의 모든 생존 감염체';
+}
+
 export const knownAmmo = { ...knownV17Ammo, ...ammo };
 const preRecoveryAmmo = { ...knownV17Ammo, ...previousV19Ammo };
 const recoveryCatalog = { ...knownV17Ammo, ...recoveryAmmo };

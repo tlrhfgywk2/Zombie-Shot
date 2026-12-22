@@ -2,6 +2,7 @@ import { isV17OrLater, type BalanceEra } from '../data/previousAttachmentBalance
 import { magazineMovementPercent } from '../prototype/attachmentEffects';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { tileBlastIndices } from '../prototype/combatGrid';
 import { arenaNeighbors } from '../prototype/labArena';
 import { enemyIntent, enemyThreat, type LabEncounter } from '../prototype/labEncounter';
 import { availableAmmo, type AmmoStock } from '../prototype/labStock';
@@ -53,7 +54,8 @@ export function decisionMagazine(state: LabEncounter, loadout: LoadoutSnapshot, 
     return slots;
   }
   const target = state.enemies.find(e => e.id === state.targetId)!;
-  const adjacent = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, state.arena.neighborRadius).length > 0;
+  const adjacent = state.tileBlast ? tileBlastIndices(state.enemies, state.enemies.indexOf(target)).length > 1
+    : arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, state.arena.neighborRadius).length > 0;
   const chargeRounds: Round[] = target.wound ? ['pulse_shock_round', 'shock_round', 'reserve_shock_round'] : ['shock_round', 'pulse_shock_round', 'reserve_shock_round'];
   const canCharge = isV17OrLater(era) && count > 1 && !state.weaponCharge && chargeRounds.some(r => availableAmmo(state.remainingAmmo, r) > 0);
   if (canCharge) add(chargeRounds);

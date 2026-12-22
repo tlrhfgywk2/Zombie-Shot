@@ -17,12 +17,14 @@ export interface LabEnemyVisual {
   landing?: number;
   rupture?: 'approaching' | 'danger';
   defeated?: boolean;
+  inBlastRange?: boolean;
 }
 
 interface Actor {
   enemy: LabEnemyVisual;
   model: ReturnType<typeof createLabMonster>;
   ring: THREE.Mesh;
+  blastRing: THREE.Mesh;
   destination: THREE.Vector3;
   origin: THREE.Vector3;
   move: number;
@@ -33,6 +35,20 @@ interface Actor {
   birth: number;
   prepared: boolean;
   side: number;
+}
+
+// 한 개체당 메시 하나로 점선을 만든다. 모델을 없앨 때 선택 고리와 함께 해제한다.
+function createBlastRing(radius: number) {
+  const geometry = new THREE.RingGeometry(radius + .04, radius + .15, 48);
+  const indices = geometry.getIndex()!.array;
+  // 한 구간은 삼각형 두 개다. 네 구간마다 한 구간을 비운다.
+  geometry.setIndex(Array.from(indices).filter((_, index) => index % 24 < 18));
+  const ring = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    color: 0xffbd54, toneMapped: false, side: THREE.DoubleSide,
+  }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = .014;
+  return ring;
 }
 
 type Effect = { mesh: THREE.Mesh; age: number; duration: number; update: (t: number) => void };
@@ -256,10 +272,11 @@ export class LabArenaPresentation {
           new THREE.MeshBasicMaterial({ color: selectionColor, toneMapped: false, side: THREE.DoubleSide }));
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = .014;
-        model.root.add(ring);
+        const blastRing = createBlastRing(model.radius);
+        model.root.add(ring, blastRing);
         model.root.position.copy(destination);
         this.arena.add(model.root);
-        actor = { enemy, model, ring, destination, origin: destination.clone(), move: 1, action: '', actionTime: 0,
+        actor = { enemy, model, ring, blastRing, destination, origin: destination.clone(), move: 1, action: '', actionTime: 0,
           hurt: 0, death: null, side: Math.sign(enemy.x), birth: this.fresh ? 1 : 0, prepared: false };
         this.actors.set(enemy.id, actor);
       } else {
@@ -279,6 +296,7 @@ export class LabArenaPresentation {
         actor.model.organ.emissive.setHex(color);
       }
       actor.ring.visible = enemy.id === selected;
+      actor.blastRing.visible = !!enemy.inBlastRange && !actor.ring.visible;
       if (actor.ring.visible && enemy.grid) {
         const tile = enemy.landing;
         const projectedSlot = projected?.get(enemy.id);
@@ -298,6 +316,7 @@ export class LabArenaPresentation {
     for (const [id, actor] of this.actors) {
       if (living.has(id) || actor.death !== null) continue;
       actor.ring.visible = false;
+      actor.blastRing.visible = false;
       actor.death = 0;
     }
     this.fresh = false;

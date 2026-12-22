@@ -23,6 +23,7 @@ function entrySetup(run: RunState): LabSetup {
 export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: GamePresentation, run: RunState,
   onHealth: (hp: number, capacity: number) => void, onEnd: (volleys: VolleyInput[]) => void, recorder?: Recorder) {
   const setup = entrySetup(run);
+  const deckSeed = encounterDeckSeed(run);
   const ids = currentEncounter(run).appliedMutationIds!;
   const rules = isEleven(run) ? [] : ids.map(id => mutationDescription(id, runEra(run), !!run.distanceRule));
   const { zone, kind } = currentEncounter(run);
@@ -34,11 +35,11 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
   const strip = isEleven(run) && (mutations || conditions)
     ? `<div class="combat-conditions">${conditions}${mutations}</div>` : conditions + mutations;
   root.innerHTML = `<div class="lab-columns"><section class="lab-field" aria-label="전투 상황">
-    <div class="field-head"><h2>${html(setup.stage.name)}</h2>${run.distanceRule ? mobilityHelp() : ''}<strong data-phase-label role="status"></strong></div>
+    <div class="field-head"><h2>${html(setup.stage.name)}</h2>${run.distanceRule ? mobilityHelp(deckSeed?.tileBlast) : ''}<strong data-phase-label role="status"></strong></div>
     ${strip}${combatField}</section><section class="lab-planner" aria-label="탄창 편집"></section></div>`;
   root.querySelector('.run-scene-dock')!.append(canvas);
   let active = true;
-  const game = new CombatController(setup, render, run.hp, ids, runEra(run), encounterDeckSeed(run));
+  const game = new CombatController(setup, render, run.hp, ids, runEra(run), deckSeed);
   let start = game.state;
   recorder?.attempt(run);
   const planner = mountCombatPlanner(root.querySelector('.lab-planner')!, game, () => active, 'extraction');
@@ -81,6 +82,7 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
     game.cancel();
     planner.destroy();
     scene.onSelectTarget = undefined;
+    scene.resetLabScene();
     root.removeEventListener('click', target);
   };
 }
