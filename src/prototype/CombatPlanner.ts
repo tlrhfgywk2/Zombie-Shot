@@ -246,10 +246,9 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         game.exchange(copy);
         return;
       }
-      if (occupied >= 0) {
-        selected = occupied;
-        game.edit(selected, null);
-      } else if (game.edit(selected, round, copy)) selected = (selected + 1) % game.slots.length;
+      if (occupied === selected) game.edit(selected, null);
+      else if (occupied >= 0) game.moveReserved(occupied, selected);
+      else if (game.edit(selected, round, copy)) selected = (selected + 1) % game.slots.length;
     } else if (shift) {
       const dest = selected + Number(shift);
       if (game.swap(selected, dest)) selected = dest;
@@ -304,7 +303,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     }
     const state = game.state;
     const planning = state.phase === 'planning';
-    if (renderHand) allCards = renderHand(effects, planning);
+    if (renderHand) allCards = renderHand(effects, planning, selected);
     const quick = root.querySelector<HTMLButtonElement>('[data-quick]');
     if (quick) {
       if (!game.canExchange) exchanging = false;
