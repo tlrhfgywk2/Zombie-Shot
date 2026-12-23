@@ -5,7 +5,7 @@ export const builds = {
   heavy: ['standard reinforced follow_up copy execution', 'heavyBarrel'],
   multi: ['wounding_round split_round copy follow_up split_round', 'matchBarrel'],
   vulnerable: ['vulnerability pain reinforced follow_up execution', 'laserSight'],
-  wound: ['amplify_round serrated_round split_round copy split_round', 'matchBarrel'],
+  wound: ['wounding_round serrated_round split_round copy split_round', 'matchBarrel'],
   position: ['reinforced standard split_round copy finisher', 'secondRoundGrip'],
   blast: ['vulnerability highExplosive residual dispersal explosive', 'irFlashlight'],
   hot: ['overheat_round standard standard vent_round reinforced', 'muzzleBrake'],

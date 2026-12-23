@@ -20,11 +20,11 @@ describe('고유 부여량과 기폭·감쇠', () => {
     ['highExplosive', 6, 8], ['dispersal', 3, 4]] as const)('%s 사격 직후와 턴 종료를 구분한다', (round, amount, old) => {
     vi.useFakeTimers();
     for (const multiplier of [1, 2]) {
-      const setup = labTestSetup({ magazine: [], ownedAmmo: { [round]: 1, amplify_round: 1 } });
+      const setup = labTestSetup({ magazine: [], ownedAmmo: { [round]: 1, ...(multiplier === 2 && { amplify_round: 1 }) } });
       const enemy = setup.stage.enemies[0]!;
       enemy.initialExplosion = 5;
       setup.stage.enemies.push({ ...enemy, id: 'far', order: 2, position: { x: 5, z: 11 } });
-      const game = new CombatController(setup, () => {}, 5);
+      const game = new CombatController(setup, () => {}, 5, [], multiplier === 2 ? 'v23' : 'current');
       const start = game.state;
       if (multiplier === 2) game.edit(0, 'amplify_round');
       game.edit(multiplier - 1, round);
@@ -33,7 +33,7 @@ describe('고유 부여량과 기폭·감쇠', () => {
       vi.runAllTimers();
       expect(game.frames).toEqual(preview);
       const frame = preview.find(f => f.kind === 'shot')!;
-      const previous = [...resolveLabVolley(start, game.lastMagazine!, {}, 'current', { legacyGrants: 'recovery' })].find(f => f.kind === 'shot')!;
+      const previous = [...resolveLabVolley(start, game.lastMagazine!, {}, game.era, { legacyGrants: 'recovery' })].find(f => f.kind === 'shot')!;
       expect(frame.shot.explosion?.power).toBe(5);
       expect(frame.shot.hits).toEqual(previous.shot.hits);
       expect(frame.shot.heatAfter).toBe(previous.shot.heatAfter);

@@ -5,7 +5,7 @@ import { playerDistance, tileBlastIndices } from './combatGrid';
 import { bossDead, reinforce } from './reinforcements';
 import { overheated, type Perk, type Zone } from './tactics';
 import { exchangeCard, retainUnused } from './ammoDeck';
-import { isV17OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV19OrLater, isV17OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { EXPLOSION_BALANCE } from './combatBalance';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
@@ -108,7 +108,7 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
   const state: LabEncounter = {
     arena: { ...stage.arena }, enemies, playerHp, mutations, divisionQueue: [],
     targetId: enemies.find(e => e.id === startingTargetId)?.id ?? enemies[0]?.id ?? '',
-    weaponHeat: stage.initialHeat ?? 0, ...(isV17OrLater(era) && { weaponCharge: 0 }), ...(era === 'current' && { weaponChargeRate: 0 }), hasFired: false, turns: 0, phase: 'planning',
+    weaponHeat: stage.initialHeat ?? 0, ...(isV17OrLater(era) && { weaponCharge: 0 }), ...(isV19OrLater(era) && { weaponChargeRate: 0 }), hasFired: false, turns: 0, phase: 'planning',
     ownedAmmo: { ...ownedAmmo }, remainingAmmo: restoreStock(ownedAmmo, era),
     stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0,
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0, ...(isV17OrLater(era) && { shock: 0 }) }, activations: {} },
@@ -127,7 +127,7 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
     recordActivations(state.stats, log);
   }
   if (deckSeed) {
-    state.deck = startDeck(state.ownedAmmo, deckSeed, { openingMagazine: loadout.magazine === 'openingExtendedMagazine' });
+    state.deck = startDeck(state.ownedAmmo, deckSeed, { openingMagazine: loadout.magazine === 'openingExtendedMagazine' }, era);
     state.weaponHeat += state.deck.openingHeat ?? 0;
     state.remainingAmmo = countRounds(state.deck.hand);
   }
@@ -296,7 +296,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     }
     state.weaponHeat = 0;
     if (isV17OrLater(era)) state.weaponCharge = 0;
-    if (era === 'current') state.weaponChargeRate = 0;
+    if (isV19OrLater(era)) state.weaponChargeRate = 0;
     return frame({ kind: outcome });
   }
   for (const [index, round] of locked.entries()) {

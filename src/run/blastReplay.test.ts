@@ -1,8 +1,7 @@
 import { expect, it } from 'vitest';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
 import { playFourStep } from '../simulation/FourEncounterPolicy';
-import { combatLoadout, createOperation, currentEncounter, encounterDeckSeed, finishFight, takeOffer } from './campaign';
-import { RUN_VERSION } from './content';
+import { combatLoadout, createV22Operation, currentEncounter, encounterDeckSeed, finishFight, takeOffer } from './campaign';
 import { addTurn, beginAttempt, committed, newReport, observedTurn } from './debug/report';
 import { verifyFailure } from './debug/verify';
 import { guideMarkup } from './FieldGuide';
@@ -26,7 +25,7 @@ it('c05e738의 소각로 사망 원장을 보존하고 같은 시드와 입력�
   expect(kit(old)).toContain('전장의 모든 생존 감염체');
   expect(guideMarkup('ammo', 'deck', true, false)).not.toContain('앞뒤 1칸');
 
-  let run = createOperation(old.seed, 'LOCAL', '새 작전');
+  let run = createV22Operation(old.seed, 'LOCAL', '새 작전');
   for (let step = 0; step < 3; step++) run = playFourStep(run);
   const offer = run.offers.find(o => o.effect.kind === 'ammo' && o.effect.round === 'dispersal')!;
   run = takeOffer(run, offer.id, run.revision);
@@ -34,7 +33,7 @@ it('c05e738의 소각로 사망 원장을 보존하고 같은 시드와 입력�
   expect(run.schedule).toEqual(old.schedule);
   expect(run.log).toEqual(old.log.slice(0, -1));
   expect(writeRun(run, storage)).toBe(true);
-  const entry = readRun(storage, false, 'deck', RUN_VERSION)!;
+  const entry = readRun(storage, false, 'deck', 22)!;
   expect(entry).toEqual(run);
   expect(kit(entry)).toContain('앞뒤 1칸');
   expect(guideMarkup('ammo', 'deck')).toContain('앞뒤 1칸의 다른 생존 감염체마다 폭발치 +5');
@@ -43,10 +42,10 @@ it('c05e738의 소각로 사망 원장을 보존하고 같은 시드와 입력�
   const encounter = currentEncounter(entry);
   const gear = combatLoadout(entry);
   let state = startLabEncounter(encounter.stage, entry.ownedAmmo, undefined, entry.hp,
-    encounter.appliedMutationIds, 'current', gear, encounterDeckSeed(entry));
+    encounter.appliedMutationIds, 'v23', gear, encounterDeckSeed(entry));
   for (const input of fight.volleys) {
     const start = selectStartingTarget(state, input.targetId);
-    const frames = [...resolveLabVolley(start, input.magazine, gear, 'current', input)];
+    const frames = [...resolveLabVolley(start, input.magazine, gear, 'v23', input)];
     addTurn(report.attempts[0]!, observedTurn(start, input, frames, input.magazine.map((_, i) => i)));
     state = frames.at(-1)!.state;
   }
@@ -59,5 +58,5 @@ it('c05e738의 소각로 사망 원장을 보존하고 같은 시드와 입력�
   expect(writeRun(death, storage)).toBe(true);
   expect(readRun(storage, true, 'deck')).toEqual(death);
   expect(readRun(storage, true, 'deck', 21)).toEqual(old);
-  expect(readRunHistory(death, storage).map(r => r.version)).toEqual([RUN_VERSION, 21]);
+  expect(readRunHistory(death, storage).map(r => r.version)).toEqual([22, 21]);
 });

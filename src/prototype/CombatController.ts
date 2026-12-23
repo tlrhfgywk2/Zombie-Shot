@@ -1,7 +1,7 @@
 import type { FormChoice } from './metamorphosis';
 import type { VolleyInput } from '../run/campaign';
 import type { AttachmentSlot } from '../combat/types';
-import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isV19OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { overheated } from './tactics';
 import { canExchangeCard } from './ammoDeck';
@@ -86,7 +86,7 @@ export class CombatController {
       : canReserve(this.state.remainingAmmo, this.slots, this.era));
   }
   get showDischarge() {
-    return this.era === 'current' && !this.canCool && this.state.phase === 'planning' && rawCharge(this.state.weaponCharge) > 0n;
+    return isV19OrLater(this.era) && !this.canCool && this.state.phase === 'planning' && rawCharge(this.state.weaponCharge) > 0n;
   }
   get dischargeCell() { return this.armedCell; }
   canDischarge(cell: number) {

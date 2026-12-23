@@ -21,7 +21,7 @@ it('저장이 없어도 현행 탄종과 부착물을 중복 없이 모두 열�
   expect(oldDeck.split('</article>')[0]).toContain('+14');
   expect(oldDeck).not.toContain('탄약 개조');
   expect(rounds).toContain(deckPreserve.detail);
-  expect(rounds).toContain('탄창의 마지막 탄일 때 기본 피해 2배');
+  expect(rounds).toContain('탄창의 마지막 탄일 때 기본 피해 2.25배');
   for (const item of Object.values(ATTACHMENT_DEFINITIONS)) expect(items).toContain(item.summary);
   expect(items).toContain('첫 턴 8발 뽑기 · 6칸 → 이후 6발 뽑기 · 4칸');
   expect(guideMarkup('gear', 'legacy')).not.toContain('발 뽑기');

@@ -3,7 +3,7 @@ import { tileBlastIndices } from './combatGrid';
 import { blastRange } from './ammoCatalog';
 import { nextWave } from './reinforcements';
 import { ZONES } from './tactics';
-import { isV17OrLater, isV16OrLater } from '../data/previousAttachmentBalance';
+import { isV19OrLater, isV17OrLater, isV16OrLater } from '../data/previousAttachmentBalance';
 import type { GamePresentation } from '../presentation/GamePresentation';
 import type { CombatController } from './CombatController';
 import { combatIcon } from './CombatIcons';
@@ -82,7 +82,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       if (i !== origin) secondary.add(state.enemies[i]!.id);
     }
   }
-  const blastHelp = game.era === 'current'
+  const blastHelp = isV19OrLater(game.era)
     ? blastRange(state.tileBlast) + '에 기존 폭발치만큼 피해 · 중심 폭발치 1 소모' + (state.deck?.physical ? ' · 기폭 개조 시 소모 없음' : '')
     : '기존 폭발치만큼 기폭';
   scene.setLabEnemies(
@@ -99,7 +99,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   el('[data-shock-hud]').hidden = !isV17OrLater(game.era);
   const rate = state.weaponChargeRate ? ` (+${formatCharge(state.weaponChargeRate)}/턴)` : '';
   el('[data-weapon-charge]').textContent = formatCharge(state.weaponCharge) + rate;
-  el('[data-shock-hud]').title = game.era === 'current' ? shockHelp : '';
+  el('[data-shock-hud]').title = isV19OrLater(game.era) ? shockHelp : '';
   el('[data-heat-multiplier]').textContent = heatMultiplierLabel(state.weaponHeat);
   el('[data-turns]').textContent = String(state.turns);
   const restoredShields = new Map(last?.events.flatMap(event =>

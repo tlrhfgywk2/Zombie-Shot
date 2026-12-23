@@ -4,18 +4,20 @@ import { ATTACHMENT_DEFINITIONS, KNOWN_ATTACHMENTS, ATTACHMENT_ORDER, ATTACHMENT
   ATTACHMENT_SLOT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { ammoStats } from '../prototype/AmmoStats';
 import { MODS, modIds, modBadge } from '../prototype/tactics';
-import { ammo, isRound } from '../prototype/ammoCatalog';
+import { AttachmentEffects } from '../prototype/attachmentEffects';
+import { deckRounds, knownAmmo } from '../prototype/ammoCatalog';
 import { HAND_SIZE, OPENING_DRAW_BONUS } from '../prototype/ammoDeck';
 import type { AmmoMode } from './content';
 
-function ammoGroups(mode: AmmoMode, physical: boolean, tileBlast: boolean) {
-  const rounds = Object.keys(ammo).filter(isRound);
+function ammoGroups(mode: AmmoMode, physical: boolean, tileBlast: boolean, historical: boolean) {
+  const effects = new AttachmentEffects({}, historical ? 'v23' : 'current');
+  const rounds = deckRounds(effects.era);
   return (['attack', 'support'] as const).map(role => ({
     title: role === 'attack' ? '공격탄' : '지원탄',
-    cards: rounds.filter(r => ammo[r].role === role).map(r =>
-      `<article class="offer-card" data-guide-round="${r}" data-family="${ammo[r].family}">
-        <h3><i class="round-mark" aria-hidden="true"></i>${ammo[r].name}</h3>
-        ${ammoStats(r, true, undefined, { deckMode: mode === 'deck', physical, tileBlast })}</article>`),
+    cards: rounds.filter(r => knownAmmo[r].role === role).map(r =>
+      `<article class="offer-card" data-guide-round="${r}" data-family="${knownAmmo[r].family}">
+        <h3><i class="round-mark" aria-hidden="true"></i>${knownAmmo[r].name}</h3>
+        ${ammoStats(r, true, effects, { deckMode: mode === 'deck', physical, tileBlast })}</article>`),
   }));
 }
 
@@ -42,8 +44,8 @@ function gearGroups(mode: AmmoMode, grid: boolean) {
   })).filter(group => group.cards.length);
 }
 
-export function guideMarkup(kind: 'ammo' | 'gear', mode: AmmoMode, physical = mode === 'deck', tileBlast = physical) {
-  const groups = kind === 'ammo' ? ammoGroups(mode, physical, tileBlast) : gearGroups(mode, physical);
+export function guideMarkup(kind: 'ammo' | 'gear', mode: AmmoMode, physical = mode === 'deck', tileBlast = physical, historical = false) {
+  const groups = kind === 'ammo' ? ammoGroups(mode, physical, tileBlast, historical) : gearGroups(mode, physical);
   if (physical && kind === 'ammo') groups.push({ title: '탄약 개조', cards: modIds.map(mod =>
     `<article class="offer-card"><h3>${modBadge(mod)}</h3><p>${MODS[mod].detail}</p></article>`) });
   return `<header><div><h2 id="guide-title">${kind === 'ammo' ? '탄약' : '부착물'}</h2>
@@ -55,11 +57,11 @@ export function guideMarkup(kind: 'ammo' | 'gear', mode: AmmoMode, physical = mo
 }
 
 /** 읽기 전용 도감. 작전 상태나 저장소에 접근하지 않는다. */
-export function showFieldGuide(host: HTMLElement, kind: 'ammo' | 'gear', mode: AmmoMode, physical = mode === 'deck', tileBlast = physical) {
+export function showFieldGuide(host: HTMLElement, kind: 'ammo' | 'gear', mode: AmmoMode, physical = mode === 'deck', tileBlast = physical, historical = false) {
   const dialog = document.createElement('dialog');
   dialog.className = 'ammo-transaction field-guide';
   dialog.setAttribute('aria-labelledby', 'guide-title');
-  dialog.innerHTML = guideMarkup(kind, mode, physical, tileBlast);
+  dialog.innerHTML = guideMarkup(kind, mode, physical, tileBlast, historical);
   // 전투의 능력치 툴팁을 길게 누르지 않아도 읽을 수 있게 펼친다.
   for (const card of dialog.querySelectorAll('[data-guide-round]')) {
     for (const stat of card.querySelectorAll<HTMLElement>('[data-ammo-description]')) {

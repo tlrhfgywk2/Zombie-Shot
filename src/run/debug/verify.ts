@@ -2,8 +2,8 @@ import { ELEVEN, FINAL_DEPTH } from '../eleven';
 import { getMagazineCapacity } from '../../combat/AttachmentLoadout';
 import { BASE_STANDARDS, PREVIOUS_STANDARDS, matchesHand } from '../../prototype/ammoDeck';
 import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../../prototype/labEncounter';
-import { createV22Operation, createV21Operation, createV20Operation, isEleven, combatLoadout, createV19Operation, createOperation, createRun, currentEncounter, encounterDeckSeed, historicalGrants, finishFight, runEra } from '../campaign';
-import { isRound } from '../../prototype/ammoCatalog';
+import { createV23Operation, createV22Operation, createV21Operation, createV20Operation, isEleven, combatLoadout, createV19Operation, createOperation, createRun, currentEncounter, encounterDeckSeed, historicalGrants, finishFight, runEra } from '../campaign';
+import { isRoundForEra } from '../../prototype/ammoCatalog';
 import { countRounds } from '../../prototype/ammoDeck';
 import { compatible, perkIds } from '../../prototype/tactics';
 import { elevenVersion, fourVersion, FOUR_GENERATION, RUN_VERSION, routeOptions, floorAt, generateFloor, isFloorVersion, mutationOrder, positionAt, branchLabel, RUN_GENERATION } from '../content';
@@ -38,11 +38,13 @@ export function verifyFailure(report: Report) {
   if (elevenVersion(report.version) && (report.distanceRule !== 'grid-v1' || !Number.isSafeInteger(e.depth) ||
       e.depth < 1 || e.depth > FINAL_DEPTH || e.catalysts !== undefined)) throw Error('11층 작전 규칙 오류');
   const run = report.version === RUN_VERSION ? createOperation(report.seed, report.build, report.runId)
+    : report.version === 23 ? createV23Operation(report.seed, report.build, report.runId)
     : report.version === 22 ? createV22Operation(report.seed, report.build, report.runId)
     : report.version === 21 ? createV21Operation(report.seed, report.build, report.runId)
     : report.version === 20 ? createV20Operation(report.seed, report.build, report.runId, 'deck', report.distanceRule ?? 'meters')
     : report.ammoMode === 'deck' ? createV19Operation(report.seed, report.build, report.runId)
     : createRun(report.seed, report.build, report.runId, RUN_GENERATION, report.version);
+  const era = runEra(run);
   check('판본', run.version, report.version);
   check('체력 상한', run.maxHp, e.maxHp);
   check('층', floorAt(e.depth, report.version), e.floor);
@@ -60,7 +62,7 @@ export function verifyFailure(report: Report) {
   if (fourVersion(run.version)) {
     if (report.ammoMode !== 'deck' || !e.copies || !e.branches || !e.perks || e.branches.length !== e.slot ||
       new Set(e.copies.map(c => c.id)).size !== e.copies.length ||
-      e.copies.some(c => !Number.isSafeInteger(c.id) || c.id < 0 || !isRound(c.round) || (c.mod && !compatible(c.mod, c.round))) ||
+      e.copies.some(c => !Number.isSafeInteger(c.id) || c.id < 0 || !isRoundForEra(c.round, era) || (c.mod && !compatible(c.mod, c.round, era))) ||
       new Set(e.perks).size !== e.perks.length || e.perks.some(p => !perkIds.includes(p))) throw Error('실탄·특성 기록 오류');
     const { standard, ...counts } = countRounds(e.copies);
     check('탄약', counts, ownedAmmo);
@@ -86,10 +88,10 @@ export function verifyFailure(report: Report) {
   if (isEleven(run) ? count !== e.floor - 1 : count > (catalysts ?? 0)) throw Error('진입 변이 수 불일치');
   encounter.appliedMutationIds = mutationOrder(run.seed, encounter).slice(0, count);
   check('진입 배치', encounter, e.encounter);
-  const era = runEra(run);
   const loadout = combatLoadout(run);
   check('장비', loadout, e.loadout);
-  check('전투 규칙', era, e.era);
+  // v19~23에서 이미 내보낸 보고서의 판본명은 current였다. 재생 규칙은 작전 버전으로 고정한다.
+  check('전투 규칙', era === 'v23' && e.era === 'current' ? 'current' : era, e.era);
   let state = startLabEncounter(encounter.stage, ownedAmmo, undefined, hp, encounter.appliedMutationIds, era, loadout, encounterDeckSeed(run));
   const choices = [];
   for (const [i, turn] of a.turns.entries()) {

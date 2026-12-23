@@ -132,7 +132,7 @@ export function kit(run: RunState) {
     <div class="kit-grid"><section><h3>휴대 탄약 <span>${capacityCount(run)}</span></h3>
     <ul><li data-ammo-info><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard', false, effects, { physical: isFour(run) })}</span>${run.ammoMode ? ammoStock(run.standardCount ?? PREVIOUS_STANDARDS, { unit: '발' }) : ammoStock(Infinity)}</li>
     ${stock.map(r => `<li data-ammo-info><span class="kit-ammo">${ammo[r].name}${ammoStats(r, false, effects, { deckMode: !!run.ammoMode, tileBlast: usesTileBlast(run.version) })}</span><span class="kit-quantity">${ammoStock(run.ownedAmmo[r] ?? 0, { unit: '발' })}
-      ${ammoRemovalPreview(run, 'discard', r, 1).valid ? `<button data-open-discard="${r}" aria-label="${ammo[r].name} 폐기">폐기</button>` : ''}</span></li>`).join('')}</ul></section>
+      ${ammoRemovalPreview(run, 'discard', r, 1, runEra(run)).valid ? `<button data-open-discard="${r}" aria-label="${ammo[r].name} 폐기">폐기</button>` : ''}</span></li>`).join('')}</ul></section>
     <section>${isFour(run) ? `${run.perks?.length ? '<h3>전술 특성</h3>' : ''}
       ${run.perks?.map(p => `<details><summary>${PERKS[p].name}</summary>${PERKS[p].detail}</details>`).join('')}
       ${run.copies?.filter(c => c.mod).map(c => `<p>${ammo[c.round].name} #${c.id + 1} ${modBadge(c.mod)}</p>`).join('')}`
@@ -146,7 +146,7 @@ export function kit(run: RunState) {
 function removalList(run: RunState) {
   const effects = new AttachmentEffects(combatLoadout(run), runEra(run));
   if (run.copies) {
-    const p = ammoRemovalPreview(run, 'remove', 'standard', 1);
+    const p = ammoRemovalPreview(run, 'remove', 'standard', 1, runEra(run));
     const standards = run.copies.filter(c => c.round === 'standard');
     return `<p>표준탄 1발 · 보급권 ${p.cost}장 ${p.reason}</p>
       <div class="copy-picker">${standards.map(c => `<button data-open-remove="standard" data-physical="${c.id}" ${p.valid ? '' : 'disabled'}>
@@ -154,7 +154,7 @@ function removalList(run: RunState) {
   }
   const rounds = ['standard' as const, ...carriedRounds(run)];
   return `<ul class="sale-list removal-list">${rounds.map(round => {
-    const p = ammoRemovalPreview(run, 'remove', round, 1);
+    const p = ammoRemovalPreview(run, 'remove', round, 1, runEra(run));
     const label = (round === 'standard' ? '표준탄' : '특수탄') + ' 1발 제거';
     return `<li data-family="${ammo[round].family}">
       <div><strong>${ammo[round].name}</strong>${ammoStock(p.owned, { unit: '발' })}</div>
@@ -169,7 +169,7 @@ function saleList(run: RunState) {
   const stock = carriedRounds(run);
   if (!stock.length) return '<p class="sale-empty">판매할 특수탄이 없습니다.</p>';
   return `<ul class="sale-list">${stock.map(r => {
-    const p = ammoRemovalPreview(run, 'sell', r, 1);
+    const p = ammoRemovalPreview(run, 'sell', r, 1, runEra(run));
     return `<li data-ammo-info><div><strong>${ammo[r].name}</strong>${ammoStats(r, false, effects, { deckMode: !!run.ammoMode, tileBlast: usesTileBlast(run.version) })}<span class="sale-terms">${ammoStock(p.owned, { unit: '발' })} · 보급권 ${p.unitPrice}장/발</span></div>
       <button data-open-sell="${r}" aria-label="${ammo[r].name} 판매">판매</button></li>`;
   }).join('')}</ul>`;

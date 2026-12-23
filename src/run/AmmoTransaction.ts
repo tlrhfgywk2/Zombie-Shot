@@ -43,7 +43,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
     }
     const { run, mode, round } = pending;
     const qty = mode === 'remove' ? 1 : field.valueAsNumber;
-    const p = ammoRemovalPreview(run, mode, round, qty);
+    const p = ammoRemovalPreview(run, mode, round, qty, runEra(run));
     if (mode === 'remove') {
       confirm.disabled = !p.valid;
       find('dl').innerHTML = line('남는 수량', `${p.owned}발 → ${p.remaining}발`)
@@ -89,7 +89,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
     open(mode: AmmoRemovalMode, round: Round, copyId?: number) {
       const run = current();
       if (!run || dialog.open) return;
-      const preview = ammoRemovalPreview(run, mode, round, 1);
+      const preview = ammoRemovalPreview(run, mode, round, 1, runEra(run));
       if (!preview.valid) return;
       const copy = run.copies?.find(c => c.id === copyId && c.round === round);
       if (run.copies && !copy) return;

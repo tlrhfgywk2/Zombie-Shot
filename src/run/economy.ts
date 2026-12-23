@@ -1,6 +1,6 @@
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { attachmentDefinition, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
-import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV19OrLater, PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { ammoForEra, isRoundForEra, type Round } from '../prototype/rules';
 import { roundsForEra, sampleRounds, usableSupport } from './ammoGeneration';
@@ -73,8 +73,8 @@ export function shopOffers(seed: string, encounterId: string, rerolls: number, b
   const setId = encounterId + '/shop/' + rerolls;
   const key = seed + ':' + setId;
   const rounds = sampleRounds(key + ':ammo', roundsForEra(era)).slice(0, bag.copies ? 3 : 2);
-  // 중첩 증폭탄은 보유탄 또는 이번 진열과 실제로 조합할 수 있어야 한다.
-  if ((isV12OrLater(era) || era === 'v11') && rounds.includes('amplify_round') && !usableSupport('amplify_round', bag.ownedAmmo, false, era)) {
+  // v11~23 원장 전용. 기존 진열의 조합 보정과 난수 순서를 보존한다.
+  if (era !== 'current' && (isV12OrLater(era) || era === 'v11') && rounds.includes('amplify_round') && !usableSupport('amplify_round', bag.ownedAmmo, false, era)) {
     const slot = rounds[0] === 'amplify_round' ? 1 : 0;
     const pool = roundsForEra(era).filter(id => usableSupport('amplify_round', { [id]: 1 }, false, era));
     if (!rounds.some(r => pool.includes(r))) rounds[slot] = pool[Math.floor(seededRandom(key + ':pair')() * pool.length)]!;
@@ -105,7 +105,7 @@ export function ammoRemovalPreview(run: AmmoInventory & { phase: string; pending
   const standard = round === 'standard';
   const owned = standard ? (paid ? run.standardCount ?? 0 : 0) : isRoundForEra(round, era) ? run.ownedAmmo[round] ?? 0 : 0;
   const unitPrice = paid ? (standard ? T.prices.removeStandard : T.prices.removeSpecial) : mode === 'sell' ? T.salePrice : 0;
-  const allowed = run.copies && !standard ? false : paid ? mode === 'remove' && era === 'current' && run.phase === 'shop' && quantity === 1
+  const allowed = run.copies && !standard ? false : paid ? mode === 'remove' && isV19OrLater(era) && run.phase === 'shop' && quantity === 1
     : mode === 'sell' ? run.phase === 'shop' : mode === 'discard' && safePhase(run.phase);
   const cost = paid ? unitPrice : 0;
   const reason = !allowed || !Number.isSafeInteger(quantity) || quantity < 1 ? '거래 불가'

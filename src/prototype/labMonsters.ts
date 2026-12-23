@@ -2,9 +2,8 @@ import { drainThreshold, FORM_TUNING as F, isNewEnemy, randomAdult, type Adult }
 import type { ELEVEN } from '../run/eleven';
 import { summonGrid } from '../run/gridSpawns';
 import { gridMovement, playerDistance, RUPTURE_TILES } from './combatGrid';
-import { isV16OrLater } from '../data/previousAttachmentBalance';
+import { isV19OrLater, isV16OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { floorHp, operationHp } from './floorHealth';
-import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { movementDistance, MUTATION_TUNING as T, onRealDeath, rangedDamage, regenerate, restoreShield, spawnVitals, type MutationId } from './mutations';
 import { ammo } from './rules';
 import { arenaNeighbors, contactDistance, enemyStats, MAX_LIVING, nearbyPosition, nextTargetOrder, spawnPosition, type Arena, type EnemySetup } from './labArena';
@@ -284,7 +283,7 @@ export function enemyThreat(enemy: LabEnemy, action = nextAction(enemy), movemen
     if (step <= 0 || Math.max(0, radius(enemy) - step) > contactDistance(enemy)) return;
   }
   if (isNewEnemy(enemy.archetype)) return { kind: 'contact', damage: F.contact };
-  if (enemy.era !== 'current') return { kind: 'contact' };
+  if (!isV19OrLater(enemy.era)) return { kind: 'contact' };
   if (action === 'move' || action === 'leap' || action === 'charge' || action === 'heavyAdvance') {
     return { kind: 'contact', damage: RUN_MELEE_DAMAGE[action] };
   }

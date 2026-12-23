@@ -90,9 +90,9 @@ async function inspect(width, height) {
       arena: { halfWidth: 8, depth: 16, neighborRadius: 3 },
       enemies: [{ id: 'e1', order: 1, archetype: 'remnant', hp, position: { x: 0, z: 9 } }] },
       build: { version: 1, id: 'test', name: '배치 시험', purpose: '', weapon: 'p220',
-        ownedAmmo: { reinforced: 3, split_round: 4, lead_round: 2, finisher: 2, amplify_round: 2, transmute_round: 2,
+        ownedAmmo: { reinforced: 3, split_round: 4, lead_round: 2, finisher: 2, wounding_round: 2, transmute_round: 2,
           vulnerability: 2, serrated_round: 2, dispersal: 2, copy: 3, vent_round: 2 },
-        magazine: ['amplify_round', 'transmute_round', 'split_round', 'reinforced', 'serrated_round', 'finisher'],
+        magazine: ['wounding_round', 'transmute_round', 'split_round', 'reinforced', 'serrated_round', 'finisher'],
         attachments: { barrel: 'matchBarrel', muzzle: 'muzzleBrake', magazine: 'openingExtendedMagazine', optic: 'pistolScope',
           grip: 'heavyGrip', rail: 'highIntensityFlashlight', levels: { heavyGrip: 123, pistolScope: 11, matchBarrel: 5 } } } };
     if (chain) {

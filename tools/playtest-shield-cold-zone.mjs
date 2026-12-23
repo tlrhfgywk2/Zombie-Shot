@@ -12,7 +12,7 @@ const builds = {
   '상처': { opening: [['serrated_round', 'wounding_round', 'split_round', 'standard']] },
   '취약': { opening: [['vulnerability', 'reinforced', 'standard', 'finisher']] },
   '폭발': { opening: [['explosive', 'highExplosive', 'dispersal', 'standard']] },
-  '인접 폭발치': { opening: [['vulnerability', 'amplify_round', 'dispersal', 'standard']], gear: { rail: 'irFlashlight' } },
+  '인접 폭발치': { opening: [['vulnerability', 'standard', 'dispersal', 'standard']], gear: { rail: 'irFlashlight' } },
   '열': { opening: [['overheat_round', 'standard', 'standard', 'standard'],
     ['vent_round', 'reinforced', 'follow_up', 'standard']] },
   '지원·다중 턴': { opening: [['wounding_round', 'vulnerability', 'standard', 'insulate_round'],

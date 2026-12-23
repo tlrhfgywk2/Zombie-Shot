@@ -3,7 +3,7 @@ import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../pr
 import { ADULTS, type Adult } from '../prototype/metamorphosis';
 import { operationHp } from '../prototype/floorHealth';
 import { physicalVolley, playFourStep } from '../simulation/FourEncounterPolicy';
-import { combatLoadout, createOperation, createV22Operation, currentEncounter, encounterDeckSeed, finishFight, type VolleyInput } from './campaign';
+import { combatLoadout, createOperation, createV23Operation, createV22Operation, currentEncounter, encounterDeckSeed, finishFight, type VolleyInput } from './campaign';
 import { routeOptions, RUN_VERSION } from './content';
 import { addTurn, beginAttempt, committed, newReport, observedTurn } from './debug/report';
 import { verifyFailure } from './debug/verify';
@@ -11,8 +11,8 @@ import { escorts, RUN_ENCOUNTERS } from './encounters';
 import { readRun, storageKeys, writeRun } from './save';
 import previous from './fixtures/v22-nest.json';
 
-function nest(old = false) {
-  let run = (old ? createV22Operation : createOperation)('v004-1', 'LOCAL', '이전 작전');
+function nest(old = false, create = createOperation) {
+  let run = (old ? createV22Operation : create)('v004-1', 'LOCAL', '이전 작전');
   while (run.phase !== 'combat' || run.depth !== 2) {
     if (run.revision > 20 || run.phase === 'death') throw Error('진입 실패');
     run = playFourStep(run, [2, 1]);
@@ -55,7 +55,7 @@ function defeat(choices: (Adult | null | undefined)[]) {
   expect(verifyFailure(JSON.parse(JSON.stringify(report)))).toContain('사망 교전 일치');
   const storage = memory();
   expect(writeRun(end, storage)).toBe(true);
-  expect(readRun(storage, true, 'deck', 23)).toEqual(end);
+  expect(readRun(storage, true, 'deck', RUN_VERSION)).toEqual(end);
   return { state, inputs, run, e, end, enemyId };
 }
 it.each(ADULTS)('실전 산란장 %s 지정 입력을 사망 보고서·정산·저장 복원까지 재생한다', form => {
@@ -96,7 +96,7 @@ it('d98caea의 산란장 완료 원장을 v22로 재생하고 v23과 별도로 �
   const old = nest(true);
   expect(readRun(storage, true, 'deck')).toEqual(previous);
   expect(playFourStep(old.run, [2, 1])).toEqual(previous);
-  const now = nest();
+  const now = nest(false, createV23Operation);
   expect(old.state.enemies[1]!.archetype).toBe('broodmother');
   expect(now.state.enemies[1]!.archetype).toBe('cocoon');
   expect(now.state.deck).toEqual(old.state.deck);

@@ -108,7 +108,7 @@
   .deck-planner { padding: 6px 7px; }
   .deck-planner .volley-effects { font-size: .88rem; line-height: 1.3; }
   .deck-planner .lab-slots [data-slot] { grid-template-rows: 1.2em minmax(1.5em, auto) 1fr; }
-  .deck-planner .lab-slots:has(.magazine-cell:nth-child(6), [data-round-id=pulse_shock_round], [data-round-id=amplify_round], [data-round-id=transmute_round]) [data-slot] {
+  .deck-planner .lab-slots:has(.magazine-cell:nth-child(6), [data-round-id=pulse_shock_round], [data-round-id=transmute_round]) [data-slot] {
     grid-template-rows: 1.2em minmax(2.2em, auto) 1fr;
   }
   .deck-planner .lab-slots:has(.magazine-cell:nth-child(6)) {

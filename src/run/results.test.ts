@@ -105,7 +105,7 @@ describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
 function finish(active: RunState, lose = false) {
   const { id, stage, appliedMutationIds } = currentEncounter(active);
   let s = startLabEncounter(stage, active.ownedAmmo, undefined, active.hp, appliedMutationIds, runEra(active));
-  expect(s.stats.damage).toEqual(runEra(active) === 'current' ? { ...empty, shock: 0 } : empty);
+  expect(s.stats.damage).toEqual(active.version >= 17 ? { ...empty, shock: 0 } : empty);
   const volleys: VolleyInput[] = [];
   while (s.phase === 'planning') {
     const targetId = decisionTarget(s, 'P2', active.attachments);

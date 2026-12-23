@@ -1,6 +1,6 @@
 import { MODS, type Mod } from './tactics';
 import { blastRange, deckPreserve, operationAmmo } from './ammoCatalog';
-import { isV16OrLater } from '../data/previousAttachmentBalance';
+import { isV19OrLater, isV16OrLater } from '../data/previousAttachmentBalance';
 import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
 import { heatMultiplierLabel, html } from './labDom';
 import { AttachmentEffects, highestDirectHit } from './attachmentEffects';
@@ -19,7 +19,7 @@ export function ammoStock(count: number, { live = false, unit = '' } = {}) {
 }
 
 const copy = (effects: AttachmentEffects) => ammoStat('copy', '', '같은 탄창에서 직전 원본 탄의 효과 복제 · 원본 없이 발사하면 효과 없음'
-  + (effects.era === 'current' ? ' · 방출 예약은 복제하지 않음' : ''));
+  + (isV19OrLater(effects.era) ? ' · 방출 예약은 복제하지 않음' : ''));
 const number = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 3 }).format;
 
 function damageHits(bases: readonly number[], label: string, detail?: string) {
@@ -81,7 +81,7 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     const count = 'chargeCount' in d ? d.chargeCount : 1;
     const grant = '+' + d.charge + (count > 1 ? '×' + count : '');
     const last = 'lastCharge' in d ? ` · 마지막 장전 위치 +${d.lastCharge}` : '';
-    const help = effects.era === 'current' ? `턴당 충격 +${count} · ${shockHelp}` : '다른 공격탄에서 자동으로 전량 방출합니다.';
+    const help = isV19OrLater(effects.era) ? `턴당 충격 +${count} · ${shockHelp}` : '다른 공격탄에서 자동으로 전량 방출합니다.';
     stats.push(ammoStat('shock', 'lastCharge' in d ? grant + '/' + d.lastCharge : grant, `충격 ${grant}${last} · ${help}`));
   }
   if (shot?.chargeSpent !== undefined) {
@@ -103,16 +103,16 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     if (heater) stats.push(ammoStat('heat', '', '연속 가열기 · 추가 열 +' + (heater.after - heater.before) + ' 포함'));
   } else {
     if ('stack' in d && d.stack) stats.push(ammoStat('explosive', '+' + d.stack, '생존한 주 표적에 폭발치 +' + d.stack +
-      (effects.era === 'current' ? ` · 기폭 시 ${blastRange(context?.tileBlast)}에 기존 폭발치만큼 피해` : '')));
+      (isV19OrLater(effects.era) ? ` · 기폭 시 ${blastRange(context?.tileBlast)}에 기존 폭발치만큼 피해` : '')));
     if ('adjacentStack' in d) stats.push(ammoStat('spread', '+' + d.adjacentStack,
       (context?.tileBlast ? '같은 칸과 앞뒤 1칸의 다른 생존 감염체마다 폭발치 +'
-        : effects.era === 'current' ? '주 표적을 제외한 전장의 모든 생존 감염체에 각각 폭발치 +' : '인접한 적에게 폭발치 +') + d.adjacentStack));
+        : isV19OrLater(effects.era) ? '주 표적을 제외한 전장의 모든 생존 감염체에 각각 폭발치 +' : '인접한 적에게 폭발치 +') + d.adjacentStack));
   }
   if (d.role === 'attack' && (round !== 'copy' || shot?.source)) {
     if (isV16OrLater(effects.era)) {
       const retained = context?.mod === 'sustain' || ('stackCost' in d && d.stackCost === 0);
       if (retained || shot?.explosion) stats.push(ammoStat('consumption', retained ? '0' : '1',
-        `기폭 시 중심 폭발치 ${retained ? '유지' : '1 소모'} · ${effects.era === 'current' ? blastRange(context?.tileBlast) + '에' : '3 m 이내에'} 기존 폭발치만큼 피해 · 상처 피해 없음`));
+        `기폭 시 중심 폭발치 ${retained ? '유지' : '1 소모'} · ${isV19OrLater(effects.era) ? blastRange(context?.tileBlast) + '에' : '3 m 이내에'} 기존 폭발치만큼 피해 · 상처 피해 없음`));
     } else {
       const base = explosionConsumptionPercent('consumptionMultiplier' in d || 'consumption' in d ? d : undefined);
       const consumption = effects.adjust('explosionConsumptionPercent', base, [], { max: 100 });
@@ -124,7 +124,7 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     const wound = shot?.woundApplied ?? d.wound;
     stats.push(ammoStat('wound', '+' + wound, (shot ? `표적에 적용된 상처 +${wound}` : `생존한 표적에 상처 +${wound}`)
       + (isV16OrLater(effects.era) ? ' · 직접 타격마다 상처만큼 추가 피해' : '')
-      + (effects.era === 'current' ? ' · 턴 종료 시 상처 2 감소' : '')));
+      + (isV19OrLater(effects.era) ? ' · 턴 종료 시 상처 2 감소' : '')));
   }
   if ('transferBps' in d) {
     const own = shot?.hits[0]?.ownTransferBps ?? d.transferBps;
@@ -155,9 +155,15 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   }
   if ('lastBonus' in d) stats.push(ammoStat('finisher', `×${1 + d.lastBonus}`, `탄창의 마지막 탄일 때 기본 피해 ${1 + d.lastBonus}배`));
   if ('threshold' in d) stats.push(ammoStat('execution', `×${1 + d.bonus}`, `표적의 남은 체력이 ${d.threshold}% 이하일 때 기본 피해 ${1 + d.bonus}배`));
-  if ('bonusFactor' in d) stats.push(ammoStat('vulnerability', `×${d.bonusFactor}`, `표적이 취약 상태일 때 이 탄에 적용되는 취약 추가 피해율 ${d.bonusFactor}배`));
+  if ('bonusFactor' in d) {
+    const condition = 'vulnerableBaseBonus' in d
+      ? `취약 표적에 첫 직격 기본 피해 +${d.vulnerableBaseBonus} · 직격·기폭·충격 방출의 `
+      : '표적이 취약 상태일 때 이 탄에 적용되는 ';
+    stats.push(ammoStat('vulnerability', `×${d.bonusFactor}`, condition + `취약 추가 피해율 ${d.bonusFactor}배`));
+  }
   if ('perRound' in d) stats.push(ammoStat('resonance', '+' + d.perRound, `탄창에서 가장 많이 장전된 탄종 한 발당 피해 +${d.perRound}`));
-  if ('perType' in d) stats.push(ammoStat('mixed', '+' + d.perType, `탄창에 장전된 서로 다른 탄종 하나당 피해 +${d.perType}`));
+  if ('perType' in d) stats.push(ammoStat('mixed', '+' + d.perType, `탄창에 장전된 서로 다른 탄종 하나당 피해 +${d.perType}`
+    + ('distinctThreshold' in d ? ` · 지원탄 포함 ${ammo.mixed.distinctThreshold}종 이상이면 추가 +${ammo.mixed.distinctBonus}` : '')));
   if ('perPriorHit' in d) stats.push(ammoStat('convergence', '+' + d.perPriorHit, `이번 턴 같은 표적에 먼저 적중한 직접 타격당 피해 +${d.perPriorHit}`));
   if ('pursuitDamage' in d) stats.push(ammoStat('pursuit', '+' + d.pursuitDamage, `직전 탄의 계열이 다를 때 추가 타격 +${d.pursuitDamage}`));
   if ('echoDamage' in d) stats.push(ammoStat('echo', '+' + d.echoDamage, `표적이 살아 있으면 턴 종료 시 추가 타격 +${d.echoDamage}`));

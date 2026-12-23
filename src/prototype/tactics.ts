@@ -1,4 +1,5 @@
-import { isSupport, knownAmmo, type Round } from './ammoCatalog';
+import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isRoundForEra, isSupport, knownAmmo, type Round } from './ammoCatalog';
 
 export const ZONES = {
   cold: { name: '저온지대', detail: '냉각률 +25%p · 모든 이동 거리 −10%', coolingBps: 2500 },
@@ -38,13 +39,14 @@ export type Mod = keyof typeof MODS;
 export const modIds = Object.keys(MODS) as Mod[];
 export type PhysicalRound = { readonly id: number; readonly round: Round; readonly mod?: Mod };
 
-export function compatible(mod: Mod, round: Round) {
+export function compatible(mod: Mod, round: Round, era: BalanceEra = 'current') {
+  if (!isRoundForEra(round, era)) return false;
   if (mod === 'sustain') return !isSupport(round);
   if (mod === 'rapid') return round === 'copy' || knownAmmo[round].base > 0;
   return Object.hasOwn(MODS, mod);
 }
-export function canModify(mod: Mod, copy: PhysicalRound) {
-  return copy.mod !== mod && compatible(mod, copy.round);
+export function canModify(mod: Mod, copy: PhysicalRound, era: BalanceEra = 'current') {
+  return copy.mod !== mod && compatible(mod, copy.round, era);
 }
 
 export function modBadge(mod?: Mod) {

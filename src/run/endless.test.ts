@@ -187,7 +187,7 @@ describe('상점과 층 전환의 원장', () => {
     expect(readRun(store)).toEqual(next);
     expect(runEra(next)).toBe('v14');
     expect(writeRun(newRun(), store)).toBe(true);
-    expect(runEra(readRun(store)!)).toBe('current');
+    expect(runEra(readRun(store)!)).toBe('v23');
     expect(store.getItem(V14_SAVE_KEY)).toBe(raw);
   });
 

@@ -78,7 +78,7 @@ describe('상점의 영구 제거', () => {
       discardHand(d);
       dealHand(d);
     }
-    const weak = { ...small, ownedAmmo: { vulnerability: 1, copy: 1, amplify_round: 1 } };
+    const weak = { ...small, ownedAmmo: { vulnerability: 1, copy: 1, lead_round: 1 } };
     expect(remove(weak, 'standard')).toBe(weak);
     expect(ammoOptions(single).map(o => o.name)).toEqual(['강화탄']);
   });

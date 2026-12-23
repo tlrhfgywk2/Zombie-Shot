@@ -320,11 +320,11 @@ describe('진열과 안전 지점 거래', () => {
     expect(saved({ ...preAuditRun, contentBalanceRevision: preAuditRun.revision + 1 })).toBeNull();
   });
 
-  it('증폭 대상이 없을 때 첫 진열에 증폭탄만 단독으로 제시하지 않는다', () => {
+  it('v13에서 증폭 대상이 없을 때 첫 진열에 증폭탄만 단독으로 제시하지 않는다', () => {
     let pairs = 0;
     for (let i = 0; i < 400; i++) {
       const run = createRun('증폭-' + i);
-      const rounds = shopOffers(run.seed, currentEncounter(run).id, 0, run).flatMap(o => o.effect.kind === 'ammo' ? [o.effect.round] : []);
+      const rounds = shopOffers(run.seed, currentEncounter(run).id, 0, run, runEra(run)).flatMap(o => o.effect.kind === 'ammo' ? [o.effect.round] : []);
       if (!rounds.includes('amplify_round')) continue;
       pairs++;
       expect(rounds.some(r => ['wounding_round','serrated_round','explosive','highExplosive','dispersal'].includes(r))).toBe(true);
@@ -390,15 +390,15 @@ describe('진열과 안전 지점 거래', () => {
     let run = createRun('교환 이관 0');
     for (let i = 0; i < 5; i++) {
       run = confirm(fight(enter(run), undefined, 'v12'));
-      const reward = ammoOptions(run, 'v12').find(o => isCurrentOffer(o))!;
+      const reward = ammoOptions(run, 'v12').find(o => isCurrentOffer(o, 'v13'))!;
       run = takeOffer(run, reward.id, run.revision, [], 'v12');
-      const paid = run.offers.find(o => o.effect.kind === 'ammo' && isCurrentOffer(o))!;
+      const paid = run.offers.find(o => o.effect.kind === 'ammo' && isCurrentOffer(o, 'v13'))!;
       run = takeOffer(run, paid.id, run.revision, [], 'v12');
       run = advanceRun(run, run.revision, 'v12');
     }
     expect(stockSize(run.ownedAmmo)).toBe(run.capacity);
     run = confirm(fight(enter(run), undefined, 'v12'));
-    const reward = ammoOptions(run, 'v12').find(o => isCurrentOffer(o))!;
+    const reward = ammoOptions(run, 'v12').find(o => isCurrentOffer(o, 'v13'))!;
     run = takeOffer(run, reward.id, run.revision, [], 'v12');
     const raw = JSON.stringify({ ...run, version: 12, placementSince: undefined });
     const resumed = restore(readRun({ getItem: () => raw })!)!;

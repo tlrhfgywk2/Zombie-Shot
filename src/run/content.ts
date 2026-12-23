@@ -12,13 +12,15 @@ import { shuffle } from './random';
 import { PLAYER_MAX_HP } from '../prototype/runEnemyTuning';
 
 export type AmmoMode = 'deck' | 'legacy';
-export const RUN_VERSION = 23;
-export const elevenVersion = (v: unknown): v is 21 | 22 | 23 => v === 21 || v === 22 || v === RUN_VERSION;
+export const RUN_VERSION = 24;
+export const PREVIOUS_DECK_VERSIONS = [23, 22, 21, 20, 19] as const;
+export const DECK_VERSIONS = [RUN_VERSION, ...PREVIOUS_DECK_VERSIONS] as const;
+export const elevenVersion = (v: unknown): v is 21 | 22 | 23 | typeof RUN_VERSION => v === 21 || v === 22 || v === 23 || v === RUN_VERSION;
 export const usesTileBlast = (version: number) => version >= 22;
 // 경로·저장 판본과 전투 거리 규칙을 독립적으로 유지한다.
 export type DistanceRule = 'meters' | 'grid-v1';
 export const FOUR_GENERATION = 'endless-v2';
-export const fourVersion = (v: unknown): v is 20 | 21 | 22 | 23 => v === 20 || elevenVersion(v);
+export const fourVersion = (v: unknown): v is 20 | 21 | 22 | 23 | typeof RUN_VERSION => v === 20 || elevenVersion(v);
 export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19 || version === 20;
 export const isFloorVersion = (version: unknown) => elevenVersion(version) || isEndlessVersion(version);
 export const RUN_GENERATION = 'endless-v1';
