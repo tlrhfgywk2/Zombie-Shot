@@ -76,6 +76,16 @@ async function check(width, height) {
   try {
     await page.goto(base + '?lab=1');
     await play('T09');
+    if (!touch) {
+      await loc('[data-target]').hover();
+      await loc('#ammo-stat-tooltip').waitFor();
+      await loc('[data-form-picker]').focus();
+      await page.keyboard.press('Enter');
+      await loc('[data-form=random]:focus').waitFor();
+      await page.keyboard.press('Escape');
+      await loc('[data-form-picker]:focus').waitFor();
+      assert.equal(await loc('dialog[open]').count(), 0);
+    }
     await choose('dustwing');
     await choose('stinger');
     await click('[data-form-picker]');
