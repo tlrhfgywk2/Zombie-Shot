@@ -1,3 +1,7 @@
+import { labTrial } from './labTrial';
+import { isArchivedStage } from './labStorage';
+import { isNewEnemy } from './metamorphosis';
+import { MONSTERS } from './labArena';
 import { mountAmmoTooltips } from './AmmoTooltips';
 import { BUILD_LABEL } from '../buildInfo';
 import { GamePresentation } from '../presentation/GamePresentation';
@@ -57,15 +61,16 @@ export function mountCombat(root: HTMLElement) {
   canvasHost.className = 'lab-scene';
   el('.scene-dock').append(canvasHost);
   const scene = new GamePresentation(canvasHost);
-  const game = new CombatController(pairing(scenario), renderCombat);
-  const planner = mountCombatPlanner(el('.lab-planner'), game, () => screen === 'run');
+  let original = pairing(scenario);
+  let game = new CombatController(original, renderCombat);
+  let planner = mountCombatPlanner(el('.lab-planner'), game, () => screen === 'run');
   scene.onSelectTarget = (id) => {
     if (screen === 'run') game.selectTarget(id);
   };
 
   function switchScreen(next: typeof screen) {
     if (screen === 'run') {
-      previousBuild = game.currentBuild();
+      previousBuild = game.state.deck ? original.build : game.currentBuild();
       game.cancel();
     }
     if (screen === 'editor') {
@@ -100,7 +105,18 @@ export function mountCombat(root: HTMLElement) {
     switchScreen('run');
     el('.run-scene-dock').append(canvasHost);
     hasCurrentBuild = true;
-    game.reset(setup);
+    original = structuredClone(setup);
+    const trial = labTrial(original);
+    const archived = isArchivedStage(original.stage);
+    el('[data-edit-copy]').hidden = archived;
+    el('.compare-build').hidden = archived;
+    planner.destroy();
+    const container = el('.lab-planner');
+    const fresh = container.cloneNode(false) as HTMLElement;
+    container.replaceWith(fresh);
+    game = new CombatController(trial?.setup ?? original, renderCombat, trial?.hp, [], 'current', trial?.seed);
+    planner = mountCombatPlanner(fresh, game, () => screen === 'run', trial ? 'extraction' : 'laboratory');
+    renderCombat('reset');
   }
   function renderHub() {
     const { stage, build } = pairing(scenario);
@@ -119,7 +135,7 @@ export function mountCombat(root: HTMLElement) {
     );
     const alternatives = scenario.alternatives.map((id) => BUILDS.find((b) => b.id === id)!);
     el('.scenario-build').innerHTML =
-      `<div class="section-title"><h3>추천 빌드 · ${build.name}</h3><small>${build.id} / P220</small></div>
+      `<div class="section-title"><h3>${stage.enemies.some(e => isNewEnemy(e.archetype)) ? '작전 덱' : '추천 빌드'} · ${build.name}</h3><small>${build.id} / P220</small></div>
       <div class="recipe-strip">${build.magazine.map((r, i) => `<span data-family="${ammo[r].family}"><small>${i + 1}</small>${ammo[r].name}</span>`).join('')}</div>
       <button class="primary start-recommended" data-start-recommended>추천 설정으로 시작 <b>→</b></button>
       <div class="scenario-secondary"><button data-edit-stage>사본 편집</button>${hasCurrentBuild ? `<button data-current-build ${previousBuild ? '' : 'disabled'}>현재 빌드로 시작${previousBuild ? '' : ' · 빈 칸'}</button>` : ''}
@@ -128,18 +144,20 @@ export function mountCombat(root: HTMLElement) {
   function renderCombat(kind?: LabFrame['kind'] | 'reset') {
     if (screen !== 'run') return;
     const { state } = game;
-    const setup = game.snapshot;
+    const setup = original;
     if (kind === 'reset') {
       scene.resetLabScene();
       planner.reset();
       el<HTMLSelectElement>('[data-run-build]').value =
         BUILDS.find((b) => b.id === setup.build.id)?.id ?? BUILDS[0]!.id;
     }
-    renderCombatField(root, scene, game, kind);
-    const recommended = !game.modified && matchesRecommendation(setup, scenario);
+    const preview = game.preview();
+    renderCombatField(root, scene, game, kind, state.deck ? preview : []);
+    const recommended = (!!state.deck || !game.modified) && matchesRecommendation(setup, scenario);
     main.dataset.phase = state.phase;
     el('[data-stage-title]').textContent = setup.stage.name;
-    const stageLabel = STAGES.some(s => s.id === setup.stage.id) ? setup.stage.id : '사용자 전장';
+    el('.field-head h2').textContent = state.deck ? '내 체력 ' + state.playerHp : '전장';
+    const stageLabel = isArchivedStage(setup.stage) ? '이전 판본' : STAGES.some(s => s.id === setup.stage.id) ? setup.stage.id : '사용자 전장';
     el('[data-run-id]').textContent = `${stageLabel} / ${setup.build.name} · ${recommended ? scenario.difficulty : '사용자 비교'}`;
     const ended = state.phase === 'victory' || state.phase === 'defeat';
     const result = el('.combat-result');
@@ -150,6 +168,8 @@ export function mountCombat(root: HTMLElement) {
       const outcome =
         state.phase === 'victory'
           ? '승리'
+          : state.deck && lastAction?.kind === 'approach'
+            ? MONSTERS[lastAction.state.enemies.find(e => e.id === lastAction.actorId)!.archetype].name + ' · 패배'
           : lastAction?.kind === 'approach' && lastAction.action === 'ranged'
             ? '포격 · 패배'
             : '접촉 · 패배';
@@ -159,7 +179,7 @@ export function mountCombat(root: HTMLElement) {
           .flatMap(([r, n]) => (isRound(r) ? [`${ammo[r].name} ${n}발`] : []))
           .join(' · ')}</p></details>`;
     }
-    planner.render();
+    planner.render(preview);
   }
   root.addEventListener('click', click);
   function click(event: MouseEvent) {
@@ -169,7 +189,7 @@ export function mountCombat(root: HTMLElement) {
     if (d.nav === 'scenarios') {
       if (screen !== 'scenarios') openHub();
     } else if (d.nav === 'editor') {
-      if (screen !== 'editor') openEditor(screen === 'run' ? game.snapshot : (savedDraft ?? customSetup()));
+      if (screen !== 'editor') openEditor(screen === 'run' && !isArchivedStage(original.stage) ? structuredClone(original) : (savedDraft ?? customSetup()));
     } else if (d.stage) {
       scenario = SCENARIOS.find((s) => s.id === d.stage)!;
       renderHub();
@@ -186,10 +206,10 @@ export function mountCombat(root: HTMLElement) {
     else if (d.target) game.selectTarget(d.target);
     else if (d.retry !== undefined) game.reset();
     else if (d.restore !== undefined) start(pairing(scenario));
-    else if (d.editCopy !== undefined) openEditor(game.snapshot);
+    else if (d.editCopy !== undefined) openEditor(structuredClone(original));
     else if (d.applyBuild !== undefined)
-      start({ ...game.snapshot, build: BUILDS.find((b) => b.id === el<HTMLSelectElement>('[data-run-build]').value)! });
-    else if (d.resultJson !== undefined && game.state.finalStock) {
+      start({ ...original, build: BUILDS.find((b) => b.id === el<HTMLSelectElement>('[data-run-build]').value)! });
+    else if (d.resultJson !== undefined && (game.state.finalStock || game.state.deck)) {
       const { state } = game;
       downloadJson(
         'zombie-shot-result.json',
@@ -197,12 +217,12 @@ export function mountCombat(root: HTMLElement) {
           {
             version: 1,
             revision: BUILD_LABEL,
-            setup: game.snapshot,
+            setup: original,
             outcome: state.phase,
             turns: state.turns,
             ...state.stats,
             remainingBeforeRestore: state.finalStock,
-            restoredStock: state.remainingAmmo,
+            ...(state.deck ? { deck: state.deck } : { restoredStock: state.remainingAmmo }),
             actions: game.history,
           },
           null,

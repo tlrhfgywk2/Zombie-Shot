@@ -1,6 +1,10 @@
 import { seededRandom } from '../../../exploration/ExplorationRun';
-import { singles, introductions, middle, late, danger, crossfire, cluster, boss } from '../../encounters';
-export { RUN_ENCOUNTERS } from '../../encounters';
+import { historicalStage, singles, introductions, middle as mid, late as end, danger as hard, crossfire, cluster, boss,
+  RUN_ENCOUNTERS as stages } from '../../encounters';
+const middle = mid.map(historicalStage);
+const late = end.map(historicalStage);
+const danger = hard.map(historicalStage);
+export const RUN_ENCOUNTERS = stages.map(historicalStage);
 import { shuffle } from '../../random';
 export { shuffle } from '../../random';
 import type { StagePreset } from '../../../prototype/labPresets';

@@ -1,9 +1,11 @@
+import type { FormChoice } from './metamorphosis';
+import type { VolleyInput } from '../run/campaign';
 import type { AttachmentSlot } from '../combat/types';
 import type { BalanceEra } from '../data/previousAttachmentBalance';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { overheated } from './tactics';
 import { canExchangeCard } from './ammoDeck';
-import { quickExchange, frameDelayMs, startLabEncounter, resolveLabVolley, selectStartingTarget, type LabFrame } from './labEncounter';
+import { allowsPass, canChooseForm, quickExchange, frameDelayMs, startLabEncounter, resolveLabVolley, selectStartingTarget, type LabFrame } from './labEncounter';
 import type { LabSetup, BuildPreset } from './labPresets';
 import type { MutationId } from './mutations';
 import { matchesHand, type DeckSeed } from './ammoDeck';
@@ -33,11 +35,17 @@ export class CombatController {
   lastMagazine?: readonly Round[];
   private intended?: readonly Round[];
   modified = false;
-  history: {
-    targetId: string; magazine: Round[]; dischargeIndex?: number; turn?: number; copyIds?: number[];
-    forceCool?: true; exchangeId?: number;
-    attachments: LoadoutSnapshot; fired: FiredShot[];
-  }[] = [];
+  history: (VolleyInput & { attachments: LoadoutSnapshot; fired: FiredShot[] })[] = [];
+  private pendingForm?: FormChoice;
+
+  get canPass() { return allowsPass(this.state) && !this.slots.some(Boolean); }
+  get formChoice() { return this.pendingForm; }
+  chooseForm(choice: FormChoice) {
+    if (!canChooseForm(this.state, choice)) return false;
+    this.pendingForm = { ...choice };
+    this.onChange();
+    return true;
+  }
   frames: LabFrame[] = [];
   private generation = 0;
   private timer?: ReturnType<typeof setTimeout>;
@@ -45,7 +53,7 @@ export class CombatController {
   constructor(setup: LabSetup, private readonly onChange: (kind?: LabFrame['kind'] | 'reset') => void,
     private readonly entryHp?: number, private readonly mutations: readonly MutationId[] = [], readonly era: BalanceEra = 'current',
     private readonly deckSeed?: DeckSeed) {
-    if (!validateSetup(setup, entryHp !== undefined, this.era) || !setup.stage.enemies.length) throw new Error('시작 배치를 확인하세요.');
+    if (!validateSetup(setup, entryHp !== undefined, this.era, !deckSeed?.hpGroup) || !setup.stage.enemies.length) throw new Error('시작 배치를 확인하세요.');
     this.starting = structuredClone(setup);
     this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mutations, this.era, setup.build.attachments, this.deckSeed);
     this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo, this.era);
@@ -195,14 +203,15 @@ export class CombatController {
     return true;
   }
 
-  private lockPlan(slots = this.slots, replaced?: number, candidateId?: number) {
+  private lockPlan(slots = this.slots, replaced?: number, candidateId?: number, forecast = true) {
     const magazine = slots.filter(r => isRoundForEra(r, this.era));
     const cell = this.armedCell;
     const armed = this.showDischarge && cell !== undefined && cell !== replaced && dischargeEligible(slots, cell);
     const cells = slots.flatMap((r, i) => r ? [i] : []);
-    const choice = armed ? { dischargeIndex: cells.indexOf(cell) } : {};
+    const choice = { ...(armed && { dischargeIndex: cells.indexOf(cell) }),
+      ...(this.pendingForm && { formChoice: this.pendingForm }) };
     const copyIds = this.state.deck && cells.map(i => i === replaced ? candidateId! : this.reservations[i]!);
-    const volley = resolveLabVolley(this.state, magazine, { ...this.loadout }, this.era, { ...choice, copyIds });
+    const volley = resolveLabVolley(this.state, magazine, { ...this.loadout }, this.era, { ...choice, copyIds, forecast });
     return { magazine, cells, choice, volley };
   }
 
@@ -220,23 +229,25 @@ export class CombatController {
   private lastPreview?: { state: CombatController['state']; key: string; frames: LabFrame[] };
   preview() {
     if (!this.canFire && !this.canCool) return [];
-    const key = JSON.stringify([this.slots, this.reservations, this.armedCell, this.loadout]);
+    const key = JSON.stringify([this.slots, this.reservations, this.armedCell, this.loadout, this.pendingForm]);
     if (this.state.deck?.physical && this.lastPreview?.state === this.state && this.lastPreview.key === key) return this.lastPreview.frames;
     const frames = this.canCool
-      ? [...resolveLabVolley(this.state, [], this.loadout, this.era, { forceCool: true, copyIds: [] })]
+      ? [...resolveLabVolley(this.state, [], this.loadout, this.era, { forceCool: true, copyIds: [], forecast: true, ...(this.pendingForm && { formChoice: this.pendingForm }) })]
       : [...this.lockPlan().volley];
     if (this.state.deck?.physical) this.lastPreview = { state: this.state, key, frames };
     return frames;
   }
 
+  pass() { return this.canPass && this.commitVolley(false); }
   cool() { return this.canCool && this.commitVolley(true); }
   fire() { return this.canFire && this.commitVolley(false); }
 
   private commitVolley(forceCool: boolean) {
     const { magazine: locked, cells, choice, volley } = forceCool
-      ? { magazine: [], cells: [], choice: { forceCool: true as const },
-        volley: resolveLabVolley(this.state, [], this.loadout, this.era, { forceCool: true, copyIds: [] }) }
-      : this.lockPlan();
+      ? { magazine: [], cells: [], choice: { forceCool: true as const, ...(this.pendingForm && { formChoice: this.pendingForm }) },
+        volley: resolveLabVolley(this.state, [], this.loadout, this.era, { forceCool: true, copyIds: [], ...(this.pendingForm && { formChoice: this.pendingForm }) }) }
+      : this.lockPlan(this.slots, undefined, undefined, false);
+    this.pendingForm = undefined;
     const action: (typeof this.history)[number] = { targetId: this.state.targetId, magazine: [...locked], ...choice,
       ...(this.state.deck && { turn: this.state.turns, copyIds: forceCool ? [] : this.copyIds,
         ...(this.state.deck.exchanged !== undefined && { exchangeId: this.state.deck.exchanged }) }), attachments: { ...this.loadout }, fired: [] };
@@ -281,7 +292,7 @@ export class CombatController {
 
   reset(setup: LabSetup = this.starting) {
     if (this.deckSeed?.copies && setup !== this.starting) return false;
-    if (!validateSetup(setup, this.entryHp !== undefined, this.era) || !setup.stage.enemies.length) return false;
+    if (!validateSetup(setup, this.entryHp !== undefined, this.era, !this.deckSeed?.hpGroup) || !setup.stage.enemies.length) return false;
     this.cancel();
     this.starting = structuredClone(setup);
     this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mutations, this.era, setup.build.attachments, this.deckSeed);
@@ -297,6 +308,7 @@ export class CombatController {
     return true;
   }
   cancel() {
+    this.pendingForm = undefined;
     this.armedCell = undefined;
     ++this.generation;
     clearTimeout(this.timer);

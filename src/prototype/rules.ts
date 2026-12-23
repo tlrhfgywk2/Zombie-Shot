@@ -6,7 +6,7 @@ import { AttachmentEffects, decayVulnerability, highestDirectHit, type Activatio
 import type { AmmoFamily } from '../combat/types';
 import { WEAPON_DEFINITIONS } from '../data/weaponDefinitions';
 import { heatDamagePercent, WEAPON_HEAT_BALANCE, WOUND_BALANCE } from './combatBalance';
-import { resolveDamage, resolveShotImpact } from './shotImpact';
+import { directPercent, resolveDamage, resolveShotImpact } from './shotImpact';
 import type { DamageInstance, ExplosionEvent, DamageTarget } from './shotImpact';
 import { addAmount, type WeaponShock, rawCharge, type Charge, type ExactAmount } from './weaponCharge';
 export { resolveDamage } from './shotImpact';
@@ -269,7 +269,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       }, activations);
       directBases.push({ original: baseHit, adjusted });
       const vulnerabilityPercent = lanes[hit] === undefined ? percent : target.vulnerable?.percent ?? 0;
-      preHeatDamage += adjusted * (100 + vulnerabilityPercent) / 100;
+      preHeatDamage += adjusted * (100 + vulnerabilityPercent) / 100 * (directPercent(target) / 100);
       return { base: adjusted, vulnerabilityPercent, heatPercent: heatDamagePercent(heatBefore) };
     });
     const payload = definition && 'stack' in definition ? { ...definition, stack: definition.stack * amplified,

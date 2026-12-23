@@ -1,4 +1,3 @@
-/* global document */
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -10,10 +9,10 @@ const dir = process.env.COMBAT_VALIDATION_DIR || fileURLToPath(new URL('../docs/
 await mkdir(dir, { recursive: true });
 const server = process.env.LAB_URL ? null : await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const url = process.env.LAB_URL || `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/`;
-const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge', args: ['--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH, channel: process.env.BROWSER_PATH ? undefined : process.env.BROWSER_CHANNEL || 'msedge', args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
 
 const recipe = ['reinforced', 'follow_up', 'finisher'];
-const equipment = ['extendedBarrel', 'linearCompensator', 'lightweightMagazine', 'adjustableIronSight', '', 'ergonomicGrip'];
+const equipment = ['extendedBarrel', 'linearCompensator', 'lightweightMagazine', 'openingSight', '', ''];
 const enemy = (order, archetype, hp, x, z, overrides) => ({ id: 'e' + order, order, archetype, hp, position: { x, z }, overrides });
 function fixture(enemies) {
   return { version: 1, stage: { version: 1, id: 'qa', name: '사용자 비교 · 대형 표적과 혼성 무리', purpose: '', seed: 17,
@@ -80,7 +79,7 @@ async function validate(name, width, height) {
     assert.deepEqual(await mag(), recipe);
     assert.deepEqual(await loc('[data-equipment]').evaluateAll(s => s.map(e => e.value)), equipment);
     assert.equal(await read('[data-round="reinforced"] [data-stock]'), '4');
-    assert.equal(await read('[data-round="reinforced"] [data-ammo-stat=damage] b'), '18');
+    assert.equal(await read('[data-round="reinforced"] [data-ammo-stat=damage] b'), '20');
     assert.equal(await read('[data-round="reinforced"] [data-ammo-stat=heat] b'), '+3');
     await checkSorts(['standard', ...recipe], ['일반 피해', '추가 피해']);
     // The second remnant stands on the centre line. Probe its torso on the actual canvas.
@@ -117,26 +116,21 @@ async function validate(name, width, height) {
     assert.deepEqual((await visibleChoices()).sort(), ['explosive', 'split_round', 'standard']);
     await play('T08');
     assert.equal((await mag()).length, 5);
+    assert.match(await read('[data-target]'), /개화 0\/2/);
+    await loc('[data-round="split_round"]').first().click();
     await click('[data-fire]');
-    await wait('approach');
-    assert.equal(await loc('[data-target]').count(), 2);
-    await click('[data-retry]');
-    await page.waitForTimeout(650);
-    assert.equal(await loc('[data-target]').count(), 1);
-    assert.match(await read('[data-target]'), /350 \/ 350/);
-    for (let turn = 0; turn < 8; turn++) {
-      await click('[data-fire]');
-      await page.waitForFunction(() => ['planning', 'victory', 'defeat'].includes(document.querySelector('main').dataset.phase));
-      if (await loc('main').getAttribute('data-phase') !== 'planning') break;
-      if (turn === 0) await capture('summon');
-      if (await loc('[data-fire]').isDisabled()) await loc('.lab-recipes button').filter({ hasText: '표준탄 채우기' }).click();
-    }
-    await wait('victory');
-    const mother = await result();
-    assert.ok(mother.summons > 0);
-    assert.equal(mother.kills, mother.summons + 1);
+    await wait('planning');
+    assert.match(await read('[data-log]'), /직격 150%/);
+    await capture('bloom');
     await click('[data-retry]');
     assert.equal(await loc('[data-target]').count(), 1);
+    assert.match(await read('[data-target]'), /202 \/ 202/);
+    await play('T09');
+    assert.match(await read('[data-form-picker]'), /무작위/);
+    await click('[data-form-picker]');
+    await click('[data-form="dustwing"]');
+    await click('[data-retry]');
+    assert.match(await read('[data-form-picker]'), /무작위/);
 
     await custom([enemy(1, 'colossus', 2000, -2, 12), enemy(2, 'artillery', 400, 3.7, 9, { preparation: 1 }),
       enemy(3, 'remnant', 50, -4.8, 6), enemy(4, 'pouncer', 60, 1, 4)]);
@@ -174,7 +168,7 @@ async function validate(name, width, height) {
     assert.equal(stop.remainingBeforeRestore.follow_up, 1);
     assert.equal(await loc('main').evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
     assert.deepEqual(errors, []);
-    console.log(`${name} ${width}x${height} 소환 ${mother.summons}회, 처치 ${mother.kills}회, 콘솔 오류 없음`);
+    console.log(`${name} ${width}x${height} 개화·변태 지정 재시도 정상, 콘솔 오류 없음`);
   } catch (error) {
     console.error(name, await loc('main').getAttribute('data-phase'), errors);
     throw error;

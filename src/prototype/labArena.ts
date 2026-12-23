@@ -1,3 +1,4 @@
+import { FORM_TUNING as F } from './metamorphosis';
 import type { GridPosition } from './combatGrid';
 
 export interface Position { x: number; z: number }
@@ -33,6 +34,15 @@ export const MONSTERS = Object.freeze({
   rambeast: monster('충각수', 325, 0.72, { approach: 0.8, advance: 3.3 }),
   burstSac: monster('파열낭', 45, 0.46, { approach: 0.7 }),
   artillery: monster('포격체', 100, 0.66, { approach: 0, preparation: 3 }),
+  bloomer: monster('개화체', F.bloomerHp, 0.85, { approach: F.mobility.bloomer / 100 }),
+  cocoon: monster('고치체', F.cocoonHp, 0.75, { approach: 0 }),
+  dustwing: monster('인분체', F.adultHp, 0.75, { approach: F.mobility.dustwing / 100 }),
+  resonator: monster('감응체', F.adultHp, 0.75, { approach: F.mobility.resonator / 100 }),
+  bloodsucker: monster('흡혈체', F.adultHp, 0.75, { approach: F.mobility.bloodsucker / 100 }),
+  skydancer: monster('비상체', F.adultHp, 0.75, { approach: F.mobility.skydancer / 100, advance: F.dive / 100 }),
+  galeWing: monster('선풍체', F.adultHp, 0.75, { approach: F.mobility.galeWing / 100 }),
+  stinger: monster('산란침체', F.adultHp, 0.75, { approach: F.mobility.stinger / 100 }),
+  // v22 이전 저장과 당시 작성한 전투 설정의 재생 전용.
   broodmother: monster('무덤어미', 350, 1, { approach: 0.6 }),
   colossus: monster('성채수', 2000, 1.4, { approach: 0.5, advance: 2.5, preparation: 2 }),
 });

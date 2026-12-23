@@ -72,7 +72,7 @@ function allocationText(hit: DamageInstance, labels: string[], showHp = false) {
 function damageIndicator(hit: DamageInstance, label: string): string {
   const wound = hit.woundDamage ? ` <small>${combatIcon('wound')} 상처 +${hit.woundDamage}</small>` : '';
   const impact = hit.impactBonus ? ` <small>${combatIcon('transfer')} 전이 +${hit.impactBonus}</small>` : '';
-  return `<span class="lab-hit"><span>${label}</span> <b data-hit-damage>${hit.modifiedDamage}</b>${wound}${impact}${hit.shockDamage ? ` <small>${combatIcon('shock')} 충격 피해 +${formatCharge(hit.shockDamage)}</small>` : ''}</span>`;
+  return `<span class="lab-hit"><span>${label}${hit.directPercent ? ' · 직격 ' + hit.directPercent + '%' : ''}</span> <b data-hit-damage>${hit.modifiedDamage}</b>${wound}${impact}${hit.shockDamage ? ` <small>${combatIcon('shock')} 충격 피해 +${formatCharge(hit.shockDamage)}</small>` : ''}</span>`;
 }
 
 const eventNames: Record<Activation['kind'], string> = {
@@ -118,7 +118,7 @@ function shotRecord(shot: Shot, target: string, labels: string[]): string {
       .join('') ?? '';
   const directDamage = shot.hits.reduce((sum, hit) => sum + hit.modifiedDamage, 0);
   const hits =
-    blast || shot.hits.length > 1 || shot.hits.some((hit) => hit.woundDamage || hit.impactBonus)
+    blast || shot.hits.length > 1 || shot.hits.some((hit) => hit.woundDamage || hit.impactBonus || hit.directPercent)
       ? `<div class="lab-hits">${shot.hits.map((hit) => damageIndicator(hit, `${labels[hit.lane ?? 0]} · ${hit.directIndex! + 1}타`)).join('')}${blast}</div>`
       : '';
   return `<li><strong class="lab-shot-name">${shot.index + 1} · ${ammo[shot.round].name}</strong>
@@ -218,6 +218,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     if (button.hasAttribute('data-fire')) {
       exchanging = false;
       if (game.canCool) game.cool();
+      else if (game.canPass) game.pass();
       else game.fire();
       return;
     }
@@ -367,8 +368,8 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     const focusedSlot = focused?.dataset.slot;
     const focusedDischarge = focused?.dataset.discharge;
     const focusedRecipe = focused?.dataset.recipe;
-    const targetName = (id: string) => {
-      const enemy = state.enemies.find((e) => e.id === id) ?? outcome?.enemies.find(e => e.id === id) ?? snapshot.stage.enemies.find((e) => e.id === id);
+    const targetName = (id: string, at = state) => {
+      const enemy = at.enemies.find((e) => e.id === id) ?? outcome?.enemies.find(e => e.id === id) ?? snapshot.stage.enemies.find((e) => e.id === id);
       return enemy ? `${'origin' in enemy && enemy.origin === 'division' ? '소형 잔존자' : MONSTERS[enemy.archetype].name} ${enemy.order}` : '표적';
     };
     refreshEquipment?.();
@@ -441,10 +442,10 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
       b.disabled = !planning || dest < 0 || dest >= game.slots.length;
     });
     const fire = el<HTMLButtonElement>('[data-fire]');
-    fire.disabled = !game.canFire && !game.canCool;
-    fire.textContent = game.canCool ? '강제 냉각' : '발사';
+    fire.disabled = !game.canFire && !game.canCool && !game.canPass;
+    fire.textContent = game.canCool ? '강제 냉각' : game.canPass ? '턴 넘기기' : '발사';
     fire.toggleAttribute('data-cool', game.canCool);
-    if (game.canCool) fire.removeAttribute('aria-keyshortcuts');
+    if (game.canCool || game.canPass) fire.removeAttribute('aria-keyshortcuts');
     else fire.setAttribute('aria-keyshortcuts', 'R');
     const options: { label: string; rounds: readonly Round[] }[] = deckMode ? [] : [
       ...(laboratory ? [{ label: '추천 탄창', rounds: snapshot.build.magazine },
@@ -488,7 +489,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
           })
           .join('')}${poison ? '<li>독성지대 · 체력 −1</li>' : ''}</ol>`
       : planning
-        ? '탄약을 한 발 이상 장전하세요.'
+        ? game.canPass ? '빈 탄창으로 턴을 넘길 수 있습니다.' : '탄약을 한 발 이상 장전하세요.'
         : '사격 준비 중 확인할 수 있습니다.');
     el('[data-log]').innerHTML = game.frames.length
       ? `<ol>${game.frames
@@ -496,16 +497,16 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
             const line = f.kind === 'shot'
               ? shotRecord(
                   f.shot,
-                  targetName(f.targetId),
-                  f.state.enemies.map((e) => targetName(e.id)),
+                  targetName(f.targetId, f.state),
+                  f.state.enemies.map((e) => targetName(e.id, f.state)),
                 )
               : f.kind === 'support' ? `<li>${records.get(f.support.index)?.text}</li>`
               : f.kind === 'echo'
-                ? echoRecord(f.echo, targetName(f.targetId))
+                ? echoRecord(f.echo, targetName(f.targetId, f.state))
                 : f.kind === 'turn'
                   ? `<li>냉각 −${heatFormat.format(f.cooling)} · 열 ${heatFormat.format(f.state.weaponHeat)} ${f.activations.map(activationText).join(' · ')}</li>`
                   : f.kind === 'approach' && f.intent
-                    ? `<li>${targetName(f.actorId)} · ${f.intent}${f.damage ? ' · 피해 ' + f.damage : ''}</li>` : '';
+                    ? `<li>${targetName(f.actorId, f.state)} · ${f.intent}${f.damage ? ' · 피해 ' + f.damage : ''}</li>` : '';
             const ruptures = f.events.flatMap(event => event.type === 'rupture' && event.damage
               ? [`<li>${targetName(event.enemyId)} 사망 파열 · 체력 −${event.damage}</li>`] : []);
             return line + ruptures.join('');

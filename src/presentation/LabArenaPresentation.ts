@@ -1,3 +1,4 @@
+import { FORM_TUNING as F, isAdult, type Flight } from '../prototype/metamorphosis';
 import * as THREE from 'three';
 import type { Archetype, Arena } from '../prototype/labArena';
 import { RangeLines, baseLines, floorY, floorDepth, floorFront, floorHalfWidth, tileDepth, selectionColor } from './RangeLines';
@@ -11,6 +12,11 @@ export interface LabEnemyVisual {
   hp: number;
   maxHp: number;
   prepared?: boolean;
+  cocoon?: { remaining: number };
+  directHitsThisTurn?: number;
+  flight?: Flight;
+  spikes?: number;
+  counterReady?: boolean;
   ownerId?: string;
   small?: boolean;
   grid?: { tile: number };
@@ -191,6 +197,8 @@ export class LabArenaPresentation {
     const slots = new Map<string, { x: number; scale: number }>();
     if (living.length < 2) return slots;
     const widths: Record<Archetype, number> = {
+      bloomer: 1.35, cocoon: .94, dustwing: 1.65, resonator: 1.27, bloodsucker: 1.1,
+      skydancer: 1.47, galeWing: 1.86, stinger: 1.06,
       remnant: .69, pouncer: .91, rambeast: 1.12, artillery: 1, burstSac: .86, broodmother: 1.49, colossus: 2.42,
     };
     const width = (e: LabEnemyVisual) => widths[e.archetype] * (e.ownerId || e.small ? .75 : 1);
@@ -255,6 +263,20 @@ export class LabArenaPresentation {
       if (enemy.hp <= 0) continue;
       living.add(enemy.id);
       let actor = this.actors.get(enemy.id);
+      if (actor && actor.death === null && actor.enemy.archetype === 'cocoon' && isAdult(enemy.archetype)) {
+        // 판정 프레임에서만 같은 개체의 껍질을 교체한다. 등장·퇴장 연출은 건너뛴다.
+        const { root, radius } = actor.model;
+        root.remove(actor.ring, actor.blastRing);
+        actor.model.dispose();
+        actor.model = createLabMonster(enemy.archetype, false, root);
+        const scale = actor.model.radius / radius;
+        actor.ring.scale.setScalar(scale);
+        actor.blastRing.scale.setScalar(scale);
+        root.add(actor.ring, actor.blastRing);
+        this.arena.add(root);
+        actor.enemy = enemy;
+        actor.birth = 1;
+      }
       if (actor && (actor.enemy.archetype !== enemy.archetype || actor.death !== null)) {
         this.removeActor(enemy.id);
         actor = undefined;
@@ -289,6 +311,12 @@ export class LabArenaPresentation {
       }
       if (enemy.prepared !== undefined) actor.prepared = enemy.prepared;
       actor.enemy = { ...enemy };
+      actor.model.spikes.forEach((spike, i) => { spike.visible = i < (enemy.spikes ?? 0); });
+      actor.model.cracks.forEach((line, i) => { line.visible = i % 4 < (F.turns - (enemy.cocoon?.remaining ?? F.turns)) * 2; });
+      if (enemy.flight) {
+        actor.model.organ.color.setHex(enemy.flight === 'landed' ? 0xff8349 : 0x60efff);
+        actor.model.organ.emissive.copy(actor.model.organ.color);
+      }
       actor.model.root.scale.setScalar(placement?.scale ?? (formation ? enemy.archetype === 'colossus' ? .88 : formation.scale : 1));
       if (enemy.grid && enemy.archetype === 'burstSac') {
         const color = enemy.rupture === 'danger' ? 0xff3930 : enemy.rupture ? 0xff7a20 : 0xffba46;
@@ -326,7 +354,7 @@ export class LabArenaPresentation {
   target(id = this.selected) {
     const actor = id && this.actors.get(id);
     if (!actor) return new THREE.Vector3(0, .65, -4);
-    return actor.model.root.localToWorld(new THREE.Vector3(0, actor.model.aimHeight, .07));
+    return actor.model.root.localToWorld(new THREE.Vector3(0, actor.model.aimHeight + (actor.enemy.flight === 'airborne' ? .88 : 0), .07));
   }
 
   pick(ray: THREE.Raycaster) {
@@ -382,12 +410,38 @@ export class LabArenaPresentation {
     actor.action = kind;
     actor.actionTime = 0;
     actor.prepared = ['prepare', 'brace', 'aim', 'windup'].includes(kind);
-    if (kind === 'ranged') {
+    if (kind === 'transform' || kind === 'scales' || kind === 'wingbeat') {
+      const center = this.target(id);
+      const shell = kind === 'transform';
+      this.flash(center, shell ? 1.3 : 1.65, kind === 'scales' ? 0xffc148 : 0x98ffd5);
+      for (let i = 0; i < 14; i++) {
+        const a = i * 2 * Math.PI / 14;
+        const shard = new THREE.Mesh(new THREE.OctahedronGeometry(shell ? .19 : .07),
+          new THREE.MeshBasicMaterial({ color: shell ? 0xb0e1c9 : actor.model.organ.color, transparent: true }));
+        const direction = new THREE.Vector3(Math.cos(a), .45 + i % 3 * .6, Math.sin(a));
+        this.addEffect(shard, .48, t => {
+          shard.position.copy(center).addScaledVector(direction, (kind === 'wingbeat' ? 1 - t : t) * 1.65);
+          shard.position.y -= (shell ? 3 : 1) * t * t;
+          shard.rotation.x = t * 6 + a;
+          shard.scale.set(.55, shell ? 1.9 : 1, 1);
+          shard.material.opacity = 1 - t * t;
+        });
+      }
+    }
+    if (kind === 'fireSpikes') {
+      actor.model.spikes.filter(spike => spike.visible).forEach(spike => {
+        const start = spike.getWorldPosition(new THREE.Vector3());
+        const needle = new THREE.Mesh(new THREE.ConeGeometry(.09, .65, 6), new THREE.MeshBasicMaterial({ color: 0xffed69 }));
+        needle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), eye.clone().sub(start).normalize());
+        this.addEffect(needle, .3, t => needle.position.lerpVectors(start, eye, t));
+      });
+    }
+    if (kind === 'ranged' || kind === 'counter' || kind === 'drain') {
       const start = this.target(id);
       const end = eye.clone();
       end.y -= .32;
-      const shot = new THREE.Mesh(new THREE.IcosahedronGeometry(.19, 1), new THREE.MeshBasicMaterial({ color: 0xcbe867 }));
-      this.addEffect(shot, .28, t => { shot.position.lerpVectors(start, end, t); });
+      const shot = new THREE.Mesh(new THREE.IcosahedronGeometry(.19, 1), new THREE.MeshBasicMaterial({ color: kind === 'ranged' ? 0xcbe867 : actor.model.organ.color }));
+      this.addEffect(shot, .28, t => { shot.position.lerpVectors(start, end, kind === 'drain' ? 1 - t : t); });
     }
   }
 
@@ -417,19 +471,32 @@ export class LabArenaPresentation {
       const braced = actor.prepared && ['pouncer', 'rambeast', 'colossus'].includes(enemy.archetype);
       const damageSag = enemy.archetype === 'colossus' ? (1 - enemy.hp / enemy.maxHp) * .065 : 0;
       model.rig.position.y = Math.abs(beat) + leap;
+      if (enemy.flight === 'airborne') model.rig.position.y += .88 + beat * 3;
+      else if (actor.action === 'dive') model.rig.position.y += .88 * (1 - actor.move);
+      model.petals.forEach(petal => {
+        const hits = enemy.directHitsThisTurn ?? 0;
+        const angle = hits >= F.bloomHits ? -.15 : hits ? 1.05 : 1.61;
+        petal.rotation.x = THREE.MathUtils.damp(petal.rotation.x, angle, 17, dt);
+      });
+      model.wings.forEach((wing, i) => {
+        const flap = enemy.flight === 'airborne' ? .54 : .08;
+        wing.rotation.y = (i ? 1 : -1) * (Math.sin(this.time * 10) * flap + reaction * .55);
+        wing.rotation.z = (i ? 1 : -1) * (enemy.flight === 'landed' ? -.55 : actor.prepared ? .24 : 0);
+      });
       model.rig.rotation.x = recoil * -.13 + (braced ? .13 : 0) + damageSag;
       if (actor.action === 'charge' || actor.action === 'heavyAdvance') model.rig.rotation.x += travel * .17;
       if (enemy.archetype === 'artillery' && actor.prepared) model.rig.rotation.x -= .23;
       model.rig.rotation.z = recoil * .055;
       const grow = model.bodyScale * (.56 + .44 * actor.birth);
       model.rig.scale.set(grow, grow * (1 + beat - (braced ? .22 : 0) + (actor.action === 'summon' ? .17 * reaction : 0)), grow);
+      if (enemy.cocoon) model.rig.scale.multiplyScalar(1 + .04 * Math.sin(this.time * (8 - enemy.cocoon.remaining * 1.5)));
       const stride = travel * .18 + .016;
       model.limbs.forEach((limb, index) => {
         limb.rotation.x = Math.sin(this.time * 6.8 + index * 2.32) * stride;
       });
       model.organ.emissiveIntensity = enemy.rupture
         ? .72 + .25 * Math.sin(this.time * (enemy.rupture === 'danger' ? 6 : 3)) + recoil
-        : actor.prepared ? .8 + Math.sin(this.time * 6) * .35 : .34 + recoil;
+        : actor.prepared || enemy.counterReady || enemy.flight === 'landed' ? 1.35 + Math.sin(this.time * 6) * .35 : .34 + recoil;
     }
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const effect = this.effects[i]!;

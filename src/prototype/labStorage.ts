@@ -1,3 +1,4 @@
+import { isAdult, isNewEnemy } from './metamorphosis';
 import { tileCost } from './combatGrid';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
@@ -35,6 +36,14 @@ function validEnemy(value: unknown): value is EnemySetup {
     && (value.overrides === undefined || (record(value.overrides) && Object.entries(value.overrides).every(([k, v]) =>
       Object.hasOwn(tuningValidators, k) && tuningValidators[k as keyof MonsterStats](v))));
 }
+export const isArchivedStage = (stage: StagePreset) =>
+  stage.enemies.some(e => e.archetype === 'broodmother' || e.ownerId !== undefined);
+
+export function validEditorStage(value: unknown): value is StagePreset {
+  return validStage(value) && !isArchivedStage(value);
+}
+
+// 이전 판본은 원래의 소유 관계까지 검증하고, 새 감염체와 섞은 대형은 거부한다.
 export function validStage(value: unknown): value is StagePreset {
   if (!record(value) || !fields(value, ['version', 'id', 'name', 'purpose', 'seed', 'arena', 'enemies', 'initialHeat']) || !header(value)
     || !integer(value.seed) || !optionalInteger(value.initialHeat) || !record(value.arena) || !fields(value.arena, ['halfWidth', 'depth', 'neighborRadius'])
@@ -42,6 +51,8 @@ export function validStage(value: unknown): value is StagePreset {
     || !Array.isArray(value.enemies) || value.enemies.length > MAX_LIVING || !value.enemies.every(validEnemy)) return false;
   const stage = value as unknown as StagePreset;
   const { enemies } = stage;
+  if (enemies.filter(e => e.archetype === 'cocoon').length > 1 || enemies.some(e => isAdult(e.archetype))) return false;
+  if (enemies.some(e => isNewEnemy(e.archetype)) && isArchivedStage(stage)) return false;
   return enemies.every(e => !!e.grid === !!enemies[0]?.grid) && usableArena(stage.arena) && new Set(enemies.map(e => e.id)).size === enemies.length && new Set(enemies.map(e => e.order)).size === enemies.length
     && enemies.every(e => validPlacement(stage.arena, enemies, e)
       && (e.ownerId === undefined || (e.archetype === 'remnant' && enemies.some(owner => owner.id === e.ownerId && owner.archetype === 'broodmother'))));
@@ -63,15 +74,16 @@ function checkBuild(value: unknown, manualEntry: boolean, era: BalanceEra = 'cur
 export function validBuild(value: unknown): value is BuildPreset {
   return checkBuild(value, false);
 }
-export function validateSetup(value: unknown, manualEntry = false, era: BalanceEra = 'current'): value is LabSetup {
+export function validateSetup(value: unknown, manualEntry = false, era: BalanceEra = 'current', allowArchive = false): value is LabSetup {
   return record(value) && value.version === 1 && fields(value, ['version', 'stage', 'build', 'targetId'])
-    && validStage(value.stage) && (manualEntry || !value.stage.enemies[0]?.grid) && checkBuild(value.build, manualEntry, era)
+    && validStage(value.stage) && (allowArchive || !isArchivedStage(value.stage))
+    && (manualEntry || !value.stage.enemies[0]?.grid) && checkBuild(value.build, manualEntry, era)
     && (value.targetId === undefined || value.stage.enemies.some(e => e.id === value.targetId));
 }
 export function parseSetup(text: string): LabSetup {
   let data: unknown;
   try { data = JSON.parse(text); } catch { throw new Error('설정 JSON을 읽을 수 없습니다.'); }
-  if (!validateSetup(data)) throw new Error('설정 버전, 배치, 장비 또는 탄약을 확인하세요.');
+  if (!validateSetup(data, false, 'current', true)) throw new Error('설정 버전, 배치, 장비 또는 탄약을 확인하세요.');
   return data;
 }
 export function serializeSetup(setup: LabSetup): string {

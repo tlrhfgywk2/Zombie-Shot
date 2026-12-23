@@ -7,18 +7,18 @@ import { floorHp, operationHp } from '../prototype/floorHealth';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { compatibleMutations, mutationIds, type MutationId } from '../prototype/mutations';
 import type { StagePreset } from '../prototype/labPresets';
-import { boss, escorts, cluster, crossfire, danger, introductions, late, middle, singles } from './encounters';
+import { historicalStage, boss, escorts, cluster, crossfire, danger as currentDanger, introductions, late as currentLate, middle as currentMiddle, singles } from './encounters';
 import { shuffle } from './random';
 import { PLAYER_MAX_HP } from '../prototype/runEnemyTuning';
 
 export type AmmoMode = 'deck' | 'legacy';
-export const RUN_VERSION = 22;
-export const elevenVersion = (v: unknown): v is 21 | 22 => v === 21 || v === RUN_VERSION;
+export const RUN_VERSION = 23;
+export const elevenVersion = (v: unknown): v is 21 | 22 | 23 => v === 21 || v === 22 || v === RUN_VERSION;
 export const usesTileBlast = (version: number) => version >= 22;
 // 경로·저장 판본과 전투 거리 규칙을 독립적으로 유지한다.
 export type DistanceRule = 'meters' | 'grid-v1';
 export const FOUR_GENERATION = 'endless-v2';
-export const fourVersion = (v: unknown): v is 20 | 21 | 22 => v === 20 || elevenVersion(v);
+export const fourVersion = (v: unknown): v is 20 | 21 | 22 | 23 => v === 20 || elevenVersion(v);
 export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19 || version === 20;
 export const isFloorVersion = (version: unknown) => elevenVersion(version) || isEndlessVersion(version);
 export const RUN_GENERATION = 'endless-v1';
@@ -37,6 +37,9 @@ export const RUN_TUNING = {
 
 type ScheduleSlot = { pool: readonly StagePreset[]; kind: 'normal' | 'danger' | 'boss' };
 export type ScheduleGeneration = typeof RUN_GENERATION | 'linear-7' | 'linear-12';
+const middle = currentMiddle.map(historicalStage);
+const late = currentLate.map(historicalStage);
+const danger = currentDanger.map(historicalStage);
 const midPool = [...middle, crossfire];
 const latePool = [...late, cluster];
 const opening: readonly ScheduleSlot[] = [
@@ -137,6 +140,10 @@ export function tuneFirstFloor(schedule: RunEncounter[], floor: number, fromDept
   }
 }
 
+export function encounterGroup(kind: RunEncounter['kind'], slot: number) {
+  return kind === 'boss' ? 4 : kind !== 'normal' ? 3 : slot === 1 ? 1 : 2;
+}
+
 /** 선택 전에는 두 후보만 계산하고, 확정된 전장만 이후 방문 이력에 남긴다. */
 export function routeOptions(seed: string, depth: number, visited: readonly RunEncounter[], distanceRule: DistanceRule = 'grid-v1',
   version = 20): RunEncounter[] {
@@ -151,13 +158,14 @@ export function routeOptions(seed: string, depth: number, visited: readonly RunE
   return kinds.map((kind, i) => {
     const branch = i === 0 ? 1 : 2;
     const id = 'encounter-' + depth + (kinds.length > 1 ? '-' + branch : '');
-    const pool = kind === 'boss' ? [boss] : kind !== 'normal' ? danger
-      : floor > 1 ? [...midPool, ...latePool] : slot === 1 ? singles : introductions;
-    const stage = structuredClone(chooseStage(pool, seen, key + ':route:' + branch, pool));
+    const pool = kind === 'boss' ? [boss] : kind !== 'normal' ? currentDanger
+      : floor > 1 ? [...currentMiddle, crossfire, ...currentLate, cluster] : slot === 1 ? singles : introductions;
+    const template = chooseStage(pool, seen, key + ':route:' + branch, pool);
+    const stage = structuredClone(version >= 23 ? template : historicalStage(template));
     seen.add(stage.id);
     if (kind === 'boss') stage.enemies = stage.enemies.slice(0, 1);
     stage.name = stage.name.replace(/^위험 구역 · /, '');
-    const group = kind === 'boss' ? 4 : kind !== 'normal' ? 3 : slot === 1 ? 1 : 2;
+    const group = encounterGroup(kind, slot);
     const scale = (hp: number) => eleven ? operationHp(hp, floor, group) : floorHp(hp, floor);
     for (const e of stage.enemies) {
       e.floor = floor;

@@ -6,7 +6,7 @@ import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
 import { compatibleMutations, mutationIds } from '../prototype/mutations';
 import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
-import { middle, late, crossfire, cluster, danger } from './encounters';
+import { historicalStage, middle, late, crossfire, cluster, danger } from './encounters';
 import { generateEncounters, mutationOrder } from './content';
 import { acknowledgeResults, advanceRun, cancelExchange, createRun as campaign, runEra, currentEncounter, enterEncounter, finishFight, mutationLimit,
   removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type VolleyInput, type RunState } from './campaign';
@@ -81,7 +81,7 @@ describe('선형 작전 진입과 정산', () => {
         'normal', 'normal', 'normal', 'danger', 'normal', 'boss']);
       expect(new Set(stages.map(e => e.stage.id)).size).toBe(12);
       for (const e of stages.slice(6, 11)) {
-        expect(e.kind === 'danger' ? danger : [...middle, crossfire, ...late, cluster]).toContain(e.stage);
+        expect((e.kind === 'danger' ? danger : [...middle, crossfire, ...late, cluster]).map(historicalStage)).toContain(e.stage);
       }
       for (const encounter of stages) {
         seen.add(encounter.stage.id);

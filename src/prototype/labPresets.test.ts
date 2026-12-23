@@ -1,8 +1,9 @@
+import { legacyLab } from './fixtures/legacyLab';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ARENA, MAX_LIVING, MONSTERS, arenaNeighbors, nearbyPosition, spawnPosition, validPlacement } from './labArena';
 import { calibrate } from './labCalibration';
 import { BUILDS, SCENARIOS, STAGES, matchesRecommendation, type LabSetup } from './labPresets';
-import { listSavedSetups, loadSetup, parseSetup, saveSetup, serializeSetup, validBuild, validStage, validateSetup } from './labStorage';
+import { listSavedSetups, loadSetup, parseSetup, saveSetup, serializeSetup, validBuild, validEditorStage, validStage, validateSetup } from './labStorage';
 
 const sample = (): LabSetup => structuredClone({ version: 1, stage: STAGES[0]!, build: BUILDS[0]! });
 const memoryStorage = (): Storage => {
@@ -44,7 +45,7 @@ describe('시험장 설정과 저장', () => {
     expect(validPlacement(DEFAULT_ARENA, [giant], twin)).toBe(false);
     const position = nearbyPosition(DEFAULT_ARENA, [giant], twin)!;
     expect(validPlacement(DEFAULT_ARENA, [giant], { ...twin, position })).toBe(true);
-    const full = STAGES[11]!, spawn = { ...full.enemies[1]!, id: 'new' };
+    const full = legacyLab('T12').stage, spawn = { ...full.enemies[1]!, id: 'new' };
     expect(full.enemies).toHaveLength(MAX_LIVING);
     expect(spawnPosition(DEFAULT_ARENA, full.enemies, spawn, full.enemies[0]!.position)).toBeUndefined();
     expect(spawnPosition(DEFAULT_ARENA, full.enemies.slice(0,3), spawn, full.enemies[0]!.position)).toBeDefined();
@@ -92,6 +93,15 @@ describe('시험장 설정과 저장', () => {
     custom.build.ownedAmmo.explosive!++;
     expect(matchesRecommendation(custom, scenario)).toBe(false);
   });
+  it('기록된 소환 전장은 원형으로 불러오며 새 사용자 전장으로 만들 수 없다', () => {
+    for (const id of ['T08', 'T09', 'T12'] as const) {
+      const old = legacyLab(id);
+      expect(parseSetup(JSON.stringify(old))).toEqual(old);
+      expect(validEditorStage(old.stage)).toBe(false);
+      expect(validateSetup(old)).toBe(false);
+      expect(() => serializeSetup(old)).toThrow();
+    }
+  });
   it('이름을 지정해 독립 공간에 저장하고 유효하지 않은 변경은 이전 저장을 보존한다', () => {
     const storage = memoryStorage(), setup = sample();
     storage.setItem('progress', 'keep');
@@ -104,12 +114,18 @@ describe('시험장 설정과 저장', () => {
     expect(() => loadSetup('없음', storage)).toThrow();
   });
   it('추천 빌드의 현행 대조군 결과와 모든 시나리오의 피해 정산을 검증한다', () => {
-    const controls: Record<string, [number, number]> = { T01: [4, 14], T04: [3, 13], T05: [2, 8], T06: [2, 8], T08: [4, 17], T12: [4, 17] };
+    const controls: Record<string, [number, number]> = { T01: [4, 14], T04: [3, 13], T05: [2, 8], T06: [2, 8] };
     for (const s of SCENARIOS) {
       const result = calibrate(STAGES.find(stage => stage.id === s.stageId)!, BUILDS.find(build => build.id === s.buildId)!);
       expect(result.outcome, s.id).toBe('victory');
       if (s.id in controls) expect([result.actions, result.cartridges], s.id).toEqual(controls[s.id]);
       expect(Object.values(result.damage).reduce((sum, value) => sum + BigInt(value), 0n)).toBe(BigInt(result.hpRemoved) + BigInt(result.overkill));
+    }
+    for (const id of ['T08', 'T12'] as const) {
+      const { stage, build } = legacyLab(id);
+      const prior = calibrate(stage, build);
+      expect(prior.outcome).toBe('victory');
+      expect([prior.actions, prior.cartridges]).toEqual([4, 17]);
     }
     for (const [id, expected] of [['T05', [2, 7]], ['T06', [4, 16]]] as const) {
       const s = SCENARIOS.find(s => s.id === id)!;

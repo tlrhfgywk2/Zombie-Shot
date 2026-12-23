@@ -1,3 +1,4 @@
+import { FORM_TUNING as F } from './metamorphosis';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { DEFAULT_ARENA, enemyStats, type Archetype, type Arena, type EnemySetup } from './labArena';
@@ -100,8 +101,8 @@ export const BUILDS: readonly BuildPreset[] = deepFreeze([
     { shock_round: 8, pulse_shock_round: 8, reserve_shock_round: 8, copy: 4, insulate_round: 4, vulnerability: 4, split_round: 4 }, [],
     [['shock_round', 'copy', 'standard', 'reserve_shock_round'], ['shock_round', 'insulate_round', 'vulnerability', 'reserve_shock_round']]),
 ]);
-function enemy(order: number, archetype: Archetype, hp: number, x: number, z: number, ownerId?: string): EnemySetup {
-  return { id: 'e' + order, order, archetype, hp, position: { x, z }, ...(ownerId ? { ownerId } : {}) };
+function enemy(order: number, archetype: Archetype, hp: number, x: number, z: number): EnemySetup {
+  return { id: 'e' + order, order, archetype, hp, position: { x, z } };
 }
 function stage(id: string, name: string, purpose: string, enemies: EnemySetup[], seed = Number(id.slice(1))): StagePreset {
   return { version: 1, id, name, purpose, seed, arena: { ...DEFAULT_ARENA }, enemies };
@@ -124,14 +125,14 @@ export const STAGES: readonly StagePreset[] = deepFreeze([
   stage('T06', '흩어진 무리', '같은 적을 멀리 배치해 전장 전체 기폭을 비교한다.', spread, 5),
   stage('T07', '포격 예고', '충전 중인 포격체가 발사하기 전에 처치한다.', [
     enemy(1, 'remnant', 70, -2.3, 8), enemy(2, 'artillery', 100, 2, 10)]),
-  stage('T08', '무덤어미 집중', '새끼를 거느리는 무덤어미 본체를 겨눈다.', [enemy(1, 'broodmother', 350, 0, 9)]),
-  stage('T09', '파열과 소환', '파열낭이 가까워지기 전에 처치하고 어미를 집중 공격한다.', [
-    enemy(1, 'burstSac', 40, -1.8, 9), enemy(2, 'broodmother', 300, 0, 9), enemy(3, 'remnant', 35, 0.25, 10.8, 'e2')]),
+  stage('T08', '개화체 연속 타격', '분열탄 한 발로 개화한 뒤 같은 턴의 추가 피해를 확인하세요.', [enemy(1, 'bloomer', F.bloomerHp, 0, 9)]),
+  stage('T09', '고치체 변태', '변태를 지정하고 빈 탄창으로 3턴을 넘기세요. 먼저 처치하면 변태하지 않습니다.', [
+    enemy(1, 'cocoon', F.cocoonHp, 0, 6)]),
   stage('T10', '네 마리 혼성전', '접근 속도가 다른 네 적을 상대한다.', [
     enemy(1, 'pouncer', 60, -3.6, 10), enemy(2, 'rambeast', 250, -1, 12), enemy(3, 'remnant', 50, 1.8, 10), enemy(4, 'remnant', 50, 4.2, 11)]),
   stage('T11', '성채수 2,000 HP', '지속 피해와 유한 탄약을 측정하는 대형 표적 시험.', [enemy(1, 'colossus', 2000, 0, 13)]),
-  stage('T12', '가득 찬 소환 자리', '네 자리가 찼을 때의 소환 시도와 어미 처치 후 남는 새끼를 확인한다.', [
-    enemy(1, 'broodmother', 350, 0, 10), enemy(2, 'remnant', 35, -2, 10, 'e1'), enemy(3, 'remnant', 35, 2, 10, 'e1'), enemy(4, 'remnant', 35, 0.5, 12, 'e1')]),
+  stage('T12', '선풍체의 날갯짓', '선풍체를 지정하고 3턴 뒤의 이동과 6턴 뒤의 끌어당기기를 비교하세요.', [
+    enemy(1, 'remnant', 90, -2, 8), enemy(2, 'cocoon', F.cocoonHp, 0, 11), enemy(3, 'burstSac', 45, 2, 13)]),
 ]);
 function scenario(id: string, buildId: string, difficulty: string, alternatives: string[] = []): ScenarioPreset {
   return { version: 1, id, stageId: id, buildId, alternatives, difficulty };
@@ -139,8 +140,8 @@ function scenario(id: string, buildId: string, difficulty: string, alternatives:
 export const SCENARIOS: readonly ScenarioPreset[] = deepFreeze([
   scenario('T01', 'B0', '입문', ['B10', 'B11', 'B13', 'B14', 'B17', 'B18']), scenario('T02', 'B6', '입문', ['B15']), scenario('T03', 'B6', '표준', ['B8']),
   scenario('T04', 'B1', '표준'), scenario('T05', 'B5', '표준', ['B16', 'B12', 'B15']), scenario('T06', 'B5', '배치 비교'),
-  scenario('T07', 'B6', '표준'), scenario('T08', 'B1', '압박', ['B2']), scenario('T09', 'B4', '압박'),
-  scenario('T10', 'B3', '압박', ['B18']), scenario('T11', 'B9', '지속전 시험'), scenario('T12', 'B2', '소환 시험', ['B7']),
+  scenario('T07', 'B6', '표준'), scenario('T08', 'B2', '다단 타격', ['B11']), scenario('T09', 'B4', '성체 비교', ['B0', 'B11', 'B14']),
+  scenario('T10', 'B3', '압박', ['B18']), scenario('T11', 'B9', '지속전 시험'), scenario('T12', 'B2', '거리 비교', ['B7']),
 ]);
 
 // Compare the effective authored values. JSON property order, redundant zero stock and

@@ -1,3 +1,4 @@
+import { FORM_TUNING as F } from './metamorphosis';
 import type { Archetype, EnemySetup } from './labArena';
 import type { EnemyAction, LabEnemy } from './labMonsters';
 import { MUTATION_TUNING as T } from './mutations';
@@ -20,9 +21,9 @@ export function tileBlastIndices(enemies: readonly Pick<LabEnemy, 'grid' | 'hp' 
 export const TILE_COST = 10_000;
 export const RUPTURE_TILES = 2;
 const approach: Record<Archetype, number> = {
-  remnant: 100, pouncer: 0, rambeast: 80, burstSac: 70, broodmother: 60, colossus: 50, artillery: 0,
+  ...F.mobility, remnant: 100, pouncer: 0, rambeast: 80, burstSac: 70, broodmother: 60, colossus: 50, artillery: 0,
 };
-const advance = { leap: 300, charge: 330, heavyAdvance: 250 };
+const advance = { dive: F.dive, leap: 300, charge: 330, heavyAdvance: 250 };
 
 export function playerDistance(enemy: Pick<EnemySetup, 'grid' | 'position'>) {
   return enemy.grid?.tile ?? Math.hypot(enemy.position.x, enemy.position.z);
@@ -35,7 +36,7 @@ export function tileCost(archetype: Archetype, tile: number) {
 // 변이 보너스끼리만 합산한다. 분수인 광란도 마지막 반올림까지 유리수로 유지한다.
 export function earnedCredit(enemy: LabEnemy, action: EnemyAction, magazine: number) {
   const base = action === 'move' ? enemy.origin === 'division' ? 65 : approach[enemy.archetype]
-    : action === 'charge' || action === 'leap' || action === 'heavyAdvance' ? advance[action] : 0;
+    : action === 'dive' || action === 'charge' || action === 'leap' || action === 'heavyAdvance' ? advance[action] : 0;
   if (!base) return 0;
   const product = base * (action === 'heavyAdvance' ? 100 : magazine) * (enemy.zone === 'cold' ? 90 : 100);
   const factor = 100 + (enemy.mutations.includes('acceleration') ? T.acceleration : 0) + T.hive * enemy.hiveStacks;

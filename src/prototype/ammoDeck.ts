@@ -1,3 +1,4 @@
+import { FORM_TUNING as F } from './metamorphosis';
 import type { ELEVEN } from '../run/eleven';
 import { MODS, type PhysicalRound, type Perk, type Zone } from './tactics';
 import { seededRandom } from '../exploration/ExplorationRun';
@@ -12,6 +13,7 @@ export const PREVIOUS_STANDARDS = 8;
 export type DeckSeed = {
   rules?: typeof ELEVEN;
   tileBlast?: boolean;
+  hpGroup?: 1 | 2 | 3 | 4;
   copies?: readonly Cartridge[];
   perks?: readonly Perk[];
   zone?: Zone;
@@ -24,6 +26,7 @@ export interface AmmoDeck {
   openingHeat?: number;
   exchanged?: number;
   drawPerTurn: number;
+  scalesReduction?: number;
   shuffleIndex: number;
   reshuffled: number;
   lastDiscarded: number;
@@ -52,10 +55,14 @@ export function startDeck(owned: AmmoStock, { seed, depth, encounterId, stageId,
   return deck;
 }
 
-export function dealHand(deck: AmmoDeck, bonus = 0) {
+export function dealHand(deck: AmmoDeck, bonus = 0, scales = false) {
   if (deck.hand.length !== deck.retained) return 0;
   delete deck.exchanged;
-  return drawCards(deck, deck.drawPerTurn + bonus);
+  const scheduled = deck.drawPerTurn + bonus;
+  const reduction = scales ? Math.min(F.drawPenalty, Math.max(0, scheduled - F.drawFloor)) : 0;
+  if (reduction) deck.scalesReduction = reduction;
+  else delete deck.scalesReduction;
+  return drawCards(deck, scheduled - reduction);
 }
 
 // 매 반복마다 손 밖의 실탄이 하나 줄어든다. 보존한 탄은 이 경로를 통과하지 않는다.

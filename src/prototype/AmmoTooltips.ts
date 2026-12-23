@@ -1,7 +1,7 @@
 import { combatIcon, type CombatIcon } from './CombatIcons';
 
 const statSelector = '[data-ammo-stat]';
-const infoSelector = '[data-ammo-info]';
+const infoSelector = ':is([data-ammo-info], [data-form-info])';
 const holdTime = 520;
 const moveThreshold = 8;
 
@@ -93,6 +93,12 @@ export function mountAmmoTooltips(root: HTMLElement) {
       line.append(value.trim());
       return line;
     });
+    const help = button?.querySelector<HTMLElement>('[data-form-help]')?.dataset.formHelp;
+    if (help) {
+      const line = document.createElement('span');
+      line.textContent = help;
+      lines.push(line);
+    }
     const mod = target.querySelector<HTMLElement>('.mod-badge');
     if (mod) {
       const line = document.createElement('span');

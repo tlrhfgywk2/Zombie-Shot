@@ -1,3 +1,4 @@
+import { bindFormPicker, formButton, formStatus } from './FormControl';
 import { tileBlastIndices } from './combatGrid';
 import { blastRange } from './ammoCatalog';
 import { nextWave } from './reinforcements';
@@ -57,16 +58,20 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   const movementPercent = magazineMovementPercent(game.loadout, game.era);
   const grid = !!state.enemies[0]?.grid;
   el('.lab-field').toggleAttribute('data-grid', grid);
-  const forecastHp = projected?.playerHp ?? state.playerHp ?? 0;
+  const counters = preview.filter(f => f.kind === 'approach' && f.action === 'counter');
+  const attacks = (state.phase === 'planning' ? preview : game.frames).filter(f => f.kind === 'shot').length;
+  const forecastHp = counters.at(-1)?.state.playerHp ?? projected?.playerHp ?? state.playerHp ?? 0;
+  const formation = projected?.enemies ?? state.enemies.map(e => e.cocoon && game.formChoice
+    ? { ...e, cocoon: { ...e.cocoon, forced: game.formChoice.form ?? undefined } } : e);
   const victory = preview.at(-1)?.state.phase === 'victory';
   const forecast = !victory && state.phase === 'planning' && forecastHp > 0
-    ? forecastActions(state.arena, projected?.enemies ?? state.enemies, movementPercent, grid ? forecastHp : Infinity,
+    ? forecastActions(state.arena, formation, movementPercent, grid ? forecastHp : Infinity,
       state.zone === 'toxic' && (state.turns + 1) % 5 === 0, projected?.divisionQueue ?? state.divisionQueue) : undefined;
   const selectedSteps = forecast?.steps.get(state.targetId);
   const detail = el('.grid-forecast');
   detail.hidden = !selectedSteps;
-  detail.innerHTML = selectedSteps?.map(({ intent, tile }, i) =>
-    `<span><b>${i ? '다음' : '이번'}</b> ${intent} <strong>→ ${tile}칸</strong></span>`).join('') ?? '';
+  detail.innerHTML = selectedSteps?.map(({ intent, tile, unknown, pulledTo }, i) =>
+    `<span><b>${i ? '다음' : '이번'}</b> ${intent.replace('이번 턴 종료 시 변태', '턴 종료 시 변태')} <strong>${unknown ? '· 성체 미정' : (pulledTo !== undefined ? '견인 → ' : '→ ') + tile + '칸'}</strong></span>`).join('') ?? '';
   const planning = state.phase === 'planning';
   const selectedId = planning ? state.targetId
     : last?.kind === 'shot' || last?.kind === 'echo' ? last.targetId : null;
@@ -83,7 +88,8 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   scene.setLabEnemies(
     state.enemies.map((e) => ({ ...e, ...e.position,
       rupture: e.grid && burstSacDanger(e) ? 'danger' : forecast?.steps.get(e.id)?.[0]?.danger ? 'approaching' : undefined,
-      landing: forecast?.steps.get(e.id)?.[0]?.tile, defeated: projectedById.get(e.id)?.hp === 0,
+      counterReady: counters.some(f => f.kind === 'approach' && f.actorId === e.id),
+      landing: forecast?.steps.get(e.id)?.[0]?.unknown ? undefined : forecast?.steps.get(e.id)?.[0]?.tile, defeated: projectedById.get(e.id)?.hp === 0,
       inBlastRange: secondary.has(e.id), small: e.origin === 'division', prepared: enemyPrepared(e) })),
     selectedId,
     state.arena,
@@ -134,7 +140,12 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       if (e.grid && burstSacDanger(e)) warning += `<span class="threat-forecast" data-rupture-warning><strong class="fatal-intent">처치 시 피해 ${BURST_SAC.damage}${state.playerHp === 1 ? ' · 치명' : ''}</strong></span>`;
       else if (next?.danger) warning += '<span class="threat-forecast" data-rupture-warning>이동 후 파열 위험</span>';
       else if (burstSacDanger(e)) warning += `<span class="threat-forecast" data-rupture-warning><strong class="fatal-intent">사망 파열 · ${state.playerHp === undefined ? '작전 ' : ''}${BURST_SAC.damage} 피해${state.playerHp === 1 ? ' · 치명' : ''}</strong></span>`;
+      const counter = counters.find(f => f.kind === 'approach' && f.actorId === e.id);
+      const status = formStatus(e, acting, attacks, game.slots.length, !!counter);
       const statuses = [
+        status,
+        next?.pulledTo !== undefined ? `<span>견인 → ${next.pulledTo}칸</span>` : '',
+        counter?.state.playerHp === 0 ? '<span class="fatal-intent">반격 치명</span>' : '',
         e.hiveStacks ? `<span>군체 ×${e.hiveStacks}</span>` : '',
         !grid && currentSac && !burstSacDanger(e) ? `<span>사망 파열 ${BURST_SAC.radiusMeters} m 이내</span>` : '',
         e.ownerId ? '<span>새끼</span>' : '',
@@ -146,13 +157,15 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       const shield = e.maxShield ? `<span class="enemy-shield">${combatIcon('shield')} 보호막 ${e.shield} / ${e.maxShield}</span>
         <i class="shield-bar" aria-hidden="true"><i style="width:${100 * e.shield / e.maxShield}%"></i></i>
         ${recovered ? `<span class="enemy-shield">↻ 보호막 +${recovered} 회복</span>` : ''}` : '';
-      return `<button class="target-card" data-target="${html(e.id)}" aria-pressed="${selectedId === e.id}" ${secondary.has(e.id) ? 'data-in-blast-range aria-description="폭발·확산탄 범위 안"' : ''} ${state.phase === 'planning' ? '' : 'disabled'}>
+      const card = `<button class="target-card" ${status ? 'data-form-info' : ''} data-target="${html(e.id)}" aria-pressed="${selectedId === e.id}" ${secondary.has(e.id) ? 'data-in-blast-range aria-description="폭발·확산탄 범위 안"' : ''} ${state.phase === 'planning' ? '' : 'disabled'}>
         <strong>${e.order} · ${name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} 체력</b>
         <i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i>
         ${shield}<span>${grid ? `<b class="tile-distance">${distance}</b>` : distance} · ${intent}</span>${warning}
         ${statuses.length ? `<em class="lab-target-statuses">${statuses.join('')}</em>` : ''}</button>`;
+      return planning && e.cocoon ? `<div class="cocoon-slot">${card}${formButton(e, game)}</div>` : card;
     })
     .join('') + (state.divisionQueue.length ? `<span class="spawn-queue">분열 대기 ${state.divisionQueue.length}마리</span>` : '');
+  bindFormPicker(strip, game);
   strip.scrollLeft = scroll;
   const selected = strip.querySelector<HTMLElement>('[aria-pressed=true]');
   if (planning && keepFocus) selected?.focus({ preventScroll: true });

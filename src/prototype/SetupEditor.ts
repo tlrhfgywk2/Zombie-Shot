@@ -1,3 +1,5 @@
+import { isNewEnemy } from './metamorphosis';
+import { BASE_STANDARDS } from './ammoDeck';
 import { AttachmentEffects } from './attachmentEffects';
 import { ammoStock, ammoStats } from './AmmoStats';
 import { DEFAULT_ARENA } from './labArena';
@@ -13,7 +15,7 @@ import type { AttachmentSlot } from '../combat/types';
 import { mountArenaEditor } from './ArenaEditor';
 import { html, downloadJson } from './labDom';
 import { BUILDS, type BuildPreset, type LabSetup } from './labPresets';
-import { listSavedSetups, loadSetup, parseSetup, saveSetup, serializeSetup, validateSetup } from './labStorage';
+import { isArchivedStage, listSavedSetups, loadSetup, parseSetup, saveSetup, serializeSetup, validateSetup } from './labStorage';
 import { MagazinePlan } from './MagazinePlan';
 import { ammo as activeAmmo, knownAmmo as ammo, isRound, type Round } from './rules';
 import { availableAmmo } from './labStock';
@@ -48,10 +50,10 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
   let generation = 0;
   root.innerHTML = `<div class="section-title editor-title"><div><h2>사용자 전투</h2><span data-draft-title></span></div><button class="primary" data-start-custom>전투 시작</button></div>
     <div class="arena-editor"></div><section class="editor-build"><div class="section-title"><h2>시작 빌드</h2><select data-editor-build aria-label="시작 빌드"></select></div>
-    <div class="editor-magazine"></div><details><summary>장비 · 보유 탄약</summary><div class="editor-equipment editor-fields"></div><h3>보유 탄약 <small>표준탄 ${ammoStock(Infinity)}</small></h3><div class="editor-stock editor-fields"></div></details></section>
+    <p data-trial-hint hidden></p><div class="editor-magazine"></div><details><summary>장비 · 보유 탄약</summary><div class="editor-equipment editor-fields"></div><h3>보유 탄약 <small data-standard-stock></small></h3><div class="editor-stock editor-fields"></div></details></section>
     <details class="editor-saves"><summary>설정 저장 · 불러오기</summary><div class="save-controls">
     <label>설정 이름<input data-save-name placeholder="내 전투 실험"></label><button data-save>저장</button><label>저장된 설정<select data-saved></select></label><button data-load>불러오기</button>
-    <button data-export>JSON 내보내기</button><label class="file-button">JSON 가져오기<input data-import type="file" accept=".json,application/json"></label></div></details><output class="editor-message" role="status"></output>`;
+    <button data-archived hidden>이전 설정으로 재생</button><button data-export>JSON 내보내기</button><label class="file-button">JSON 가져오기<input data-import type="file" accept=".json,application/json"></label></div></details><output class="editor-message" role="status"></output>`;
   const el = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const msg = (message: string) => {
     el('.editor-message').textContent = message;
@@ -65,6 +67,10 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
   function refresh() {
     const effects = new AttachmentEffects(plan.loadout);
     const ready = !!prepared();
+    const trial = draft.stage.enemies.some(e => isNewEnemy(e.archetype));
+    el('[data-standard-stock]').textContent = '표준탄 ' + (trial ? BASE_STANDARDS + '발' : ammoStock(Infinity));
+    el('[data-trial-hint]').hidden = !trial;
+    if (trial) el('[data-trial-hint]').textContent = '작전식 시험 · 보유 탄약에서 뽑아 직접 장전합니다. 아래 탄창은 저장용입니다.';
     el<HTMLButtonElement>('[data-start-custom]').disabled = !draft.stage.enemies.length || !ready;
     el('[data-draft-title]').textContent = draft.stage.name;
     el<HTMLButtonElement>('[data-export]').disabled = el<HTMLButtonElement>('[data-save]').disabled = !ready;
@@ -133,8 +139,17 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
     }
     el<HTMLButtonElement>('[data-load]').disabled = !el<HTMLSelectElement>('[data-saved]').options.length;
   }
-  function replace(next: LabSetup) {
+  function replace(next: LabSetup, message: string) {
     ++generation;
+    const archived = el<HTMLButtonElement>('[data-archived]');
+    archived.hidden = !isArchivedStage(next.stage);
+    archived.onclick = null;
+    if (!archived.hidden) {
+      msg('이전 판본 전장입니다. 원래 설정으로 재생할 수 있습니다.');
+      archived.onclick = () => start(next);
+      return;
+    }
+    msg(message);
     draft = structuredClone(next);
     plan = newPlan();
     arena();
@@ -158,8 +173,7 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
       try {
         const imported = parseSetup(await input.files[0].text());
         if (alive && generation === ticket) {
-          replace(imported);
-          msg('설정을 가져왔습니다.');
+          replace(imported, '설정을 가져왔습니다.');
         }
       } catch (err) {
         if (alive && generation === ticket) msg((err as Error).message);
@@ -207,8 +221,7 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
         el<HTMLSelectElement>('[data-saved]').value = name.trim();
         msg('설정을 저장했습니다.');
       } else if (b.hasAttribute('data-load')) {
-        replace(loadSetup(el<HTMLSelectElement>('[data-saved]').value));
-        msg('설정을 불러왔습니다.');
+        replace(loadSetup(el<HTMLSelectElement>('[data-saved]').value), '설정을 불러왔습니다.');
       } else if (b.hasAttribute('data-export') && setup) downloadJson('zombie-shot-setup.json', serializeSetup(setup));
     } catch (err) {
       msg((err as Error).message);
