@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createOperation, currentEncounter, encounterDeckSeed } from '../run/campaign';
+import { createOperation, createV22Operation, currentEncounter, encounterDeckSeed } from '../run/campaign';
 import { positionAt, routeOptions } from '../run/content';
 import { floorMutations } from '../run/eleven';
 import { CombatController } from './CombatController';
@@ -10,8 +10,8 @@ import { resolveLabVolley, startLabEncounter, type LabEncounter, type LabFrame }
 import { act, beginPlanning } from './labMonsters';
 import { reinforce } from './reinforcements';
 
-function fixture(depth = 2, seed = 'v004-0') {
-  const run = createOperation(seed);
+function fixture(depth = 2, seed = 'v004-0', create = createOperation) {
+  const run = create(seed);
   run.depth = depth;
   run.schedule[positionAt(depth, run.version) - 1] = routeOptions(run.seed, depth, [], 'grid-v1', run.version).at(-1)!;
   const { stage } = currentEncounter(run);
@@ -179,7 +179,7 @@ it('분열 직후 생성된 개체는 다음 발부터 포함하고 부활 대�
 });
 
 it('산란장의 첫 소환체도 현재 칸에서 판정하고 개별 취약을 적용한다', () => {
-  const { stage, deck } = fixture(2, 'v004-1');
+  const { stage, deck } = fixture(2, 'v004-1', createV22Operation);
   const s = startLabEncounter(stage, {}, undefined, 5, [], 'current', {}, deck);
   act(s.arena, s.enemies, s.enemies[1]!, true);
   const child = s.enemies[2]!;

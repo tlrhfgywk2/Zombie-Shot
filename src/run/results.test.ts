@@ -7,7 +7,7 @@ import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
 import { runEra, acknowledgeResults, advanceRun, canManageAttachments, createRun, currentEncounter, enterEncounter, finishFight,
   removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState, type VolleyInput } from './campaign';
 import { ammoOptions } from './economy';
-import { introductions, middle, singles } from './encounters';
+import { historicalStage, introductions, middle, singles } from './encounters';
 import { readRun, readV11Record, V11_SAVE_KEY, RUN_SAVE_KEY, writeRun } from './save';
 import { damageReport } from './CombatResults';
 import { kit, summaryScreen } from './RunScreens';
@@ -75,7 +75,7 @@ describe('판정한 타격만 여섯 유형으로 한 번씩 집계', () => {
   });
 
   it('소환과 분열로 나온 적의 처치도 실제 사망 사건으로 센다', () => {
-    const start = startLabEncounter(middle[3]!,{ reinforced: 1 },undefined,5);
+    const start = startLabEncounter(historicalStage(middle[3]!),{ reinforced: 1 },undefined,5);
     const summoned = [...resolveLabVolley(start,['standard'])].at(-1)!.state;
     expect(summoned.stats.summons).toBe(1);
     const child = summoned.enemies.find(e => e.origin === 'summon')!;

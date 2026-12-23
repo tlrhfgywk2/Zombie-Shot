@@ -1,3 +1,4 @@
+import { FORM_TUNING as F, type Flight } from './metamorphosis';
 import type { Zone } from './tactics';
 import { MUTATION_TUNING } from './mutations';
 import { AttachmentEffects, type Activation } from './attachmentEffects';
@@ -16,6 +17,11 @@ export interface Vulnerability extends VulnerabilityGrant {
 }
 
 export interface DamageTarget {
+  bloom?: true;
+  flight?: Flight;
+  spikes?: number;
+  /** 흡혈 준비 후 실제로 잃은 체력. 보호막·초과분 제외. */
+  drainLoss?: number;
   zone?: Zone;
   revivalPending?: boolean;
   shield?: number;
@@ -44,6 +50,7 @@ export interface DamageInstance extends DamageAllocation {
   shared?: DamageAllocation & { lane: number };
   source: DamageSource;
   directIndex?: number;
+  directPercent?: number;
   lane?: number;
   ownTransferBps: number;
   impactBonus: number;
@@ -92,6 +99,7 @@ function allocate<T extends DamageTarget>(state: T, assigned: ExactAmount) {
   }
   const removed = before === Infinity ? 0 : before - after;
   const next = { ...state, hp: after };
+  if (next.drainLoss !== undefined) next.drainLoss += removed;
   if (absorbed) next.shield = state.shield! - absorbed;
   if (!after) {
     next.wound = 0;
@@ -102,21 +110,27 @@ function allocate<T extends DamageTarget>(state: T, assigned: ExactAmount) {
   return { next, allocation: { assigned, absorbed, before, after, removed } };
 }
 
+export function directPercent(target: DamageTarget) {
+  if (target.bloom && target.directHitsThisTurn >= F.bloomHits) return F.bloomPercent;
+  return target.flight ? F.flightPercent[target.flight] : 100;
+}
+
 // 독립 타격 한 건을 계산한다. 상처·전이 성분은 새 타격을 예약하지 않는다.
 export function resolveDamage<T extends DamageTarget>(state: T, source: Exclude<DamageSource, 'shock'>, power: DamagePower, ownTransferBps = 0,
   effects?: AttachmentEffects, log: Activation[] = [], hitIndex?: number, shareLane?: number, legacyExplosionWounds = false,
-  releaseShock?: (primaryDamage: number) => ExactAmount) {
+  releaseShock?: (primaryDamage: number) => ExactAmount, intrinsic = 100) {
   const percent = typeof power === 'number' ? state.vulnerable?.percent ?? 0 : power.vulnerabilityPercent;
   // 직접·반향 피해의 열과 취약은 한 번에 반올림한다. 다른 피해에는 표적의 취약만 적용한다.
   const amplify = (value: number) => percent ? Math.round(value * (100 + percent) / 100) : value;
   const scaled = (value: number, heat = 100, climate = 100) =>
     Math.round(value * (100 + percent) * heat * climate / 1_000_000);
-  const base = typeof power === 'number' ? power : power.base;
+  const original = typeof power === 'number' ? power : power.base;
+  const base = intrinsic === 100 ? original : original * intrinsic / 100;
   const heat = typeof power === 'number' ? 100 : power.heatPercent;
   const hot = state.zone === 'hot';
   const direct = source !== 'explosion' && source !== 'burst' && source !== 'environment';
   let modified = hot ? scaled(base, heat, 110)
-    : typeof power === 'number' ? amplify(power) : Math.round(base * (100 + percent) * heat / 10_000);
+    : typeof power === 'number' && intrinsic === 100 ? amplify(power) : Math.round(base * (100 + percent) * heat / 10_000);
   if (modified > 0 && state.zone === 'fog' && direct) modified = Math.max(1, modified - 2);
   if (modified > 0 && state.zone === 'toxic' && source === 'explosion') modified++;
   if (state.hp <= 0 || state.phase === 'victory' || state.phase === 'defeat' || !(modified > 0)) return;
@@ -140,7 +154,7 @@ export function resolveDamage<T extends DamageTarget>(state: T, source: Exclude<
   // 공생은 비충격 피해만 분담한다. 과거 부분 방출의 소모량에만 분담 후 피해를 쓴다.
   const shockDamage = releaseShock?.(damage - forwarded) ?? 0;
   const { next, allocation } = allocate(state, addAmount(damage - forwarded, shockDamage));
-  const hit: DamageInstance = { source, modifiedDamage: modified, ...(hot && { beforeHeatZone: scaled(base, heat) }), ownTransferBps, appliedTransferBps, impactBonus,
+  const hit: DamageInstance = { source, ...(intrinsic !== 100 && { directPercent: intrinsic }), modifiedDamage: modified, ...(hot && { beforeHeatZone: scaled(base, heat) }), ownTransferBps, appliedTransferBps, impactBonus,
     woundDamage, damage: addAmount(damage, shockDamage), ...(shockDamage && { shockDamage }), ...allocation };
   if (next.hp > 0 && qualifies) {
     next.previousQualifyingHit = { finalDamage: damage, ownTransferBps };
@@ -209,11 +223,11 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   for (const [index, value] of directDamage.entries()) {
     const lane = hitLanes[index] ?? origin;
     const enemy = formation[lane]!;
-    if (enemy.hp <= 0) continue;
+    if (enemy.hp <= 0 || enemy.revivalPending) continue;
     attemptedHits++;
     const neighbor = shareWith?.(formation, enemy);
     const shareLane = neighbor && formation.indexOf(neighbor);
-    const result = resolveDamage(enemy, round, typeof value === 'number' ? value : value(enemy), index === 0 ? firstTransfer : transferBps, effects, log, index, shareLane, false, lane === origin ? release : undefined);
+    const result = resolveDamage(enemy, round, typeof value === 'number' ? value : value(enemy), index === 0 ? firstTransfer : transferBps, effects, log, index, shareLane, false, lane === origin ? release : undefined, directPercent(enemy));
     if (!result) {
       if (index === 0) releaseAlone();
       continue;
@@ -225,6 +239,7 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     }
     hits.push({ ...result.hit, directIndex: index, lane });
     formation[lane] = { ...result.state, directHitsThisTurn: enemy.directHitsThisTurn + 1,
+      ...(enemy.spikes !== undefined && { spikes: Math.max(0, enemy.spikes - 1) }),
       ...((fixedCost || rule === 'v15') && { hasDirectHit: true }) };
   }
 

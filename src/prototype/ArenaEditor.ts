@@ -1,3 +1,5 @@
+import { isAdult, isNewEnemy } from './metamorphosis';
+import { RUPTURE_TILES } from './combatGrid';
 import { BURST_SAC } from './runEnemyTuning';
 import {
   MONSTERS,
@@ -11,7 +13,7 @@ import {
   type Position,
 } from './labArena';
 import type { StagePreset } from './labPresets';
-import { validStage } from './labStorage';
+import { validEditorStage } from './labStorage';
 import { html } from './labDom';
 
 const statLabels: Record<keyof MonsterStats, string> = {
@@ -22,24 +24,25 @@ const statLabels: Record<keyof MonsterStats, string> = {
   burstDamage: '파열 피해',
   burstRadius: '파열 반경',
 };
-const relevant: Record<Archetype, (keyof MonsterStats)[]> = {
+const relevant: Partial<Record<Archetype, (keyof MonsterStats)[]>> = {
   remnant: ['approach'],
   pouncer: ['preparation', 'advance'],
   rambeast: ['approach', 'preparation', 'advance'],
   burstSac: ['approach'],
   artillery: ['preparation'],
-  broodmother: ['approach', 'preparation', 'summonHp'],
+  bloomer: [], cocoon: [],
   colossus: ['approach', 'preparation', 'advance'],
 };
-const symbol: Record<Archetype, string> = {
+const symbol: Partial<Record<Archetype, string>> = {
   remnant: '●',
   pouncer: '◆',
   rambeast: '⬟',
   burstSac: '✹',
   artillery: '▲',
-  broodmother: '✦',
+  bloomer: '✿', cocoon: '⬖',
   colossus: '⬢',
 };
+const duplicable = (kind: Archetype) => kind !== 'cocoon' && kind !== 'broodmother';
 const rounded = (n: number) => Math.round(n * 100) / 100;
 function field(key: string, label: string, value: number, integer = false) {
   return `<label>${label}<input type="number" data-field="${key}" step="${integer ? '1' : 'any'}" value="${rounded(value)}"></label>`;
@@ -69,16 +72,16 @@ export function mountArenaEditor(
     const sorted = [...enemies].sort((a, b) => a.order - b.order);
     root.innerHTML = `<section class="arena-map-panel">
       <div class="section-title"><h2>전장 배치</h2><strong>${enemies.length} / 4</strong></div>
-      <div class="arena-palette" aria-label="배치할 감염체">${Object.entries(MONSTERS)
+      <div class="arena-palette" aria-label="배치할 감염체">${Object.entries(MONSTERS).filter(([id]) => !isAdult(id) && id !== 'broodmother')
         .map(
           ([id, m]) =>
-            `<button data-place="${id}" aria-pressed="${placing === id}" ${enemies.length >= MAX_LIVING ? 'disabled' : ''}>${m.name}</button>`,
+            `<button data-place="${id}" aria-pressed="${placing === id}" ${enemies.length >= MAX_LIVING || (id === 'cocoon' && enemies.some(v => v.archetype === id)) ? 'disabled' : ''}>${m.name}</button>`,
         )
         .join('')}</div>
       <div class="arena-floor" role="group" aria-label="감염체를 배치할 전장" style="aspect-ratio:${arena.halfWidth * 2}/${arena.depth}">${sorted
         .map((v) => {
           const footprint = MONSTERS[v.archetype].footprint;
-          return `<button data-marker="${html(v.id)}" class="floor-marker" data-type="${v.archetype}" aria-label="${MONSTERS[v.archetype].name} ${v.order} 선택" aria-pressed="${v.id === selected}" style="left:${(v.position.x / arena.halfWidth + 1) * 50}%;bottom:${(v.position.z / arena.depth) * 100}%;width:${(footprint / arena.halfWidth) * 100}%;height:${((2 * footprint) / arena.depth) * 100}%"><b>${symbol[v.archetype]}</b><small>${v.order}</small></button>`;
+          return `<button data-marker="${html(v.id)}" class="floor-marker" data-type="${v.archetype}" aria-label="${MONSTERS[v.archetype].name} ${v.order} 선택" aria-pressed="${v.id === selected}" style="left:${(v.position.x / arena.halfWidth + 1) * 50}%;bottom:${(v.position.z / arena.depth) * 100}%;width:${(footprint / arena.halfWidth) * 100}%;height:${((2 * footprint) / arena.depth) * 100}%"><b>${symbol[v.archetype] ?? '◇'}</b><small>${v.order}</small></button>`;
         })
         .join('')}<span class="player-reference">▲ 플레이어</span></div>
       <p class="map-hint" role="status">${message || (placing ? `${MONSTERS[placing].name} · 놓을 위치를 누르세요.` : e ? '바닥을 누르거나 표식을 끌어 위치를 바꿉니다.' : '감염체를 고른 뒤 바닥을 누르세요.')}</p>
@@ -86,25 +89,15 @@ export function mountArenaEditor(
     <div class="edit-roster">${sorted.map((v) => `<button data-enemy="${html(v.id)}" aria-pressed="${v.id === selected}"><b>${v.order} · ${MONSTERS[v.archetype].name}</b><span>HP ${v.hp.toLocaleString('ko-KR')}</span></button>`).join('') || '<p>배치된 감염체가 없습니다.</p>'}</div>
     ${
       e && stats
-        ? `<div class="section-title"><h3>${MONSTERS[e.archetype].name}</h3><div><button data-duplicate ${enemies.length >= MAX_LIVING ? 'disabled' : ''}>복제</button> <button data-remove>제거</button></div></div>
+        ? `<div class="section-title"><h3>${MONSTERS[e.archetype].name}</h3><div><button data-duplicate ${enemies.length >= MAX_LIVING || !duplicable(e.archetype) ? 'disabled' : ''}>복제</button> <button data-remove>제거</button></div></div>
     <div class="editor-fields">${field('x', '좌우 X', e.position.x)}${field('z', '앞뒤 Z', e.position.z)}${field('hp', '최대 체력', e.hp, true)}</div>
-    <p class="neighbor-readout">기폭 대상 · 전장의 모든 생존 감염체</p>
-    ${e.archetype === 'burstSac' ? `<p class="neighbor-readout">사망 파열 · 플레이어 거리 ${BURST_SAC.radiusMeters} m 이내 · 체력 −${BURST_SAC.damage}</p>` : ''}
+    <p class="neighbor-readout">기폭 대상 · ${enemies.some(v => isNewEnemy(v.archetype)) ? '표적과 앞뒤 1칸' : '전장의 모든 생존 감염체'}</p>
+    ${e.archetype === 'burstSac' ? `<p class="neighbor-readout">사망 파열 · 플레이어 거리 ${enemies.some(v => isNewEnemy(v.archetype)) ? RUPTURE_TILES + '칸' : BURST_SAC.radiusMeters + ' m'} 이내 · 체력 −${BURST_SAC.damage}</p>` : ''}
     <details data-advanced ${advanced ? 'open' : ''}><summary>행동 · 시작 상태</summary><div class="editor-fields">
     ${field('distance', '시작 거리 (m)', Math.hypot(e.position.x, e.position.z))}
-    ${relevant[e.archetype].map((k) => field(k, k === 'preparation' && e.archetype === 'broodmother' ? '소환 사이 이동 횟수' : statLabels[k], stats[k], ['preparation', 'summonHp', 'burstDamage'].includes(k))).join('')}
+    ${(relevant[e.archetype] ?? []).map((k) => field(k, statLabels[k], stats[k], ['preparation', 'summonHp', 'burstDamage'].includes(k))).join('')}
     ${field('initialHp', '시작 체력', e.initialHp ?? e.hp, true)}${field('initialVulnerability', '시작 취약 %', e.initialVulnerability ?? 0, true)}${field('initialExplosion', '시작 폭발치', e.initialExplosion ?? 0, true)}${field('initialHeat', '시작 열', stage.initialHeat ?? 0, true)}
-    ${
-      e.archetype === 'remnant'
-        ? `<label>소환 주인<select data-owner><option value="">독립</option>${enemies
-            .filter((v) => v.archetype === 'broodmother')
-            .map(
-              (m) =>
-                `<option value="${html(m.id)}" ${e.ownerId === m.id ? 'selected' : ''}>무덤어미 ${m.order}</option>`,
-            )
-            .join('')}</select></label>`
-        : ''
-    }</div></details>`
+</div></details>`
         : ''
     }
     </section>`;
@@ -132,7 +125,7 @@ export function mountArenaEditor(
       : placing && stage.enemies.length < MAX_LIVING
         ? { ...nextIdentity(), archetype: placing, hp: MONSTERS[placing].hp, position }
         : undefined;
-    if (!candidate) return;
+    if (!candidate || (!existing && placing === 'cocoon' && stage.enemies.some(e => e.archetype === 'cocoon'))) return;
     if (!validPlacement(stage.arena, stage.enemies, candidate)) message = '경계 안의 겹치지 않는 위치를 선택하세요.';
     else {
       if (existing) existing.position = position;
@@ -207,7 +200,7 @@ export function mountArenaEditor(
       selected = stage.enemies[0]?.id;
       if (!selected) placing = 'remnant';
       accepted();
-    } else if (e && b.hasAttribute('data-duplicate') && stage.enemies.length < MAX_LIVING) {
+    } else if (e && b.hasAttribute('data-duplicate') && duplicable(e.archetype) && !e.ownerId && stage.enemies.length < MAX_LIVING) {
       const copy = { ...structuredClone(e), ...nextIdentity() };
       const pos = nearbyPosition(stage.arena, stage.enemies, copy);
       if (pos) {
@@ -227,10 +220,7 @@ export function mountArenaEditor(
     if (!e) return;
     const copy = structuredClone(e);
     const next = { ...stage, enemies: stage.enemies.map((v) => (v.id === e.id ? copy : v)) };
-    if (input.hasAttribute('data-owner')) {
-      if (input.value) copy.ownerId = input.value;
-      else delete copy.ownerId;
-    } else {
+    {
       const n = input.valueAsNumber;
       if (key === 'x' || key === 'z') copy.position[key] = n;
         else if (key === 'distance') {
@@ -243,7 +233,7 @@ export function mountArenaEditor(
       else if (key && Object.hasOwn(statLabels, key)) copy.overrides = { ...copy.overrides, [key]: n };
       else return;
     }
-    if (validStage(next)) {
+    if (validEditorStage(next)) {
       Object.assign(stage, next);
       message = '';
       accepted();

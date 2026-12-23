@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { seededRandom } from '../exploration/ExplorationRun';
-import { createOperation, encounterDeckSeed, enterEncounter, mutationLimit } from '../run/campaign';
+import { createOperation, createV22Operation, encounterDeckSeed, enterEncounter, mutationLimit } from '../run/campaign';
 import { routeOptions, positionAt } from '../run/content';
 import { ELEVEN, floorMutations } from '../run/eleven';
 import { escorts } from '../run/encounters';
@@ -11,8 +11,8 @@ import { act, beginPlanning, forecastActions, settleDeaths, type LabEnemy } from
 import { reinforce } from './reinforcements';
 import { resolveDamage } from './shotImpact';
 
-function encounter(depth = 44, seed = 'v004-0', branch = 0) {
-  const run = createOperation(seed);
+function encounter(depth = 44, seed = 'v004-0', branch = 0, create = createOperation) {
+  const run = create(seed);
   run.depth = depth;
   const entry = routeOptions(seed, depth, [], 'grid-v1', run.version)[branch]!;
   run.schedule[positionAt(depth, run.version)-1] = entry;
@@ -153,7 +153,7 @@ function findStage(id: string) {
   for (let i = 0; i < 200; i++) {
     const seed = '환경-' + i;
     const e = routeOptions(seed,43,[],'grid-v1',21)[1]!;
-    if (e.stage.id === id && e.zone === 'cold') return encounter(43,seed,1);
+    if (e.stage.id === id && e.zone === 'cold') return encounter(43,seed,1,id === 'nest' ? createV22Operation : createOperation);
   }
   throw Error('전장 누락');
 }
@@ -198,7 +198,7 @@ it('소환·분열·증원은 전장 보정 없이 개별 반올림 뒤 과잉 �
       };
       if (tested.has('소환' + growth) && (tested.has('분열' + growth) || !ids.includes('division'))) continue;
       if (routeOptions(seed,depth,[],'grid-v1',21)[0]!.stage.id !== 'nest') continue;
-      const nest = encounter(depth,seed);
+      const nest = encounter(depth,seed,0,createV22Operation);
       const mother = nest.enemies[1]!;
       if (!tested.has('소환' + growth)) {
         act(nest.arena,nest.enemies,mother,true);

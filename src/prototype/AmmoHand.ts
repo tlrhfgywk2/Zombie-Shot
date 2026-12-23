@@ -58,6 +58,7 @@ export function mountAmmoHand(root: HTMLElement, game: CombatController) {
         details.querySelector('ul')!.innerHTML = breakdown(deck[zone]);
       }
       note.textContent = [
+        deck.scalesReduction && `인분 · 뽑기 −${deck.scalesReduction}`,
         deck.lastDiscarded && `${deck.lastDiscarded}발 버림`,
         deck.reshuffled && deck.hand.length && `버린 탄약 ${deck.reshuffled}발 섞음`,
         deck.retained && `${deck.retained}발 보존`,

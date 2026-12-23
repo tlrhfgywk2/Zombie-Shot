@@ -1,3 +1,4 @@
+import { validFormChoice, type FormChoice } from '../prototype/metamorphosis';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { canModify, modIds, perkIds, type Perk, type Mod } from '../prototype/tactics';
 import { ELEVEN, FINAL_DEPTH, floorMutations, matchesFloor } from './eleven';
@@ -11,7 +12,7 @@ import type { MutationId } from '../prototype/mutations';
 import type { DeathCause } from '../prototype/labMonsters';
 import type { HistoricalGrants } from '../prototype/ammoCatalog';
 import type { Round } from '../prototype/rules';
-import { elevenVersion, usesTileBlast, routeOptions, FOUR_GENERATION, positionAt, floorAt, generateFloor, LINEAR_GENERATION, generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type DistanceRule, type AmmoMode, type RunEncounter, type ScheduleGeneration } from './content';
+import { elevenVersion, usesTileBlast, encounterGroup, routeOptions, FOUR_GENERATION, positionAt, floorAt, generateFloor, LINEAR_GENERATION, generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type DistanceRule, type AmmoMode, type RunEncounter, type ScheduleGeneration } from './content';
 import { ammoReward } from './ammoRewards';
 import { ammoOptions, ammoRemovalPreview, combatCredits, offerPreview, paidRerollCost, rerollCost, type Progression, safePhase, shopOffers,
   type AmmoRemovalMode, type Inventory, type RunOffer } from './economy';
@@ -34,6 +35,7 @@ export interface FightResult {
   details?: Pick<LabStats, 'damage' | 'hpRemoved' | 'absorbed' | 'overkill' | 'kills' | 'usedAmmo'> & { consumedSpecial: number; waves?: number };
 }
 export interface VolleyInput {
+  formChoice?: FormChoice;
   targetId: string;
   magazine: Round[];
   dischargeIndex?: number;
@@ -78,7 +80,7 @@ export interface RunState extends Inventory {
   selectedMod?: Mod | null;
   selectedCopy?: number | null;
   nextId?: number;
-  version: typeof RUN_VERSION | 21 | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13;
+  version: typeof RUN_VERSION | 22 | 21 | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13;
   generation: typeof ELEVEN | typeof FOUR_GENERATION | typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
   upgradesUsed?: number;
@@ -146,6 +148,10 @@ export function createOperation(seed: string, buildId = 'LOCAL', instanceId = se
   return createDeckOperation(seed, buildId, instanceId, mode, 'grid-v1', RUN_VERSION);
 }
 
+export function createV22Operation(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
+  return createDeckOperation(seed, buildId, instanceId, 'deck', 'grid-v1', 22);
+}
+
 export function createV21Operation(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
   return createDeckOperation(seed, buildId, instanceId, 'deck', 'grid-v1', 21);
 }
@@ -156,7 +162,7 @@ export function createV20Operation(seed: string, buildId = 'LOCAL', instanceId =
 }
 
 function createDeckOperation(seed: string, buildId: string, instanceId: string, mode: AmmoMode,
-  distanceRule: DistanceRule, version: 20 | 21 | 22): RunState {
+  distanceRule: DistanceRule, version: 20 | 21 | 22 | 23): RunState {
   const run = createV19Operation(seed, buildId, instanceId, mode);
   if (mode === 'legacy') return run;
   delete run.capacity;
@@ -176,6 +182,7 @@ export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
   return { seed: run.seed, depth: run.depth, encounterId: encounter.id, stageId: encounter.stage.id,
     ...(isEleven(run) && { rules: ELEVEN }),
     ...(usesTileBlast(run.version) && { tileBlast: true }),
+    ...(run.version >= 23 && { hpGroup: encounterGroup(encounter.kind, positionAt(run.depth, run.version)) }),
     ...(run.copies && { copies: run.copies, perks: run.perks, zone: encounter.zone,
       ...(encounter.kind === 'boss' && { bossFloor: floorAt(run.depth, run.version) }) }),
     standardCount: run.standardCount ?? PREVIOUS_STANDARDS, legacyDraw: run.arsenalSince === undefined,
@@ -264,7 +271,8 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
     if (Object.hasOwn(input, 'dischargeIndex') && !Number.isSafeInteger(dischargeIndex)) return run;
     if (state.deck && (input.turn !== state.turns || !matchesHand(state.deck, magazine, input.copyIds))) return run;
     const copies = state.deck ? { turn: state.turns, copyIds: [...input.copyIds!] } : {};
-    const choice = { ...(dischargeIndex !== undefined && { dischargeIndex }),
+    if (Object.hasOwn(input, 'formChoice') && (run.version < 23 || !validFormChoice(input.formChoice))) return run;
+    const choice = { ...(input.formChoice && { formChoice: { ...input.formChoice } }), ...(dischargeIndex !== undefined && { dischargeIndex }),
       ...(input.forceCool && { forceCool: input.forceCool }),
       ...(input.exchangeId !== undefined && { exchangeId: input.exchangeId }) };
     const end = [...resolveLabVolley(targeted, magazine, loadout, era, { ...replayRules, ...choice, copyIds: copies.copyIds })].at(-1);

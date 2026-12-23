@@ -32,6 +32,9 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
   const d = ammoForEra(effects.era)[shot?.source ?? round];
   const detail = d === ammo.relay_round ? d.detail.replace('75%', effects.adjust('inheritancePercent', 75, []) + '%')
     : 'detail' in d ? d.detail : undefined;
+  if (shot?.hits.some(hit => hit.directPercent)) {
+    return damageHits(shot.hits.map(hit => hit.modifiedDamage), '열·취약·개체 배율을 반영한 직격 피해', detail);
+  }
   if (shot?.directBases.length) {
     const bases = shot.directBases.map(hit => hit.adjusted);
     return damageHits(bases, '보너스 반영 기본 피해', detail);

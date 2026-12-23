@@ -14,8 +14,8 @@ const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 let browser;
 try {
   browser = await chromium.launch({
-    channel: process.env.BROWSER_CHANNEL || 'msedge',
-    args: ['--enable-unsafe-swiftshader'],
+    executablePath: process.env.BROWSER_PATH, channel: process.env.BROWSER_PATH ? undefined : process.env.BROWSER_CHANNEL || 'msedge',
+    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
   });
   for (const [name, width, height] of [
     ['desktop', 1440, 900],
@@ -23,6 +23,7 @@ try {
   ]) {
     const mobile = width < 500;
     const page = await browser.newPage({ viewport: { width, height }, hasTouch: mobile });
+    page.setDefaultTimeout(60000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => {
@@ -63,7 +64,7 @@ try {
     await field('[data-field="hp"]', 2345);
     await press('[data-place="remnant"]');
     await floor(3, 9);
-    await press('[data-place="broodmother"]');
+    await press('[data-place="bloomer"]');
     await floor(-5.1, 9);
     await press('[data-duplicate]');
     assert.equal(await loc('[data-marker]').count(), 4);

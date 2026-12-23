@@ -19,7 +19,7 @@ function run(stageId, buildId, policy) {
 const recommended = SCENARIOS.map(s => run(s.stageId, s.buildId));
 const comparisons = [
   ...SCENARIOS.flatMap(s => s.alternatives.map(id => run(s.stageId, id))),
-  run('T11', 'B0'), run('T12', 'B2', 'free-summon-slot'),
+  run('T11', 'B0'),
 ];
 const sources = {};
 for (const path of Object.keys(bundle.metafile.inputs).filter(path => path.startsWith('src/')).sort()) {
@@ -30,8 +30,7 @@ const report = {
   version: 1, checkedOutRevision: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
   sourceModifiedSinceRevision: Boolean(execFileSync('git', ['status', '--porcelain', '--', ...Object.keys(sources)], { cwd: root, encoding: 'utf8' }).trim()),
   sourceHashes: sources, catalog: Object.keys(ammo),
-  policy: 'First visible target, then normal retargeting. Repeat complete build magazine while available; otherwise explicitly switch to an all-standard magazine. Action limit 40; three or more fallback magazines count as long cleanup. No RNG draws.',
-  comparisonPolicy: 'free-summon-slot targets the first living child on action two, then the first living mother on action three.',
+  policy: '기본 전장은 첫 표적부터 추천 탄창을 반복하고 부족하면 표준탄으로 교체한다. 개화체·고치체 전장은 작전식 덱과 자동 사격 정책을 쓴다. 최대 40턴이다.',
   fixtures: { stages: STAGES, builds: BUILDS, scenarios: SCENARIOS }, recommended, comparisons,
 };
 console.table([...recommended, ...comparisons].map(r => ({

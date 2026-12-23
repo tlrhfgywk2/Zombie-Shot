@@ -1,3 +1,4 @@
+import { isAdult } from '../prototype/metamorphosis';
 import * as THREE from 'three';
 import type { Archetype } from '../prototype/labArena';
 import { createZombieModel } from './SceneModels';
@@ -10,12 +11,24 @@ const palettes: Record<Archetype, [number, number, number]> = {
   rambeast: [0x51616b, 0xbabcb1, 0x71e0ea],
   burstSac: [0x724144, 0xe48262, 0xffba46],
   artillery: [0x374f50, 0x9aab7a, 0xb6f479],
+  bloomer: [0x67323e, 0xd67b86, 0xffcf4c],
+  cocoon: [0x285049, 0x82a991, 0x94ffb7],
+  dustwing: [0x97602e, 0xf9d486, 0xffb832],
+  resonator: [0x374564, 0x9884cf, 0xf89eff],
+  bloodsucker: [0x592a34, 0xf4dabb, 0xff343e],
+  skydancer: [0x294b78, 0xa7def8, 0x60efff],
+  galeWing: [0x175355, 0x4aa68d, 0xa5ffbb],
+  stinger: [0x463553, 0xc1633e, 0xffed69],
   broodmother: [0x493f58, 0xb79498, 0xffaa96],
   colossus: [0x3f4a4c, 0xc8c3a3, 0xe39e52],
 };
 
-export function createLabMonster(kind: Archetype, offspring: boolean) {
+export function createLabMonster(kind: Archetype, offspring: boolean, root = new THREE.Group()) {
   const rig = new THREE.Group();
+  const petals: THREE.Group[] = [];
+  const wings: THREE.Group[] = [];
+  const spikes: THREE.Mesh[] = [];
+  const cracks: THREE.Mesh[] = [];
   const limbs: THREE.Group[] = [];
   const plates: THREE.Mesh[] = [];
   const [skinColor, boneColor, organColor] = palettes[kind];
@@ -127,6 +140,95 @@ export function createLabMonster(kind: Archetype, offspring: boolean) {
     for (const side of [-1, 1]) oval([side * .52, .63, -.08], [.22, .26, .39], organ);
     aimHeight = 1.08;
     radius = .90;
+  } else if (kind === 'bloomer') {
+    legs([-.32, .3], .24, .48, .65, .14);
+    oval([0, .73, 0], [.62, .59, .58]);
+    aimHeight = 1.16;
+    radius = .94;
+    // 방사상 꽃잎의 경첩을 각각 돌려 발광 핵을 드러낸다.
+    oval([0, 1.14, .33], [.42, .42, .4], organ);
+    for (let i = 0; i < 9; i++) {
+      const axis = new THREE.Group();
+      axis.position.set(0, 1.14, .3);
+      axis.rotation.z = i * 2 * Math.PI / 9;
+      rig.add(axis);
+      const petal = new THREE.Group();
+      petal.position.y = .28;
+      axis.add(petal);
+      oval([0, .39, 0], [.23, .55, .14], bone, petal);
+      oval([0, .45, .09], [.13, .38, .08], skin, petal);
+      strut([0, .72, 0], [0, 1.01, 0], .11, .008, organ, petal);
+      petals.push(petal);
+    }
+  } else if (kind === 'cocoon') {
+    aimHeight = 1.07;
+    radius = .82;
+    oval([0, .23, 0], [.75, .26, .65], joint);
+    oval([0, 1, 0], [.65, 1, .59]);
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI * i / 4;
+      const shell = new THREE.Group();
+      shell.rotation.y = a;
+      rig.add(shell);
+      const scale = oval([0, 1.05, .38], [.29, .97, .28], i % 2 ? skin : bone, shell);
+      scale.rotation.z = .17;
+      strut([0, .13, .62], [.1, .68, .6], .13, .018, bone, shell);
+      strut([0, 1.64, .41], [.1, 2.1, .2], .12, .01, bone, shell);
+      if (i % 2) continue;
+      const line: Point[] = [[.08, 1.84, .56], [-.07, 1.38, .68], [.08, 1.19, .68], [-.11, .83, .68], [.07, .44, .61]];
+      for (let j = 1; j < line.length; j++) {
+        cracks.push(strut(line[j - 1]!, line[j]!, .035, .026, eye, shell));
+      }
+    }
+  } else if (isAdult(kind)) {
+    const dust = kind === 'dustwing', sky = kind === 'skydancer', gale = kind === 'galeWing';
+    const sting = kind === 'stinger', drain = kind === 'bloodsucker';
+    const height = sting ? .78 : drain ? 1.27 : 1.04;
+    aimHeight = height;
+    radius = gale || dust ? 1.12 : .86;
+    legs([-.29, .25], .18, drain ? .37 : .52, height - .13, sting ? .16 : .095, .26);
+    oval([0, height, 0], [.43, .46, .62]);
+    oval([0, height + .05, -.46], [.33, .33, .58], bone);
+    face(height, .52, .34);
+    oval([0, height + .33, .26], [.2, .16, .23], organ);
+    for (const side of [-1, 1]) {
+      strut([side * .12, height + .11, .62], [side * .37, height + .57, .85], .045, .012, bone);
+      const wing = new THREE.Group();
+      wing.position.set(side * .25, height + .16, -.05);
+      rig.add(wing);
+      wings.push(wing);
+      if (dust || sky || gale) {
+        const blades = gale ? 5 : 2;
+        for (let j = 0; j < blades; j++) {
+          const angle = (gale ? -.45 + j * .33 : sky ? .54 + j * .57 : -.14 + j * .74);
+          const length = gale ? 1.15 + j * .068 : sky ? 1.31 : j ? 1.22 : .86;
+          const vx = side * Math.cos(angle), vy = Math.sin(angle);
+          const vane = oval([vx * length * .55, vy * length * .55, -.16 * j],
+            [length * .59, gale ? .125 : sky ? .17 : .42, .108], j % 2 ? bone : skin, wing);
+          vane.rotation.z = side * angle;
+          strut([0, 0, .04 - .16 * j], [vx * length, vy * length, .08 - .16 * j], .056, .018, organ, wing);
+          if (dust) for (let k = 0; k < 3; k++) {
+            oval([vx * (.39 + k * .24), vy * (.39 + k * .24) + .15, .12 - .16 * j], [.085, .095, .06], eye, wing);
+          }
+        }
+      } else if (drain) {
+        oval([side * .26, .12, 0], [.28, .61, .34], organ, wing);
+        strut([side * .18, height, .71], [side * .07, height - .76, 1.12], .09, .011, bone);
+        strut([0, 0, -.14], [side * .77, .85, -.4], .18, .01, bone, wing);
+      } else if (sting) {
+        oval([side * .27, .17, .01], [.31, .36, .38], bone, wing);
+        oval([side * .28, .29, .29], [.18, .18, .15], joint, wing);
+        spikes.push(strut([side * .27, .28, .26], [side * .53, 1.27, .59], .16, .006, eye, wing));
+      } else {
+        // 감응체의 공명 고리
+        for (let j = 0; j < 2; j++) {
+          const ring = part(new THREE.TorusGeometry(.39 - j * .16, .056, 6, 18), j ? organ : bone,
+            [side * .46, .35, 0], [1, 1.35, 1], wing);
+          ring.rotation.z = -side * .48;
+        }
+        oval([side * .46, .35, 0], [.1, .13, .12], eye, wing);
+      }
+    }
   } else if (kind === 'broodmother') {
     oval([0, 1.29, -.3], [.63, .72, .91]);
     oval([0, 1.25, .46], [.46, .41, .59]);
@@ -153,10 +255,9 @@ export function createLabMonster(kind: Archetype, offspring: boolean) {
   }
   const bodyScale = offspring ? .69 : kind === 'colossus' ? 1.24 : 1;
   rig.scale.setScalar(bodyScale);
-  const root = new THREE.Group();
   root.add(rig);
   return {
-    root, rig, limbs, plates, organ, aimHeight: aimHeight * bodyScale, radius: radius * bodyScale, bodyScale,
+    root, rig, petals, wings, cracks, spikes, limbs, plates, organ, aimHeight: aimHeight * bodyScale, radius: radius * bodyScale, bodyScale,
     dispose() {
       // Remnants also own the geometry/materials produced by the existing zombie model.
       const ownedMaterials = new Set<THREE.Material>(materials);
@@ -167,6 +268,7 @@ export function createLabMonster(kind: Archetype, offspring: boolean) {
       });
       geometries.forEach(item => item.dispose());
       ownedMaterials.forEach(item => item.dispose());
+      root.clear();
       root.removeFromParent();
     },
   };

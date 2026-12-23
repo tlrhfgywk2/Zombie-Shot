@@ -45,7 +45,7 @@
 .campaign .lab-targets:has(> :nth-child(4)) {
   display: flex; overflow-x: auto; scrollbar-color: #84a383 #1b2920; scroll-snap-type: x proximity;
 }
-.campaign .lab-targets:has(> :nth-child(4)) .target-card { flex: 1 0 190px; scroll-snap-align: center; }
+.campaign .lab-targets:has(> :nth-child(4)) > :is(.target-card,.cocoon-slot) { flex: 1 0 190px; scroll-snap-align: center; }
 @media (max-width:760px) {
   .campaign .shop-tabs:has([data-shop-tab=remove]):not(:has([data-shop-tab=duplicate])) { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .routes { grid-template-columns: 1fr; gap: 10px; }
@@ -55,7 +55,7 @@
   .floor-offers button { padding: 14px; gap: 6px; }
   .floor-offers { gap: 9px; }
   .campaign .lab-targets:has(> :nth-child(3)) { display: flex; overflow-x: auto; }
-  .campaign .lab-targets:has(> :nth-child(3)) .target-card { flex: 1 0 46%; }
+  .campaign .lab-targets:has(> :nth-child(3)) > :is(.target-card,.cocoon-slot) { flex: 1 0 46%; }
   .deck-planner .lab-slots [data-slot] > .mod-badge, .ammo-hand .mod-badge { font-size: .76rem; }
   .deck-planner [data-cool] { font-size: .88rem; word-break: keep-all; }
   .deck-planner [data-quick] { min-height: 36px; padding: 4px 8px; }
@@ -87,7 +87,7 @@
 .entry-roster > span { white-space: nowrap; }
 .campaign [data-grid] .target-card > span { word-break: keep-all; }
 @media (min-width: 1280px) {
-  .campaign [data-grid] .lab-targets:has(> :nth-child(4)):not(:has(> :nth-child(6))) .target-card {
+  .campaign [data-grid] .lab-targets:has(> :nth-child(4)):not(:has(> :nth-child(6))) > :is(.target-card,.cocoon-slot) {
     flex: 1 1 0;
     padding: 8px;
   }

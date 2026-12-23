@@ -2,7 +2,7 @@ import { ELEVEN, FINAL_DEPTH } from '../eleven';
 import { getMagazineCapacity } from '../../combat/AttachmentLoadout';
 import { BASE_STANDARDS, PREVIOUS_STANDARDS, matchesHand } from '../../prototype/ammoDeck';
 import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../../prototype/labEncounter';
-import { createV21Operation, createV20Operation, isEleven, combatLoadout, createV19Operation, createOperation, createRun, currentEncounter, encounterDeckSeed, historicalGrants, finishFight, runEra } from '../campaign';
+import { createV22Operation, createV21Operation, createV20Operation, isEleven, combatLoadout, createV19Operation, createOperation, createRun, currentEncounter, encounterDeckSeed, historicalGrants, finishFight, runEra } from '../campaign';
 import { isRound } from '../../prototype/ammoCatalog';
 import { countRounds } from '../../prototype/ammoDeck';
 import { compatible, perkIds } from '../../prototype/tactics';
@@ -38,6 +38,7 @@ export function verifyFailure(report: Report) {
   if (elevenVersion(report.version) && (report.distanceRule !== 'grid-v1' || !Number.isSafeInteger(e.depth) ||
       e.depth < 1 || e.depth > FINAL_DEPTH || e.catalysts !== undefined)) throw Error('11층 작전 규칙 오류');
   const run = report.version === RUN_VERSION ? createOperation(report.seed, report.build, report.runId)
+    : report.version === 22 ? createV22Operation(report.seed, report.build, report.runId)
     : report.version === 21 ? createV21Operation(report.seed, report.build, report.runId)
     : report.version === 20 ? createV20Operation(report.seed, report.build, report.runId, 'deck', report.distanceRule ?? 'meters')
     : report.ammoMode === 'deck' ? createV19Operation(report.seed, report.build, report.runId)
@@ -109,6 +110,7 @@ export function verifyFailure(report: Report) {
       !Number.isSafeInteger(c) || c < 0 || c >= capacity || (j > 0 && c <= turn.cells[j - 1]!))) throw Error(path + ' 탄창 칸 불일치');
     if (start.deck && (turn.input.turn !== start.turns || !matchesHand(start.deck, magazine, copyIds))) throw Error(path + ' 복사본 또는 턴 불일치');
     const frames = [...resolveLabVolley(start, magazine, loadout, era, { dischargeIndex, copyIds, forceCool: turn.input.forceCool,
+      ...(turn.input.formChoice && { formChoice: turn.input.formChoice }),
       legacyDoublingShock: revision < (rules.encounterShockSince ?? Infinity),
       legacyVulnerability: revision < (rules.vulnerabilityStackingSince ?? Infinity),
       legacyPreserve: rules.retentionSince === undefined, legacyGrants: historicalGrants(run) })];

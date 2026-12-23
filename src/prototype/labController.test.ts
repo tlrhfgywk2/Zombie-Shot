@@ -1,3 +1,4 @@
+import { legacyLab } from './fixtures/legacyLab';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CombatController } from './CombatController';
 import { resolveLabVolley } from './labEncounter';
@@ -92,7 +93,7 @@ describe('실험실의 실제 발사와 새 시험', () => {
 
   it('소환 애니메이션 도중 다른 시나리오를 시작한 뒤 오래된 콜백을 실행해도 새 시험을 보존한다', () => {
     const timers = vi.spyOn(globalThis, 'setTimeout');
-    const c = new CombatController(recommended('T08'), () => {});
+    const c = new CombatController(legacyLab('T08'), () => {});
     c.fire();
     vi.advanceTimersByTime(1500);
     expect(c.state.phase).toBe('approach');

@@ -1,7 +1,7 @@
 import { combatIcon, type CombatIcon } from './CombatIcons';
 
 const statSelector = '[data-ammo-stat]';
-const infoSelector = '[data-ammo-info]';
+const infoSelector = ':is([data-ammo-info], [data-form-info])';
 const holdTime = 520;
 const moveThreshold = 8;
 
@@ -93,6 +93,12 @@ export function mountAmmoTooltips(root: HTMLElement) {
       line.append(value.trim());
       return line;
     });
+    const help = button?.querySelector<HTMLElement>('[data-form-help]')?.dataset.formHelp;
+    if (help) {
+      const line = document.createElement('span');
+      line.textContent = help;
+      lines.push(line);
+    }
     const mod = target.querySelector<HTMLElement>('.mod-badge');
     if (mod) {
       const line = document.createElement('span');
@@ -182,7 +188,15 @@ export function mountAmmoTooltips(root: HTMLElement) {
 
   root.addEventListener('focusin', event => {
     const target = event.target;
-    if (target instanceof HTMLElement && target.matches(`${infoSelector}:focus-visible`)) show(target, 'keyboard');
+    if (!(target instanceof HTMLElement)) return;
+    // 선택창 뒤에 남은 도움말이 첫 Esc를 가로채지 않도록 한다.
+    const dialog = target.closest('dialog[open]');
+    if (dialog && !(event.relatedTarget instanceof Node && dialog.contains(event.relatedTarget))) {
+      cancelHold();
+      hold = undefined;
+      hide();
+    }
+    if (target.matches(`${infoSelector}:focus-visible`)) show(target, 'keyboard');
   }, { signal });
   root.addEventListener('focusout', event => {
     if (origin === 'keyboard' && event.target === anchor) hide();

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
 
@@ -54,6 +55,18 @@ async function verifyDeck(page) {
   assert.match(await loc('.run-content').innerText(), /위험 교전/);
   assert.doesNotMatch(await loc('.entry-credits').innerText(), /체력/);
   assert.match(await loc('.entry-roster').innerText(), /체력/);
+  assert.match(await loc('.entry-roster').innerText(), /고치체/);
+  await click('[data-enter]');
+  await click('[data-form-picker]');
+  await click('[data-form="skydancer"]');
+  for (const turn of [1, 2, 3]) {
+    assert.equal(await loc('[data-fire]').innerText(), '턴 넘기기');
+    await click('[data-fire]');
+    await loc('.run-content[data-phase="planning"] [data-turns]').filter({ hasText: new RegExp('^' + turn + '$') }).waitFor();
+  }
+  assert.match(await loc('.lab-targets').innerText(), /비상체/);
+  assert.equal(await loc('[data-form-picker]').count(), 0);
+  console.log('산란장 · 비상체 지정 및 3턴 변태 확인');
   console.log('11층 작전 · v004-1 · 매 턴 6발 · 12발 섞음 · 3턴 10발 사용 · 상점 3종과 표준탄 제거, 분기 재개 확인');
 }
 
@@ -61,8 +74,11 @@ async function verifyDeck(page) {
 async function verifyMutationEntry(page) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
-  await click('[data-new]');
-  await click('[data-confirm-new]');
+  // d98caea에서 생성한 재고 모드 입구다. 새 작전은 v23 덱으로만 시작한다.
+  const saved = await readFile(new URL('../src/run/fixtures/v19-stock-entry.json', import.meta.url), 'utf8');
+  await page.evaluate(raw => localStorage.setItem('zombie-shot.extraction.linear.v19', raw), saved);
+  await page.reload();
+  await click('[data-continue]');
   await loc('main[data-run-phase="entry"]').waitFor();
   assert.match(await loc('.run-hud').innerText(), /1층\s*·\s*1\s*\/\s*8/);
   assert.match(await loc('.run-hud').innerText(), /체력\s*5\s*\/\s*5/);
