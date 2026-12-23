@@ -171,6 +171,20 @@ export class CombatController {
     if (this.armedCell === index) this.armedCell = undefined;
     return this.edited();
   }
+  moveReserved(from: number, to: number) {
+    const id = this.reservations[from];
+    if (this.state.phase !== 'planning' || id == null || from === to || this.slots[to] === undefined) return false;
+    this.remember();
+    const next = [...this.slots];
+    next[to] = next[from]!;
+    next[from] = null;
+    this.plan.slots = Object.freeze(next);
+    this.reservations[to] = id;
+    this.reservations[from] = null;
+    if (this.armedCell === to) this.armedCell = undefined;
+    else if (this.armedCell === from) this.armedCell = to;
+    return this.edited();
+  }
   swap(a: number, b: number) {
     if (this.state.phase !== 'planning' || this.slots[a] === undefined || this.slots[b] === undefined) return false;
     this.remember();

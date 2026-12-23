@@ -42,7 +42,7 @@ export function mountAmmoHand(root: HTMLElement, game: CombatController) {
   let shownTurn = -1;
   let shownHand: Cartridge[] | undefined;
   let cards: HTMLButtonElement[] = [];
-  return (effects: AttachmentEffects, planning: boolean) => {
+  return (effects: AttachmentEffects, planning: boolean, selected: number) => {
     const { deck, turns } = game.state;
     if (!deck) return [];
     const cells = game.slots.flatMap((r, i) => r ? [i] : []);
@@ -80,7 +80,7 @@ export function mountAmmoHand(root: HTMLElement, game: CombatController) {
       const label = cell < 0 ? (i < deck.retained ? '보존' : '장전') : `✓ ${cell + 1}번`;
       button.querySelector('.hand-action span')!.textContent = label;
       button.setAttribute('aria-description', cell < 0 ? (i < deck.retained ? '지난 턴 보존한 탄약 장전' : '선택한 칸에 장전') :
-        `${cell + 1}번 칸에서 해제 · 발사 순서 ${cells.indexOf(cell) + 1}`);
+        `${cell + 1}번 칸에서 ${cell === selected ? '해제' : `${selected + 1}번 칸으로 이동`} · 발사 순서 ${cells.indexOf(cell) + 1}`);
     });
     return cards;
   };

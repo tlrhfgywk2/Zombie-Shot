@@ -85,6 +85,38 @@ function fixture(hand: Round[], hp = 500) {
 
 describe('손과 실제로 사용한 탄약', () => {
   afterEach(() => vi.useRealTimers());
+  it.each([[3, 2], [0, 5], [5, 0]] as const)('%i번 인덱스의 실탄을 %i로 옮기고 한 번에 되돌린다', (from, to) => {
+    const setup = labTestSetup({ magazine: [], attachments: { magazine: 'openingExtendedMagazine' } });
+    const copies = [
+      { id: 0, round: 'reinforced', mod: 'rapid' },
+      { id: 1, round: 'reinforced' },
+      { id: 2, round: 'standard' },
+    ] as const;
+    const game = new CombatController(setup, () => {}, 5, [], 'current', { ...key, copies });
+    const before = structuredClone(game.state);
+    game.edit(1, 'reinforced', 1);
+    game.edit(from, 'reinforced', 0);
+    expect(game.moveReserved(from, to)).toBe(true);
+    expect(game.slots[from]).toBeNull();
+    expect(game.copyAt(to)).toEqual(copies[0]);
+    expect(game.undo()).toBe(true);
+    expect(game.copyAt(from)).toEqual(copies[0]);
+    expect(game.slots[to]).toBeNull();
+
+    game.edit(to, 'standard', 2);
+    expect(game.moveReserved(from, to)).toBe(true);
+    expect(game.slots[from]).toBeNull();
+    expect(game.copyAt(from)).toBeUndefined();
+    expect(game.copyAt(to)).toEqual(copies[0]);
+    expect(game.copyAt(1)).toEqual(copies[1]);
+    expect(game.reservedCell(2)).toBe(-1);
+    expect(game.canFire).toBe(true);
+    expect(game.state).toEqual(before);
+    expect(game.undo()).toBe(true);
+    expect(game.copyAt(from)).toEqual(copies[0]);
+    expect(game.copyAt(to)).toEqual(copies[2]);
+  });
+
   it('중복 예약, 해제, 교체, 되돌리기, 반복 미리보기와 연속 발사 입력을 분리한다', () => {
     vi.useFakeTimers();
     const setup = labTestSetup({ ownedAmmo: { reinforced: 12 }, magazine: [], attachments: {} });
