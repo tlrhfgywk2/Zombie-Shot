@@ -135,7 +135,7 @@ try {
     if (d===6) await resume('reward');
     assert.deepEqual((await saved()).progression,run.progression);
     assert.equal((await saved()).revision,run.revision);
-    const score = o => +!run.ownedAmmo[o.effect.round] + 3*['transmute_round','wounding_round','amplify_round','serrated_round',
+    const score = o => +!run.ownedAmmo[o.effect.round] + 3*['transmute_round','wounding_round','serrated_round',
       'highExplosive','explosive','split_round','dispersal'].includes(o.effect.round);
     const best = g.ammoOptions(run).sort((a,b)=>score(b)-score(a))[0];
     await click(d<11 ? '[data-offer="'+best.id+'"]' : '[data-advance]');

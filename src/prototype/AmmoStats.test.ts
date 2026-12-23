@@ -5,9 +5,9 @@ import { combatIcon, type CombatIcon } from './CombatIcons';
 import { ammo, isRound, isClassicRound, resolveVolley, startEncounter, defaultScenario, type Round } from './rules';
 
 const specialStats = {
-  shock_round: [['shock', '+5']], pulse_shock_round: [['shock', '+2×2']], reserve_shock_round: [['shock', '+3/8']],
+  shock_round: [['shock', '+5']], pulse_shock_round: [['shock', '+2×2']], reserve_shock_round: [['shock', '+3/11']],
   standard: [], reinforced: [], split_round: [], wedge_round: [],
-  follow_up: [['followUp', '50%']], finisher: [['finisher', '×2']], execution: [['execution', '×3.5']],
+  follow_up: [['followUp', '50%']], finisher: [['finisher', '×2.25']], execution: [['execution', '×3.5']],
   vulnerability: [['vulnerability', '+25%'], ['turns', '2턴']], pain: [['vulnerability', '×2']],
   resonance: [['resonance', '+4']], mixed: [['mixed', '+2']], copy: [['copy', '']],
   wounding_round: [['wound', '+4']], serrated_round: [['wound', '+6']],

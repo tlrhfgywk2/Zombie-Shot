@@ -141,7 +141,7 @@ describe('부착물 강화 판정', () => {
   it('실제 공격탄만 가열하고 열 손실량 이상 보존하지 않는다', () => {
     const hot = volley({ ...gear('muzzleBrake'), magazine: 'extendedMagazine' },
       ['overheat_round', 'split_round', 'reinforced', 'copy', 'standard']);
-    expect(hot.shots.map(s => s.heatAfter)).toEqual([22, 28, 43, 86]);
+    expect(hot.shots.map(s => s.heatAfter)).toEqual([30, 36, 51, 94]);
     expect(magazineResolution([], gear('compensator')).cool(16).cooling).toBe(0);
     const warm = gear('linearCompensator');
     const first = volley(warm, ['insulate_round', 'standard']);

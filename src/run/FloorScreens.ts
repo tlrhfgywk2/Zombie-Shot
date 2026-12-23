@@ -3,7 +3,7 @@ import { mutationPanel, rosterLine } from './FloorMutations';
 import { FINAL_DEPTH } from './eleven';
 import { html } from '../prototype/labDom';
 import { MODS, PERKS, ZONES, zoneDetail, canModify, modBadge } from '../prototype/tactics';
-import { isEleven, currentEncounter, remainingPerks, type RunState } from './campaign';
+import { runEra, isEleven, currentEncounter, remainingPerks, type RunState } from './campaign';
 import { floorAt, positionAt, type RunEncounter } from './content';
 
 export const encounterLabel = { anomaly: '이상 구역', normal: '일반 교전', danger: '위험 교전', boss: '보스 교전' };
@@ -69,7 +69,7 @@ export function modScreen(run: RunState) {
   const perk = run.log.at(-1);
   const choice = !mod ? `<div class="floor-offers">${run.modOffers!.map(m =>
     `<button data-mod="${m}"><strong>${modBadge(m)}</strong><span>${MODS[m].detail}</span></button>`).join('')}</div>`
-    : !target ? `<div class="copy-picker">${run.copies!.filter(c => canModify(mod, c)).map(c =>
+    : !target ? `<div class="copy-picker">${run.copies!.filter(c => canModify(mod, c, runEra(run))).map(c =>
       `<button data-mod-copy="${c.id}"><b>${knownAmmo[c.round].name} #${c.id + 1}</b>${modBadge(c.mod)}</button>`).join('')}</div>`
     : `<div class="mod-confirm"><h2>${knownAmmo[target.round].name} #${target.id + 1}</h2>
        <p>${modBadge(target.mod) || '개조 없음'} → ${modBadge(mod)}</p>

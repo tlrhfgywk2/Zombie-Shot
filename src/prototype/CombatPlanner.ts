@@ -1,3 +1,4 @@
+import { isV19OrLater } from '../data/previousAttachmentBalance';
 import { modBadge, overheated, ZONES, zoneDetail } from './tactics';
 import { chainBonus, chargeForecast, placementFeedback, slotValue } from './PlacementFeedback';
 import { formatCharge, formatGrant } from './weaponCharge';
@@ -29,6 +30,7 @@ function shotNote(shot: Shot) {
     execution: '처형',
     resonance: '동조',
     mixed: '혼합',
+    pain: '약점 직격',
     convergence_round: '연타 증폭',
   };
   const parts = [];
@@ -140,7 +142,7 @@ function shotPreview(frame: Extract<LabFrame, { kind: 'shot' }>, targetName: (id
   const { shot, state } = frame;
   const labels = state.enemies.map(e => targetName(e.id));
   const parts = [ammo[shot.round].name + ' → ' + targetName(frame.targetId), combatIcon('damage') + ' 피해 ' + formatCharge(shot.damage)];
-  if (shot.explosion && state.enemies[0]?.era === 'current') parts.push(`${blastRange(state.tileBlast)}에 기폭 ${shot.explosion.power}`);
+  if (shot.explosion && state.enemies[0] && isV19OrLater(state.enemies[0].era)) parts.push(`${blastRange(state.tileBlast)}에 기폭 ${shot.explosion.power}`);
   if (shot.source === 'dispersal') {
     for (const grant of shot.stackGrants) parts.push(`${labels[grant.lane]} 폭발치 +${grant.amount}`);
   }

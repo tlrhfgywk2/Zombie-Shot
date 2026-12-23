@@ -50,12 +50,11 @@ describe('현행 탄약·부착물 목록', () => {
       ['copy', '복제탄', 0, 0, 0, 'attack'],
       ['vent_round', '방열탄', 8, 1, 0, 'attack'],
       ['transmute_round', '상처 전환탄', 6, 1, 4, 'attack'],
-      ['amplify_round', '중첩 증폭탄', 0, 0, 0, 'support'],
       ['lead_round', '선도탄', 0, 0, 0, 'support'],
       ['overheat_round', '과열탄', 0, 0, 0, 'support'],
       ['insulate_round', '축열탄', 0, 0, 0, 'support'],
       ['preserve_round', '보존탄', 0, 0, 0, 'support'],
-      ['shock_round', '충격탄', 4, 1, 5, 'attack'],
+      ['shock_round', '충격탄', 7, 1, 5, 'attack'],
       ['pulse_shock_round', '맥동 충격탄', 3, 2, 5, 'attack'],
       ['reserve_shock_round', '축전탄', 2, 1, 5, 'attack'],
     ]);
@@ -115,7 +114,7 @@ describe('장전 순서와 사격 이력', () => {
   it('과열과 연속 가열은 실제 공격만 세고 세 번째부터 고유 발열과 독립적으로 적용된다', () => {
     const gear = { muzzle: 'muzzleBrake' } as const;
     const shotHeat = volley(['overheat_round', 'split_round', 'standard', 'reinforced'], gear);
-    expect(shotHeat.frames.flatMap(f => f.kind === 'shot' || f.kind === 'support' ? [f.state.weaponHeat] : [])).toEqual([12, 22, 50, 61]);
+    expect(shotHeat.frames.flatMap(f => f.kind === 'shot' || f.kind === 'support' ? [f.state.weaponHeat] : [])).toEqual([20, 30, 58, 69]);
     const copies = volley(['reinforced', 'reinforced', 'copy', 'copy'], gear);
     expect(copies.shots.map(s => s.heatAfter)).toEqual([3, 6, 11, 16]);
     expect(volley(['copy', 'standard'], gear, copies.end).shots.map(s => s.heatAfter)).toEqual([8, 22]);
@@ -124,7 +123,7 @@ describe('장전 순서와 사격 이력', () => {
       magazine: ['overheat_round', 'split_round', 'standard', 'reinforced', 'standard'] }), () => {});
     controller.edit(2, null);
     const first = controller.preview();
-    expect(first.flatMap(f => f.kind === 'shot' ? [f.shot.heatAfter] : [])).toEqual([22, 28, 61]);
+    expect(first.flatMap(f => f.kind === 'shot' ? [f.shot.heatAfter] : [])).toEqual([30, 36, 69]);
     const before = structuredClone(controller.state);
     expect(controller.preview()).toEqual(first);
     expect(controller.state).toEqual(before);
@@ -164,8 +163,8 @@ describe('장전 순서와 사격 이력', () => {
     expect(kill.end.finalStock).toMatchObject({ preserve_round: 5, reinforced: 5, finisher: 4 });
     expect(kill.end.weaponHeat).toBe(0);
     expect(bases(volley(['resonance', 'lead_round', 'lead_round', 'standard']))[0]).toEqual([14]);
-    expect(bases(volley(['mixed', 'lead_round', 'overheat_round', 'standard']))[0]).toEqual([16]);
-    expect(bases(volley(['standard', 'finisher']))).toEqual([[6], [16]]);
+    expect(bases(volley(['mixed', 'lead_round', 'overheat_round', 'standard']))[0]).toEqual([20]);
+    expect(bases(volley(['standard', 'finisher']))).toEqual([[6], [18]]);
   });
 
   it('현재 체력, 직전 보정 직접 피해, 연속 복제 원본을 독립적으로 사용한다', () => {
@@ -200,13 +199,13 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     Object.assign(split!, { origin: 'division', vulnerable: { percent: 25, remaining: 2 }, awaitingPlanning: true });
     s.enemies.push({ ...split!, id: 'pending', order: 4, hp: 0, explosionStack: 0, revivalPending: true, settledLife: 1 });
     center!.hp = 1;
-    const result = volley(['amplify_round', 'dispersal', 'copy'], {}, s);
+    const result = volley(['dispersal', 'copy'], {}, s);
     expect(result.shots[0]!.explosion?.hits.map(({ lane, hit }) => [lane, hit.damage, hit.absorbed])).toEqual([[1, 10, 4], [2, 13, 0]]);
-    expect(result.shots[0]!.stackGrants).toEqual([{ lane: 1, amount: 10 }, { lane: 2, amount: 10 }]);
-    expect(result.attacks[0]!.state.enemies.map(e => e.explosionStack)).toEqual([0, 17, 19, 0]);
-    expect(result.shots[1]!.explosion?.power).toBe(17);
-    expect(result.attacks[1]!.state.enemies.map(e => e.explosionStack)).toEqual([0, 19, 24, 0]);
-    expect(result.end.stats.damage.explosion).toBe(10 + 13 + 17 + 21);
+    expect(result.shots[0]!.stackGrants).toEqual([{ lane: 1, amount: 5 }, { lane: 2, amount: 5 }]);
+    expect(result.attacks[0]!.state.enemies.map(e => e.explosionStack)).toEqual([0, 12, 14, 0]);
+    expect(result.shots[1]!.explosion?.power).toBe(12);
+    expect(result.attacks[1]!.state.enemies.map(e => e.explosionStack)).toEqual([0, 14, 19, 0]);
+    expect(result.end.stats.damage.explosion).toBe(10 + 13 + 12 + 15);
   });
 
   it('취약탄과 복제탄은 직접 타격 없이 전장 전체에 기폭한 뒤 중심의 취약 시간을 누적한다', () => {
@@ -219,7 +218,7 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     ]);
     expect(result.shots[1]!.explosion?.hits.map(h => h.hit.damage)).toEqual([11, 9, 9]);
     expect(result.end.enemies[0]!.vulnerable).toEqual({ percent: 25, remaining: 3 });
-    expect(volley(['copy', 'amplify_round'], {}, s).end.enemies[0]!.explosionStack).toBe(10);
+    expect(volley(['copy', 'insulate_round'], {}, s).end.enemies[0]!.explosionStack).toBe(10);
     s.enemies[0]!.shield = 8;
     expect(volley(['vulnerability'], {}, s).shots[0]!.explosion?.hits[0]?.hit).toMatchObject({ absorbed: 8, removed: 2 });
     s.enemies[0]!.hp = 1;
@@ -261,8 +260,8 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
     const vent = volley(['vent_round', 'copy', 'copy'], {}, s);
     expect(vent.shots.map(shot => [shot.spentHeat, shot.heatBefore, shot.directBases[0]!.adjusted]))
       .toEqual([[20, 5, 28], [5, 0, 13], [0, 0, 8]]);
-    const spread = volley(['amplify_round', 'dispersal'], {}, s);
-    expect(spread.attacks[0]!.state.enemies.map(e => e.explosionStack)).toEqual([15, 17, 19]);
+    const spread = volley(['dispersal'], {}, s);
+    expect(spread.attacks[0]!.state.enemies.map(e => e.explosionStack)).toEqual([12, 12, 14]);
   });
 
   it('유효 타격 수와 전이 이력은 대상별이며 레일은 고유율에 포함되지 않는다', () => {
@@ -325,9 +324,9 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
   it('예열은 지원 첫 발에도 한 번 적용되고 보열·축열·변이는 턴 행동을 유지한다', () => {
     const gear = { muzzle: 'linearCompensator' } as const;
     const first = volley(['overheat_round', 'standard'], gear);
-    expect(first.frames[0]).toMatchObject({ support: { heatBefore: 18, heatAfter: 30 } });
-    expect(first.shots[0]!.heatAfter).toBe(58);
-    expect(volley(['standard'], gear, first.end).shots[0]!.heatBefore).toBe(29);
+    expect(first.frames[0]).toMatchObject({ support: { heatBefore: 18, heatAfter: 38 } });
+    expect(first.shots[0]!.heatAfter).toBe(66);
+    expect(volley(['standard'], gear, first.end).shots[0]!.heatBefore).toBe(33);
     const cold = startLabEncounter(stage(), owned, undefined, 5, ['lowTemperature']);
     expect(volley(['standard'], { muzzle: 'compensator' }, cold).end.weaponHeat).toBe(11.5);
     const insulated = volley(['insulate_round'], { muzzle: 'compensator' }, cold);

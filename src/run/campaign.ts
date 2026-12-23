@@ -80,7 +80,7 @@ export interface RunState extends Inventory {
   selectedMod?: Mod | null;
   selectedCopy?: number | null;
   nextId?: number;
-  version: typeof RUN_VERSION | 22 | 21 | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13;
+  version: typeof RUN_VERSION | 23 | 22 | 21 | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13;
   generation: typeof ELEVEN | typeof FOUR_GENERATION | typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
   upgradesUsed?: number;
@@ -121,7 +121,7 @@ export const isEleven = (run: RunState) => run.scheduleGeneration === ELEVEN;
 export const isFour = (run: RunState) => isEleven(run) || run.scheduleGeneration === FOUR_GENERATION;
 export const isEndless = (run: RunState) => run.scheduleGeneration === FOUR_GENERATION || run.scheduleGeneration === RUN_GENERATION;
 export const isFloorRun = (run: RunState) => isEleven(run) || isEndless(run);
-export const runEra = (run: RunState): BalanceEra => !isFloorRun(run) ? 'v13' : run.version === 14 ? 'v14' : run.version === 15 ? 'v15' : run.version === 16 ? 'v16' : run.version === 17 ? 'v17' : run.version === 18 ? 'v18' : 'current';
+export const runEra = (run: RunState): BalanceEra => !isFloorRun(run) ? 'v13' : run.version === 14 ? 'v14' : run.version === 15 ? 'v15' : run.version === 16 ? 'v16' : run.version === 17 ? 'v17' : run.version === 18 ? 'v18' : run.version <= 23 ? 'v23' : 'current';
 export const hasRecovery = (run: RunState) => isFloorRun(run) && run.recoverySince !== undefined && run.revision >= run.recoverySince;
 // 최초 한도 지급은 개편 전 확정 원장에서만 재현한다.
 const historicalBossBonus = 3;
@@ -148,6 +148,10 @@ export function createOperation(seed: string, buildId = 'LOCAL', instanceId = se
   return createDeckOperation(seed, buildId, instanceId, mode, 'grid-v1', RUN_VERSION);
 }
 
+export function createV23Operation(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
+  return createDeckOperation(seed, buildId, instanceId, 'deck', 'grid-v1', 23);
+}
+
 export function createV22Operation(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
   return createDeckOperation(seed, buildId, instanceId, 'deck', 'grid-v1', 22);
 }
@@ -162,7 +166,7 @@ export function createV20Operation(seed: string, buildId = 'LOCAL', instanceId =
 }
 
 function createDeckOperation(seed: string, buildId: string, instanceId: string, mode: AmmoMode,
-  distanceRule: DistanceRule, version: 20 | 21 | 22 | 23): RunState {
+  distanceRule: DistanceRule, version: 20 | 21 | 22 | 23 | typeof RUN_VERSION): RunState {
   const run = createV19Operation(seed, buildId, instanceId, mode);
   if (mode === 'legacy') return run;
   delete run.capacity;
@@ -520,7 +524,7 @@ export function remainingPerks(run: RunState) {
 }
 
 function openModification(run: RunState): RunState {
-  const compatible = modIds.filter(mod => run.copies!.some(c => canModify(mod, c)));
+  const compatible = modIds.filter(mod => run.copies!.some(c => canModify(mod, c, runEra(run))));
   const modOffers = shuffle(compatible, seededRandom(run.seed + ':mod:' + run.depth)).slice(0, 3);
   return { ...run, phase: 'mod', manual: false, perkOffers: undefined, selectedCopy: null, selectedMod: null, modOffers };
 }
@@ -539,7 +543,7 @@ export function selectMod(run: RunState, mod: Mod | null, revision: number) {
 
 export function selectCopy(run: RunState, copyId: number | null, revision: number) {
   if (run.phase !== 'mod' || revision !== run.revision || !run.selectedMod || copyId === run.selectedCopy ||
-    (copyId !== null && (run.selectedCopy !== null || !run.copies?.some(c => c.id === copyId && canModify(run.selectedMod!, c))))) return run;
+    (copyId !== null && (run.selectedCopy !== null || !run.copies?.some(c => c.id === copyId && canModify(run.selectedMod!, c, runEra(run)))))) return run;
   return record(run, { type: 'selectCopy', copyId }, { selectedCopy: copyId });
 }
 
@@ -549,7 +553,7 @@ export function resolveModification(run: RunState, revision: number, skip = fals
   let copies = run.copies;
   let action: Action = { type: 'skipMod' };
   if (!skip) {
-    if (!mod || !run.modOffers?.includes(mod) || copyId == null || !copies.some(c => c.id === copyId && canModify(mod, c))) return run;
+    if (!mod || !run.modOffers?.includes(mod) || copyId == null || !copies.some(c => c.id === copyId && canModify(mod, c, runEra(run)))) return run;
     action = { type: 'modify', copyId, mod };
     copies = copies.map(c => c.id === copyId ? { ...c, mod } : c);
   }

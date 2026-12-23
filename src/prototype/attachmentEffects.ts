@@ -1,6 +1,6 @@
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
 import { resolvedAttachment } from '../data/attachmentDefinitions';
-import { PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, isV14OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV19OrLater, PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, isV14OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AttachmentId, AttachmentModifier, HitCondition, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { ammo, isSupport, type Round } from './ammoCatalog';
 import { placementMatches, placementReasons, type Placement } from './placement';
@@ -139,7 +139,7 @@ export class AttachmentEffects {
     if (!isV14OrLater(this.era)) return { percent, remaining };
     const increment = this.adjust('reapplyPercent', 0, log);
     const streak = increment ? (previous.streak ?? 0) + 1 : 0;
-    if (this.era === 'current' && !this.legacyVulnerability) {
+    if (isV19OrLater(this.era) && !this.legacyVulnerability) {
       // 레이저 누적 보너스를 제외한 기본 취약률끼리 비교한 뒤 보너스를 한 번만 더한다.
       const base = Math.max(previous.percent - (previous.bonus ?? 0), percent);
       return strongest([{ percent: base, remaining: previous.remaining + remaining }], streak, increment * streak)!;

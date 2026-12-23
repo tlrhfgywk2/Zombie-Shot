@@ -113,10 +113,10 @@ describe('장전 순번과 실제 발사 이력', () => {
 
   it('첫 타격만 강화하고 세 번째 공격탄이 고유 열 0이어도 추가 열은 5다', () => {
     const frames = volley(['lead_round', 'split_round', 'standard', 'finisher'], { grip: 'tacticalGrip' });
-    expect(bases(frames)).toEqual([[14, 3, 3], [12], [22]]);
+    expect(bases(frames)).toEqual([[14, 3, 3], [12], [24]]);
     const hot = volley(['overheat_round', 'split_round', 'preserve_round', 'reinforced', 'copy'],
       { muzzle: 'muzzleBrake', magazine: 'extendedMagazine' });
-    expect(shots(hot).map(s => s.heatAfter)).toEqual([22, 28, 33]);
+    expect(shots(hot).map(s => s.heatAfter)).toEqual([30, 36, 41]);
     expect(bases(hot)).toEqual([[3, 3, 3], [26], [16]]);
     expect(hot.at(-1)!.state.remainingAmmo).toMatchObject({ reinforced: 4, copy: 3 });
     for (const id of DEFERRED_ROUNDS) expect(isRound(id)).toBe(false);

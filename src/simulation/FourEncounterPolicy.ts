@@ -3,7 +3,7 @@ import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { ammo, dischargeEligible, isRound, type Round } from '../prototype/ammoCatalog';
 import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from '../prototype/labEncounter';
 import { canModify, overheated, type Mod, type PhysicalRound } from '../prototype/tactics';
-import { acknowledgeResults, advanceRun, choosePerk, chooseRoute, combatLoadout, currentEncounter,
+import { runEra, acknowledgeResults, advanceRun, choosePerk, chooseRoute, combatLoadout, currentEncounter,
   encounterDeckSeed, enterEncounter, mutationLimit, finishFight, firstAid, rerollShop, resolveModification, selectCopy,
   selectMod, takeOffer, type RunState, type VolleyInput } from '../run/campaign';
 import { positionAt } from '../run/content';
@@ -47,7 +47,7 @@ export function physicalVolley(state: LabEncounter, kit: LoadoutSnapshot): Volle
 export function playFourFight(run: RunState, observe?: (state: LabEncounter, beforePlanning?: LabEncounter) => void) {
   const encounter = currentEncounter(run);
   const kit = combatLoadout(run);
-  let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, 'current', kit, encounterDeckSeed(run));
+  let state = startLabEncounter(encounter.stage, run.ownedAmmo, undefined, run.hp, encounter.appliedMutationIds, runEra(run), kit, encounterDeckSeed(run));
   const volleys: VolleyInput[] = [];
   let beforePlanning: LabEncounter | undefined;
   while (state.phase === 'planning') {
@@ -57,7 +57,7 @@ export function playFourFight(run: RunState, observe?: (state: LabEncounter, bef
     const input = physicalVolley(state, kit);
     if (state.deck!.exchanged !== undefined) input.exchangeId = state.deck!.exchanged;
     const targeted = selectStartingTarget(state, input.targetId);
-    const frames = [...resolveLabVolley(targeted, input.magazine, kit, 'current', input)];
+    const frames = [...resolveLabVolley(targeted, input.magazine, kit, runEra(run), input)];
     const end = frames.at(-1);
     if (observe) beforePlanning = frames.at(-2)?.state;
     if (!end) throw Error('실탄 또는 발사 입력 오류');
@@ -85,7 +85,7 @@ export function playFourStep(run: RunState, path: readonly number[] = [1, 1]): R
     case 'combat': return finishFight(run, currentEncounter(run).id, playFourFight(run).volleys, rev);
     case 'results': return acknowledgeResults(run, rev);
     case 'reward': {
-      const ammo = pick(ammoOptions(run));
+      const ammo = pick(ammoOptions(run, runEra(run)));
       return ammo ? takeOffer(run, ammo.id, rev) : advanceRun(run, rev);
     }
     case 'shop': {
@@ -105,7 +105,7 @@ export function playFourStep(run: RunState, path: readonly number[] = [1, 1]): R
         return selectMod(run, order.find(m => run.modOffers!.includes(m))!, rev);
       }
       if (run.selectedCopy == null) {
-        const copy = run.copies!.filter(c => !c.mod && canModify(run.selectedMod!, c)).sort((a,b) => value(b) - value(a))[0];
+        const copy = run.copies!.filter(c => !c.mod && canModify(run.selectedMod!, c, runEra(run))).sort((a,b) => value(b) - value(a))[0];
         return copy ? selectCopy(run, copy.id, rev) : resolveModification(run, rev, true);
       }
       return resolveModification(run, rev);

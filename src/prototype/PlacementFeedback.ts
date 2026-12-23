@@ -1,3 +1,4 @@
+import { isV19OrLater } from '../data/previousAttachmentBalance';
 import { modBadge, overheated } from './tactics';
 import { ammoInspectors, type Inspection } from './AmmoTooltips';
 import { ammoDamage } from './AmmoStats';
@@ -79,7 +80,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
       const round = button.dataset.round;
       const candidate = isRoundForEra(round, game.era) && planning && !button.matches(':disabled, [data-copy][aria-pressed="true"]') ? game.previewEdit(selected, round, button.dataset.copy === undefined ? undefined : Number(button.dataset.copy)) : undefined;
       if (round && !candidate) return;
-      const charge = candidate && game.era === 'current' ? chargeForecast(candidate.frames) : '';
+      const charge = candidate && isV19OrLater(game.era) ? chargeForecast(candidate.frames) : '';
       if (!rule) return charge ? { lines: [], charge } : undefined;
       const cell = candidate ? selected : Number(button.dataset.slot);
       const slots = candidate?.slots ?? game.slots;
@@ -185,7 +186,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
     }
 
     for (const control of controls) {
-      if (planning && (rule || (game.era === 'current' && control.dataset.round))) ammoInspectors.set(control, inspect);
+      if (planning && (rule || (isV19OrLater(game.era) && control.dataset.round))) ammoInspectors.set(control, inspect);
       else ammoInspectors.delete(control);
     }
   }

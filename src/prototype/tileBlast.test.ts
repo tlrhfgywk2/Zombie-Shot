@@ -122,11 +122,11 @@ it.each([0, 10])('직격 또는 충격 %i로 중심이 죽어도 기폭하고 �
   expect(b!.state.playerHp).toBe(5);
 });
 
-it('증폭과 복제의 부여 순서, 기폭 개조의 소모 예외와 개별 보정을 지킨다', () => {
+it('확산탄과 복제의 부여 순서, 기폭 개조의 소모 예외와 개별 보정을 지킨다', () => {
   const s = start();
-  const [amplified, copy] = shoot(s, ['amplify_round', 'dispersal', 'copy']);
-  expect(stacks(amplified!)).toEqual([6, 10, 10, 0]);
-  expect(copy!.shot.explosion?.power).toBe(6);
+  const [spread, copy] = shoot(s, ['dispersal', 'copy']);
+  expect(stacks(spread!)).toEqual([3, 5, 5, 0]);
+  expect(copy!.shot.explosion?.power).toBe(3);
   expect(copy!.shot.stackGrants.map(g => g.amount)).toEqual([3, 5, 5]);
   s.enemies[0]!.explosionStack = 6;
   Object.assign(s.enemies[1]!, { shield: 3, vulnerable: { percent: 25, remaining: 2 } });
@@ -185,7 +185,7 @@ it('산란장의 첫 소환체도 현재 칸에서 판정하고 개별 취약을
   const child = s.enemies[2]!;
   expect(child.origin).toBe('summon');
   child.vulnerable = { percent: 25, remaining: 2 };
-  const [grant, blast] = shoot(s, ['amplify_round', 'dispersal', 'standard']);
-  expect(stacks(grant!)).toEqual([6, 10, 10]);
-  expect(blast!.shot.explosion?.hits.map(h => h.hit.damage)).toEqual([6, 6, 8]);
+  const [grant, blast] = shoot(s, ['dispersal', 'standard']);
+  expect(stacks(grant!)).toEqual([3, 5, 5]);
+  expect(blast!.shot.explosion?.hits.map(h => h.hit.damage)).toEqual([3, 3, 4]);
 });

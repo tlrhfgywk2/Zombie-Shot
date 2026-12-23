@@ -2,7 +2,7 @@ import type { CombatController } from './CombatController';
 import type { AttachmentEffects } from './attachmentEffects';
 import { modBadge, modIds } from './tactics';
 import { countRounds, HAND_SIZE, OPENING_DRAW_BONUS, type Cartridge } from './ammoDeck';
-import { ammo, isRound } from './ammoCatalog';
+import { deckRounds, knownAmmo as ammo, isRoundForEra } from './ammoCatalog';
 import { ammoStats } from './AmmoStats';
 
 export const handPanel = `<section class="ammo-hand" aria-label="이번 턴 탄약">
@@ -17,12 +17,12 @@ export const handPanel = `<section class="ammo-hand" aria-label="이번 턴 탄�
   <output class="deal-note" role="status"></output>
 </section>`;
 
-function breakdown(pile: readonly Cartridge[]) {
+function breakdown(pile: readonly Cartridge[], era: CombatController['era']) {
   if (!pile.length) return '<li>비어 있습니다.</li>';
   const counts = countRounds(pile.filter(c => !c.mod));
   const modified = modIds.map(mod => ({ mod, counts: countRounds(pile.filter(c => c.mod === mod)) }));
   // 목록은 항상 도감 순서다. 다음 탄을 추측할 수 있는 삽입 순서도 노출하지 않는다.
-  return Object.keys(ammo).filter(isRound).map(r =>
+  return deckRounds(era).map(r =>
     (counts[r] ? `<li>${ammo[r].name}<b>${counts[r]}발</b></li>` : '') +
     modified.map(m => m.counts[r] ? `<li>${ammo[r].name} ${modBadge(m.mod)}<b>${m.counts[r]}발</b></li>` : '').join('')).join('');
 }
@@ -55,7 +55,7 @@ export function mountAmmoHand(root: HTMLElement, game: CombatController) {
       for (const zone of ['draw', 'discard'] as const) {
         const details = root.querySelector<HTMLDetailsElement>(`[data-pile="${zone}"]`)!;
         details.querySelector('b')!.textContent = String(deck[zone].length);
-        details.querySelector('ul')!.innerHTML = breakdown(deck[zone]);
+        details.querySelector('ul')!.innerHTML = breakdown(deck[zone], game.era);
       }
       note.textContent = [
         deck.scalesReduction && `인분 · 뽑기 −${deck.scalesReduction}`,
@@ -65,7 +65,7 @@ export function mountAmmoHand(root: HTMLElement, game: CombatController) {
         deck.hand.length > deck.retained && `${deck.hand.length - deck.retained}발 뽑음`,
       ].filter(Boolean).join(' · ');
       choices.innerHTML = deck.hand.map(({ round, id, mod }) => {
-        if (!isRound(round)) throw new Error('덱에 없는 탄약입니다.');
+        if (!isRoundForEra(round, game.era)) throw new Error('덱에 없는 탄약입니다.');
         const d = ammo[round];
         return `<button data-round="${round}" data-copy="${id}" data-family="${d.family}" data-ammo-info>
           <span class="hand-action"><i class="round-mark" aria-hidden="true"></i><span></span></span>

@@ -4,7 +4,7 @@ import { playFourStep, playFourFight } from '../../simulation/FourEncounterPolic
 import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../../prototype/labEncounter';
 import { labTestSetup } from '../../prototype/labTestSetup';
 import type { EnemySetup } from '../../prototype/labArena';
-import { acknowledgeResults, advanceRun, combatLoadout, createV20Operation, createV19Operation, createRun, currentEncounter, encounterDeckSeed,
+import { runEra, acknowledgeResults, advanceRun, combatLoadout, createV20Operation, createV19Operation, createRun, currentEncounter, encounterDeckSeed,
   enterEncounter, finishFight, firstAid, type RunState } from '../campaign';
 import { readPlayableRun, readRun } from '../save';
 import { addTurn, beginAttempt, boundReport, committed, describeReport, newReport, observedTurn } from './report';
@@ -27,7 +27,7 @@ function play(recorder?: Recorder, retry = false) {
   const setup = labTestSetup({ ownedAmmo: active.ownedAmmo, attachments: combatLoadout(active), magazine: [] });
   setup.stage = stage;
   function attempt(stop = false) {
-    const game = new CombatController(setup, () => {}, active.hp, appliedMutationIds, 'current', encounterDeckSeed(active));
+    const game = new CombatController(setup, () => {}, active.hp, appliedMutationIds, runEra(active), encounterDeckSeed(active));
     recorder?.attempt(active);
     do {
       const start = game.state;
@@ -62,12 +62,12 @@ describe('개발자 실전 기록', () => {
     expect(attempt.entry.copies!.some(c => c.mod)).toBe(true);
     const kit = combatLoadout(run);
     const { stage, id } = currentEncounter(run);
-    let state = startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, [], 'current', kit, encounterDeckSeed(run));
+    let state = startLabEncounter(stage, run.ownedAmmo, undefined, run.hp, [], runEra(run), kit, encounterDeckSeed(run));
     const { volleys } = playFourFight(run);
     for (const input of volleys) {
       if (input.exchangeId !== undefined) state = quickExchange(state, input.exchangeId);
       const start = selectStartingTarget(state, input.targetId);
-      const frames = [...resolveLabVolley(start, input.magazine, kit, 'current', input)];
+      const frames = [...resolveLabVolley(start, input.magazine, kit, runEra(run), input)];
       addTurn(attempt, observedTurn(start, input, frames, input.magazine.map((_, i) => i)));
       state = frames.at(-1)!.state;
     }

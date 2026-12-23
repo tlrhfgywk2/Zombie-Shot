@@ -15,12 +15,12 @@ const patterns = {
   residual: 'highExplosive * standard standard',
   shock_round: '* copy standard reinforced', pulse_shock_round: 'serrated_round * standard reinforced',
   reserve_shock_round: 'standard standard standard *', vent_round: 'standard standard * follow_up',
-  transmute_round: 'serrated_round * residual split_round', amplify_round: '* serrated_round split_round copy',
+  transmute_round: 'serrated_round * residual split_round',
   lead_round: '* reinforced split_round standard', overheat_round: '* standard standard vent_round',
   insulate_round: 'standard standard * reinforced', preserve_round: '* reinforced follow_up standard',
 };
 const alternative = {
-  amplify_round: 'serrated_round', lead_round: 'mixed', overheat_round: 'vent_round',
+  lead_round: 'mixed', overheat_round: 'vent_round',
   insulate_round: 'resonance', preserve_round: 'reinforced',
 };
 function fit(list, size) {
@@ -93,8 +93,7 @@ export function controls(g, { index }) {
           variants.attack = fill(alternative[id]);
           variants.support = fill(id === 'overheat_round' ? 'insulate_round' : 'overheat_round');
           variants.second = [...row];
-          variants.second[(slot + 1) % row.length] = id === 'amplify_round' ? 'highExplosive'
-            : id === 'overheat_round' ? 'standard' : 'mixed';
+          variants.second[(slot + 1) % row.length] = id === 'overheat_round' ? 'standard' : 'mixed';
         }
         for (const [key, rounds] of Object.entries(variants)) {
           const stats = finish(g, stage, gear, rounds, heat, []);

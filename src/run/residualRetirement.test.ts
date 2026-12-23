@@ -5,7 +5,7 @@ import { labTestSetup } from '../prototype/labTestSetup';
 import { canReserve, restoreStock } from '../prototype/labStock';
 import { validateSetup } from '../prototype/labStorage';
 import { BUILDS } from '../prototype/labPresets';
-import { currentRounds, roundsForEra } from './ammoGeneration';
+import { roundsForEra } from './ammoGeneration';
 import { rewardPool } from './ammoRewards';
 import { ammoOptions, shopOffers } from './economy';
 import { createRun, runEra, takeOffer } from './campaign';
@@ -20,12 +20,12 @@ const memory = () => {
 
 describe('v18 잔류탄 퇴역', () => {
   it('현행 탄약·보상·상점·복제·장전 및 시험장에서 제외한다', () => {
-    expect(Object.keys(ammo)).toHaveLength(26);
+    expect(Object.keys(ammo)).toHaveLength(25);
     expect(isRound('residual')).toBe(false);
     expect(isKnownRound('residual')).toBe(true);
     expect(isRoundForEra('residual', 'v17')).toBe(true);
     expect(isRoundForEra('residual', 'current')).toBe(false);
-    expect(currentRounds).toEqual(roundsForEra('v17').filter(r => r !== 'residual'));
+    expect(roundsForEra('v18')).toEqual(roundsForEra('v17').filter(r => r !== 'residual'));
     const run = createRun('퇴역 검증');
     expect(run.version).toBe(19);
     expect(rewardPool(run).some(r => r.round === 'residual')).toBe(false);

@@ -42,7 +42,7 @@ export function trace(g, start, play, m, items) {
       if (a.inheritance) inc(m, 'inherited', a.inheritance.wound + a.inheritance.explosionStack);
       for (const u of a.supportUses) if (u.useful) used.add(u.index);
       const d = g.ammo[a.source ?? a.round];
-      if (a.after && d.stack) inc(m, 'payload', d.stack * (a.supportUses.some(u => u.useful && magazine[u.index] === 'amplify_round') ? 2 : 1));
+      if (a.after && d.stack) inc(m, 'payload', d.stack);
     }
     if (f.kind === 'support' && f.support.applied) {
       const a = f.support;

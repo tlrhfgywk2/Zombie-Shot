@@ -220,7 +220,7 @@ describe('손과 실제로 사용한 탄약', () => {
   });
 
   it('지원탄만 뽑아도 적이 행동하고 잘못된 표준탄은 거부한다', () => {
-    const state = fixture(['lead_round', 'insulate_round', 'amplify_round', 'overheat_round', 'preserve_round']);
+    const state = fixture(['lead_round', 'insulate_round', 'lead_round', 'overheat_round', 'preserve_round']);
     expect([...resolveLabVolley(state, ['standard'])]).toEqual([]);
     const frames = [...resolveLabVolley(state, ['lead_round'])];
     expect(frames.map(f => f.kind)).toEqual(['support', 'turn', 'approach', 'cleanup']);
@@ -249,11 +249,11 @@ describe('손과 실제로 사용한 탄약', () => {
   });
 
   it('표준탄과 원본 없는 복제탄을 건너뛰고 다른 지원탄의 소모 순서를 유지한다', () => {
-    const state = fixture(['preserve_round', 'standard', 'reinforced', 'copy', 'amplify_round']);
+    const state = fixture(['preserve_round', 'standard', 'reinforced', 'copy', 'overheat_round']);
     for (const skip of ['standard', 'copy'] as const) {
-      const frames = [...resolveLabVolley(state, ['amplify_round', 'preserve_round', skip, 'reinforced'])];
+      const frames = [...resolveLabVolley(state, ['overheat_round', 'preserve_round', skip, 'reinforced'])];
       expect(frames[2]).toMatchObject({ shot: { preserved: false, supportUses: [{ index: 0 }] } });
-      expect(frames[3]).toMatchObject({ shot: { preserved: true, directBases: [{ adjusted: 26 }], supportUses: [{ index: 1, useful: true }] } });
+      expect(frames[3]).toMatchObject({ shot: { preserved: true, directBases: [{ adjusted: 26 }], supportUses: [{ index: 0, useful: true }, { index: 1, useful: true }] } });
       expect(frames.at(-1)!.state.deck!.hand[0]).toEqual(state.deck!.hand[2]);
     }
     const copy = [...resolveLabVolley(state, ['reinforced', 'preserve_round', 'copy'])];
@@ -299,8 +299,8 @@ describe('손과 실제로 사용한 탄약', () => {
     for (const index of [-1, 1, 2, 0.5]) expect(resolve(index)).toEqual([]);
     const frames = resolve(0);
     expect(frames[0]).toMatchObject({ shot: { chargeSpent: 8 } });
-    expect(frames[1]).toMatchObject({ shot: { chargeGrant: 8 } });
-    expect(frames.at(-1)!.state.weaponCharge).toBe(9);
+    expect(frames[1]).toMatchObject({ shot: { chargeGrant: 11 } });
+    expect(frames.at(-1)!.state.weaponCharge).toBe(12);
     const reverse = [...resolveLabVolley(state, [...rounds].reverse())];
     expect(reverse.at(-1)!.state.deck).toEqual(frames.at(-1)!.state.deck);
   });

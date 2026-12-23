@@ -8,7 +8,7 @@ async function verifyDeck(page) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
   assert.match(await loc('.cover-brief').innerText(), /11층 작전/);
-  for (const [guide, selector, count] of [['ammo', '[data-guide-round]', 26], ['gear', '[data-guide-item]', 27]]) {
+  for (const [guide, selector, count] of [['ammo', '[data-guide-round]', 25], ['gear', '[data-guide-item]', 27]]) {
     await click('[data-guide="' + guide + '"]');
     assert.equal(await loc(selector).count(), count);
     await click('[data-close-guide]');
@@ -74,7 +74,7 @@ async function verifyDeck(page) {
 async function verifyMutationEntry(page) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
-  // d98caea에서 생성한 재고 모드 입구다. 새 작전은 v23 덱으로만 시작한다.
+  // d98caea에서 생성한 재고 모드 입구다. 새 작전은 v24 덱으로만 시작한다.
   const saved = await readFile(new URL('../src/run/fixtures/v19-stock-entry.json', import.meta.url), 'utf8');
   await page.evaluate(raw => localStorage.setItem('zombie-shot.extraction.linear.v19', raw), saved);
   await page.reload();

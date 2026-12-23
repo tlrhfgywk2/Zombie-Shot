@@ -1,6 +1,6 @@
 import { operationAmmo } from './ammoCatalog';
 import { MODS, ZONES, type Mod, type Zone } from './tactics';
-import { isV17OrLater, isV16OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV19OrLater, isV17OrLater, isV16OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { AttachmentEffects, decayVulnerability, highestDirectHit, type Activation } from './attachmentEffects';
 import type { AmmoFamily } from '../combat/types';
@@ -139,19 +139,19 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
   const revised = isV12OrLater(era);
   const historical = era === 'original' || era === 'expanded';
-  const carryoverWounds = era === 'current' && !legacyCarryoverWounds;
-  const manual = era === 'current' && !legacyAutoDischarge;
+  const carryoverWounds = isV19OrLater(era) && !legacyCarryoverWounds;
+  const manual = isV19OrLater(era) && !legacyAutoDischarge;
   const validSelection = dischargeIndex === undefined ||
     (manual && rawCharge(startCharge) > 0n && dischargeEligible(locked, dischargeIndex));
-  const ammo = ammoForEra(era === 'current' && legacyCarryoverWounds ? 'v18' : era, legacyGrants);
-  const shockRule = !manual ? 'automatic' : legacyDoublingShock ? 'doubling' : 'encounter';
-  const encounterShock = shockRule === 'encounter';
+  const ammo = ammoForEra(isV19OrLater(era) && legacyCarryoverWounds ? 'v18' : era, legacyGrants);
+  const shockRule = !manual ? 'automatic' : legacyDoublingShock ? 'doubling' : era === 'v23' ? 'v23' : 'encounter';
+  const encounterShock = shockRule === 'encounter' || shockRule === 'v23';
   const counts = new Map<Round, number>();
   for (const round of locked) counts.set(round, (counts.get(round) ?? 0) + 1);
   const largestGroup = Math.max(0, ...counts.values());
   let effect: ShotEffect & { pursuitDamage?: number; linkedHits?: number } = { source: null, bonus: 0 };
   const retainSpecial = deckMode && !legacyPreserve;
-  const support = new SupportEffects(bank, !revised);
+  const support = new SupportEffects(bank, !revised, era);
   let previousOrigin: number | undefined;
   let previousDamage = 0;
   let previousFamily: AmmoFamily | 'SHOCK' | undefined;
@@ -167,7 +167,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const result = support.activate(round, index, heat);
     if (deckMode && round === 'preserve_round' && result.applied) result.note = retainSpecial ? deckPreserve.summary : '첫 타격 +10';
     if (!historical && result.applied) {
-      if (round === 'overheat_round') result.heatAfter += 12;
+      if (round === 'overheat_round') result.heatAfter += ammo.overheat_round.immediateHeat;
       if (round === 'insulate_round') result.heatAfter += 20;
     }
     result.heatAfter += equipment.adjust('heatOnShot', 0, activations, { shot: index + 1 });
@@ -201,7 +201,10 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
         bonus = base * ammo.execution.bonus;
       }
       if (round === 'resonance') bonus = largestGroup * ammo.resonance.perRound;
-      if (round === 'mixed') bonus = counts.size * ammo.mixed.perType;
+      if (round === 'mixed') {
+        bonus = counts.size * ammo.mixed.perType;
+        if ('distinctThreshold' in ammo.mixed && counts.size >= ammo.mixed.distinctThreshold) bonus += ammo.mixed.distinctBonus;
+      }
       if (round === 'convergence_round') bonus = state.qualifyingHitCount * ammo[round].perPriorHit;
       if (round === 'relay_round' && previousOrigin !== undefined && origin !== previousOrigin) {
         const ratio = historical ? 75 : equipment.adjust('inheritancePercent', 75, activations);
@@ -214,7 +217,10 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
         effect.pursuitDamage = ammo[round].pursuitDamage;
       }
     }
-    const { source, bonus } = effect;
+    const { source } = effect;
+    // 복제탄도 실제 표적의 취약을 다시 확인한다. 원본에 저장하거나 추가 타격에 더하지 않는다.
+    const bonus = effect.bonus + (source === 'pain' && state.vulnerable && 'vulnerableBaseBonus' in ammo.pain
+      ? ammo.pain.vulnerableBaseBonus : 0);
     let heatBefore = weapon.hasFired || mods ? weapon.weaponHeat : equipment.adjust('openingHeat', weapon.weaponHeat, activations);
     const vent = source === 'vent_round' ? Math.min(heatBefore, 20) : 0;
     heatBefore -= vent;
@@ -252,7 +258,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const preserved = pending.has('preserve_round') && round !== 'standard' && (historical || !!source);
     const flat = vent + terminal + (preserved && !historical ? 10 : 0) + support.bank + (pending.get('heat_charge_round')?.value ?? 0)
       + (pending.has('lead_round') ? 6 : 0);
-    const amplified = pending.has('amplify_round') ? 2 : 1;
+    const amplified = era !== 'current' && pending.has('amplify_round') ? 2 : 1;
     const intrinsicTransfer = definition && 'transferBps' in definition ? definition.transferBps : 0;
     const conduct = pending.has('conduct_round');
     const transferBps = conduct && !historical ? Math.max(5000, intrinsicTransfer) : intrinsicTransfer;

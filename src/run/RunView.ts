@@ -2,7 +2,7 @@ import { previewVitals } from './FloorMutations';
 import { modScreen, perkScreen, routeScreen } from './FloorScreens';
 import { isEleven, mutationLimit, selectCopy, selectMod, resolveModification, choosePerk, chooseRoute } from './campaign';
 import type { Perk, Mod } from '../prototype/tactics';
-import { RUN_VERSION, usesTileBlast } from './content';
+import { DECK_VERSIONS, PREVIOUS_DECK_VERSIONS, RUN_VERSION, usesTileBlast } from './content';
 import { mountAmmoTooltips } from '../prototype/AmmoTooltips';
 import { Recorder } from './debug/recorder';
 import { mountReportPanel } from './debug/panel';
@@ -46,9 +46,9 @@ export function mountRun(root: HTMLElement) {
   if (recorder) mountReportPanel(main, recorder);
   const otherMode = mode === 'legacy' ? 'deck' : 'legacy';
   const rules = mode === 'deck' && new URLSearchParams(location.search).get('rules');
-  const version = rules === 'v19' ? 19 : rules === 'v20' ? 20 : rules === 'v21' ? 21 : rules === 'v22' ? 22 : RUN_VERSION;
+  const version = PREVIOUS_DECK_VERSIONS.find(v => rules === 'v' + v) ?? RUN_VERSION;
   const historical = mode === 'legacy' || version !== RUN_VERSION;
-  const resumableDeck = () => [RUN_VERSION, 22, 21, 20, 19].find(v => readPlayableRun(localStorage, false, 'deck', v));
+  const resumableDeck = () => DECK_VERSIONS.find(v => readPlayableRun(localStorage, false, 'deck', v));
   const saveKey = storageKeys(mode, version).save;
   const currentSave = () => readPlayableRun(localStorage, true, mode, mode === 'deck' ? version : undefined);
   let save: RunState | null = null;
@@ -187,7 +187,7 @@ export function mountRun(root: HTMLElement) {
         : titleScreen(playing(save) ? save : null, best, mode, otherMode === 'deck' ? !!resumableDeck() : !!readPlayableRun(localStorage, false, otherMode), version);
       if (!configuring && historical) el('[data-new]').textContent = '11층 작전으로 →';
       if (!configuring && mode === 'deck') {
-        for (const old of [22, 21, 20, 19]) {
+        for (const old of PREVIOUS_DECK_VERSIONS) {
           if (old === version || !readPlayableRun(localStorage, false, mode, old)) continue;
           const button = document.createElement('button');
           button.dataset.resumeOld = 'v' + old;
@@ -342,7 +342,7 @@ export function mountRun(root: HTMLElement) {
     lastClick = { screen, x: event.clientX, y: event.clientY, time: event.timeStamp };
     const d = b.dataset;
     if ((d.guide === 'ammo' || d.guide === 'gear') && menu && !configuring) {
-      showFieldGuide(main, d.guide, mode, mode === 'deck' && (!historical || !!save?.distanceRule), mode === 'deck' && usesTileBlast(version));
+      showFieldGuide(main, d.guide, mode, mode === 'deck' && (!historical || !!save?.distanceRule), mode === 'deck' && usesTileBlast(version), historical);
     } else if (('resumeOld' in d && menu) || (historical && 'new' in d)) {
       const url = new URL(location.href);
       if (!d.resumeOld) { url.searchParams.delete('rules'); url.searchParams.delete('ammoMode'); }
@@ -453,7 +453,7 @@ export function mountRun(root: HTMLElement) {
   function externalChange(event: StorageEvent) {
     if (!persist || event.storageArea !== localStorage) return;
     if (event.key !== null && event.key !== saveKey) {
-      if (menu && !configuring && (event.key === storageKeys(otherMode).save || [19, 20, 21, 22].some(v => event.key === storageKeys('deck', v).save))) render();
+      if (menu && !configuring && (event.key === storageKeys(otherMode).save || DECK_VERSIONS.some(v => event.key === storageKeys('deck', v).save))) render();
       return;
     }
     const next = currentSave();

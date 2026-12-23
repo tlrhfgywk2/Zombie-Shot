@@ -142,13 +142,13 @@ describe('환경은 해당 교전의 같은 판정기를 통과한다', () => {
     const spawn = fire(state, [0]).end.enemies[1]!;
     expect(movement(spawn)).toBeCloseTo(0.9);
   });
-  it('고온 75 → 87 → 107, 이후 지원과 방출은 실행하지 않고 실제 발사 수와 잠근 수를 구분한다', () => {
+  it('고온 75 → 95 → 115, 이후 지원과 방출은 실행하지 않고 실제 발사 수와 잠근 수를 구분한다', () => {
     const state = setup(['overheat_round', 'standard', ['reinforced', 'retain'], 'finisher'], 'hot', ['reload'], 75);
     state.weaponCharge = 73;
     state.deck!.draw = copies(Array<Round>(12).fill('standard'), 4);
     const { frames, shots, end } = fire(state, [0, 1, 2, 3], {}, 2);
-    expect(frames[0]!.state.weaponHeat).toBe(87);
-    expect(shots[0]!.heatAfter).toBe(107);
+    expect(frames[0]!.state.weaponHeat).toBe(95);
+    expect(shots[0]!.heatAfter).toBe(115);
     expect(shots).toHaveLength(1);
     expect(end.weaponCharge).toBe(73);
     expect(end.stats.cartridges).toBe(2);
@@ -273,7 +273,7 @@ describe('개조는 원본 탄의 판정과 독립된 실탄 속성', () => {
         ]),
         [0, 1]
       ).shots[0]!.heatAfter
-    ).toBe(52);
+    ).toBe(60);
     const s = setup([['standard', 'rapid'], 'copy', ['copy', 'rapid']]);
     s.enemies[0]!.wound = 10;
     const { shots } = fire(s, [0, 1, 2]);

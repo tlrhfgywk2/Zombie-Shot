@@ -53,7 +53,7 @@ describe('특수탄 소지 한도 확장', () => {
   it('개편 전 첫 층 보스의 실제 정산은 12 → 15이며 기존 소유 탄약을 유지한다', () => {
     const run = createRun('새 작전');
     expect(run).toMatchObject({ version: 19, capacity: 12, ownedAmmo: { reinforced: 2 } });
-    expect(runEra(run)).toBe('current');
+    expect(runEra(run)).toBe('v23');
     expect(cached.bossActive.capacity).toBe(12);
     expect(cached.result.capacity).toBe(15);
     expect(cached.result.ownedAmmo).toEqual(cached.bossActive.ownedAmmo);

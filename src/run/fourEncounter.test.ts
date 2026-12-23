@@ -223,11 +223,11 @@ describe('보유량과 거래 경계', () => {
     expect(run.pending).toBeNull();
     const seen = new Set<Round>();
     for (let i = 0; i < 300; i++) {
-      const types = shopOffers('진열', 'encounter-1', i, createV20Operation('신규')).flatMap((o) =>
+      const types = shopOffers('진열', 'encounter-1', i, createV20Operation('신규'), 'v23').flatMap((o) =>
         o.effect.kind === 'ammo' ? [o.effect.round] : []
       );
       expect(new Set(types).size).toBe(3);
-      if (types.includes('amplify_round')) expect(types.some((r) => usableSupport('amplify_round', { [r]: 1 }))).toBe(true);
+      if (types.includes('amplify_round')) expect(types.some((r) => usableSupport('amplify_round', { [r]: 1 }, false, 'v23'))).toBe(true);
       types.forEach((r) => seen.add(r));
     }
     expect(seen.has('copy')).toBe(true);

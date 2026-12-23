@@ -223,7 +223,7 @@ async function inspect(width, height) {
           name === 'long'
             ? [
                 'pulse_shock_round',
-                'amplify_round',
+                'lead_round',
                 'transmute_round',
                 'standard',
                 'standard',

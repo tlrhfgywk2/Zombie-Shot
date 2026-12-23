@@ -16,7 +16,7 @@ describe('현행 작전의 탄약 보상', () => {
   it('활용할 수 있는 지원탄, 이미 가진 탄을 포함하고 표준탄과 미장착 장비는 배제한다', () => {
     const empty = { ownedAmmo: {}, attachments: {}, ownedAttachments: bag.ownedAttachments };
     const pool = rewardPool(empty);
-    expect(pool.map(o => o.round)).toEqual(currentRounds.filter(r => r !== 'amplify_round' && r !== 'preserve_round'));
+    expect(pool.map(o => o.round)).toEqual(currentRounds.filter(r => r !== 'preserve_round'));
     expect(pool.every(o => o.score === 0)).toBe(true);
     expect(synergyScores({ ...empty, ownedAmmo: { standard: Infinity } }).size).toBe(0);
     expect(rewardPool(bag).map(o => o.round)).toEqual(currentRounds);
@@ -27,9 +27,9 @@ describe('현행 작전의 탄약 보상', () => {
 
   it('상처·취약·발열·계승·폭발과 장착 조건을 서로 다른 계열 사이에도 적용한다', () => {
     const cases: [Round, Round[]][] = [
-      ['serrated_round', ['split_round','amplify_round','transmute_round']],
+      ['serrated_round', ['split_round','transmute_round']],
       ['reinforced', ['follow_up','copy']],
-      ['highExplosive', ['dispersal','amplify_round']],
+      ['highExplosive', ['dispersal']],
       ['vulnerability', ['pain','reinforced','execution']],
       ['overheat_round', ['vent_round','insulate_round']],
       ['lead_round', ['reinforced','follow_up']],

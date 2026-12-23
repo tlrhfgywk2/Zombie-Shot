@@ -27,7 +27,6 @@ const otherFamily = attacks.filter(r => ammo[r].family !== ammo.pursuit_round.fa
 // 준비와 활용 중 어느 쪽을 먼저 얻어도 같은 관계다. 반향은 상처를 발동하지만 총열의 직접 타격 보정은 받지 않는다.
 const links: [Group, Group, number][] = [
   [wound, [...multi, 'transmute_round', 'echo_round'], 1],
-  [[...wound, ...charge], ['amplify_round'], 1],
   [[...wound, ...charge], ['bequest_round'], .7],
   [charge, ['residual'], 1],
   [charge, charge, .65],
@@ -88,6 +87,12 @@ export function synergyScores({ ownedAmmo, attachments }: Pick<CarriedGear, 'own
     scores.set(r, Math.max(scores.get(r) ?? 0, Math.min(1, value)));
   }
   const owned = roundsForEra(era).filter(r => (ownedAmmo[r] ?? 0) > 0);
+  // 퇴역 전 원장은 재료와 지원탄 중 어느 쪽을 먼저 보유했어도 가중치가 같았다.
+  if (era !== 'current') {
+    const grants = [...wound, ...charge];
+    if (owned.includes('amplify_round')) for (const r of grants) boost(r, 1);
+    if (owned.some(r => grants.includes(r))) boost('amplify_round', 1);
+  }
   if (isV17OrLater(era)) {
     const charging = Object.keys(shockAmmo) as Round[];
     const hasCharge = owned.some(r => charging.includes(r));

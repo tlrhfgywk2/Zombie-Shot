@@ -163,7 +163,7 @@ describe('v11 탄약 판정과 현행 장전 예약', () => {
     expect(support.map((f) => f.support.heatAfter)).toEqual([20, 20, 40]);
     expect(shots[0]!.directBases[0]!.adjusted).toBe(38);
     expect(last.weaponHeat).toBe(54);
-    const effects = new SupportEffects(0);
+    const effects = new SupportEffects(0, false, 'v11');
     expect(effects.activate('heat_charge_round', 0, 10).heatAfter).toBe(5);
     expect(effects.activate('heat_charge_round', 1, 30)).toMatchObject({ heatAfter: 15, value: 22 });
   });

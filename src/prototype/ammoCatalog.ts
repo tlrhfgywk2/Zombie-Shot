@@ -1,4 +1,4 @@
-import { isV18OrLater, isV17OrLater, isV16OrLater, isV15OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV19OrLater, isV18OrLater, isV17OrLater, isV16OrLater, isV15OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AmmoFamily } from '../combat/types';
 
 export const classicAmmo = {
@@ -32,11 +32,16 @@ function support(name: string, scope: '다음 탄' | '다음 특수 공격탄' |
   return { role: 'support', family: 'SUPPORT', base: 0, heat: 0, name, scope, summary, detail } as const;
 }
 
+function overheat(immediateHeat: number) {
+  return { ...support('과열탄', '남은 탄', `열 +${immediateHeat} · 발열 ×2`,
+    `즉시 열을 ${immediateHeat} 얻고 이후 공격탄의 고유 발열을 두 배로 늘립니다.`), immediateHeat };
+}
+
 export const v11Supports = {
   amplify_round: support('증폭탄', '다음 탄', '중첩 ×2', '고유 상처·폭발치 부여량을 두 배로 늘립니다. 인접 부여도 포함합니다.'),
   lead_round: support('선도탄', '남은 탄', '첫 타격 +6', '첫 발로 장전하면 뒤따르는 공격탄마다 첫 타격의 기본 피해가 6 증가합니다.'),
   repeat_round: support('반복탄', '다음 탄', '첫 타격 1회 추가', '첫 고유 타격의 기본값으로 주 표적을 한 번 더 타격합니다.'),
-  overheat_round: support('과열탄', '남은 탄', '열 +12 · 발열 ×2', '즉시 열을 12 얻고 이후 공격탄의 고유 발열을 두 배로 늘립니다.'),
+  overheat_round: overheat(12),
   terminal_round: support('종착탄', '다음 탄', '뒤 칸당 +5', '다음 공격 뒤에 장전된 탄 한 발당 첫 타격 +5. 종결탄과 그 복제는 마지막 탄 조건도 충족합니다.'),
   insulate_round: support('보온탄', '턴 종료', '냉각 0 · 열 +20', '즉시 열을 20 얻고 이번 턴 종료 시 냉각을 건너뜁니다. 적은 평소처럼 행동합니다.'),
   heat_charge_round: support('열전환탄', '다음 탄', '소모 열 ×1.5', '현재 열의 절반을 내림하여 최대 20 소모하고 그 1.5배를 내림해 첫 타격에 더합니다.'),
@@ -81,14 +86,19 @@ const doublingShockAmmo = {
   pulse_shock_round: { ...legacyShockAmmo.pulse_shock_round, charge: 2 },
   reserve_shock_round: { ...legacyShockAmmo.reserve_shock_round, charge: 2, lastCharge: 5 },
 } as const;
-export const shockAmmo = {
+const v23ShockAmmo = {
   shock_round: { ...legacyShockAmmo.shock_round, charge: 5, chargeCount: 1 },
   pulse_shock_round: { ...legacyShockAmmo.pulse_shock_round, charge: 2, chargeCount: 2 },
   reserve_shock_round: { ...legacyShockAmmo.reserve_shock_round, charge: 3, lastCharge: 8, chargeCount: 1 },
 } as const;
+export const shockAmmo = {
+  ...v23ShockAmmo,
+  shock_round: { ...v23ShockAmmo.shock_round, base: 7 },
+  reserve_shock_round: { ...v23ShockAmmo.reserve_shock_round, lastCharge: 11 },
+} as const;
 export type ShockRound = keyof typeof shockAmmo;
 
-const shockCatalogs = { automatic: legacyShockAmmo, doubling: doublingShockAmmo, encounter: shockAmmo };
+const shockCatalogs = { automatic: legacyShockAmmo, doubling: doublingShockAmmo, v23: v23ShockAmmo, encounter: shockAmmo };
 
 export function chargeEventsFor(round: Round, last: boolean, rule: keyof typeof shockCatalogs) {
   if (!isShockRound(round)) return;
@@ -107,10 +117,11 @@ export const DEFERRED_ROUNDS = [
   'stickyCharge', 'bequest_round', 'linked_round', 'conduit_round', 'pulse_round', 'convergence_round', 'conduct_round',
 ] as const;
 const retiredAfterV17 = ['residual'] as const;
-export const RETIRED_ROUNDS = [...retiredBeforeV12, ...DEFERRED_ROUNDS, ...retiredAfterV17] as const;
+export const RETIRED_ROUNDS = [...retiredBeforeV12, ...DEFERRED_ROUNDS, ...retiredAfterV17, 'amplify_round'] as const;
 type V12Round = Exclude<LegacyRound, (typeof retiredBeforeV12)[number]>;
 export type V17Round = Exclude<V12Round, (typeof DEFERRED_ROUNDS)[number]> | ShockRound;
-export type CurrentRound = Exclude<V17Round, (typeof retiredAfterV17)[number]>;
+type V23Round = Exclude<V17Round, (typeof retiredAfterV17)[number]>;
+export type CurrentRound = Exclude<V23Round, 'amplify_round'>;
 export const v12Ammo = {
   standard: v11Ammo.standard,
   reinforced: v11Ammo.reinforced,
@@ -152,9 +163,9 @@ const v17Ammo = { ...v16Ammo, ...legacyShockAmmo };
 const v17ActiveAmmo = Object.fromEntries(Object.entries(v17Ammo).filter(([id]) =>
   !DEFERRED_ROUNDS.some(round => round === id))) as Pick<typeof v17Ammo, V17Round>;
 const v18Ammo = Object.fromEntries(Object.entries(v17ActiveAmmo).filter(([id]) =>
-  !retiredAfterV17.some(round => round === id))) as Pick<typeof v17Ammo, CurrentRound>;
+  !retiredAfterV17.some(round => round === id))) as Pick<typeof v17Ammo, V23Round>;
 const previousV19Ammo = {
-  ...v18Ammo, ...shockAmmo,
+  ...v18Ammo, ...v23ShockAmmo,
   wounding_round: { ...v18Ammo.wounding_round, wound: 4 },
   amplify_round: { ...v18Ammo.amplify_round, detail: '고유 상처·폭발치 부여량을 두 배로 늘립니다. 확산탄은 주 표적과 확산 범위 안의 다른 생존 감염체에게 적용됩니다.' },
 } as const;
@@ -166,13 +177,25 @@ const recoveryAmmo = {
   highExplosive: { ...previousV19Ammo.highExplosive, stack: 8 },
   dispersal: { ...previousV19Ammo.dispersal, stack: 4 },
 } as const;
-export const ammo = {
+const v23Ammo = {
   ...recoveryAmmo,
   wounding_round: { ...recoveryAmmo.wounding_round, wound: 4 },
   serrated_round: { ...recoveryAmmo.serrated_round, wound: 6 },
   highExplosive: { ...recoveryAmmo.highExplosive, stack: 6 },
   dispersal: { ...recoveryAmmo.dispersal, stack: 3 },
 } as const;
+const retainedAmmo = Object.fromEntries(Object.entries(v23Ammo).filter(([id]) => id !== 'amplify_round')) as Pick<typeof v23Ammo, CurrentRound>;
+export const ammo = {
+  ...retainedAmmo, ...shockAmmo,
+  finisher: { ...retainedAmmo.finisher, lastBonus: 1.25 },
+  mixed: { ...retainedAmmo.mixed, distinctThreshold: 4, distinctBonus: 4 },
+  pain: { ...retainedAmmo.pain, vulnerableBaseBonus: 6 },
+  overheat_round: overheat(20),
+} as const;
+// 실탄 덱과 도감의 표시 순서. 판정용 전체 사전의 퇴역 탄종은 노출하지 않는다.
+export function deckRounds(era: BalanceEra) {
+  return Object.keys(era === 'current' ? ammo : v23Ammo).filter(id => isRoundForEra(id, era));
+}
 // 기존 시험장과 v19 이하 원장은 표준탄 발열 14를 유지한다.
 export const operationAmmo = { ...ammo, standard: { ...ammo.standard, heat: 10 } } as const;
 const historicalAmmo = { ...v11Ammo, ...v12Ammo };
@@ -183,19 +206,21 @@ export function blastRange(tileBlast?: boolean) {
   return tileBlast ? '표적과 같은 칸 및 앞뒤 1칸의 모든 생존 감염체' : '전장의 모든 생존 감염체';
 }
 
-export const knownAmmo = { ...knownV17Ammo, ...ammo };
+const knownV23Ammo = { ...knownV17Ammo, ...v23Ammo };
+export const knownAmmo = { ...knownV23Ammo, ...ammo };
 const preRecoveryAmmo = { ...knownV17Ammo, ...previousV19Ammo };
 const recoveryCatalog = { ...knownV17Ammo, ...recoveryAmmo };
 export type HistoricalGrants = 'recovery' | 'preRecovery';
 export const ammoForEra = (era: BalanceEra, grants?: HistoricalGrants) => {
-  const current = grants === 'preRecovery' ? preRecoveryAmmo : grants === 'recovery' ? recoveryCatalog : knownAmmo;
-  const catalog = era === 'current' ? current : isV17OrLater(era) ? knownV17Ammo : isV16OrLater(era) ? knownV16Ammo
+  const current = grants === 'preRecovery' ? preRecoveryAmmo : grants === 'recovery' ? recoveryCatalog : era === 'v23' ? knownV23Ammo : knownAmmo;
+  const catalog = isV19OrLater(era) ? current : isV17OrLater(era) ? knownV17Ammo : isV16OrLater(era) ? knownV16Ammo
     : isV15OrLater(era) ? knownV15Ammo : isV12OrLater(era) ? historicalAmmo : era === 'v11' ? v11Ammo : previousAmmo;
   // 조회하는 탄종은 isRoundForEra로 확인한다. 이전 판본의 목록에는 신규 탄종이 없다.
-  return catalog as typeof catalog & (typeof shockAmmo | typeof legacyShockAmmo);
+  return catalog as typeof catalog & (typeof shockAmmo | typeof v23ShockAmmo | typeof legacyShockAmmo);
 };
 export function isRoundForEra(value: unknown, era: BalanceEra): value is Round {
-  if (isV18OrLater(era)) return isRound(value);
+  if (era === 'current') return isRound(value);
+  if (isV18OrLater(era)) return isKnownRound(value) && Object.hasOwn(v23Ammo, value);
   if (era === 'v17') return isKnownRound(value) && Object.hasOwn(v17ActiveAmmo, value);
   if (isV13OrLater(era)) return isLegacyRound(value) && Object.hasOwn(v16ActiveAmmo, value);
   return isLegacyRound(value) && (era !== 'v12' || Object.hasOwn(v12Ammo, value));

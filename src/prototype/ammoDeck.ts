@@ -3,7 +3,8 @@ import type { ELEVEN } from '../run/eleven';
 import { MODS, type PhysicalRound, type Perk, type Zone } from './tactics';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { shuffle } from '../run/random';
-import { isRound, type Round } from './ammoCatalog';
+import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isRoundForEra, type Round } from './ammoCatalog';
 import type { AmmoStock } from './labStock';
 
 export const BASE_STANDARDS = 10;
@@ -39,13 +40,17 @@ export interface AmmoDeck {
 
 // 이 객체는 판정기의 비공개 전투 복사본에 속한다. 탄창은 원래 손의 순서를 바꾸지 않는다.
 export function startDeck(owned: AmmoStock, { seed, depth, encounterId, stageId, standardCount, legacyDraw, legacyOpeningHand, copies: arsenal }: DeckSeed,
-  { drawPerTurn = legacyDraw ? 5 : HAND_SIZE, openingMagazine = false } = {}): AmmoDeck {
+  { drawPerTurn = legacyDraw ? 5 : HAND_SIZE, openingMagazine = false } = {}, era: BalanceEra = 'current'): AmmoDeck {
   const key = JSON.stringify(['ammo-v1', seed, depth, encounterId, stageId]);
   const copies: Cartridge[] = arsenal ? [...arsenal] : [];
   const standard = standardCount ?? owned.standard ?? BASE_STANDARDS;
   if (!Number.isSafeInteger(standard) || standard < 0) throw new RangeError('표준탄 보유량 오류');
   const counts = { ...owned, standard };
-  if (!arsenal) for (const round of Object.keys(counts).filter(isRound).sort()) {
+  const ids = Object.keys(counts);
+  if (ids.some(id => !isRoundForEra(id, era)) || copies.some(c => !isRoundForEra(c.round, era))) {
+    throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
+  }
+  if (!arsenal) for (const round of ids.filter(id => isRoundForEra(id, era)).sort()) {
     for (let i = 0; i < counts[round]!; i++) copies.push({ id: copies.length, round });
   }
   const deck: AmmoDeck = { key, ...(arsenal && { physical: true }), drawPerTurn, shuffleIndex: 0, reshuffled: 0, lastDiscarded: 0, retained: 0,

@@ -20,7 +20,7 @@ try {
     const seed = '화면-' + i;
     const run = g.createRun(seed);
     const offers = g.shopOffers(seed, g.currentEncounter(run).id, 0, run);
-    if (offers.some(o => o.effect.round === 'amplify_round') && offers[2].name.length >= 5) {
+    if (offers.some(o => o.effect.round === 'pulse_shock_round') && offers[2].name.length >= 5) {
       shop = playRun(g,seed).entries[0].shop;
       break;
     }
@@ -60,7 +60,7 @@ try {
     for (const [name, hp, magazine, attachments] of [
       ['gap',800,['standard','reinforced','split_round','standard'],{grip:'secondRoundGrip'}],
       ['distinct',800,['lead_round','standard','split_round','reinforced'],{grip:'customGrip'}],
-      ['full',800,['lead_round','split_round','amplify_round','transmute_round','dispersal'],
+      ['full',800,['lead_round','split_round','pulse_shock_round','transmute_round','dispersal'],
         { magazine:'enhancedExtendedMagazine', rail:'highIntensityFlashlight', muzzle:'muzzleBrake',grip:'tacticalGrip' }],
       ['short',800,['reinforced','follow_up','copy'],{magazine:'lightweightMagazine', muzzle:'linearCompensator',grip:'lastRoundGrip'}],
       ['unused',8,['preserve_round','reinforced','overheat_round','insulate_round','highExplosive'],{magazine:'extendedMagazine'}],

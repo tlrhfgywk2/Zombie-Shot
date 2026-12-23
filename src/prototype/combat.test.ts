@@ -19,17 +19,17 @@ function volley(slots: readonly Round[], start: Encounter = healthy) {
 
 describe('탄 순서와 한 번의 최종 반올림', () => {
   const cases: [Round[], number[]][] = [
-    [['standard', 'reinforced', 'follow_up', 'finisher'], [6, 18, 20, 20]],
+    [['standard', 'reinforced', 'follow_up', 'finisher'], [6, 18, 20, 22]],
     [['standard', 'follow_up', 'follow_up', 'follow_up'], [6, 13, 17, 20]],
-    [['vulnerability', 'reinforced', 'follow_up', 'finisher'], [0, 21, 25, 23]],
+    [['vulnerability', 'reinforced', 'follow_up', 'finisher'], [0, 21, 25, 25]],
     [['vulnerability', 'standard', 'follow_up', 'reinforced'], [0, 8, 18, 25]],
-    [['vulnerability', 'pain', 'follow_up', 'finisher'], [0, 16, 22, 23]],
+    [['vulnerability', 'pain', 'follow_up', 'finisher'], [0, 25, 29, 26]],
     [['reinforced', 'vulnerability', 'follow_up', 'standard'], [16, 0, 11, 8]],
     [['resonance', 'standard', 'standard', 'standard'], [18, 6, 7, 8]],
     [['mixed', 'resonance', 'resonance', 'mixed'], [12, 15, 15, 14]],
     [['mixed', 'mixed', 'mixed', 'mixed'], [10, 11, 11, 12]],
-    [['resonance', 'mixed', 'copy', 'follow_up'], [10, 17, 18, 19]],
-    [['vulnerability', 'pain', 'copy', 'copy'], [0, 16, 17, 17]],
+    [['resonance', 'mixed', 'copy', 'follow_up'], [10, 21, 22, 21]],
+    [['vulnerability', 'pain', 'copy', 'copy'], [0, 25, 27, 27]],
     [['reinforced', 'follow_up', 'copy', 'follow_up'], [16, 16, 17, 18]],
     [['standard', 'standard', 'finisher', 'copy'], [6, 7, 10, 11]],
   ];
@@ -49,7 +49,7 @@ describe('탄 순서와 한 번의 최종 반올림', () => {
   });
   it('취약탄의 상태 부여도 복제하며 다음 탄의 피해에 반영한다', () => {
     const result = volley(['vulnerability', 'copy', 'resonance', 'mixed']);
-    expect(result.damage).toEqual([0, 0, 13, 22]);
+    expect(result.damage).toEqual([0, 0, 13, 27]);
     expect(result.shots[1]).toMatchObject({ round: 'copy', source: 'vulnerability', applied: true });
     expect(result.end.vulnerable).toEqual({ percent: 25, remaining: 3 });
   });
@@ -72,7 +72,7 @@ describe('탄 순서와 한 번의 최종 반올림', () => {
   });
   it('종결탄은 잠긴 다섯 칸 중 마지막에서만 발동한다', () => {
     expect(P220.capacity).toBe(4);
-    expect(volley(['standard', 'standard', 'standard', 'finisher', 'finisher']).damage).toEqual([6, 7, 8, 11, 25]);
+    expect(volley(['standard', 'standard', 'standard', 'finisher', 'finisher']).damage).toEqual([6, 7, 8, 11, 28]);
   });
   it('두 번째 칸에서 처치하면 미발사 슬롯을 건너뛰고 턴만 한 번 기록한다', () => {
     const result = volley(['standard', 'finisher', 'standard', 'standard'], { ...healthy, hp: 13 });
@@ -136,14 +136,14 @@ describe('상처와 독립 타격', () => {
     expect(volley(['serrated_round']).shots[0]).toMatchObject({ damage: 3, woundApplied: 6, hits: [{ damage: 3 }] });
   });
 
-  it('중첩 증폭·복제·상처 전환의 상처 부여 및 기폭 순서를 유지한다', () => {
+  it('절개탄·복제·상처 전환의 상처 부여 및 기폭 순서를 유지한다', () => {
     const target = { ...healthy, wound: 2, explosionStack: 5 };
-    const result = volley(['amplify_round', 'wounding_round', 'copy', 'transmute_round'], target);
-    expect(result.shots[0]).toMatchObject({ woundApplied: 8, hits: [{ modifiedDamage: 9, woundDamage: 2 }],
+    const result = volley(['wounding_round', 'copy', 'transmute_round'], target);
+    expect(result.shots[0]).toMatchObject({ woundApplied: 4, hits: [{ modifiedDamage: 9, woundDamage: 2 }],
       explosion: { hits: [{ hit: { woundDamage: 0 } }] } });
-    expect(result.shots[1]).toMatchObject({ woundApplied: 4, hits: [{ woundDamage: 10 }] });
-    expect(result.shots[2]).toMatchObject({ convertedWound: 4, convertedStack: 12, hits: [{ woundDamage: 10 }] });
-    expect(result.end.wound).toBe(8);
+    expect(result.shots[1]).toMatchObject({ woundApplied: 4, hits: [{ woundDamage: 6 }] });
+    expect(result.shots[2]).toMatchObject({ convertedWound: 4, convertedStack: 12, hits: [{ woundDamage: 6 }] });
+    expect(result.end.wound).toBe(4);
     const directKill = volley(['wounding_round'], { ...target, hp: 10 });
     expect(directKill.shots[0]).toMatchObject({ after: 0, woundApplied: 0 });
     const detonationKill = volley(['wounding_round'], { ...target, hp: 15 });
@@ -209,7 +209,7 @@ describe('상처와 독립 타격', () => {
     const execution = volley(['execution'], target).shots[0]!;
     const finisher = volley(['finisher'], target).shots[0]!;
     expect(execution.hits).toMatchObject([{ modifiedDamage: 21, woundDamage: 5, damage: 26 }]);
-    expect(finisher.hits).toMatchObject([{ modifiedDamage: 16, woundDamage: 5, damage: 21 }]);
+    expect(finisher.hits).toMatchObject([{ modifiedDamage: 18, woundDamage: 5, damage: 23 }]);
   });
 
   it.each([[0, 5], [5, 10]])('상처 %i에서 반향탄의 즉시·지연 피해는 각각 %i', (wound, damage) => {

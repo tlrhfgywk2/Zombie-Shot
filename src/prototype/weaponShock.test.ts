@@ -12,8 +12,8 @@ import { MUTATION_TUNING } from './mutations';
 import { formatCharge } from './weaponCharge';
 
 const stock = { shock_round: 8, pulse_shock_round: 8, reserve_shock_round: 8, split_round: 4, copy: 4,
-  reinforced: 4, vulnerability: 4, insulate_round: 4, vent_round: 4, follow_up: 4, pain: 4,
-  amplify_round: 4, preserve_round: 4, explosive: 4 };
+  reinforced: 4, vulnerability: 4, insulate_round: 4, lead_round: 2, vent_round: 4, follow_up: 4, pain: 4,
+  preserve_round: 4, explosive: 4 };
 const unit = (order = 1, spec: Partial<EnemySetup> = {}): EnemySetup => ({ id: `e${order}`, order,
   archetype: 'remnant', hp: 1000, position: { x: 2 * (order - 1), z: 12 }, ...spec });
 function start(enemies = [unit()], mutations: MutationId[] = [], gear: LoadoutSnapshot = {}) {
@@ -45,9 +45,9 @@ describe('총기 충격 충전·방출', () => {
 
   it('맥동 충전 두 번과 예약 방출 후 마지막 축전탄으로 다시 모은다', () => {
     const result = fire(['pulse_shock_round', 'standard', 'reserve_shock_round'], { ...charged(10), weaponChargeRate: 2 }, {}, 1);
-    expect(result.attacks.map(({ state }) => [state.weaponCharge, state.weaponChargeRate])).toEqual([[14, 4], [0, 4], [8, 5]]);
+    expect(result.attacks.map(({ state }) => [state.weaponCharge, state.weaponChargeRate])).toEqual([[14, 4], [0, 4], [11, 5]]);
     expect(result.shots[1]).toMatchObject({ chargeSpent: 14, shockDamage: 14 });
-    expect(result.end).toMatchObject({ weaponCharge: 13, weaponChargeRate: 5 });
+    expect(result.end).toMatchObject({ weaponCharge: 16, weaponChargeRate: 5 });
   });
 
   it('보호막에 막혀도 맥동 충격탄과 복제는 각각 두 번 충전하고 한 번씩 기폭한다', () => {
@@ -186,7 +186,7 @@ describe('총기 충격 충전·방출', () => {
     expect(frames.at(-1)?.state.weaponCharge).toBe(53);
     const current = fire(['standard', 'reserve_shock_round'], state);
     expect(current.shots[0]).toMatchObject({ chargeAfter: 40, explosion: { hits: [{ lane: 0 }, { lane: 1 }] } });
-    expect(current.end.weaponCharge).toBe(49);
+    expect(current.end.weaponCharge).toBe(52);
     const old = [...resolveLabVolley(state, ['standard', 'reserve_shock_round'], {}, 'current',
       { legacyDoublingShock: true, dischargeIndex: 0 })];
     expect(old[0]).toMatchObject({ shot: { chargeSpent: 5, chargeAfter: 35, explosion: { hits: [{ lane: 1 }] } } });
@@ -239,7 +239,7 @@ describe('총기 충격 충전·방출', () => {
     vi.useFakeTimers();
     try {
       const setup = labTestSetup({ hp: 15, distance: 12, ownedAmmo: stock,
-        magazine: ['standard', 'amplify_round', 'standard', 'standard'] });
+        magazine: ['standard', 'lead_round', 'standard', 'standard'] });
       setup.stage.enemies[0]!.id = 'e1';
       setup.stage.enemies.push(unit(2, { hp: 12 }), unit(3));
       const game = new CombatController(setup, () => {});
@@ -328,19 +328,19 @@ describe('총기 충격 충전·방출', () => {
   });
   it('축전탄의 마지막 장전 조건은 고정되며 지지·복제·표적 변경·냉각에도 일관된다', () => {
     const solo = fire(['reserve_shock_round']);
-    expect(solo.attacks[0]!.state).toMatchObject({ weaponCharge: 8, weaponChargeRate: 1 });
+    expect(solo.attacks[0]!.state).toMatchObject({ weaponCharge: 11, weaponChargeRate: 1 });
     const pair = fire(['reserve_shock_round', 'copy']);
     expect(pair.shots.map(s => [s.chargeAfter, s.chargeRateAfter])).toEqual([[3, 1], [6, 2]]);
     expect(fire(['reserve_shock_round', 'insulate_round']).end.weaponCharge).toBe(4);
     const carry = fire(['reserve_shock_round'], start([unit(), unit(2)])).end;
-    expect(carry.weaponCharge).toBe(9);
+    expect(carry.weaponCharge).toBe(12);
     const targeted = selectStartingTarget(carry, 'e2');
     const copied = fire(['copy'], targeted);
-    expect(copied.shots[0]).toMatchObject({ source: null, chargeAfter: 9, shockDamage: 0 });
+    expect(copied.shots[0]).toMatchObject({ source: null, chargeAfter: 12, shockDamage: 0 });
     const released = fire(['standard'], copied.end, {}, 0);
     expect(released.attacks[0]!.targetId).toBe('e2');
-    expect(released.shots[0]).toMatchObject({ chargeBefore: 10, chargeAfter: 0 });
-    expect(released.shots[0]!.shockDamage).toBe(10);
+    expect(released.shots[0]).toMatchObject({ chargeBefore: 13, chargeAfter: 0 });
+    expect(released.shots[0]!.shockDamage).toBe(13);
   });
   it('맥동 충격탄의 각 직접 타격은 상처를 사용하지만 처치 여부와 관계없이 두 번 충전한다', () => {
     const wounded = start();
@@ -363,13 +363,13 @@ describe('총기 충격 충전·방출', () => {
     const b = fire(['shock_round', 'standard', 'follow_up'], charged(9), {}, 1);
     expect(b.shots[2]!.bonus).toBe(b.shots[1]!.hits[0]!.modifiedDamage / 2);
   });
-  it('방열탄과 약점탄은 실제 공격 시점의 배율을 적용하고 보존·증폭은 충전량을 바꾸지 않는다', () => {
+  it('방열탄과 약점탄은 실제 공격 시점의 배율을 적용하고 보존탄과 선도탄은 충전량을 바꾸지 않는다', () => {
     const hot = charged(9);
     hot.weaponHeat = 10;
     expect(fire(['shock_round', 'vent_round'], hot, {}, 1).shots[1]).toMatchObject({ heatBefore: 0, spentHeat: 15, shockDamage: 14 });
     const pain = fire(['vulnerability', 'shock_round', 'pain'], charged(9), {}, 2);
     expect(pain.shots[2]).toMatchObject({ percent: 50, shockDamage: 21 });
-    const supported = fire(['amplify_round', 'shock_round', 'preserve_round', 'pulse_shock_round']);
+    const supported = fire(['lead_round', 'shock_round', 'preserve_round', 'pulse_shock_round']);
     expect(supported.shots.map(s => s.chargeGrant)).toEqual([5, 4]);
     expect(supported.shots[1]!.preserved).toBe(true);
     expect(supported.end.remainingAmmo.pulse_shock_round).toBe(stock.pulse_shock_round);
@@ -460,7 +460,7 @@ describe('총기 충격 충전·방출', () => {
     expect(shots()[1]!.shockDamage).toBe(14);
     expect(shots()[2]!.chargeGrant).toBe(3);
     expect(game.swap(2, 3)).toBe(true);
-    expect(shots()[2]!.chargeGrant).toBe(8);
+    expect(shots()[2]!.chargeGrant).toBe(11);
     expect(game.selectTarget('e2')).toBe(true);
     expect(shots()[1]!.shockDamage).toBe(18);
     expect(game.state.weaponCharge).toBe(9);
@@ -476,11 +476,11 @@ describe('총기 충격 충전·방출', () => {
       const preview = game.preview();
       expect(game.preview()).toEqual(preview);
       expect(game.state).toEqual(before);
-      expect(preview.find(f => f.kind === 'shot')?.state.weaponCharge).toBe(8);
+      expect(preview.find(f => f.kind === 'shot')?.state.weaponCharge).toBe(11);
       expect(game.fire()).toBe(true);
       vi.runAllTimers();
       expect(game.frames).toEqual(preview);
-      expect(game.state.weaponCharge).toBe(9);
+      expect(game.state.weaponCharge).toBe(12);
       expect(game.reset()).toBe(true);
       expect(game.state).toMatchObject({ weaponCharge: 0, weaponChargeRate: 0 });
     } finally { vi.useRealTimers(); }
