@@ -3,8 +3,8 @@ import { startLabEncounter } from '../prototype/labEncounter';
 import { validStage } from '../prototype/labStorage';
 import { spawnVitals } from '../prototype/mutations';
 import { playFourStep } from '../simulation/FourEncounterPolicy';
-import { currentEncounter, createOperation, enterEncounter, encounterDeckSeed, mutationLimit, finishFight, isEndless } from './campaign';
-import { mutationOrder, routeOptions, RUN_VERSION, type RunEncounter } from './content';
+import { currentEncounter, createV24Operation, enterEncounter, encounterDeckSeed, mutationLimit, finishFight, isEndless } from './campaign';
+import { mutationOrder, routeOptions, type RunEncounter } from './content';
 import { ELEVEN, floorMutations } from './eleven';
 import { RUN_ENCOUNTERS } from './encounters';
 import { previewVitals, mutationPanel, nextMutation } from './FloorMutations';
@@ -24,7 +24,7 @@ const oracle = (h: number, f: number, group: number) => {
 };
 const grown = (hp: number) => Math.floor((hp * 5 + 2) / 4);
 const names = ['overgrowth', 'carapace', 'regeneration', 'undying', 'hiveMind', 'absorption', 'symbiosis', 'division', 'frenzy', 'acceleration'];
-const options = (seed: string, depth: number, visited: RunEncounter[] = []) => routeOptions(seed, depth, visited, 'grid-v1', RUN_VERSION);
+const options = (seed: string, depth: number, visited: RunEncounter[] = []) => routeOptions(seed, depth, visited, 'grid-v1', 24);
 
 it('전 층 모든 위치와 경로의 최초 대형을 독립 기준·미리보기·전투와 대조한다', () => {
   const source = structuredClone(RUN_ENCOUNTERS);
@@ -48,7 +48,7 @@ it('전 층 모든 위치와 경로의 최초 대형을 독립 기준·미리보
           expect(e.stage.enemies.map(m => m.archetype)).toEqual(formation.map(m => m.archetype));
           expect(e.stage.enemies.reduce((n,m) => n+m.hp,0)).toBe(hp.reduce((a,b) => a+b,0));
           expect(e.stage.enemies.map(m => spawnVitals(m, ['overgrowth']).hp)).toEqual(hp.map(grown));
-          const run = createOperation(seed);
+          const run = createV24Operation(seed);
           run.depth = depth;
           run.schedule[slot - 1] = e;
           const ids = floorMutations(seed, depth);
@@ -90,7 +90,7 @@ it('서로 다른 시드와 모든 분기의 돌연변이는 한 순열에서 �
 }, 15000);
 
 it('강제 적용 수·순서·판본·체력·과거 경계를 위조할 수 없고 재시작은 같은 입구다', () => {
-  const create = () => createOperation('작전-61');
+  const create = () => createV24Operation('작전-61');
   let run = create();
   expect(isEndless(run)).toBe(false);
   expect(run.generation).toBe(ELEVEN);
@@ -111,7 +111,7 @@ it('강제 적용 수·순서·판본·체력·과거 경계를 위조할 수 �
   currentEncounter(forged).appliedMutationIds = ['division'];
   expect(enterEncounter(forged,id,1,forged.revision)).toBe(forged);
   const active = playFourStep(run);
-  const load = (data: unknown) => readRun({ getItem: () => JSON.stringify(data) },true,'deck',RUN_VERSION);
+  const load = (data: unknown) => readRun({ getItem: () => JSON.stringify(data) },true,'deck',24);
   expect(load(load(active))).toEqual(active);
   expect(load({ ...active, generation: 'endless-v2' })).toBeNull();
   expect(load({ ...active, vulnerabilityStackingSince: 1 })).toBeNull();
@@ -129,7 +129,7 @@ it('강제 적용 수·순서·판본·체력·과거 경계를 위조할 수 �
 it('ba16219의 실제 격자 2층 수문 저장과 사망 보고서는 20판 그대로 별도 재개한다', () => {
   const map = new Map([[storageKeys('deck',20).save, JSON.stringify(gate)]]);
   const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string,v: string) => map.set(k,v) };
-  const latest = createOperation(gate.seed);
+  const latest = createV24Operation(gate.seed);
   writeRun(latest, storage);
   const old = readRun(storage,false,'deck',20)!;
   expect(old).toEqual(gate);
@@ -140,5 +140,5 @@ it('ba16219의 실제 격자 2층 수문 저장과 사망 보고서는 20판 그
   expect(death.phase).toBe('death');
   writeRun(death,storage);
   expect(readRun(storage,true,'deck',20)).toEqual(death);
-  expect(readRun(storage,true,'deck',RUN_VERSION)).toEqual(latest);
+  expect(readRun(storage,true,'deck',24)).toEqual(latest);
 });

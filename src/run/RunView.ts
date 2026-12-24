@@ -1,6 +1,12 @@
+import { loadAudioPreferences } from '../presentation/AudioPreferences';
+import { mountConclusion } from './Conclusion';
+import { startBoss } from '../prototype/finalBoss';
+import { debugFixture } from './debug/sixFixture';
+import { verifyDeckLog } from './save';
+import { parseRun } from './saveLog';
 import { previewVitals } from './FloorMutations';
 import { modScreen, perkScreen, routeScreen } from './FloorScreens';
-import { isEleven, mutationLimit, selectCopy, selectMod, resolveModification, choosePerk, chooseRoute } from './campaign';
+import { commitVolley, isFiniteRun, mutationLimit, selectCopy, selectMod, resolveModification, choosePerk, chooseRoute } from './campaign';
 import type { Perk, Mod } from '../prototype/tactics';
 import { DECK_VERSIONS, PREVIOUS_DECK_VERSIONS, RUN_VERSION, usesTileBlast } from './content';
 import { mountAmmoTooltips } from '../prototype/AmmoTooltips';
@@ -24,6 +30,7 @@ import '../prototype/laboratory.css';
 import './run.css';
 import './ammoDeck.css';
 import './floor.css';
+import './final.css';
 
 const playing = (run: RunState | null): run is RunState => !!run && run.phase !== 'death' && run.phase !== 'victory';
 
@@ -40,31 +47,52 @@ export function mountRun(root: HTMLElement) {
   const canvas = document.createElement('div');
   canvas.className = 'lab-scene';
   let scene: GamePresentation | undefined;
-  const getScene = () => scene ??= new GamePresentation(canvas);
+  const getScene = () => {
+    if (!scene) {
+      scene = new GamePresentation(canvas);
+      scene.setAudioPreferences(loadAudioPreferences());
+    }
+    return scene;
+  };
   const mode = new URLSearchParams(location.search).get('ammoMode') === 'legacy' ? 'legacy' : 'deck';
-  const recorder = new URLSearchParams(location.search).get('runDebug') === '1' ? new Recorder(BUILD_ID, mode) : undefined;
+  const practice = import.meta.env.DEV && mode === 'deck' && !new URLSearchParams(location.search).has('rules')
+    ? debugFixture(new URLSearchParams(location.search)) : undefined;
+  const recorder = !practice && new URLSearchParams(location.search).get('runDebug') === '1' ? new Recorder(BUILD_ID, mode) : undefined;
   if (recorder) mountReportPanel(main, recorder);
   const otherMode = mode === 'legacy' ? 'deck' : 'legacy';
   const rules = mode === 'deck' && new URLSearchParams(location.search).get('rules');
   const version = PREVIOUS_DECK_VERSIONS.find(v => rules === 'v' + v) ?? RUN_VERSION;
   const historical = mode === 'legacy' || version !== RUN_VERSION;
   const resumableDeck = () => DECK_VERSIONS.find(v => readPlayableRun(localStorage, false, 'deck', v));
-  const saveKey = storageKeys(mode, version).save;
-  const currentSave = () => readPlayableRun(localStorage, true, mode, mode === 'deck' ? version : undefined);
+  const saveKey = practice ? 'six.practice.' + location.search : storageKeys(mode, version).save;
+  const currentSave = () => {
+    if (practice) {
+      const raw = sessionStorage.getItem(saveKey);
+      return raw ? verifyDeckLog(practice, parseRun(raw)) : practice;
+    }
+    return readPlayableRun(localStorage, true, mode, mode === 'deck' ? version : undefined);
+  };
+  const checkpointBytes = () => (practice ? sessionStorage : localStorage).getItem(saveKey);
+  function persistRun(next: RunState) {
+    if (!practice) return writeRun(next, localStorage);
+    sessionStorage.setItem(saveKey, JSON.stringify(next));
+    return true;
+  }
   let save: RunState | null = null;
   let best = 0;
   let stored: string | null = null;
   let persistedMs = 0;
   // 같은 탭에서 검증·기록한 바이트가 그대로면 전체 전투를 거래마다 재생할 필요가 없다.
   function readCheckpoint() {
-    const bytes = localStorage.getItem(saveKey);
+    const bytes = checkpointBytes();
     if (save && bytes !== null && bytes === stored) return { ...save, activeMs: persistedMs };
     return currentSave();
   }
   let persist = true;
-  let menu = true;
+  let menu = !practice;
   let configuring = false;
   let lastActive: number | null = null;
+  let showEnding = false;
   let endBattle: (() => void) | undefined;
   let kitOpen = false;
   let shopTab: ShopTab = 'buy';
@@ -102,9 +130,9 @@ export function mountRun(root: HTMLElement) {
       history.replaceState(null, '', location.pathname + location.search);
       if (playing(save)) menu = false;
     }
-    best = bestPosition(localStorage, mode, version);
+    best = practice ? 0 : bestPosition(localStorage, mode, version);
     persistedMs = save?.activeMs ?? 0;
-    const raw = stored = localStorage.getItem(saveKey);
+    const raw = stored = checkpointBytes();
     if (!save && raw) notice.textContent = '저장된 작전을 읽을 수 없습니다. 새 작전을 시작하면 기존 기록을 복구용으로 보관합니다.';
     else if (mode === 'legacy' && !save && (hasLegacyRun(localStorage, V18_SAVE_KEY) || hasLegacyRun(localStorage, V17_SAVE_KEY) || hasLegacyRun(localStorage, V16_SAVE_KEY) || hasLegacyRun(localStorage, V15_SAVE_KEY) || hasLegacyRun(localStorage, V14_SAVE_KEY) || hasLegacyRun(localStorage, V13_SAVE_KEY) || hasLegacyRun(localStorage, V12_SAVE_KEY) || hasLegacyRun(localStorage, V11_SAVE_KEY)))
       notice.textContent = '이전 작전은 탄약·부착물 규칙이 달라 이어할 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
@@ -117,11 +145,11 @@ export function mountRun(root: HTMLElement) {
   } catch { storageError(); }
   function store(next: RunState) {
     try {
-      if (writeRun(next, localStorage)) {
+      if (persistRun(next)) {
         save = next;
         persistedMs = next.activeMs;
-        stored = localStorage.getItem(saveKey);
-        best = bestPosition(localStorage, mode, version);
+        stored = checkpointBytes();
+        best = practice ? 0 : bestPosition(localStorage, mode, version);
         return true;
       }
     } catch { /* 저장소 자체 접근이 거절될 수 있다. */ }
@@ -140,9 +168,9 @@ export function mountRun(root: HTMLElement) {
       try {
         const current = readCheckpoint();
         if (current?.instanceId !== snapshot.instanceId || current.revision !== snapshot.revision || current.activeMs >= snapshot.activeMs) return;
-        if (!writeRun({ ...current, activeMs: snapshot.activeMs }, localStorage)) storageError();
+        if (!persistRun({ ...current, activeMs: snapshot.activeMs })) storageError();
         else {
-          stored = localStorage.getItem(saveKey);
+          stored = checkpointBytes();
           persistedMs = snapshot.activeMs;
         }
       } catch { storageError(); }
@@ -176,7 +204,11 @@ export function mountRun(root: HTMLElement) {
     const home = el<HTMLButtonElement>('[data-home]');
     home.hidden = atHome;
     home.disabled = false;
-    home.textContent = !playing(save) ? '시작 화면' : phase === 'combat' ? '중단 · 조우 입구 저장' : '작전 중단';
+    home.textContent = !playing(save) ? '시작 화면' : phase === 'combat' ? save?.inFlight || (save && currentEncounter(save)?.finalBoss) ? '중단 · 턴 저장' : '중단 · 조우 입구 저장' : '작전 중단';
+    if (practice) {
+      el('.mission-brand').textContent = '연습 · 기록 제외';
+      home.textContent = '연습 종료';
+    }
     el('.kit-dock').innerHTML = atHome ? '' : kit(save!);
     const kitDetails = el<HTMLDetailsElement>('.run-kit');
     if (kitDetails) kitDetails.open = kitOpen;
@@ -185,7 +217,7 @@ export function mountRun(root: HTMLElement) {
       content.innerHTML = configuring
         ? newOperationScreen(playing(save), new URLSearchParams(location.search).get('seed')?.slice(0, 96) ?? '', readRunHistory(save, localStorage, mode), mode)
         : titleScreen(playing(save) ? save : null, best, mode, otherMode === 'deck' ? !!resumableDeck() : !!readPlayableRun(localStorage, false, otherMode), version);
-      if (!configuring && historical) el('[data-new]').textContent = '11층 작전으로 →';
+      if (!configuring && historical) el('[data-new]').textContent = '6층 작전으로 →';
       if (!configuring && mode === 'deck') {
         for (const old of PREVIOUS_DECK_VERSIONS) {
           if (old === version || !readPlayableRun(localStorage, false, mode, old)) continue;
@@ -211,32 +243,59 @@ export function mountRun(root: HTMLElement) {
       case 'perk': content.innerHTML = perkScreen(run); break;
       case 'mod': content.innerHTML = modScreen(run); break;
       case 'entry': {
-        const { stage } = currentEncounter(run);
+        const { stage, finalBoss } = currentEncounter(run);
         content.innerHTML = entryScreen(run);
         el('.run-scene-dock').append(canvas);
         const presentation = getScene();
         presentation.resetLabScene();
         presentation.setAttachments(run.attachments);
-        presentation.setLabEnemies(stage.enemies.map(e => ({ ...e, ...e.position, ...previewVitals(run, e) })), null, stage.arena);
+        presentation.setLabEnemies(stage.enemies.map(e => ({ ...e, ...e.position, ...previewVitals(run, e) })), null, stage.arena, finalBoss && startBoss(finalBoss, 4));
         break;
       }
       case 'combat': {
-        const id = currentEncounter(run).id;
+        const { id, finalBoss } = currentEncounter(run);
         endBattle = mountRunBattle(content, canvas, getScene(), run, (hp, capacity) => {
           el('[data-mag-capacity]').textContent = String(capacity);
           el('[data-hp]').textContent = String(hp);
           el<HTMLMeterElement>('[data-hp-bar]').value = hp;
           home.disabled = content.dataset.phase !== 'planning';
         }, volleys => {
-          if (!menu && save) commit(finishFight(save, id, volleys, run.revision));
-        }, recorder);
+          if (finalBoss) {
+            // 마지막 입력의 정산은 첫 프레임에서 시작했다. 같은 잠금 뒤에 결과만 표시한다.
+            withSaveLock(() => {
+              if (!menu && save?.instanceId === run.instanceId && save.phase !== 'combat') {
+                if (previousBattle) recorder?.commit(previousBattle, save);
+                previousBattle = undefined;
+                showEnding = save.phase === 'victory' || save.phase === 'results';
+                render();
+              }
+            });
+          } else if (!menu && save) commit(finishFight(save, id, volleys, run.revision));
+        }, recorder, input => {
+          if (!menu && save?.instanceId === run.instanceId && save.depth === run.depth && save.phase === 'combat') {
+            commit(commitVolley(save, id, input, save.revision), true);
+          }
+        });
         break;
       }
       case 'reward': content.innerHTML = settlementScreen(run); break;
       case 'shop': content.innerHTML = offersScreen(run, shopTab, shopTab === 'upgrade' ? upgradeChoice : duplicateChoice); break;
-      case 'death': case 'victory': case 'results':
+      case 'death': case 'victory': case 'results': {
+        const reveal = run.phase === 'results' && currentEncounter(run).finalBoss === 'origin';
+        if (reveal || showEnding) {
+          showEnding = false;
+          home.disabled = true;
+          main.dataset.runPhase = 'cinema';
+          endBattle = mountConclusion(content, canvas, getScene(), run, () => {
+            if (menu || save?.instanceId !== run.instanceId || save.revision !== run.revision) return;
+            if (reveal) commit(acknowledgeResults(save, run.revision));
+            else render();
+          });
+          break;
+        }
         content.innerHTML = summaryScreen(run, window.matchMedia('(max-width: 900px)').matches, best);
         break;
+      }
     }
     if (selection) {
       const select = content.querySelector<HTMLSelectElement>('[data-count],[data-exchange]');
@@ -262,7 +321,8 @@ export function mountRun(root: HTMLElement) {
     main.scrollTop = scrollTop;
   }
 
-  function commit(next: RunState) {
+  let previousBattle: RunState | undefined;
+  function commit(next: RunState, keepBattle = false) {
     if (next === save || !save) return;
     const previous = save;
     withSaveLock(() => {
@@ -284,9 +344,10 @@ export function mountRun(root: HTMLElement) {
       const keepPosition = previous.phase === next.phase && previous.depth === next.depth;
       syncClock();
       if (!store({ ...next, activeMs: Math.max(activeMs, save?.activeMs ?? previous.activeMs) })) return;
-      recorder?.commit(previous, next);
+      if (keepBattle && next.phase !== 'combat') previousBattle = previous;
+      else recorder?.commit(previous, next);
       syncClock();
-      render(keepPosition);
+      if (!keepBattle) render(keepPosition);
     });
   }
 
@@ -341,6 +402,11 @@ export function mountRun(root: HTMLElement) {
     }
     lastClick = { screen, x: event.clientX, y: event.clientY, time: event.timeStamp };
     const d = b.dataset;
+    if (practice && ('home' in d || 'new' in d)) {
+      sessionStorage.removeItem(saveKey);
+      location.assign(location.pathname);
+      return;
+    }
     if ((d.guide === 'ammo' || d.guide === 'gear') && menu && !configuring) {
       showFieldGuide(main, d.guide, mode, mode === 'deck' && (!historical || !!save?.distanceRule), mode === 'deck' && usesTileBlast(version), historical);
     } else if (('resumeOld' in d && menu) || (historical && 'new' in d)) {
@@ -387,7 +453,7 @@ export function mountRun(root: HTMLElement) {
       else if ('modBack' in d) commit(save.selectedCopy == null ? selectMod(save, null, Number(shown)) : selectCopy(save, null, Number(shown)));
       else if ('modConfirm' in d || 'modSkip' in d) commit(resolveModification(save, Number(shown), 'modSkip' in d));
       else if (d.enter) {
-        const count = isEleven(save) ? mutationLimit(save) : Number(el<HTMLSelectElement>('[data-count]')?.value ?? 0);
+        const count = isFiniteRun(save) ? mutationLimit(save) : Number(el<HTMLSelectElement>('[data-count]')?.value ?? 0);
         commit(enterEncounter(save, d.enter, count, Number(shown)));
       } else if (tab === 'buy' || tab === 'sell' || tab === 'remove' || tab === 'duplicate' || tab === 'upgrade') {
         if (save.phase === 'shop' && !save.pending && shopTab !== tab) {
@@ -451,13 +517,13 @@ export function mountRun(root: HTMLElement) {
     lastActive = null;
   }
   function externalChange(event: StorageEvent) {
-    if (!persist || event.storageArea !== localStorage) return;
+    if (practice || !persist || event.storageArea !== localStorage) return;
     if (event.key !== null && event.key !== saveKey) {
       if (menu && !configuring && (event.key === storageKeys(otherMode).save || DECK_VERSIONS.some(v => event.key === storageKeys('deck', v).save))) render();
       return;
     }
     const next = currentSave();
-    best = bestPosition(localStorage, mode, version);
+    best = practice ? 0 : bestPosition(localStorage, mode, version);
     stored = null;
     if (next?.instanceId === save?.instanceId && next?.revision === save?.revision) return;
     save = next;

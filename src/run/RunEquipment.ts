@@ -2,7 +2,7 @@ import { OPENING_DRAW_BONUS } from '../prototype/ammoDeck';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
 import { equipmentName, resolvedAttachment, canUpgrade, KNOWN_ATTACHMENTS as items, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
-import { isEleven, canManageAttachments, isFloorRun, runEra, type RunState } from './campaign';
+import { isFiniteRun, canManageAttachments, isFloorRun, runEra, type RunState } from './campaign';
 
 export function mountEquipment(host: HTMLElement, apply: (revision: number, slot: AttachmentSlot, item: AttachmentId | null) => void,
   preview: (item: AttachmentId) => void) {
@@ -13,7 +13,7 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
   let selected: AttachmentSlot = 'barrel';
 
   function show(run: RunState) {
-    const locked = !canManageAttachments(run.phase) || (isEleven(run) && (run.phase === 'death' || run.phase === 'victory'));
+    const locked = !canManageAttachments(run.phase) || (isFiniteRun(run) && (run.phase === 'death' || run.phase === 'victory'));
     if (locked && !run.copies) return;
     dialog.toggleAttribute('data-inspection', locked);
     const current = run.attachments[selected];

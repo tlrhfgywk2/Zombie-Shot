@@ -11,7 +11,7 @@ import { playFourStep } from '../simulation/FourEncounterPolicy';
 import { currentRounds, roundsForEra, usableSupport } from './ammoGeneration';
 import { ammoReward, rewardPool } from './ammoRewards';
 import { synergyScores } from './ammoSynergy';
-import { createOperation, currentEncounter, encounterDeckSeed, rerollShop, runEra, takeOffer } from './campaign';
+import { createV24Operation, currentEncounter, encounterDeckSeed, rerollShop, runEra, takeOffer } from './campaign';
 import { ammoOptions, isCurrentOffer, shopOffers } from './economy';
 import { guideMarkup } from './FieldGuide';
 import { readPlayableRun, readRun, storageKeys, writeRun } from './save';
@@ -19,7 +19,7 @@ import fixture from './fixtures/v23-amplify.json';
 
 const retired = 'amplify_round';
 it('v24는 21종의 공격탄과 4종의 지원탄만 허용하며 모든 장전·거래 입력을 검사한다', () => {
-  const run = createOperation('탄종');
+  const run = createV24Operation('탄종');
   const entries = Object.keys(ammo);
   expect(entries).toHaveLength(25);
   expect(entries.filter(isRound).filter(isSupport)).toEqual(['lead_round', 'overheat_round', 'insulate_round', 'preserve_round']);
@@ -53,7 +53,7 @@ it('v24는 21종의 공격탄과 4종의 지원탄만 허용하며 모든 장전
 });
 
 it('남은 탄종의 가중치와 순서를 보존하고 상점·재추첨·위험 보상은 세 종류씩 채운다', () => {
-  const bag = createOperation('검증');
+  const bag = createV24Operation('검증');
   for (const id of currentRounds) {
     const owned = { ...bag, ownedAmmo: { [id]: 1 } };
     const old = rewardPool(owned, 'v23').filter(o => o.round !== retired);
@@ -86,7 +86,7 @@ it('75dd238에서 구매한 실탄과 진열을 그대로 복구하고 재추첨
   expect(next.offers.map(o => o.name)).toEqual(['방열탄', '확산탄', '동조탄', '중량 그립']);
   expect(writeRun(next, storage)).toBe(true);
   const bytes = data.get(priorKey);
-  let run = createOperation(prior.seed);
+  let run = createV24Operation(prior.seed);
   for (let i = 0; i < 3; ++i) run = playFourStep(run);
   expect(run).toMatchObject({ phase: 'shop', version: 24 });
   run = rerollShop(run, run.revision);

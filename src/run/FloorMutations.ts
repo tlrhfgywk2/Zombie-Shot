@@ -1,9 +1,13 @@
 import { mutationDescription, spawnVitals, type MutationId } from '../prototype/mutations';
 import { MONSTERS, type EnemySetup } from '../prototype/labArena';
 import { combatIcon } from '../prototype/CombatIcons';
-import { isEleven, type RunState } from './campaign';
+import { isFiniteRun, type RunState } from './campaign';
 import { floorAt } from './content';
-import { FINAL_DEPTH, floorMutations } from './eleven';
+import { ELEVEN } from './eleven';
+import { SIX, operationAt } from './operation';
+import { PARTS, type Part } from '../prototype/finalParts';
+
+const plan = (run: RunState, depth = run.depth) => operationAt(run.generation === SIX ? SIX : ELEVEN, depth, run.seed);
 
 function effect(id: MutationId) {
   const { name, detail } = mutationDescription(id, 'current', true);
@@ -11,8 +15,8 @@ function effect(id: MutationId) {
 }
 
 export function mutationPanel(run: RunState) {
-  if (!isEleven(run)) return '';
-  const ids = floorMutations(run.seed, run.depth);
+  if (!isFiniteRun(run)) return '';
+  const ids = plan(run).mutations;
   if (!ids.length) return '';
   return `<button type="button" class="floor-mutations" popovertarget="mutation-list">${combatIcon('mutation')} 돌연변이 ${ids.length}개 <span aria-hidden="true">▾</span></button>
     <section popover id="mutation-list" aria-label="적용 중인 돌연변이">
@@ -23,18 +27,20 @@ export function mutationPanel(run: RunState) {
 }
 
 export function nextMutation(run: RunState) {
-  if (!isEleven(run) || run.depth >= FINAL_DEPTH) return '';
-  const id = floorMutations(run.seed, run.depth + 1).at(-1)!;
+  if (!isFiniteRun(run) || plan(run).terminal || plan(run).finalBoss) return '';
+  const id = plan(run, run.depth + 1).mutations.at(-1);
+  if (!id) return '<aside class="next-mutation">6층에서는 돌연변이와 이상 지대가 사라집니다.</aside>';
   return `<aside class="next-mutation"><strong>${combatIcon('mutation')} ${floorAt(run.depth + 1, run.version)}층부터 추가되는 돌연변이</strong>
     <div>${effect(id)}</div></aside>`;
 }
 
 export function previewVitals(run: RunState, enemy: EnemySetup) {
-  return spawnVitals(enemy, isEleven(run) ? floorMutations(run.seed, run.depth) : []);
+  return spawnVitals(enemy, isFiniteRun(run) ? plan(run).mutations : []);
 }
 
 export function rosterLine(run: RunState, enemy: EnemySetup) {
   const { hp, maxHp, shield } = previewVitals(run, enemy);
-  return `${MONSTERS[enemy.archetype].name} <b>체력 ${hp}${hp !== maxHp ? '/' + maxHp : ''}</b>${shield ? ` <b class="roster-shield">보호막 ${shield}</b>` : ''}
+  const part = run.generation === SIX && plan(run).finalBoss ? PARTS[enemy.id as Part] : undefined;
+  return `${part?.name ?? MONSTERS[enemy.archetype].name} <b>체력 ${hp}${hp !== maxHp ? '/' + maxHp : ''}</b>${shield ? ` <b class="roster-shield">보호막 ${shield}</b>` : ''}
     ${enemy.grid ? `<b class="tile-distance">거리 ${enemy.grid.tile}칸</b>` : ''}`;
 }

@@ -3,15 +3,16 @@ import { mutationPanel, rosterLine } from './FloorMutations';
 import { FINAL_DEPTH } from './eleven';
 import { html } from '../prototype/labDom';
 import { MODS, PERKS, ZONES, zoneDetail, canModify, modBadge } from '../prototype/tactics';
-import { runEra, isEleven, currentEncounter, remainingPerks, type RunState } from './campaign';
-import { floorAt, positionAt, type RunEncounter } from './content';
+import { operationPosition, SIX } from './operation';
+import { runEra, isSix, isFiniteRun, isEleven, currentEncounter, remainingPerks, type RunState } from './campaign';
+import { floorSize, floorAt, positionAt, type RunEncounter } from './content';
 
 export const encounterLabel = { anomaly: '이상 구역', normal: '일반 교전', danger: '위험 교전', boss: '보스 교전' };
 
 export function prize(run: RunState, kind: RunEncounter['kind']) {
   switch (kind) {
     case 'normal': return '보급권 +2장';
-    case 'danger': return isEleven(run) ? '보급권 +2장 · 특수탄 3종 중 1발' : '보급권 +2장 · 체력 +1 · 특수탄 3종 중 1발';
+    case 'danger': return isFiniteRun(run) ? '보급권 +2장 · 특수탄 3종 중 1발' : '보급권 +2장 · 체력 +1 · 특수탄 3종 중 1발';
     case 'anomaly': return isEleven(run) && run.depth === FINAL_DEPTH - 1 && remainingPerks(run).length ? '전술 교범 · 최종 층에서는 사용 불가' : remainingPerks(run).length ? '전술 교범 · 보스 처치 후 사용' : '획득 가능한 특성 없음';
     case 'boss': return isEleven(run) && run.depth === FINAL_DEPTH ? '성채수 최종 처치 · 작전 성공' : '보급권 +3장 · 체력 완전 회복 · 탄약 개조';
   }
@@ -40,11 +41,19 @@ export function routeScreen(run: RunState) {
 export function entryBrief(run: RunState) {
   const encounter = currentEncounter(run);
   const position = positionAt(run.depth, run.version);
+  if (encounter.finalBoss) {
+    const brief = {
+      warden: '본체를 파괴하세요. 다리를 부수면 본체가 3턴간 취약해집니다. 폐문은 막을 수 없습니다.',
+      origin: '두 심장이 한 몸을 공유합니다. 약과 강 칸의 피해 차이를 맞추면 심장이 파열되고 반격이 약해집니다.',
+      abyss: '두 기관을 파괴해 신경핵을 노출하세요. 마지막 탄의 피해가 메아리로 돌아옵니다. 한 칸이라도 비우면 즉시 돌아옵니다.',
+    };
+    return `<div class="entry-credits"><b>${brief[encounter.finalBoss]}</b></div><p>전투 진입 전 부착물을 변경할 수 있습니다.</p>`;
+  }
   const last = run.log.at(-1);
   const modified = last?.type === 'modify' && run.copies?.find(c => c.id === last.copyId);
   const perk = (last?.type === 'modify' || last?.type === 'skipMod') && run.perks?.length &&
     [...run.log].reverse().find(a => a.type === 'perk' || a.type === 'fight');
-  return `<div class="floor-route four-route">${[1,2,3,4].map((n,i) => {
+  return `<div class="floor-route four-route">${Array.from({ length: floorSize(run.version, run.depth) }, (_, i) => i + 1).map((n,i) => {
     const step = run.schedule[i];
     return `<span data-kind="${step?.kind ?? ''}" aria-current="${position === n ? 'step' : 'false'}">${n}${step?.branch ? '-' + step.branch : ''}</span>`;
   }).join('')}</div>
@@ -64,6 +73,7 @@ export function perkScreen(run: RunState) {
 }
 
 export function modScreen(run: RunState) {
+  const next = isSix(run) && operationPosition(SIX, run.depth).floor === 5 ? '마지막 상점으로' : '다음 층으로';
   const mod = run.selectedMod;
   const target = run.copies!.find(c => c.id === run.selectedCopy);
   const perk = run.log.at(-1);
@@ -74,7 +84,7 @@ export function modScreen(run: RunState) {
     : `<div class="mod-confirm"><h2>${knownAmmo[target.round].name} #${target.id + 1}</h2>
        <p>${modBadge(target.mod) || '개조 없음'} → ${modBadge(mod)}</p>
        ${target.mod ? '<p class="overwrite">기존 개조 효과가 사라집니다.</p>' : ''}
-       <button class="primary" data-mod-confirm>개조 확정 · 다음 층으로 →</button></div>`;
+       <button class="primary" data-mod-confirm>개조 확정 · ${next} →</button></div>`;
   return `<section class="run-panel floor-choice" data-inventory-revision="${run.revision}">
     <span class="sector-label">${floorAt(run.depth, run.version)}층 클리어 · 무료 1회</span>
     <h1>탄약 개조</h1>
@@ -82,6 +92,6 @@ export function modScreen(run: RunState) {
     ${mod ? `<p>${modBadge(mod)} · ${MODS[mod].detail}</p>` : ''}
     ${choice}
     <div class="trade-navigation">${mod ? '<button data-mod-back>← 뒤로</button>' : ''}
-      <button data-mod-skip>개조 포기 · 다음 층으로 →</button></div>
+      <button data-mod-skip>개조 포기 · ${next} →</button></div>
   </section>`;
 }

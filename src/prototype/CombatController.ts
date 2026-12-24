@@ -60,6 +60,13 @@ export class CombatController {
     this.reservations = this.slots.map(() => null);
   }
 
+  resumeBoss(state: typeof this.state) {
+    if (!state.boss || state.boss.id !== this.state.boss?.id || state.phase !== 'planning') throw Error('보스전 재개 오류');
+    this.state = state;
+    this.plan.fit(state.remainingAmmo, state.turns);
+    this.reservations = this.slots.map(() => null);
+  }
+
   get shots() { return this.frames.flatMap(f => f.kind === 'shot' ? [f.shot] : []); }
   get echoes() { return this.frames.flatMap(f => f.kind === 'echo' ? [f.echo] : []); }
   get canCool() { return this.state.phase === 'planning' && overheated(this.state); }
@@ -222,7 +229,7 @@ export class CombatController {
     const cell = this.armedCell;
     const armed = this.showDischarge && cell !== undefined && cell !== replaced && dischargeEligible(slots, cell);
     const cells = slots.flatMap((r, i) => r ? [i] : []);
-    const choice = { ...(armed && { dischargeIndex: cells.indexOf(cell) }),
+    const choice = { ...(this.state.boss && { cells }), ...(armed && { dischargeIndex: cells.indexOf(cell) }),
       ...(this.pendingForm && { formChoice: this.pendingForm }) };
     const copyIds = this.state.deck && cells.map(i => i === replaced ? candidateId! : this.reservations[i]!);
     const volley = resolveLabVolley(this.state, magazine, { ...this.loadout }, this.era, { ...choice, copyIds, forecast });

@@ -1,3 +1,4 @@
+import { SIX } from '../run/operation';
 import { alternateGrid, reinforcementGrid } from '../run/gridSpawns';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { escorts } from '../run/encounters';
@@ -35,6 +36,7 @@ export function reinforce(state: LabEncounter, events: LabEvent[]) {
     // 이전 사망 보고서는 호위를 초기 개체로 기록했다.
     const enemy = createLabEnemy(spawn, true, state.mutations, state.rules ? 'escort' : 'initial');
     if (state.rules) enemy.rules = state.rules;
+    if (state.rules === SIX) enemy.zone = state.zone;
     state.enemies.push(enemy);
     living.push(enemy);
     events.push({ type: 'spawn', enemyId: enemy.id });

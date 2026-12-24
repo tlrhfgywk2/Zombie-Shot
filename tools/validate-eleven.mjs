@@ -14,8 +14,8 @@ const url = server.resolvedUrls.local[0];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'] });
 try {
   const g = await loadGame(server);
-  const key = g.storageKeys('deck').save;
-  let natural = g.createOperation('v004-0');
+  const key = g.storageKeys('deck',24).save;
+  let natural = g.createV24Operation('v004-0');
   while (!(natural.depth === 4 && natural.phase === 'results')) {
     const next = g.playFourStep(natural, [1,2]);
     assert.notEqual(natural, next);
@@ -25,7 +25,7 @@ try {
   const { ammo } = await server.ssrLoadModule('/src/prototype/ammoCatalog.ts');
   const base = ammo.standard.base;
   ammo.standard.base = 2000;
-  let run = g.createOperation('v004-0');
+  let run = g.createV24Operation('v004-0');
   let route, gate;
   while (run.phase !== 'victory') {
     if (run.depth === 43 && run.phase === 'route') route = run;
@@ -71,10 +71,11 @@ try {
     await capture('entry');
     await loc('[data-enter]').evaluate(button => { button.click(); button.click(); });
     await loc('[data-copy]').waitFor();
-    assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).revision,key),1);
+    assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).revision,g.storageKeys('deck').save),1);
     await capture('empty');
     for (const id of [11,12,2,3]) await click('[data-copy="'+id+'"]');
     await capture('full');
+    await page.goto(url+'?rules=v24');
     await restore(natural);
     assert.match(await loc('.next-mutation').innerText(), /과잉 성장/);
     await capture('settlement');
@@ -110,7 +111,7 @@ try {
         ${body}
         testAmmo.standard.base = savedBase;`});
     });
-    await page.goto(url);
+    await page.goto(url+'?rules=v24');
     await restore(route);
     await capture('route');
     await click('[data-route="encounter-43-2"]');

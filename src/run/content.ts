@@ -1,3 +1,6 @@
+import { SIX, SIX_DEPTH, SIX_VERSION, encounterGroup, operationAt, operationPosition } from './operation';
+import { finalStage, type FinalBoss } from '../prototype/finalParts';
+export { encounterGroup } from './operation';
 import { initialGrid } from './gridSpawns';
 import { zoneIds, type Zone } from '../prototype/tactics';
 import { validPlacement } from '../prototype/labArena';
@@ -12,17 +15,17 @@ import { shuffle } from './random';
 import { PLAYER_MAX_HP } from '../prototype/runEnemyTuning';
 
 export type AmmoMode = 'deck' | 'legacy';
-export const RUN_VERSION = 24;
-export const PREVIOUS_DECK_VERSIONS = [23, 22, 21, 20, 19] as const;
+export const RUN_VERSION = SIX_VERSION;
+export const PREVIOUS_DECK_VERSIONS = [24, 23, 22, 21, 20, 19] as const;
 export const DECK_VERSIONS = [RUN_VERSION, ...PREVIOUS_DECK_VERSIONS] as const;
-export const elevenVersion = (v: unknown): v is 21 | 22 | 23 | typeof RUN_VERSION => v === 21 || v === 22 || v === 23 || v === RUN_VERSION;
+export const elevenVersion = (v: unknown): v is 21 | 22 | 23 | 24 => v === 21 || v === 22 || v === 23 || v === 24;
 export const usesTileBlast = (version: number) => version >= 22;
 // 경로·저장 판본과 전투 거리 규칙을 독립적으로 유지한다.
 export type DistanceRule = 'meters' | 'grid-v1';
 export const FOUR_GENERATION = 'endless-v2';
-export const fourVersion = (v: unknown): v is 20 | 21 | 22 | 23 | typeof RUN_VERSION => v === 20 || elevenVersion(v);
+export const fourVersion = (v: unknown): v is 20 | 21 | 22 | 23 | 24 | typeof RUN_VERSION => v === RUN_VERSION || v === 20 || elevenVersion(v);
 export const isEndlessVersion = (version: unknown) => version === 14 || version === 15 || version === 16 || version === 17 || version === 18 || version === 19 || version === 20;
-export const isFloorVersion = (version: unknown) => elevenVersion(version) || isEndlessVersion(version);
+export const isFloorVersion = (version: unknown) => version === RUN_VERSION || elevenVersion(version) || isEndlessVersion(version);
 export const RUN_GENERATION = 'endless-v1';
 export const LINEAR_GENERATION = 'linear-ammo-v5';
 export const RUN_TUNING = {
@@ -69,13 +72,16 @@ export interface RunEncounter {
   kind: ScheduleSlot['kind'] | 'anomaly';
   branch?: 1 | 2;
   zone?: Zone;
-  generation?: typeof FOUR_GENERATION | typeof ELEVEN;
+  generation?: typeof FOUR_GENERATION | typeof ELEVEN | typeof SIX;
+  depth?: number;
+  finalBoss?: FinalBoss;
   stage: StagePreset;
   appliedMutationIds?: readonly MutationId[];
 }
 
 /** 진열 난수와 분리한다. 전체 조합이 유효한 다음 항목만 붙여 모든 길이의 접두사를 보장한다. */
 export function mutationOrder(seed: string, encounter: RunEncounter) {
+  if (encounter.generation === SIX) return operationAt(SIX, encounter.depth!, seed).mutations;
   if (encounter.generation === ELEVEN) return floorMutations(seed, Number(encounter.id.split('-')[1]));
   if (encounter.generation === FOUR_GENERATION) return [];
   const priority = shuffle(mutationIds, seededRandom(seed + ':mutations:' + encounter.id + ':' + encounter.stage.id));
@@ -93,9 +99,9 @@ const floorSlots: readonly ScheduleSlot[] = [
   { pool: latePool, kind: 'normal' }, finale,
 ];
 export const FLOOR_SIZE = floorSlots.length;
-export const floorSize = (version?: number) => fourVersion(version) ? FOUR_SIZE : FLOOR_SIZE;
-export const floorAt = (depth: number, version?: number) => Math.floor((depth - 1) / floorSize(version)) + 1;
-export const positionAt = (depth: number, version?: number) => (depth - 1) % floorSize(version) + 1;
+export const floorSize = (version?: number, depth = 1) => version === RUN_VERSION ? operationPosition(SIX, depth).size : fourVersion(version) ? FOUR_SIZE : FLOOR_SIZE;
+export const floorAt = (depth: number, version?: number) => version === RUN_VERSION ? operationPosition(SIX, depth).floor : Math.floor((depth - 1) / floorSize(version)) + 1;
+export const positionAt = (depth: number, version?: number) => version === RUN_VERSION ? operationPosition(SIX, depth).slot : (depth - 1) % floorSize(version) + 1;
 export const positionLabel = (depth: number, version?: number) => branchLabel(depth, version);
 export const branchLabel = (depth: number, version?: number, branch?: number) => fourVersion(version)
   ? floorAt(depth, version) + '층 · ' + positionAt(depth, version) + (branch ? '-' + branch : '번째 교전')
@@ -142,24 +148,24 @@ export function tuneFirstFloor(schedule: RunEncounter[], floor: number, fromDept
   }
 }
 
-export function encounterGroup(kind: RunEncounter['kind'], slot: number) {
-  return kind === 'boss' ? 4 : kind !== 'normal' ? 3 : slot === 1 ? 1 : 2;
-}
-
 /** 선택 전에는 두 후보만 계산하고, 확정된 전장만 이후 방문 이력에 남긴다. */
 export function routeOptions(seed: string, depth: number, visited: readonly RunEncounter[], distanceRule: DistanceRule = 'grid-v1',
   version = 20): RunEncounter[] {
   const eleven = elevenVersion(version);
-  if (eleven && (!Number.isSafeInteger(depth) || depth < 1 || depth > FINAL_DEPTH || distanceRule !== 'grid-v1')) return [];
-  const floor = floorAt(depth, RUN_VERSION);
-  const slot = positionAt(depth, RUN_VERSION);
+  const six = version === RUN_VERSION;
+  if ((eleven || six) && (!Number.isSafeInteger(depth) || depth < 1 || depth > (six ? SIX_DEPTH : FINAL_DEPTH) || distanceRule !== 'grid-v1')) return [];
+  const plan = six || eleven ? operationAt(six ? SIX : ELEVEN, depth, seed) : undefined;
+  const floor = plan?.floor ?? floorAt(depth, 20);
+  const slot = plan?.slot ?? positionAt(depth, 20);
+  if (plan?.finalBoss) return [{ id: plan.routes[0]!.id, kind: 'boss', stage: finalStage(plan.finalBoss),
+    generation: SIX, depth, finalBoss: plan.finalBoss }];
   const seen = new Set(visited.map(e => e.stage.id));
-  const kinds: RunEncounter['kind'][] = slot === 1 ? ['normal'] : slot === 2 ? ['normal', 'danger']
-    : slot === 3 ? ['danger', 'anomaly'] : ['boss'];
+  const kinds: RunEncounter['kind'][] = plan?.kinds ?? (slot === 1 ? ['normal'] : slot === 2 ? ['normal', 'danger']
+    : slot === 3 ? ['danger', 'anomaly'] : ['boss']);
   const key = seed + ':' + FOUR_GENERATION + ':' + depth;
   return kinds.map((kind, i) => {
     const branch = i === 0 ? 1 : 2;
-    const id = 'encounter-' + depth + (kinds.length > 1 ? '-' + branch : '');
+    const id = plan?.routes[i]!.id ?? 'encounter-' + depth + (kinds.length > 1 ? '-' + branch : '');
     const pool = kind === 'boss' ? [boss] : kind !== 'normal' ? currentDanger
       : floor > 1 ? [...currentMiddle, crossfire, ...currentLate, cluster] : slot === 1 ? singles : introductions;
     const template = chooseStage(pool, seen, key + ':route:' + branch, pool);
@@ -167,8 +173,8 @@ export function routeOptions(seed: string, depth: number, visited: readonly RunE
     seen.add(stage.id);
     if (kind === 'boss') stage.enemies = stage.enemies.slice(0, 1);
     stage.name = stage.name.replace(/^위험 구역 · /, '');
-    const group = encounterGroup(kind, slot);
-    const scale = (hp: number) => eleven ? operationHp(hp, floor, group) : floorHp(hp, floor);
+    const group = plan?.routes[i]!.group ?? encounterGroup(kind, slot);
+    const scale = (hp: number) => plan ? operationHp(hp, floor, group) : floorHp(hp, floor);
     for (const e of stage.enemies) {
       e.floor = floor;
       e.id = id + '-' + e.id;
@@ -181,9 +187,9 @@ export function routeOptions(seed: string, depth: number, visited: readonly RunE
       if (floor === 1 && stage.id === 'bunker' && e.archetype === 'pouncer') e.position.z += 2;
       if (floor === 1 && stage.id === 'platform' && e.archetype === 'artillery') e.overrides = { ...e.overrides, preparation: 2 };
     }
-    const zone = zoneIds[Math.floor(seededRandom(key + ':zone')() * zoneIds.length)]!;
-    return { id, kind, stage, generation: eleven ? ELEVEN : FOUR_GENERATION, ...(kinds.length > 1 && { branch }),
-      ...(kind === 'anomaly' && { zone }) };
+    const zone = plan ? plan.routes[i]!.zone : kind !== 'anomaly' ? undefined : zoneIds[Math.floor(seededRandom(key + ':zone')() * zoneIds.length)]!;
+    return { id, kind, stage, generation: six ? SIX : eleven ? ELEVEN : FOUR_GENERATION, ...(six && { depth }), ...(kinds.length > 1 && { branch }),
+      ...(zone && { zone }) };
   });
 }
 

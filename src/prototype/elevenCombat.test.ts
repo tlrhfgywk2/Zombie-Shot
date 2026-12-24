@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { seededRandom } from '../exploration/ExplorationRun';
-import { createOperation, createV22Operation, encounterDeckSeed, enterEncounter, mutationLimit } from '../run/campaign';
+import { createV24Operation, createV22Operation, encounterDeckSeed, enterEncounter, mutationLimit } from '../run/campaign';
 import { routeOptions, positionAt } from '../run/content';
 import { ELEVEN, floorMutations } from '../run/eleven';
 import { escorts } from '../run/encounters';
@@ -11,7 +11,7 @@ import { act, beginPlanning, forecastActions, settleDeaths, type LabEnemy } from
 import { reinforce } from './reinforcements';
 import { resolveDamage } from './shotImpact';
 
-function encounter(depth = 44, seed = 'v004-0', branch = 0, create = createOperation) {
+function encounter(depth = 44, seed = 'v004-0', branch = 0, create = createV24Operation) {
   const run = create(seed);
   run.depth = depth;
   const entry = routeOptions(seed, depth, [], 'grid-v1', run.version)[branch]!;
@@ -153,7 +153,7 @@ function findStage(id: string) {
   for (let i = 0; i < 200; i++) {
     const seed = '환경-' + i;
     const e = routeOptions(seed,43,[],'grid-v1',21)[1]!;
-    if (e.stage.id === id && e.zone === 'cold') return encounter(43,seed,1,id === 'nest' ? createV22Operation : createOperation);
+    if (e.stage.id === id && e.zone === 'cold') return encounter(43,seed,1,id === 'nest' ? createV22Operation : createV24Operation);
   }
   throw Error('전장 누락');
 }

@@ -1,0 +1,579 @@
+{
+  "count": 160,
+  "volleys": 36664,
+  "mismatches": 0,
+  "rows": [
+    {
+      "capacity": 5,
+      "build": "direct",
+      "depth": 20,
+      "policy": "focus",
+      "count": 160,
+      "wins": 0,
+      "turns": {
+        "4": 160
+      },
+      "deaths": {
+        "망치 내려찍기": 160
+      },
+      "eligible": 160,
+      "conditionalWins": 0
+    },
+    {
+      "capacity": 5,
+      "build": "direct",
+      "depth": 20,
+      "policy": "interrupt",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "6": 3,
+        "7": 108,
+        "8": 49
+      },
+      "deaths": {},
+      "eligible": 160,
+      "conditionalWins": 160
+    },
+    {
+      "capacity": 5,
+      "build": "direct",
+      "depth": 21,
+      "policy": "full",
+      "count": 160,
+      "wins": 27,
+      "turns": {
+        "7": 82,
+        "8": 78
+      },
+      "deaths": {
+        "혈류 역전": 82,
+        "심실 수축": 51
+      },
+      "eligible": 160,
+      "conditionalWins": 27
+    },
+    {
+      "capacity": 5,
+      "build": "direct",
+      "depth": 21,
+      "policy": "order",
+      "count": 160,
+      "wins": 115,
+      "turns": {
+        "7": 22,
+        "8": 138
+      },
+      "deaths": {
+        "심실 수축": 29,
+        "혈류 역전": 16
+      },
+      "eligible": 160,
+      "conditionalWins": 115
+    },
+    {
+      "capacity": 5,
+      "build": "direct",
+      "depth": 22,
+      "policy": "full",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "7": 141,
+        "8": 19
+      },
+      "deaths": {},
+      "eligible": 115,
+      "conditionalWins": 115
+    },
+    {
+      "capacity": 5,
+      "build": "direct",
+      "depth": 22,
+      "policy": "partial",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "8": 160
+      },
+      "deaths": {},
+      "eligible": 115,
+      "conditionalWins": 115
+    },
+    {
+      "capacity": 5,
+      "build": "direct",
+      "depth": 22,
+      "policy": "adaptive",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "7": 32,
+        "8": 128
+      },
+      "deaths": {},
+      "eligible": 115,
+      "conditionalWins": 115
+    },
+    {
+      "capacity": 5,
+      "build": "blast",
+      "depth": 20,
+      "policy": "focus",
+      "count": 160,
+      "wins": 0,
+      "turns": {
+        "4": 160
+      },
+      "deaths": {
+        "망치 내려찍기": 160
+      },
+      "eligible": 160,
+      "conditionalWins": 0
+    },
+    {
+      "capacity": 5,
+      "build": "blast",
+      "depth": 20,
+      "policy": "interrupt",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "5": 2,
+        "6": 117,
+        "7": 40,
+        "8": 1
+      },
+      "deaths": {},
+      "eligible": 160,
+      "conditionalWins": 160
+    },
+    {
+      "capacity": 5,
+      "build": "blast",
+      "depth": 21,
+      "policy": "full",
+      "count": 160,
+      "wins": 159,
+      "turns": {
+        "6": 44,
+        "7": 116
+      },
+      "deaths": {
+        "혈류 역전": 1
+      },
+      "eligible": 160,
+      "conditionalWins": 159
+    },
+    {
+      "capacity": 5,
+      "build": "blast",
+      "depth": 21,
+      "policy": "order",
+      "count": 160,
+      "wins": 159,
+      "turns": {
+        "6": 82,
+        "7": 78
+      },
+      "deaths": {
+        "혈류 역전": 1
+      },
+      "eligible": 160,
+      "conditionalWins": 159
+    },
+    {
+      "capacity": 5,
+      "build": "blast",
+      "depth": 22,
+      "policy": "full",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "6": 48,
+        "7": 112
+      },
+      "deaths": {},
+      "eligible": 159,
+      "conditionalWins": 159
+    },
+    {
+      "capacity": 5,
+      "build": "blast",
+      "depth": 22,
+      "policy": "partial",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "7": 149,
+        "8": 11
+      },
+      "deaths": {},
+      "eligible": 159,
+      "conditionalWins": 159
+    },
+    {
+      "capacity": 5,
+      "build": "blast",
+      "depth": 22,
+      "policy": "adaptive",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "6": 7,
+        "7": 153
+      },
+      "deaths": {},
+      "eligible": 159,
+      "conditionalWins": 159
+    },
+    {
+      "capacity": 5,
+      "build": "wound",
+      "depth": 20,
+      "policy": "focus",
+      "count": 160,
+      "wins": 139,
+      "turns": {
+        "4": 160
+      },
+      "deaths": {
+        "망치 내려찍기": 21
+      },
+      "eligible": 160,
+      "conditionalWins": 139
+    },
+    {
+      "capacity": 5,
+      "build": "wound",
+      "depth": 20,
+      "policy": "interrupt",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "5": 93,
+        "6": 63,
+        "7": 4
+      },
+      "deaths": {},
+      "eligible": 160,
+      "conditionalWins": 160
+    },
+    {
+      "capacity": 5,
+      "build": "wound",
+      "depth": 21,
+      "policy": "full",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "5": 145,
+        "6": 15
+      },
+      "deaths": {},
+      "eligible": 160,
+      "conditionalWins": 160
+    },
+    {
+      "capacity": 5,
+      "build": "wound",
+      "depth": 21,
+      "policy": "order",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "4": 1,
+        "5": 148,
+        "6": 11
+      },
+      "deaths": {},
+      "eligible": 160,
+      "conditionalWins": 160
+    },
+    {
+      "capacity": 5,
+      "build": "wound",
+      "depth": 22,
+      "policy": "full",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "5": 64,
+        "6": 94,
+        "7": 2
+      },
+      "deaths": {},
+      "eligible": 160,
+      "conditionalWins": 160
+    },
+    {
+      "capacity": 5,
+      "build": "wound",
+      "depth": 22,
+      "policy": "partial",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "5": 12,
+        "6": 139,
+        "7": 9
+      },
+      "deaths": {},
+      "eligible": 160,
+      "conditionalWins": 160
+    },
+    {
+      "capacity": 5,
+      "build": "wound",
+      "depth": 22,
+      "policy": "adaptive",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "5": 85,
+        "6": 72,
+        "7": 3
+      },
+      "deaths": {},
+      "eligible": 160,
+      "conditionalWins": 160
+    },
+    {
+      "capacity": 5,
+      "build": "shock",
+      "depth": 20,
+      "policy": "focus",
+      "count": 160,
+      "wins": 0,
+      "turns": {
+        "4": 160
+      },
+      "deaths": {
+        "망치 내려찍기": 160
+      },
+      "eligible": 160,
+      "conditionalWins": 0
+    },
+    {
+      "capacity": 5,
+      "build": "shock",
+      "depth": 20,
+      "policy": "interrupt",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "8": 13,
+        "9": 145,
+        "10": 2
+      },
+      "deaths": {},
+      "eligible": 160,
+      "conditionalWins": 160
+    },
+    {
+      "capacity": 5,
+      "build": "shock",
+      "depth": 21,
+      "policy": "full",
+      "count": 160,
+      "wins": 0,
+      "turns": {
+        "7": 47,
+        "8": 113
+      },
+      "deaths": {
+        "심실 수축": 113,
+        "혈류 역전": 47
+      },
+      "eligible": 160,
+      "conditionalWins": 0
+    },
+    {
+      "capacity": 5,
+      "build": "shock",
+      "depth": 21,
+      "policy": "order",
+      "count": 160,
+      "wins": 91,
+      "turns": {
+        "7": 2,
+        "8": 64,
+        "9": 94
+      },
+      "deaths": {
+        "심실 수축": 67,
+        "혈류 역전": 2
+      },
+      "eligible": 160,
+      "conditionalWins": 91
+    },
+    {
+      "capacity": 5,
+      "build": "shock",
+      "depth": 22,
+      "policy": "full",
+      "count": 160,
+      "wins": 21,
+      "turns": {
+        "6": 139,
+        "7": 17,
+        "8": 4
+      },
+      "deaths": {
+        "심연의 비명": 139
+      },
+      "eligible": 91,
+      "conditionalWins": 12
+    },
+    {
+      "capacity": 5,
+      "build": "shock",
+      "depth": 22,
+      "policy": "partial",
+      "count": 160,
+      "wins": 0,
+      "turns": {
+        "8": 160
+      },
+      "deaths": {
+        "압착": 160
+      },
+      "eligible": 91,
+      "conditionalWins": 0
+    },
+    {
+      "capacity": 5,
+      "build": "shock",
+      "depth": 22,
+      "policy": "adaptive",
+      "count": 160,
+      "wins": 51,
+      "turns": {
+        "7": 3,
+        "8": 157
+      },
+      "deaths": {
+        "압착": 109
+      },
+      "eligible": 91,
+      "conditionalWins": 27
+    },
+    {
+      "capacity": 5,
+      "build": "heat",
+      "depth": 20,
+      "policy": "focus",
+      "count": 160,
+      "wins": 0,
+      "turns": {
+        "4": 160
+      },
+      "deaths": {
+        "망치 내려찍기": 160
+      },
+      "eligible": 160,
+      "conditionalWins": 0
+    },
+    {
+      "capacity": 5,
+      "build": "heat",
+      "depth": 20,
+      "policy": "interrupt",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "6": 20,
+        "7": 103,
+        "8": 37
+      },
+      "deaths": {},
+      "eligible": 160,
+      "conditionalWins": 160
+    },
+    {
+      "capacity": 5,
+      "build": "heat",
+      "depth": 21,
+      "policy": "full",
+      "count": 160,
+      "wins": 69,
+      "turns": {
+        "7": 73,
+        "8": 87
+      },
+      "deaths": {
+        "혈류 역전": 57,
+        "심실 수축": 34
+      },
+      "eligible": 160,
+      "conditionalWins": 69
+    },
+    {
+      "capacity": 5,
+      "build": "heat",
+      "depth": 21,
+      "policy": "order",
+      "count": 160,
+      "wins": 96,
+      "turns": {
+        "7": 14,
+        "8": 124,
+        "9": 22
+      },
+      "deaths": {
+        "심실 수축": 59,
+        "혈류 역전": 5
+      },
+      "eligible": 160,
+      "conditionalWins": 96
+    },
+    {
+      "capacity": 5,
+      "build": "heat",
+      "depth": 22,
+      "policy": "full",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "6": 59,
+        "7": 99,
+        "8": 2
+      },
+      "deaths": {},
+      "eligible": 96,
+      "conditionalWins": 96
+    },
+    {
+      "capacity": 5,
+      "build": "heat",
+      "depth": 22,
+      "policy": "partial",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "6": 3,
+        "7": 137,
+        "8": 20
+      },
+      "deaths": {},
+      "eligible": 96,
+      "conditionalWins": 96
+    },
+    {
+      "capacity": 5,
+      "build": "heat",
+      "depth": 22,
+      "policy": "adaptive",
+      "count": 160,
+      "wins": 160,
+      "turns": {
+        "6": 18,
+        "7": 136,
+        "8": 6
+      },
+      "deaths": {},
+      "eligible": 96,
+      "conditionalWins": 96
+    }
+  ]
+}

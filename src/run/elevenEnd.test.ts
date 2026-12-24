@@ -1,10 +1,9 @@
 import { expect, it } from 'vitest';
-import { RUN_VERSION } from './content';
 import { perkIds } from '../prototype/tactics';
 import { ammo } from '../prototype/ammoCatalog';
 import { resolveLabVolley, startLabEncounter } from '../prototype/labEncounter';
 import { playFourStep } from '../simulation/FourEncounterPolicy';
-import { acknowledgeResults, advanceRun, combatLoadout, createOperation, currentEncounter, encounterDeckSeed,
+import { acknowledgeResults, advanceRun, combatLoadout, createV24Operation, currentEncounter, encounterDeckSeed,
   finishFight, resolveModification, type RunState, type VolleyInput } from './campaign';
 import { bestPosition, readRun, readRunHistory, writeRun } from './save';
 import { addTurn, beginAttempt, committed, newReport, observedTurn } from './debug/report';
@@ -46,11 +45,11 @@ it('10층 교범·개조와 11층 마지막 교전에서 저장을 끊어도 승
     const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string,v: string) => map.set(k,v) };
     function resume(run: RunState) {
       expect(writeRun(run, storage)).toBe(true);
-      const copy = readRun(storage, true, 'deck', RUN_VERSION)!;
+      const copy = readRun(storage, true, 'deck', 24)!;
       expect(copy).toEqual(run);
       return copy;
     }
-    let run = createOperation('v004-0');
+    let run = createV24Operation('v004-0');
     const seen = [];
     while (run.revision < 300 && !(run.depth === 44 && run.phase === 'combat')) {
       if ((run.depth === 40 && ['results','perk','mod'].includes(run.phase)) || (run.depth === 41 && run.phase === 'entry')) {
@@ -89,7 +88,7 @@ it('10층 교범·개조와 11층 마지막 교전에서 저장을 끊어도 승
     expect(currentEncounter(final).appliedMutationIds).toHaveLength(10);
     const failure = lose(final);
     expect(failure).toMatchObject({ phase: 'death', encounters: 43, depth: 44 });
-    expect(readRun({ getItem: () => JSON.stringify(failure) },true,'deck',RUN_VERSION)).toEqual(failure);
+    expect(readRun({ getItem: () => JSON.stringify(failure) },true,'deck',24)).toEqual(failure);
     expect(summaryScreen(failure)).toContain('교전 43회 완료');
 
     const win = resume(resume(playFourStep(final)));
@@ -106,11 +105,11 @@ it('10층 교범·개조와 11층 마지막 교전에서 저장을 끊어도 승
     const screen = summaryScreen(win);
     for (const label of ['작전 성공','11층 클리어','교전 44회 완료','새 작전']) expect(screen).toContain(label);
     expect(screen).not.toMatch(/data-results|data-advance|data-continue|12층/);
-    expect(readRun(storage,false,'deck',RUN_VERSION)).toBeNull();
+    expect(readRun(storage,false,'deck',24)).toBeNull();
     expect(readRunHistory(win,storage)).toHaveLength(1);
-    const next = resume(createOperation(final.seed,'LOCAL','다음'));
-    expect(readRunHistory(next,storage)).toEqual([{ seed: final.seed, instanceId: final.instanceId, generation: 'eleven-v1', version: RUN_VERSION, clearedDepth: 44 }]);
-    expect(bestPosition(storage,'deck')).toBe(44);
+    const next = resume(createV24Operation(final.seed,'LOCAL','다음'));
+    expect(readRunHistory(next,storage)).toEqual([{ seed: final.seed, instanceId: final.instanceId, generation: 'eleven-v1', version: 24, clearedDepth: 44 }]);
+    expect(bestPosition(storage,'deck',24)).toBe(44);
     expect(next.encounters).toBe(0);
   } finally { Object.assign(ammo.standard, { base }); }
 }, 30000);
