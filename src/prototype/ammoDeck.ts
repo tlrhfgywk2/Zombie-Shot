@@ -1,5 +1,4 @@
 import { FORM_TUNING as F } from './metamorphosis';
-import type { ELEVEN } from '../run/eleven';
 import { MODS, type PhysicalRound, type Perk, type Zone } from './tactics';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { shuffle } from '../run/random';
@@ -12,7 +11,8 @@ export const HAND_SIZE = 6;
 export const OPENING_DRAW_BONUS = 2;
 export const PREVIOUS_STANDARDS = 8;
 export type DeckSeed = {
-  rules?: typeof ELEVEN;
+  rules?: import('../run/operation').Operation;
+  finalBoss?: import('./finalParts').FinalBoss;
   tileBlast?: boolean;
   hpGroup?: 1 | 2 | 3 | 4;
   copies?: readonly Cartridge[];

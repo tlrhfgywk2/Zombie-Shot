@@ -2,6 +2,8 @@ import { FORM_TUNING as F, isAdult, type Flight } from '../prototype/metamorphos
 import * as THREE from 'three';
 import type { Archetype, Arena } from '../prototype/labArena';
 import { RangeLines, baseLines, floorY, floorDepth, floorFront, floorHalfWidth, tileDepth, selectionColor } from './RangeLines';
+import { FinalScene } from './FinalScene';
+import type { BossState } from '../prototype/finalBoss';
 import { createLabMonster } from './LabMonsters';
 
 export interface LabEnemyVisual {
@@ -72,6 +74,7 @@ export class LabArenaPresentation {
   private readonly perimeter = new THREE.Group();
   private lastLine = baseLines;
   private readonly lines = new RangeLines();
+  final?: FinalScene;
   private readonly actors = new Map<string, Actor>();
   private readonly effects: Effect[] = [];
   private bounds: Pick<Arena, 'halfWidth' | 'depth'> = { halfWidth: 8, depth: 16 };
@@ -107,8 +110,8 @@ export class LabArenaPresentation {
     // A physical perimeter is legible from the firing line without editor overlays.
     const end = floorFront - floorDepth;
     const middle = (floorFront + end) / 2;
-    block([35, .15, 34], [0, floorY - .13, middle], steelDark);
-    block([floorHalfWidth * 2 + .26, .09, floorDepth + .25], [0, floorY - .045, middle], floor);
+    block([35, .15, 34], [0, floorY - .13, middle], steelDark).userData.floor = true;
+    block([floorHalfWidth * 2 + .26, .09, floorDepth + .25], [0, floorY - .045, middle], floor).userData.floor = true;
     for (const side of [-1, 1]) {
       const edge = side * (floorHalfWidth + .18);
       block([.22, .3, floorDepth + .55], [edge, floorY + .09, middle], concrete);
@@ -176,7 +179,7 @@ export class LabArenaPresentation {
     const depth = this.cameraDepth - (camera.position.y - floorY) * Math.tan(camera.rotation.x);
     if (this.viewDepth !== depth) {
       this.viewDepth = depth;
-      if (this.lines.root.visible) {
+      if (this.lines.root.visible && !this.final) {
         const living = [...this.actors.values()].filter(a => a.death === null);
         this.sync(living.map(a => a.enemy), this.selected);
       }
@@ -245,7 +248,21 @@ export class LabArenaPresentation {
     return { slots, scale };
   }
 
-  sync(enemies: readonly LabEnemyVisual[], selected: string | null, arena?: Pick<Arena, 'halfWidth' | 'depth'>) {
+  sync(enemies: readonly LabEnemyVisual[], selected: string | null, arena?: Pick<Arena, 'halfWidth' | 'depth'>, boss?: BossState) {
+    if (this.final && this.final.id !== boss?.id) this.reset();
+    if (boss) {
+      this.selected = selected;
+      if (!this.final) {
+        this.perimeter.children.forEach(object => { object.visible = !!object.userData.floor; });
+        this.final = new FinalScene(boss.id);
+        this.arena.add(this.final.root);
+      }
+      this.final.sync(boss, enemies, selected);
+      this.lines.root.visible = true;
+      this.lines.select(this.final.marker(selected), 1);
+      this.arena.updateMatrixWorld(true);
+      return;
+    }
     if (arena) this.bounds = arena;
     this.selected = selected;
     const living = new Set<string>();
@@ -352,12 +369,14 @@ export class LabArenaPresentation {
   }
 
   target(id = this.selected) {
+    if (this.final) return this.final.target(id);
     const actor = id && this.actors.get(id);
     if (!actor) return new THREE.Vector3(0, .65, -4);
     return actor.model.root.localToWorld(new THREE.Vector3(0, actor.model.aimHeight + (actor.enemy.flight === 'airborne' ? .88 : 0), .07));
   }
 
   pick(ray: THREE.Raycaster) {
+    if (this.final) return this.final.pick(ray);
     let nearest = Infinity;
     let selected: string | undefined;
     for (const [id, actor] of this.actors) {
@@ -405,6 +424,7 @@ export class LabArenaPresentation {
   }
 
   action(id: string, kind: string, eye: THREE.Vector3) {
+    if (this.final) return this.final.strike(kind);
     const actor = this.actors.get(id);
     if (!actor) return;
     actor.action = kind;
@@ -447,6 +467,7 @@ export class LabArenaPresentation {
 
   tick(dt: number) {
     this.time += dt;
+    this.final?.tick(dt);
     for (const [id, actor] of this.actors) {
       const { model, enemy } = actor;
       if (actor.death !== null) {
@@ -513,7 +534,16 @@ export class LabArenaPresentation {
     this.actors.delete(id);
   }
 
+  ending(progress: number) {
+    this.final?.ending(progress);
+    if (this.final?.id === 'origin') this.lines.root.position.y = .3 * Math.sin(Math.PI * THREE.MathUtils.clamp((progress-.6)*7, 0, 1));
+  }
+
   reset() {
+    if (this.final) this.perimeter.children.forEach(object => { object.visible = true; });
+    this.final?.dispose();
+    this.final = undefined;
+    this.lines.root.position.y = 0;
     this.actors.forEach((_, id) => this.removeActor(id));
     this.effects.forEach(effect => removeEffect(effect.mesh));
     this.effects.length = 0;

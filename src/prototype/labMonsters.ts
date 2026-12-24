@@ -1,5 +1,4 @@
 import { drainThreshold, FORM_TUNING as F, isNewEnemy, randomAdult, type Adult } from './metamorphosis';
-import type { ELEVEN } from '../run/eleven';
 import { summonGrid } from '../run/gridSpawns';
 import { gridMovement, playerDistance, RUPTURE_TILES } from './combatGrid';
 import { isV19OrLater, isV16OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
@@ -20,7 +19,8 @@ export interface LabEnemy extends EnemySetup, DamageTarget {
   maxShield: number;
   mutations: readonly MutationId[];
   origin: 'initial' | 'summon' | 'division' | 'escort';
-  rules?: typeof ELEVEN;
+  part?: import('./finalParts').Part;
+  rules?: import('../run/operation').Operation;
   life: number;
   settledLife: number;
   revivalSpent: boolean;
@@ -261,7 +261,7 @@ function meterMovement(enemy: LabEnemy, action: EnemyAction, movementPercent: nu
 }
 
 type RangedCause = keyof typeof RUN_RANGED_DAMAGE | 'counter' | 'drain' | 'fireSpikes';
-export type DeathCause = 'poison' | 'contact' | 'rupture' | RangedCause;
+export type DeathCause = import('./finalBoss').Strike | 'poison' | 'contact' | 'rupture' | RangedCause;
 type AttackThreat = { kind: 'contact'; damage?: number } | { kind: 'ranged'; cause: RangedCause; damage: number };
 
 /** 적 의도와 실제 행동 모두 이번 움직임으로 접촉점에 도달하는지 확인한다. */

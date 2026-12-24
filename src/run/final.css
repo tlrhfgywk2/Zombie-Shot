@@ -1,0 +1,43 @@
+.campaign [data-final] .grid-forecast:not([hidden]) {
+  display: block;
+  padding: 8px 14px;
+  line-height: 1.45;
+  font-size: var(--combat-value-size);
+  color: #dae5dc;
+  background: linear-gradient(105deg, #162c2c, #14201e);
+  word-break: keep-all;
+  font-variant-numeric: tabular-nums;
+}
+[data-final] .grid-forecast div { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+[data-final] .grid-forecast div > :is(strong,b) { font-size: var(--combat-value-prominent); }
+[data-final] .grid-forecast div b { color: #fff1c8; }
+[data-final] .grid-forecast .fatal-intent { color: #ff998b; }
+[data-final] .grid-forecast p { margin: 3px 0 0; }
+[data-final] .lab-targets .target-card { min-width: 0; align-content: start; word-break: keep-all; }
+[data-final] .lab-targets .target-card > :is(b,span) { white-space: normal; font-size: var(--combat-value-size); }
+[data-final] .lab-targets .target-card > b { color: #f7f8ee; font-variant-numeric: tabular-nums; }
+.deck-planner .beat-mark { background: #9befef; color: #101815; border-radius: 50%; padding: 1px 4px; font-size: var(--combat-value-size); }
+.deck-planner .beat-mark[data-beat="강"] { background: #ff977c; border-radius: 3px; }
+@media (max-width: 900px) {
+  .campaign [data-final] .grid-forecast:not([hidden]) { padding: 4px 8px; font-size: .9rem; }
+  .campaign [data-final] .grid-forecast div > :is(strong,b) { font-size: 1rem; }
+  .campaign [data-final] .lab-targets:has(> :nth-child(3)) { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px; }
+  .campaign [data-final] .lab-targets .target-card > :is(b,span,strong) { font-size: .87rem; }
+  .deck-planner .lab-slots [data-slot] .beat-mark { font-size: .85rem; }
+}
+[data-run-phase="cinema"] :is(.kit-dock,.run-hud) { display: none; }
+.conclusion { overflow: hidden; background: #080d0f; position: relative; border: 1px solid #45665e; }
+.campaign .conclusion .lab-scene { height: min(69dvh, 680px); }
+.conclusion button { position: absolute; right: 12px; top: 12px; }
+.conclusion p { font-size: clamp(1.1rem, 2vw, 1.65rem); min-height: 4.7em; padding: .85em; margin: 0; color: #cdfbee; text-align: center; word-break: keep-all; }
+.conclusion p:empty { opacity: 0; }
+@media(max-width: 600px) { .campaign .conclusion .lab-scene { height: 40dvh; } }
+.deck-planner [data-slot]:not([data-round-id=""]) { touch-action: pan-y; user-select: none; cursor: grab; }
+.deck-planner [data-slot][data-drop] { outline: 2px dashed #8cffff; outline-offset: -3px; }
+@container (width < 70px) {
+  .lab-slots button:has(.beat-mark) > :is(.grip-badge,.grip-cue) {
+    position: static;
+    justify-self: start;
+    grid-row: 5;
+  }
+}

@@ -11,6 +11,7 @@ import { anchorPresentationLayoutToStage, constrainWeaponPosition, getAimQuatern
 import { getResponsiveLayoutMode, getViewportSize } from './ResponsiveLayout';
 import { createAttachmentModel, createCartridge, createMagazineModel, createPistolModel, createZombieModel } from './SceneModels';
 import { WeaponHeatVisual } from './WeaponHeatVisual';
+import type { BossState, FixedHit } from '../prototype/finalBoss';
 import { LabArenaPresentation, type LabEnemyVisual } from './LabArenaPresentation';
 import type { Arena } from '../prototype/labArena';
 
@@ -106,6 +107,7 @@ export class GamePresentation {
     this.renderer.domElement.setAttribute('aria-label', '다가오는 감염체와 장전 동작을 보여 주는 3D 전투 화면');
     this.host.append(this.renderer.domElement);
     this.renderer.domElement.addEventListener('pointerup', this.pickEnemy);
+    this.renderer.domElement.addEventListener('pointermove', this.followAim);
     this.camera.position.copy(this.layout.cameraPosition);
     this.camera.lookAt(this.layout.cameraTarget);
     this.scene.fog = new THREE.FogExp2(0x0b110e, 0.044);
@@ -139,6 +141,7 @@ export class GamePresentation {
     window.removeEventListener('focus', this.handleFocus);
     this.resizeObserver?.disconnect();
     this.renderer.domElement.removeEventListener('pointerup', this.pickEnemy);
+    this.renderer.domElement.removeEventListener('pointermove', this.followAim);
     this.debugOverlay?.remove();
     this.audio.setActive(false);
     this.scene.traverse((object) => {
@@ -265,10 +268,10 @@ export class GamePresentation {
     this.setWeaponHeat(0, true);
   }
 
-  setLabEnemies(enemies: readonly LabEnemyVisual[], selectedId: string | null, bounds?: Pick<Arena, 'halfWidth' | 'depth'>): void {
+  setLabEnemies(enemies: readonly LabEnemyVisual[], selectedId: string | null, bounds?: Pick<Arena, 'halfWidth' | 'depth'>, boss?: BossState): void {
     const arena = this.getLabArena();
     const grid = !!enemies[0]?.grid;
-    arena.sync(enemies, selectedId, bounds);
+    arena.sync(enemies, selectedId, bounds, boss);
     if (this.gridView !== grid || this.gridExtension !== arena.extension) {
       this.gridView = grid;
       this.gridExtension = arena.extension;
@@ -277,13 +280,33 @@ export class GamePresentation {
     if (selectedId && this.prototypeFlash <= 0) this.aimPistolAtTarget(arena.target(selectedId));
   }
 
+  showFixedHit(hit: FixedHit) {
+    this.labArena?.final?.fixed(hit);
+    this.audio.impact('ball');
+    if (hit.type === 'heartbreak') this.labArena?.burst(hit.target);
+  }
+
+  showConclusion(progress: number) {
+    this.labArena?.ending(progress);
+    this.lowerWeapon(progress);
+  }
+
+  lowerWeapon(progress: number) {
+    this.pistolModel.root.position.y = this.layout.weaponRest.y - Math.min(1, progress*4)*1.8;
+  }
+
   showLabShot(targetId: string, name: string, heavyKick = false, explosionPower = 0): void {
     const arena = this.getLabArena();
+    if (arena.final) {
+      this.audio.shot(heavyKick ? 'plusP' : 'ball');
+      if (explosionPower > 0) this.audio.explosion();
+    }
     this.showGunFlash(name, arena.target(targetId), heavyKick);
     arena.shot(targetId, this.pistolModel.muzzle.getWorldPosition(new THREE.Vector3()), explosionPower);
   }
 
   showLabAction(enemyId: string, action: string): void {
+    if (this.labArena?.final) this.audio.growl();
     this.labArena?.action(enemyId, action, this.camera.position);
   }
 
@@ -335,6 +358,13 @@ export class GamePresentation {
     this.actorIndex = Math.max(0, this.enemyActors.findIndex(actor => actor.id === selectedId));
     if (this.holdingAim && !this.animationInProgress) this.aimPistolAtTarget(this.getZombieTarget());
   }
+
+  private readonly followAim = (event: PointerEvent) => {
+    const boss = this.labArena?.final;
+    if (boss?.id !== 'abyss') return;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    boss.gaze.set(2 * (event.clientX - rect.left) / rect.width - 1, 1 - 2 * (event.clientY - rect.top) / rect.height);
+  };
 
   private readonly pickEnemy = (event: PointerEvent): void => {
     const rect = this.renderer.domElement.getBoundingClientRect();

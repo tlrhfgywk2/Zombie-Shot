@@ -1,3 +1,4 @@
+import { routeCredits, SIX } from './operation';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { attachmentDefinition, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
 import { isV19OrLater, PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
@@ -59,7 +60,8 @@ const gearOffer = (id: string, item: AttachmentId, era: BalanceEra, grid: boolea
 
 export function combatCredits(encounter: RunEncounter, won: boolean, recovery = true) {
   if (encounter.generation || encounter.kind === 'anomaly') {
-    const amount = won ? { normal: 2, danger: 2, anomaly: 0, boss: 3 }[encounter.kind] : 0;
+    const amount = !won ? 0 : encounter.generation === SIX ? routeCredits(encounter.kind, encounter.finalBoss)
+      : { normal: 2, danger: 2, anomaly: 0, boss: 3 }[encounter.kind];
     return { baseVictoryCredits: amount, mutationBonus: 0, totalCredits: amount };
   }
   const baseVictoryCredits = won ? T.victoryCredits[encounter.kind] : 0;

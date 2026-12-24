@@ -12,7 +12,7 @@ try {
     for (let n = 0; n < 120; n++) for (let slot = 1; slot <= 4; slot++) {
       const depth = 4 * (floor-1) + slot;
       const seed = '장소-' + n;
-      const current = g.routeOptions(seed,depth,[],'grid-v1',g.RUN_VERSION);
+      const current = g.routeOptions(seed,depth,[],'grid-v1',24);
       const prior = g.routeOptions(seed,depth,[],'grid-v1',20);
       for (const [i, e] of current.entries()) {
         const key = [slot, e.kind, e.stage.id].join('/');
@@ -61,7 +61,7 @@ try {
       ...(bosses.length && { waves: result.details.waves, nonDecreasing, heals, healed, bosses }) };
     return { next, row };
   }
-  for (let i = 0; i < 32; i++) for (const path of paths) for (const make of [g.createV20Operation, g.createOperation]) {
+  for (let i = 0; i < 32; i++) for (const path of paths) for (const make of [g.createV20Operation, g.createV24Operation]) {
     let run = make('v004-' + i);
     const fights = [];
     while (!['death','victory'].includes(run.phase) && run.depth <= 44) {
@@ -88,7 +88,7 @@ try {
   }
   // 별도 강제 배치. 시작 덱·체력을 그대로 두고 후반 수문을 검증한다.
   for (const depth of [8,24,40,44]) for (let i = 0; i < 12; i++) {
-    const run = g.createOperation('v004-' + i);
+    const run = g.createV24Operation('v004-' + i);
     run.depth = depth;
     run.encounters = depth - 1;
     run.schedule[3] = g.routeOptions(run.seed, depth, [], run.distanceRule, run.version)[0];

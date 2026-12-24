@@ -7,7 +7,7 @@ import { setTimeout } from 'node:timers/promises';
 async function verifyDeck(page) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
-  assert.match(await loc('.cover-brief').innerText(), /11층 작전/);
+  assert.match(await loc('.cover-brief').innerText(), /6층 작전/);
   for (const [guide, selector, count] of [['ammo', '[data-guide-round]', 25], ['gear', '[data-guide-item]', 27]]) {
     await click('[data-guide="' + guide + '"]');
     assert.equal(await loc(selector).count(), count);
@@ -17,7 +17,7 @@ async function verifyDeck(page) {
   await click('[data-confirm-new]');
   await click('[data-enter]');
   const cards = loc('.lab-choices [data-copy]');
-  assert.match(await loc('.run-hud').innerText(), /1\/11층\s*·\s*1\s*\/\s*4/);
+  assert.match(await loc('.run-hud').innerText(), /1\/6층\s*·\s*1\s*\/\s*4/);
   assert.equal(await loc('[data-count]').count(), 0);
   assert.equal(await cards.first().locator('[data-ammo-stat="heat"] b').innerText(), '+10');
   for (let turn = 0; turn < 3; turn++) {
@@ -67,14 +67,14 @@ async function verifyDeck(page) {
   assert.match(await loc('.lab-targets').innerText(), /비상체/);
   assert.equal(await loc('[data-form-picker]').count(), 0);
   console.log('산란장 · 비상체 지정 및 3턴 변태 확인');
-  console.log('11층 작전 · v004-1 · 매 턴 6발 · 12발 섞음 · 3턴 10발 사용 · 상점 3종과 표준탄 제거, 분기 재개 확인');
+  console.log('6층 작전 · v004-1 · 매 턴 6발 · 12발 섞음 · 3턴 10발 사용 · 상점 3종과 표준탄 제거, 분기 재개 확인');
 }
 
 // 매 시도마다 독립된 브라우저 저장소에서 실제 공개 화면을 조작한다.
 async function verifyMutationEntry(page) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
-  // d98caea에서 생성한 재고 모드 입구다. 새 작전은 v24 덱으로만 시작한다.
+  // d98caea에서 생성한 재고 모드 입구다. 새 작전은 v25 덱으로만 시작한다.
   const saved = await readFile(new URL('../src/run/fixtures/v19-stock-entry.json', import.meta.url), 'utf8');
   await page.evaluate(raw => localStorage.setItem('zombie-shot.extraction.linear.v19', raw), saved);
   await page.reload();

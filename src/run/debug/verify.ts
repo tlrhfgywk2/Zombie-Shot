@@ -1,8 +1,9 @@
+import { SIX, SIX_DEPTH } from '../operation';
 import { ELEVEN, FINAL_DEPTH } from '../eleven';
 import { getMagazineCapacity } from '../../combat/AttachmentLoadout';
 import { BASE_STANDARDS, PREVIOUS_STANDARDS, matchesHand } from '../../prototype/ammoDeck';
 import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../../prototype/labEncounter';
-import { createV23Operation, createV22Operation, createV21Operation, createV20Operation, isEleven, combatLoadout, createV19Operation, createOperation, createRun, currentEncounter, encounterDeckSeed, historicalGrants, finishFight, runEra } from '../campaign';
+import { createV24Operation, createV23Operation, createV22Operation, createV21Operation, createV20Operation, isFiniteRun, mutationLimit, combatLoadout, createV19Operation, createOperation, createRun, currentEncounter, encounterDeckSeed, historicalGrants, finishFight, runEra } from '../campaign';
 import { isRoundForEra } from '../../prototype/ammoCatalog';
 import { countRounds } from '../../prototype/ammoDeck';
 import { compatible, perkIds } from '../../prototype/tactics';
@@ -25,7 +26,7 @@ function check(path: string, actual: unknown, recorded: unknown) {
 
 /** 입구 스냅샷을 기준으로 사망 교전 하나를 재생한다. 그 이전 거래의 진위는 판정하지 않는다. */
 export function verifyFailure(report: Report) {
-  if (report?.schema !== SCHEMA || report.generation !== (elevenVersion(report.version) ? ELEVEN : report.version === 20 ? FOUR_GENERATION : RUN_GENERATION) || !isFloorVersion(report.version)
+  if (report?.schema !== SCHEMA || report.generation !== (report.version === RUN_VERSION ? SIX : elevenVersion(report.version) ? ELEVEN : report.version === 20 ? FOUR_GENERATION : RUN_GENERATION) || !isFloorVersion(report.version)
     || !['deck', 'legacy'].includes(report.ammoMode) || typeof report.seed !== 'string') throw Error('지원하지 않는 작전 또는 보고서 판본');
   const a = report.attempts?.at(-1);
   if (!a?.entry || a.status !== 'death') throw Error('사망 교전 입구 기록 누락');
@@ -35,9 +36,10 @@ export function verifyFailure(report: Report) {
     throw Error('진입 변이·잔액·체력 또는 규칙 경계 누락');
   }
   if (report.distanceRule !== undefined && (!fourVersion(report.version) || report.distanceRule !== 'grid-v1')) throw Error('지원하지 않는 거리 규칙');
-  if (elevenVersion(report.version) && (report.distanceRule !== 'grid-v1' || !Number.isSafeInteger(e.depth) ||
-      e.depth < 1 || e.depth > FINAL_DEPTH || e.catalysts !== undefined)) throw Error('11층 작전 규칙 오류');
+  if ((report.version === RUN_VERSION || elevenVersion(report.version)) && (report.distanceRule !== 'grid-v1' || !Number.isSafeInteger(e.depth) ||
+      e.depth < 1 || e.depth > (report.version === RUN_VERSION ? SIX_DEPTH : FINAL_DEPTH) || e.catalysts !== undefined)) throw Error(report.version === RUN_VERSION ? '6층 작전 규칙 오류' : '11층 작전 규칙 오류');
   const run = report.version === RUN_VERSION ? createOperation(report.seed, report.build, report.runId)
+    : report.version === 24 ? createV24Operation(report.seed, report.build, report.runId)
     : report.version === 23 ? createV23Operation(report.seed, report.build, report.runId)
     : report.version === 22 ? createV22Operation(report.seed, report.build, report.runId)
     : report.version === 21 ? createV21Operation(report.seed, report.build, report.runId)
@@ -51,14 +53,14 @@ export function verifyFailure(report: Report) {
   check('조우 순서', positionAt(e.depth, report.version), e.slot);
   check('규칙 경계', report.balance, e.boundaries);
   const { revision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts } = e;
-  if (isEleven(run)) check('11층 규칙 경계', boundaries(run), e.boundaries);
+  if (isFiniteRun(run)) check('작전 규칙 경계', boundaries(run), e.boundaries);
   const rules = boundaries(e.boundaries);
   if (rules.recoverySince === undefined || !Number.isSafeInteger(revision) || revision < 1 ||
     Object.values(rules).some(value => value !== undefined && (!Number.isSafeInteger(value) || value < 0 || value > revision))) {
     throw Error('정산 또는 전투 규칙 경계 누락·범위 오류');
   }
   Object.assign(run, rules, { revision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts,
-    phase: 'combat', encounters: depth - 1, schedule: generateFloor(report.seed, e.floor, rules.setbackFromDepth ?? Infinity) });
+    phase: 'combat', encounters: depth - 1, schedule: fourVersion(run.version) ? [] : generateFloor(report.seed, e.floor, rules.setbackFromDepth ?? Infinity) });
   if (fourVersion(run.version)) {
     if (report.ammoMode !== 'deck' || !e.copies || !e.branches || !e.perks || e.branches.length !== e.slot ||
       new Set(e.copies.map(c => c.id)).size !== e.copies.length ||
@@ -69,7 +71,6 @@ export function verifyFailure(report: Report) {
     check('표준탄', standard ?? 0, e.standard);
     run.copies = e.copies;
     run.perks = e.perks;
-    run.schedule = [];
     for (const [i, branch] of e.branches.entries()) {
       const options = routeOptions(run.seed, depth - e.slot + i + 1, run.schedule, run.distanceRule ?? 'meters', run.version);
       const selected = options.find(o => (o.branch ?? 0) === branch);
@@ -85,7 +86,7 @@ export function verifyFailure(report: Report) {
   const encounter = currentEncounter(run);
   if (!encounter || !Array.isArray(e.encounter.appliedMutationIds)) throw Error('조우 또는 적용 변이 기록 누락');
   const count = e.encounter.appliedMutationIds.length;
-  if (isEleven(run) ? count !== e.floor - 1 : count > (catalysts ?? 0)) throw Error('진입 변이 수 불일치');
+  if (isFiniteRun(run) ? count !== mutationLimit(run) : count > (catalysts ?? 0)) throw Error('진입 변이 수 불일치');
   encounter.appliedMutationIds = mutationOrder(run.seed, encounter).slice(0, count);
   check('진입 배치', encounter, e.encounter);
   const loadout = combatLoadout(run);
@@ -111,7 +112,8 @@ export function verifyFailure(report: Report) {
     if (!Array.isArray(magazine) || magazine.length !== turn.cells.length || turn.cells.some((c, j) =>
       !Number.isSafeInteger(c) || c < 0 || c >= capacity || (j > 0 && c <= turn.cells[j - 1]!))) throw Error(path + ' 탄창 칸 불일치');
     if (start.deck && (turn.input.turn !== start.turns || !matchesHand(start.deck, magazine, copyIds))) throw Error(path + ' 복사본 또는 턴 불일치');
-    const frames = [...resolveLabVolley(start, magazine, loadout, era, { dischargeIndex, copyIds, forceCool: turn.input.forceCool,
+    if (turn.input.cells) check(path + ' 발사 위치', turn.input.cells, turn.cells);
+    const frames = [...resolveLabVolley(start, magazine, loadout, era, { dischargeIndex, copyIds, cells: turn.input.cells, forceCool: turn.input.forceCool,
       ...(turn.input.formChoice && { formChoice: turn.input.formChoice }),
       legacyDoublingShock: revision < (rules.encounterShockSince ?? Infinity),
       legacyVulnerability: revision < (rules.vulnerabilityStackingSince ?? Infinity),
@@ -137,7 +139,20 @@ export function verifyFailure(report: Report) {
   check('보급권', settled.credits, report.credits);
   const last = report.actions?.at(-1);
   if (last?.action.type !== 'fight') throw Error('최종 정산 기록 누락');
-  check('최종 리비전', revision + 1, report.revision);
+  const checkpoints = report.actions.filter(r => r.depth === depth && r.action.type === 'volley' && r.action.atRevision >= revision);
+  for (const [i, { action }] of checkpoints.entries()) {
+    if (action.type !== 'volley' || !encounter.finalBoss || action.atRevision !== revision + i || action.encounterId !== encounter.id) throw Error('턴 저장 오류');
+    // 재개 시 이전 턴도 재생하므로, 마지막 사격 직전의 연속된 입력과 대조한다.
+    check('저장된 턴', choices[choices.length - 1 - checkpoints.length + i], action.input);
+  }
+  if (report.version === RUN_VERSION) {
+    check('교전 식별자', encounter.id, last.action.encounterId);
+    check('교전 종류', encounter.kind, last.action.kind);
+    check('정산 직전 리비전', revision + checkpoints.length, last.action.atRevision);
+    check('마지막 위치', depth, last.depth);
+    check('마지막 상태', settled.phase, last.phase);
+  }
+  check('최종 리비전', revision + checkpoints.length + 1, report.revision);
   check('최종 체력 변화', settled.hp - hp, last.hpDelta);
   check('최종 보급권 변화', settled.credits - credits, last.creditDelta);
   check('최종 체력', settled.hp, last.hp);

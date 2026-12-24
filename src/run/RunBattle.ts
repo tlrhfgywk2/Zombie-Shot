@@ -11,7 +11,7 @@ import type { LabFrame } from '../prototype/labEncounter';
 import type { LabSetup } from '../prototype/labPresets';
 import { mutationDescription } from '../prototype/mutations';
 import { combatIcon } from '../prototype/CombatIcons';
-import { isEleven, combatLoadout, encounterDeckSeed, runEra, currentEncounter, type VolleyInput, type RunState } from './campaign';
+import { replayFight, isFiniteRun, combatLoadout, encounterDeckSeed, runEra, currentEncounter, type VolleyInput, type RunState } from './campaign';
 import { html } from '../prototype/labDom';
 
 function entrySetup(run: RunState): LabSetup {
@@ -21,32 +21,38 @@ function entrySetup(run: RunState): LabSetup {
 }
 
 export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: GamePresentation, run: RunState,
-  onHealth: (hp: number, capacity: number) => void, onEnd: (volleys: VolleyInput[]) => void, recorder?: Recorder) {
+  onHealth: (hp: number, capacity: number) => void, onEnd: (volleys: VolleyInput[]) => void, recorder?: Recorder, onVolley?: (input: VolleyInput) => void) {
   const setup = entrySetup(run);
   const deckSeed = encounterDeckSeed(run);
   const ids = currentEncounter(run).appliedMutationIds!;
-  const rules = isEleven(run) ? [] : ids.map(id => mutationDescription(id, runEra(run), !!run.distanceRule));
+  const rules = isFiniteRun(run) ? [] : ids.map(id => mutationDescription(id, runEra(run), !!run.distanceRule));
   const { zone, kind } = currentEncounter(run);
   const conditions = zone ? `<details class="zone-strip"><summary data-conditions></summary><p>${zoneDetail(zone, !!run.distanceRule)}</p></details>`
-    : run.copies && kind === 'boss' && run.depth > 4 ? '<div class="zone-strip" data-conditions></div>' : '';
-  const mutations = isEleven(run) ? mutationPanel(run) : rules.length ? `<details class="mutation-strip">
+    : run.copies && !deckSeed?.finalBoss && kind === 'boss' && run.depth > 4 ? '<div class="zone-strip" data-conditions></div>' : '';
+  const mutations = isFiniteRun(run) ? mutationPanel(run) : rules.length ? `<details class="mutation-strip">
     <summary>${combatIcon('mutation')} 변이 ${rules.length} · ${rules.map(m => m.name).join(' · ')}</summary>
     ${rules.map(m => `<p><b>${m.name}</b> ${m.detail}</p>`).join('')}</details>` : '';
-  const strip = isEleven(run) && (mutations || conditions)
+  const strip = isFiniteRun(run) && (mutations || conditions)
     ? `<div class="combat-conditions">${conditions}${mutations}</div>` : conditions + mutations;
   root.innerHTML = `<div class="lab-columns"><section class="lab-field" aria-label="전투 상황">
-    <div class="field-head"><h2>${html(setup.stage.name)}</h2>${run.distanceRule ? mobilityHelp(deckSeed?.tileBlast) : ''}<strong data-phase-label role="status"></strong></div>
+    <div class="field-head"><h2>${html(setup.stage.name)}</h2>${run.distanceRule && !deckSeed?.finalBoss ? mobilityHelp(deckSeed?.tileBlast) : ''}<strong data-phase-label role="status"></strong></div>
     ${strip}${combatField}</section><section class="lab-planner" aria-label="탄창 편집"></section></div>`;
   root.querySelector('.run-scene-dock')!.append(canvas);
   let active = true;
   const game = new CombatController(setup, render, run.hp, ids, runEra(run), deckSeed);
-  let start = game.state;
   recorder?.attempt(run);
+  if (run.inFlight) {
+    const replay = replayFight(run, currentEncounter(run).id, run.inFlight, run.revision, runEra(run),
+      (before, input, frames) => recorder?.turn(run, observedTurn(before, input, frames, input.cells ?? input.magazine.map((_, i) => i))));
+    game.resumeBoss(replay!.state);
+  }
+  let start = game.state;
   const planner = mountCombatPlanner(root.querySelector('.lab-planner')!, game, () => active, 'extraction');
 
   function render(kind?: LabFrame['kind'] | 'reset') {
     if (!active) return;
     const state = game.state;
+    if (state.boss && kind && game.frames.length === 1) onVolley?.(game.history.at(-1)!);
     if (recorder) {
       if (kind && kind !== 'reset' && game.frames.length) {
         // 미리보기는 game.frames를 쓰지 않는다. 연출 중 이탈한 경우에도 실제 발사까지만 남긴다.

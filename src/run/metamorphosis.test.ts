@@ -124,7 +124,7 @@ it('성채수 호위 원본의 중복과 순서를 유지하고 일반·위험·
   const seen = new Set<string>();
   for (let depth = 1; depth <= 44; depth++) for (let i = 0; i < 6; i++) {
     const options = (version: number) => routeOptions('비교' + i, depth, [], 'grid-v1', version);
-    const current = options(RUN_VERSION);
+    const current = options(24);
     for (const [j, old] of options(22).entries()) {
       const next = current[j]!;
       for (const [index, enemy] of old.stage.enemies.entries()) if (enemy.archetype === 'broodmother') {

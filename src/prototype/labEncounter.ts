@@ -1,5 +1,9 @@
 import { alternateGrid } from '../run/gridSpawns';
 import { isAdult, isNewEnemy, validFormChoice, type FormChoice } from './metamorphosis';
+import { SIX, operationAt } from '../run/operation';
+import { finalStage, type Part } from './finalParts';
+import { afterCartridge, afterVolley, applyFixed, bossIntents, planBoss, startBoss, strikes, threatensPart,
+  type BossState, type FixedHit, type Strike } from './finalBoss';
 import { ELEVEN, FOUR_SIZE, matchesFloor } from '../run/eleven';
 import { playerDistance, tileBlastIndices } from './combatGrid';
 import { bossDead, reinforce } from './reinforcements';
@@ -37,12 +41,13 @@ export interface LabStats {
   summons: number;
   waves?: number;
   /** Attempted damage, including overkill. The damage channels partition total attempted damage. */
-  damage: Record<'direct' | 'echo' | 'wound' | 'impact' | 'explosion' | 'burst', number> & { shock?: ExactAmount };
+  damage: Record<'direct' | 'echo' | 'wound' | 'impact' | 'explosion' | 'burst', number> & { shock?: ExactAmount; heartbreak?: number; resonance?: number };
   activations: Partial<Record<AttachmentId, number>>;
 }
 
 export interface LabEncounter extends WeaponShock {
-  rules?: typeof ELEVEN;
+  boss?: BossState;
+  rules?: import('../run/operation').Operation;
   tileBlast?: boolean;
   zone?: Zone;
   perks?: readonly Perk[];
@@ -70,7 +75,8 @@ export interface LabEncounter extends WeaponShock {
 type LabStep = { kind: 'support'; support: SupportActivation } | { kind: 'shot'; shot: Shot; targetId: string }
   | { kind: 'echo'; echo: EchoHit; targetId: string }
   | { kind: 'turn'; cooling: number; activations: Activation[] }
-  | { kind: 'approach'; actorId: string; action: EnemyAction; intent?: string; damage: number; rawDamage: number; lethal: boolean }
+  | { kind: 'fixed'; hit: FixedHit }
+  | { kind: 'approach'; strike?: Strike; actorId: string; action: EnemyAction; intent?: string; damage: number; rawDamage: number; lethal: boolean }
   | { kind: 'victory' | 'defeat' | 'cleanup' };
 export type LabFrame = LabStep & { state: LabEncounter; events: LabEvent[] };
 
@@ -90,7 +96,21 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
   }
   if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
   if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0 || playerHp > playerMaxHp(era))) throw new RangeError('진입 체력이 올바르지 않습니다.');
-  if (deckSeed?.rules === ELEVEN) {
+  if (deckSeed?.rules === SIX) {
+    const plan = operationAt(SIX, deckSeed.depth, deckSeed.seed);
+    const route = plan.routes.find(r => r.id === deckSeed.encounterId);
+    if (!route || !deckSeed.copies || playerHp === undefined || !deckSeed.tileBlast ||
+        stage.id !== deckSeed.stageId || !stage.enemies.length || stage.enemies.some(e => !e.grid || e.floor !== plan.floor) ||
+        deckSeed.zone !== route.zone || deckSeed.hpGroup !== route.group ||
+        mutations.length !== plan.mutations.length || mutations.some((m,i) => plan.mutations[i] !== m) ||
+        deckSeed.finalBoss !== plan.finalBoss || deckSeed.bossFloor !== (route.boss === 'colossus' ? plan.floor : undefined) ||
+        (plan.finalBoss ? playerHp !== playerMaxHp(era) || JSON.stringify(stage) !== JSON.stringify(finalStage(plan.finalBoss))
+          : stage.enemies.some(e => (e.archetype === 'colossus') !== !!deckSeed.bossFloor) ||
+            (deckSeed.bossFloor && stage.enemies.length !== 1))) {
+      throw Error('6층 작전의 교전·지대·부위가 일치하지 않습니다.');
+    }
+  } else if (deckSeed?.finalBoss) throw Error('보스 판본 오류');
+  else if (deckSeed?.rules === ELEVEN) {
     const floor = Math.ceil(deckSeed.depth / FOUR_SIZE);
     const gate = deckSeed.depth % FOUR_SIZE === 0;
     if (!deckSeed.copies || playerHp === undefined || !matchesFloor(deckSeed.seed, deckSeed.depth, mutations) ||
@@ -130,6 +150,10 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
     state.deck = startDeck(state.ownedAmmo, deckSeed, { openingMagazine: loadout.magazine === 'openingExtendedMagazine' }, era);
     state.weaponHeat += state.deck.openingHeat ?? 0;
     state.remainingAmmo = countRounds(state.deck.hand);
+  }
+  if (deckSeed?.finalBoss) {
+    state.boss = startBoss(deckSeed.finalBoss, getMagazineCapacity(loadout, undefined, 'p220', era, 0));
+    for (const e of enemies) e.part = e.id as Part;
   }
   if (deckSeed?.tileBlast) state.tileBlast = true;
   for (const e of enemies) if (e.cocoon) {
@@ -176,14 +200,14 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
   const origin = state.enemies.indexOf(target);
   const revised = isV12OrLater(era);
   const radius = revised ? EXPLOSION_BALANCE.radiusMeters : state.arena.neighborRadius;
-  const neighbors = arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, radius);
+  const neighbors = state.boss ? tileBlastIndices(state.enemies, origin).filter(i => i !== origin).map(i => state.enemies[i]!) : arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, radius);
   const affected = state.tileBlast ? tileBlastIndices(state.enemies, origin)
     : magazine.usesMeterRadius ? state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : [])
     : undefined;
   const secondary = nearestLiving(neighbors, target);
   const result = magazine.fire(state.enemies, origin, index, state, affected, secondary && state.enemies.indexOf(secondary),
     state.mutations.includes('symbiosis') ? nearestLiving : undefined,
-    enemy => !enemy.awaitingPlanning && !(isV14OrLater(era) && entersSecondPhase(enemy))
+    enemy => state.boss ? threatensPart(state, enemy) : !enemy.awaitingPlanning && !(isV14OrLater(era) && entersSecondPhase(enemy))
       && !!enemyThreat(enemy, undefined, magazine.movementPercent));
   state.enemies = result.formation;
   const events = settleDeaths(state, living => magazine.flash(living, result.shot.activations),
@@ -231,14 +255,18 @@ export function canChooseForm(state: LabEncounter, choice: unknown): choice is F
 }
 
 export function allowsPass(state: LabEncounter) {
-  return state.phase === 'planning' && !overheated(state) && state.enemies.some(e => isNewEnemy(e.archetype));
+  return !state.boss && state.phase === 'planning' && !overheated(state) && state.enemies.some(e => isNewEnemy(e.archetype));
 }
 
 /** The generator owns a private working copy. Published frames never alias it or one another. */
 export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], loadout: LoadoutSnapshot = {},
-  era: BalanceEra = start.enemies[0]?.era ?? 'current', replayRules?: ReplayRules & { copyIds?: readonly number[]; forceCool?: boolean; formChoice?: FormChoice; forecast?: boolean }): Generator<LabFrame, void> {
+  era: BalanceEra = start.enemies[0]?.era ?? 'current', replayRules?: ReplayRules & { copyIds?: readonly number[]; cells?: readonly number[]; forceCool?: boolean; formChoice?: FormChoice; forecast?: boolean }): Generator<LabFrame, void> {
   if (start.phase !== 'planning') return;
   const capacity = getMagazineCapacity(loadout, undefined, 'p220', era, start.turns);
+  const cells = replayRules?.cells;
+  if (start.boss && capacity !== start.boss.capacity) return;
+  if (cells !== undefined && (!start.boss || !Array.isArray(cells) || cells.length !== slots.length ||
+    cells.some((cell, i) => !Number.isSafeInteger(cell) || cell < 0 || cell >= capacity || (i && cell <= cells[i - 1]!)))) return;
   const forceCool = replayRules?.forceCool === true;
   if (slots.length > capacity || forceCool !== overheated(start) ||
       (forceCool && (slots.length || replayRules?.dischargeIndex !== undefined))) return;
@@ -277,6 +305,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   function finish(outcome: 'victory' | 'defeat') {
     retarget(state);
     state.phase = outcome;
+    if (state.boss) delete state.boss.pending;
     if (outcome === 'victory' && state.bossFloor) {
       state.enemies = state.enemies.filter(e => !e.hp && (!state.rules || e.archetype === 'colossus'));
       state.divisionQueue = [];
@@ -300,11 +329,13 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     return frame({ kind: outcome });
   }
   for (const [index, round] of locked.entries()) {
-    if (state.playerHp === 0 || bossDead(state) || overheated(state) || !state.enemies.some(e => e.hp > 0)) break;
+    if (state.playerHp === 0 || state.boss?.finish || bossDead(state) || overheated(state) || !state.enemies.some(e => e.hp > 0)) break;
     if (copyIds) fired.add(copyIds[index]!);
     state.stats.cartridges++;
     state.stats.usedAmmo[round] = (state.stats.usedAmmo[round] ?? 0) + 1;
+    const record = state.boss && { cell: cells?.[index] ?? index, round, copyId: copyIds![index]!, target: state.targetId as Part, removed: 0 };
     if (isSupport(round)) {
+      if (record) state.boss!.records.push(record);
       const support = magazine.activate(round, index, state);
       recordActivations(state.stats, support.activations);
       state.hasFired = true;
@@ -316,7 +347,9 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     }
     attacks++;
     const targetId = state.targetId;
+    const before = state.boss && state.enemies.map(e => e.hp);
     const { shot, echoPower, events } = fireCartridge(state, magazine, index, era);
+    if (record) afterCartridge(state, before!, { ...record, removed: shot.removed }, events, loadout, shot.activations);
     confirmKill(index, events);
     if (copyIds && shot.preserved) {
       shot.retainedCopyId = copyIds[index]!;
@@ -340,16 +373,18 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   }
 
   for (const pending of echoes) {
-    if (state.playerHp === 0 || bossDead(state)) break;
+    if (state.playerHp === 0 || state.boss?.finish || bossDead(state)) break;
     const target = state.enemies.find(e => e.id === pending.targetId && e.hp > 0);
     if (!target) continue;
     const result = magazine.echo(target, pending.power, pending.heat);
     if (!result) continue;
+    const before = state.boss && state.enemies.map(e => e.hp);
     Object.assign(target, result.state);
     const echo = { shotIndex: pending.shotIndex, hit: result.hit, activations: result.activations };
     recordDamage(state.stats, result.hit);
     const events = settleDeaths(state, living => magazine.flash(living, result.activations),
       () => damagePlayer(state, 'rupture', BURST_SAC.damage));
+    if (state.boss) afterCartridge(state, before!, state.boss.records[pending.shotIndex]!, events, loadout, result.activations, true);
     confirmKill(pending.shotIndex, events);
     recordActivations(state.stats, result.activations);
     recordEvents(state.stats, events);
@@ -357,6 +392,13 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     yield frame({ kind: 'echo', echo, targetId: pending.targetId }, events);
   }
 
+  if (state.boss) {
+    const hit = afterVolley(state, locked.length);
+    if (hit) {
+      retarget(state);
+      yield frame({ kind: 'fixed', hit });
+    }
+  }
   const { cooling: ordinaryCooling, activations } = forceCool
     ? { cooling: state.weaponHeat - 50, activations: [] } : magazine.cool(state.weaponHeat);
   const cooling = mutationCooling(ordinaryCooling, state.weaponHeat, state.mutations);
@@ -377,11 +419,24 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     yield finish('defeat');
     return;
   }
-  if (bossDead(state) || !hasOpposition(state)) {
+  if (state.boss ? state.boss.finish : bossDead(state) || !hasOpposition(state)) {
     yield finish('victory');
     return;
   }
-  const eligible = state.enemies.filter(e => e.hp > 0 && !e.awaitingPlanning && !e.revivalPending);
+  if (state.boss) {
+    state.phase = 'approach';
+    const boss = state.boss;
+    for (const { actor, strike, turn, power } of bossIntents(state)) {
+      if (turn !== boss.turn) continue;
+      if (boss.id === 'origin') boss.successes = 0;
+      if (!power) continue;
+      const damage = damagePlayer(state, strike, power);
+      const lethal = !state.playerHp;
+      yield frame({ kind: 'approach', action: 'ranged', actorId: actor, strike, intent: strikes[strike], damage, rawDamage: power, lethal });
+      if (lethal) { yield finish('defeat'); return; }
+    }
+  }
+  const eligible = state.boss ? [] : state.enemies.filter(e => e.hp > 0 && !e.awaitingPlanning && !e.revivalPending);
   state.phase = 'approach';
   // 반향과 사망 처리가 끝난 시점의 생존자만 반격한다. 이후 변태한 감응체는 포함되지 않는다.
   if (attacks >= capacity) for (const enemy of eligible) {
@@ -431,8 +486,18 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   }
   state.enemies = state.enemies.map(tickVulnerability);
   if (state.bossFloor) state.enemies = state.enemies.filter(e => e.hp > 0 || e.revivalPending);
-  const events = beginPlanning(state);
-  reinforce(state, events);
+  const events: LabEvent[] = state.boss ? [] : beginPlanning(state);
+  if (state.boss) {
+    planBoss(state, getMagazineCapacity(loadout, undefined, 'p220', era, state.turns));
+    const wave = state.boss.pending;
+    if (wave) {
+      delete state.boss.pending;
+      const hit = applyFixed(state, wave);
+      retarget(state);
+      yield frame({ kind: 'fixed', hit });
+      if (state.boss.finish) { yield finish('victory'); return; }
+    }
+  } else reinforce(state, events);
   recordEvents(state.stats, events);
   retarget(state);
   applyPlanningEffects(state, loadout, era, replayRules?.legacyVulnerability);
@@ -447,6 +512,8 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
 
 /** 화면 재생과 자동 측정이 같은 연출 대기 조건을 사용한다. */
 export function frameDelayMs(frame: LabFrame): number {
+  if (frame.kind === 'fixed') return 480;
+  if (frame.state.boss?.finish && (frame.kind === 'shot' || frame.kind === 'echo')) return 360;
   if (!frame.state.enemies.some(e => e.hp > 0)) {
     return hasOpposition(frame.state) && (frame.kind === 'shot' || frame.kind === 'echo') ? 650 : 0;
   }

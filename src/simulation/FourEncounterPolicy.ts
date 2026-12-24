@@ -1,3 +1,4 @@
+import { bossVolley } from './BossPolicy';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { ammo, dischargeEligible, isRound, type Round } from '../prototype/ammoCatalog';
@@ -20,6 +21,7 @@ const value = (c: PhysicalRound) => (priority[c.round] ?? 4) + (c.mod === 'rapid
 export function physicalVolley(state: LabEncounter, kit: LoadoutSnapshot): VolleyInput {
   const hand = [...state.deck!.hand];
   const turn = state.turns;
+  if (state.boss) return bossVolley(state, state.boss.id === 'warden' ? 'interrupt' : state.boss.id === 'origin' ? 'order' : 'adaptive');
   const boss = state.enemies.find(e => e.archetype === 'colossus' && e.hp);
   const targetId = boss?.id ?? decisionTarget(state, 'P2', kit);
   if (overheated(state)) return { targetId, turn, magazine: [], copyIds: [], forceCool: true };

@@ -15,6 +15,8 @@ import type { LabFrame } from './labEncounter';
 import type { CombatController } from './CombatController';
 import { deckPreserve, knownAmmo as ammo, isRoundForEra, isSupport, type DamageInstance, type EchoHit, type Round, type SupportRound, type Shot } from './rules';
 import type { DamageAllocation } from './shotImpact';
+import { fixedLabel, partName } from './BossForecast';
+import { heartbeat, strikes } from './finalBoss';
 import { MONSTERS } from './labArena';
 import { availableAmmo, canReserve } from './labStock';
 
@@ -204,9 +206,42 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
   let effects = new AttachmentEffects();
   let recipes: readonly (readonly Round[])[] = [];
   const message = el('.recipe-error');
+  let drag: { pointer: number; from: number; button: HTMLElement } | undefined;
+  function dragTarget(e: PointerEvent) {
+    const button = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-slot]');
+    return button && root.contains(button) ? button : undefined;
+  }
+  function stopDrag() {
+    root.querySelector('[data-drop]')?.removeAttribute('data-drop');
+    drag = undefined;
+  }
   root.addEventListener('pointerdown', e => {
-    if ((e.target as Element).closest('[data-discharge]')) e.stopPropagation();
+    const target = e.target as Element;
+    if (target.closest('[data-discharge]')) e.stopPropagation();
+    if (!deckMode || !e.isPrimary || e.button !== 0 || game.state.phase !== 'planning') return;
+    const button = target.closest<HTMLElement>('[data-slot]');
+    if (!button?.dataset.roundId) return;
+    button.setPointerCapture(e.pointerId);
+    drag = { pointer: e.pointerId, from: Number(button.dataset.slot), button };
   });
+  root.addEventListener('pointermove', e => {
+    if (drag?.pointer !== e.pointerId) return;
+    const target = dragTarget(e);
+    root.querySelector('[data-drop]')?.removeAttribute('data-drop');
+    if (target !== drag.button) target?.setAttribute('data-drop', '');
+  });
+  root.addEventListener('pointerup', e => {
+    if (drag?.pointer !== e.pointerId) return;
+    const { from } = drag;
+    const to = Number(dragTarget(e)?.dataset.slot);
+    stopDrag();
+    if (active() && Number.isInteger(to) && from !== to && game.swap(from, to)) {
+      selected = to;
+      render();
+    }
+  });
+  root.addEventListener('pointercancel', stopDrag);
+  root.addEventListener('lostpointercapture', stopDrag);
   root.addEventListener('click', (e) => {
     const button = (e.target as Element).closest('button');
     if (!button || button.disabled || !active() || game.state.phase !== 'planning') return;
@@ -370,6 +405,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     const focusedDischarge = focused?.dataset.discharge;
     const focusedRecipe = focused?.dataset.recipe;
     const targetName = (id: string, at = state) => {
+      if (at.boss) return partName(id);
       const enemy = at.enemies.find((e) => e.id === id) ?? outcome?.enemies.find(e => e.id === id) ?? snapshot.stage.enemies.find((e) => e.id === id);
       return enemy ? `${'origin' in enemy && enemy.origin === 'division' ? '소형 잔존자' : MONSTERS[enemy.archetype].name} ${enemy.order}` : '표적';
     };
@@ -407,6 +443,10 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const relationship = recipient && r
           ? '<span class="slot-recipient">' + combatIcon('support') + '<span class="sr-only">지원 대상</span></span>'
           : warning ? '<span aria-hidden="true">⚠</span><span class="sr-only">효과 없음</span>' : '';
+        const boss = state.boss;
+        const marks = boss?.id === 'origin' && heartbeat(boss.turn, boss.capacity);
+        const mark = marks && (marks.weak === i + 1 ? '약' : marks.strong === i + 1 ? '강' : '');
+        const damage = frame?.kind === 'support' ? 0 : shot?.removed;
         const armed = game.dischargeCell === i;
         const release = r && game.showDischarge ? `<button type="button" data-discharge="${i}" draggable="false"
           aria-label="${i + 1}번 칸 ${ammo[r].name} 충격 방출" aria-pressed="${armed}" ${game.canDischarge(i) ? '' : 'disabled'}
@@ -415,9 +455,9 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
           data-slot="${i}" data-round-id="${r ?? ''}" data-family="${r ? ammo[r].family : ''}" aria-pressed="${i === selected}"
           ${planning ? '' : 'disabled'} ${r || possible ? 'data-ammo-info' : ''} ${badge ? 'data-grip-bonus' : ''}
           ${blocked ? 'data-blocked' : ''} ${unfired ? 'data-unfired' : ''} ${possible ? 'data-grip-possible' : ''}>
-          <small>${i + 1}<span class="sr-only">번 칸</span>${relationship}</small>
+          <small>${mark ? `<strong class="beat-mark" data-beat="${mark}">${mark}</strong> ` : ''}${i + 1}<span class="sr-only">번 칸</span>${relationship}</small>
           <i class="round-mark"></i><b>${r ? ammo[r].name : '빈 칸'}</b>
-          <span class="slot-value">${blocked ? '열 차단' : unfired ? (deckMode ? '미발사' : '') : r ? slotValue(r, effects, shot, planning, deckMode) : '—'}</span>
+          <span class="slot-value">${blocked ? '열 차단' : unfired ? (deckMode ? '미발사' : '') : boss && damage !== undefined ? '피해 ' + damage : r ? slotValue(r, effects, shot, planning, deckMode) : '—'}</span>
           ${modBadge(game.copyAt(i)?.mod)}${badge || ''}${possible ? '<em class="grip-cue">' + combatIcon('grip') + '</em>' : ''}
           ${r ? `<template data-ammo-details>${unfired ? '' : detail}</template>` : ''}</button></div>`;
       })
@@ -470,7 +510,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
             const bursts = f.events.flatMap(event => event.type === 'burst' ? event.hits.map(({ targetId, hit }) =>
               `<li>파열 → ${targetName(targetId)} · ${loss(hit)}</li>`) : event.type === 'rupture' && event.damage
               ? [`<li>${targetName(event.enemyId)} 사망 파열 · 체력 −${event.damage}</li>`] : []).join('');
-            const line = f.kind === 'shot'
+            const line = f.kind === 'fixed' ? fixedLabel(f.hit) : f.kind === 'shot'
               ? shotPreview(f, targetName)
               : f.kind === 'support' ? `<li>${forecasts.get(f.support.index)?.text}</li>`
               : f.kind === 'echo'
@@ -484,7 +524,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
                 }
                 return '';
               }).join('')
-              : f.kind === 'approach' && f.damage ? `<li>${targetName(f.actorId)} → 체력 −${f.damage}${f.lethal ? ' · 사망' : ''}</li>`
+              : f.kind === 'approach' && f.damage ? `<li>${f.strike ? strikes[f.strike] : targetName(f.actorId)} → 체력 −${f.damage}${f.lethal ? ' · 사망' : ''}</li>`
               : '';
             return line + bursts;
           })
@@ -495,7 +535,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     el('[data-log]').innerHTML = game.frames.length
       ? `<ol>${game.frames
           .map((f) => {
-            const line = f.kind === 'shot'
+            const line = f.kind === 'fixed' ? fixedLabel(f.hit) : f.kind === 'shot'
               ? shotRecord(
                   f.shot,
                   targetName(f.targetId, f.state),
