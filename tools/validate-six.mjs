@@ -1,7 +1,7 @@
 /* global document, location */
 import { createServer } from 'vite';
 import assert from 'node:assert/strict';
-const server = await createServer({ server: {host:'127.0.0.1', port:0, ws:false, hmr:false, watch:null} });
+const server = await createServer({ server: {host:'127.0.0.1', port:0, hmr:false, watch:null} });
 const load = path => server.ssrLoadModule('/src/' + path + '.ts');
 const { sixFixture } = await load('run/debug/sixFixture');
 const { bossVolley } = await load('simulation/BossPolicy');
