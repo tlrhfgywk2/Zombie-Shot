@@ -12,7 +12,7 @@ import { magazineMovementPercent } from './attachmentEffects';
 import { MONSTERS, distanceLabel } from './labArena';
 import { formatCharge, shockHelp } from './weaponCharge';
 import { enemyIntent, enemyPrepared, type LabFrame } from './labEncounter';
-import { burstSacDanger, movement, forecastActions } from './labMonsters';
+import { burstSacDanger, movement, forecastActions, nextAction } from './labMonsters';
 import { BURST_SAC } from './runEnemyTuning';
 import { heatMultiplierLabel, html } from './labDom';
 import { knownAmmo as ammo } from './rules';
@@ -131,7 +131,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
         : grid && afterShot?.revivalPending ? '부활 대기'
         : grid && afterShot?.hp === 0 ? '처치 예상'
         : grid && victory ? '교전 종료'
-        : next?.intent ?? (enemyIntent(acting, movementPercent) +
+        : next?.intent ?? (enemyIntent(acting, movementPercent, nextAction(acting, formation)) +
           (step && state.playerHp !== undefined ? ' ' + stepFormat.format(step) + '\u00a0m' : ''));
       const danger = forecast?.threats.get(e.id);
       let warning = '';

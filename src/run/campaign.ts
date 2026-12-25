@@ -99,6 +99,7 @@ export interface RunState extends Inventory {
   manualShockRuleSince?: number;
   encounterShockSince?: number;
   vulnerabilityStackingSince?: number;
+  wingbeatSince?: number;
   meleeDamageSince?: number;
   setbackFromDepth?: number;
   recoverySince?: number;
@@ -188,6 +189,7 @@ function createDeckOperation(seed: string, buildId: string, instanceId: string, 
   const generation = version === RUN_VERSION ? SIX : elevenVersion(version) ? ELEVEN : FOUR_GENERATION;
   return { ...run, version, generation, scheduleGeneration: generation,
     ...(distanceRule === 'grid-v1' && { distanceRule }),
+    ...(version >= 23 && { wingbeatSince: 0 }),
     copies, nextId: copies.length, perks: [], manual: false, schedule: routeOptions(seed, 1, [], distanceRule, version) };
 }
 
@@ -198,6 +200,7 @@ export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
     ...(isEleven(run) && { rules: ELEVEN }),
     ...(isSix(run) && { rules: SIX, finalBoss: encounter.finalBoss }),
     ...(usesTileBlast(run.version) && { tileBlast: true }),
+    ...(run.version >= 23 && run.revision < (run.wingbeatSince ?? Infinity) && { legacyEmptyWingbeat: true }),
     ...(run.version >= 23 && { hpGroup: encounterGroup(encounter.kind, positionAt(run.depth, run.version)) }),
     ...(run.copies && { copies: run.copies, perks: run.perks, zone: encounter.zone,
       ...(encounter.kind === 'boss' && !encounter.finalBoss && { bossFloor: floorAt(run.depth, run.version) }) }),

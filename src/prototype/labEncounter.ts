@@ -15,7 +15,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { arenaNeighbors, MAX_LIVING, MONSTERS, type Arena } from './labArena';
 import type { StagePreset } from './labPresets';
-import { act, beginPlanning, enemyIntent, enemyThreat, entersSecondPhase, hasOpposition, initialEnemies, settleDeaths, type DeathCause, type DivisionSpawn, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
+import { act, beginPlanning, enemyIntent, enemyThreat, entersSecondPhase, hasOpposition, initialEnemies, nextAction, settleDeaths, type DeathCause, type DivisionSpawn, type EnemyAction, type LabEnemy, type LabEvent } from './labMonsters';
 import { canReserve, restoreStock, spendRound, type AmmoStock } from './labStock';
 import type { SupportActivation } from './supportEffects';
 import { isSupport, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type ReplayRules, type Round, type Shot } from './rules';
@@ -122,7 +122,10 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
   } else if (deckSeed?.copies && mutations.length) throw new Error('이전 4교전 작전에는 변이를 적용할 수 없습니다.');
   const enemies = initialEnemies(stage.enemies, playerHp !== undefined, mutations, era, deckSeed?.hpGroup);
   if (enemies.some(e => isNewEnemy(e.archetype))) {
-    for (const e of enemies) e.grid ??= alternateGrid(e.position, e.archetype);
+    for (const e of enemies) {
+      e.grid ??= alternateGrid(e.position, e.archetype);
+      if (deckSeed?.legacyEmptyWingbeat && e.archetype === 'cocoon') e.legacyEmptyWingbeat = true;
+    }
   }
   for (const e of enemies) if (e.grid && e.archetype === 'broodmother') e.summonStage = stage.id;
   const state: LabEncounter = {
@@ -208,7 +211,7 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
   const result = magazine.fire(state.enemies, origin, index, state, affected, secondary && state.enemies.indexOf(secondary),
     state.mutations.includes('symbiosis') ? nearestLiving : undefined,
     enemy => state.boss ? threatensPart(state, enemy) : !enemy.awaitingPlanning && !(isV14OrLater(era) && entersSecondPhase(enemy))
-      && !!enemyThreat(enemy, undefined, magazine.movementPercent));
+      && !!enemyThreat(enemy, nextAction(enemy, state.enemies), magazine.movementPercent));
   state.enemies = result.formation;
   const events = settleDeaths(state, living => magazine.flash(living, result.shot.activations),
     () => damagePlayer(state, 'rupture', BURST_SAC.damage));

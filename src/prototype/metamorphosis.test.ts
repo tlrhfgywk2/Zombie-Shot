@@ -320,6 +320,61 @@ it('날갯짓은 뒤쪽만 같은 칸으로 당긴다. 부활·반복·기동력
   expect(wing.grid!.tile).toBe(tile);
 });
 
+it('선풍체는 뒤에 생존자가 없으면 접근하고 다음 날갯짓은 원래 주기에 시도한다', () => {
+  const s = hatch('galeWing');
+  const wing = first(s);
+  wing.grid = { tile: 5, credit: 6000 };
+  wing.aiStep = 2;
+  const others = [5, 8, 9].map((tile, i) => createLabEnemy(unit(i + 2, tile, 'remnant')));
+  others[1]!.hp = others[2]!.hp = 0;
+  others[2]!.revivalPending = true;
+  const formation = [wing, ...others];
+  expect(forecastActions(s.arena, formation).steps.get(wing.id)![0]).toMatchObject({ intent: '접근 1칸', tile: 4 });
+  expect(act(s.arena, formation, wing, true)).toEqual({ action: 'move', events: [], threat: undefined });
+  expect(wing.grid).toEqual({ tile: 4, credit: 4000 });
+  expect([1, 2, 3].map(() => act(s.arena, formation, wing, true).action)).toEqual(['move', 'move', 'wingbeat']);
+});
+
+it('사격으로 마지막 후방 감염체를 처치하면 이번 턴 예고와 실제 행동이 모두 접근으로 바뀐다', () => {
+  const s = hatch('galeWing', start([unit(1), unit(2, 10, 'remnant')]));
+  first(s).grid = { tile: 4, credit: 6000 };
+  first(s).aiStep = 2;
+  s.targetId = 'e2';
+  s.enemies[1]!.hp = 1;
+  const intent = (state: LabEncounter) => forecastActions(state.arena, state.enemies).steps.get('e1')![0]!.intent;
+  expect(intent(s)).toBe('날갯짓');
+  const frames = volley(s, ['standard']);
+  expect(intent(frames.find(f => f.kind === 'turn')!.state)).toBe('접근 1칸');
+  expect(steps(frames)).toEqual(['move']);
+  expect(first(last(frames)).grid!.tile).toBe(3);
+});
+
+it('선풍체만 0칸에 남으면 날갯짓 차례에도 근접 공격한다. 과거 기록의 빈 날갯짓은 보존한다', () => {
+  const s = hatch('galeWing');
+  const wing = first(s);
+  wing.grid = { tile: 0, credit: 0 };
+  wing.aiStep = 2;
+  const old = { ...wing, legacyEmptyWingbeat: true };
+  expect(act(s.arena, [old], old, true).action).toBe('wingbeat');
+  expect(forecastActions(s.arena, s.enemies).steps.get(wing.id)![0]?.intent).toBe('근접 공격');
+  expect(turn(s).playerHp).toBe(3);
+});
+
+it('앞서 행동한 마지막 견인 대상이 같은 칸에 오면 선풍체의 접촉 피해까지 예고하고 적용한다', () => {
+  const s = hatch('galeWing');
+  const wing = first(s);
+  wing.grid = { tile: 1, credit: 2000 };
+  wing.aiStep = 2;
+  s.enemies.unshift(createLabEnemy(unit(2, 2, 'remnant')));
+  const forecast = forecastActions(s.arena, s.enemies);
+  expect(forecast.steps.get(wing.id)![0]).toMatchObject({ intent: '접근 1칸', tile: 0 });
+  expect(forecast.threats.get(wing.id)).toEqual({ inTurns: 1, threat: { kind: 'contact', damage: 2 } });
+  const frames = volley(s);
+  expect(steps(frames)).toEqual(['move', 'move']);
+  expect(last(frames).playerHp).toBe(3);
+  expect(frames.flatMap(f => f.events).some(e => e.type === 'pull')).toBe(false);
+});
+
 it('선풍체는 가장 가까운 생존자에게 단 한 번 이동한다. 0칸 이동과 견인 자체는 접촉하지 않는다', () => {
   const s = turn(turn(start([unit(1), unit(2, 8, 'artillery'), unit(3, 10, 'artillery'), unit(4, 11, 'artillery')])));
   const [wing, pending, tie, other] = s.enemies;

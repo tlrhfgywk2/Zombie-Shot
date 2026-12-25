@@ -62,6 +62,23 @@ it.each(ADULTS)('실전 산란장 %s 지정 입력을 사망 보고서·정산·
   const { state } = defeat(['resonator', undefined, form]);
   expect(state.enemies[1]!.archetype).toBe(form);
 });
+it('기존 작전은 확정 교전까지만 예전 날갯짓 규칙을 적용하고 재저장해도 경계를 유지한다', () => {
+  const { run } = nest();
+  expect(run.wingbeatSince).toBe(0);
+  delete run.wingbeatSince;
+  expect(encounterDeckSeed(run)?.legacyEmptyWingbeat).toBe(true);
+  const storage = memory();
+  expect(writeRun(run, storage)).toBe(true);
+  const resumed = readRun(storage, false, 'deck', RUN_VERSION)!;
+  expect(resumed).toEqual({ ...run, wingbeatSince: run.revision });
+  expect(encounterDeckSeed(resumed)?.legacyEmptyWingbeat).toBeUndefined();
+  const next = playFourStep(resumed, [2, 1]);
+  expect(writeRun(next, storage)).toBe(true);
+  expect(readRun(storage, true, 'deck', RUN_VERSION)).toEqual(next);
+  expect(writeRun({ ...next, wingbeatSince: next.revision + 1 }, storage)).toBe(true);
+  expect(readRun(storage, true, 'deck', RUN_VERSION)).toBeNull();
+});
+
 it('무작위와 명시적 해제의 결과·덱이 일치한다. 진입점 재개에 임시 선택을 넘기지 않는다', () => {
   const a = defeat([]);
   const b = defeat(['skydancer', 'bloodsucker', null]);
