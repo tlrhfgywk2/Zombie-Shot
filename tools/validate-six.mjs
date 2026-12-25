@@ -1,4 +1,4 @@
-/* global document, location */
+/* global document, location, window, MutationObserver */
 import { createServer } from 'vite';
 import assert from 'node:assert/strict';
 const server = await createServer({ server: {host:'127.0.0.1', port:0, hmr:false, watch:null} });
@@ -46,11 +46,11 @@ await server.listen();
 const base = 'http://127.0.0.1:'+server.httpServer.address().port+'/Zombie-Shot/';
 const browser=await chromium.launch({executablePath:process.env.BROWSER_PATH,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
 const both=trace(20,'shot-0','direct',4,true).frames[7];
-const warden=trace(20,'shot-0','wound',3).frames.at(-1);
+const warden=trace(20,'shot-2','wound',3).frames.at(-1);
 const origin=trace(21,'shot-3','direct').frames;
 const opening=trace(21,'shot-0','wound',6).frames[0];
 const abyss=trace(22,'shot-0','shock').frames;
-const finish=trace(22,'shot-0','wound',5).frames.at(-1);
+const finish=trace(22,'shot-1','wound',5).frames.at(-1);
 const tail=trace(22,'shot-0','blast').frames.at(-1);
 const errors = [];
 async function validate(width,height) {
@@ -145,6 +145,8 @@ async function validate(width,height) {
     assert.equal((await save()).depth,21);
     await open(opening);
     assert.equal(await loc('[data-beat]').count(),2);
+    const wound = loc('[data-target="hearts"] [data-ammo-stat="wound"]');
+    assert.match(await wound.innerText(),/상처 0 → 4/);
     await screen('origin-six');
     await press('[data-fire]');
     await page.waitForFunction(()=>document.querySelector('.grid-forecast')?.innerText.startsWith('2턴'));
@@ -152,6 +154,24 @@ async function validate(width,height) {
     await loc('[data-copy]').first().waitFor();
     assert.equal(await loc('[data-slot]').count(),4);
     assert.equal((await save()).inFlight.length,1);
+    assert.match(await wound.innerText(),/상처 4$/);
+    await press('[data-copy="2"]'); // 속사 분열탄 단독, 취약한 표적의 상처 4로 네 번 타격
+    assert.match(await wound.innerText(),/상처 4 → 1/);
+    const slot = loc('[data-slot="0"]');
+    const details = await slot.evaluate(el => el.querySelector('template').innerHTML);
+    assert.match(details,/1타 5 · 2타 5 · 3타 5 · 4타 5/);
+    assert.match(details,/다단 타격 · 상처 −1/);
+    await screen('wound-preview');
+    await page.evaluate(()=>{
+      const card = document.querySelector('.lab-targets');
+      window.wounds = [];
+      new MutationObserver(()=>window.wounds.push(card.innerText)).observe(card,{childList:true});
+    });
+    await press('[data-fire]');
+    await page.waitForFunction(()=>document.querySelector('.grid-forecast')?.innerText.startsWith('3턴'));
+    assert.ok(await page.evaluate(()=>window.wounds.some(text=>text.includes('상처 3'))));
+    assert.match(await wound.innerText(),/상처 1$/);
+    await screen('wound-next');
     await open(origin[3]);
     await screen('reverse');
     await open(origin[7]);

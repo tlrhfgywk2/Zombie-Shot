@@ -40,7 +40,6 @@ function shotNote(shot: Shot) {
   if (shot.bonus) parts.push(`${labels[shot.source]} +${shot.bonus}`);
   if (shot.applied) parts.push(`취약 ${shot.appliedVulnerability}% · ${shot.vulnerabilityTurns ?? ammo.vulnerability.turns}턴`);
   else if (shot.percent) parts.push(`취약 +${shot.percent}%`);
-  if (shot.woundApplied) parts.push(`상처 +${shot.woundApplied}`);
   return parts.join(' · ');
 }
 
@@ -49,6 +48,8 @@ function resourceNote(shot: Shot, labels: string[], showDamageEffects = true) {
   if (shot.source === 'vent_round' && !shot.spentHeat) parts.push('사용할 열 없음');
   if (shot.spentHeat) parts.push('열 ' + (shot.heatBefore + shot.spentHeat) + ' → ' + shot.heatBefore);
   if (shot.convertedWound) parts.push('상처 −' + shot.convertedWound + (showDamageEffects ? ' · 폭발치 +' + shot.convertedStack : ''));
+  for (const lane of shot.woundCosts) parts.push(labels[lane] + ' 다단 타격 · 상처 −1');
+  if (showDamageEffects && shot.woundApplied) parts.push('상처 +' + shot.woundApplied);
   if (shot.bankUsed) parts.push('축적 +' + shot.bankUsed + (shot.hits.length ? ' 사용' : ' · 타격 없이 소모'));
   if (shot.inheritance) {
     const { lane, wound, explosionStack } = shot.inheritance;
@@ -158,7 +159,6 @@ function shotPreview(frame: Extract<LabFrame, { kind: 'shot' }>, targetName: (id
     if (state.enemies[lane]?.maxShield) parts.push(labels[lane] + ' 폭발 ' + loss(hit));
     else if (lane !== shot.explosion?.origin) parts.push(combatIcon('explosive') + ' ' + labels[lane] + ' 폭발 ' + hit.damage);
   }
-  if (shot.woundApplied) parts.push('상처 +' + shot.woundApplied);
   const heater = shot.activations.find(a => a.kind === 'heatOnAttack');
   if (heater) parts.push(combatIcon('heat') + ' 연속 가열기 +' + (heater.after - heater.before));
   parts.push(resourceNote(shot, labels));
@@ -421,7 +421,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const echo = echoes.find(f => f.kind === 'echo' && f.echo.shotIndex === shotIndex);
         const supportDetail = (planning ? forecasts : records).get(shotIndex)?.text;
         const detail = r ? ammoStats(r, true, effects, {
-          tileBlast: state.tileBlast, mod: game.copyAt(i)?.mod, physical: state.deck?.physical, deckMode, shot, labels: frame?.state.enemies.map(e => targetName(e.id)), supportDetail, chargeForecast: forecast,
+          legacyFixedWounds: state.legacyFixedWounds, tileBlast: state.tileBlast, mod: game.copyAt(i)?.mod, physical: state.deck?.physical, deckMode, shot, labels: frame?.state.enemies.map(e => targetName(e.id)), supportDetail, chargeForecast: forecast,
           modifiers: shot?.activations.filter(a => a.kind === 'baseDamage' && a.id !== game.loadout.grip)
             .map(a => a.afterKill ? `경량 총열 · 처치 후 첫 타격 +${chainBonus(shot)} ${planning ? '예상' : '적용'}` : activationText(a)),
           echo: echo?.kind === 'echo' ? echo.echo.hit : undefined,

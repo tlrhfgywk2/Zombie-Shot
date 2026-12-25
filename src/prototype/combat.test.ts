@@ -131,7 +131,7 @@ describe('상처와 독립 타격', () => {
     expect(first.shots[0]).toMatchObject({ damage: 9, woundApplied: 4, hits: [{ modifiedDamage: 9, woundDamage: 0 }] });
     expect(first.shots[1]).toMatchObject({ damage: 7, woundApplied: 6, hits: [{ modifiedDamage: 3, woundDamage: 4 }] });
     expect(first.frames.slice(0, 2).map(frame => frame.state.wound)).toEqual([4, 10]);
-    expect(first.end.wound).toBe(8);
+    expect(first.end.wound).toBe(7);
     expect(first.end.vulnerable).toBeNull();
     expect(volley(['serrated_round']).shots[0]).toMatchObject({ damage: 3, woundApplied: 6, hits: [{ damage: 3 }] });
   });
@@ -174,7 +174,8 @@ describe('상처와 독립 타격', () => {
     expect(next.shots[1]).toMatchObject({ bonus: 3, hits: [{ damage: 18, woundDamage: 5 }] });
   });
 
-  it.each([[0, 0], [1, 0], [2, 0], [3, 1], [4, 2], [6, 4], [12, 10]])('턴 종료 때 상처 %i → %i', (wound, value) => {
+  it.each([[0, 0], [1, 0], [2, 0], [3, 1], [4, 2], [6, 4], [8, 6], [9, 6], [10, 7],
+    [12, 9], [13, 9], [16, 12], [20, 15], [30, 22], [100, 75]])('턴 종료 때 상처 %i → %i', (wound, value) => {
     const frames = [...resolveVolley({ ...healthy, wound }, [])];
     expect(frames[0]).toMatchObject({ kind: 'turn', state: { wound: value } });
     expect(frames.at(-1)!.state.wound).toBe(value);

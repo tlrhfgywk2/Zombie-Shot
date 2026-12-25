@@ -152,7 +152,7 @@ export function mountCombat(root: HTMLElement) {
         BUILDS.find((b) => b.id === setup.build.id)?.id ?? BUILDS[0]!.id;
     }
     const preview = game.preview();
-    renderCombatField(root, scene, game, kind, state.deck ? preview : []);
+    renderCombatField(root, scene, game, kind, preview);
     const recommended = (!!state.deck || !game.modified) && matchesRecommendation(setup, scenario);
     main.dataset.phase = state.phase;
     el('[data-stage-title]').textContent = setup.stage.name;

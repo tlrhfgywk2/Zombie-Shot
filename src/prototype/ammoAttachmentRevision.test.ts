@@ -307,8 +307,8 @@ describe('기폭·상처·전이 및 부착물 판정', () => {
   });
 
   it.each([
-    ['tacticalMagazine', 4, 65, 38, 0.9], ['extendedMagazine', 5, 20, 38, 1.15],
-    ['lightweightMagazine', 3, 85, 38, 0.8], ['openingExtendedMagazine', 6, 50, 38, 1],
+    ['tacticalMagazine', 4, 65, 30, 0.9], ['extendedMagazine', 5, 20, 30, 1.15],
+    ['lightweightMagazine', 3, 85, 30, 0.8], ['openingExtendedMagazine', 6, 50, 30, 1],
   ] as const)('%s의 용량, 냉각, 상처 감소, 이동을 검증한다', (magazine, capacity, heat, wound, displacement) => {
     const s = start();
     s.weaponHeat = 95;

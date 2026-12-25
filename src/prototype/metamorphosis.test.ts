@@ -100,7 +100,7 @@ it.each(ADULTS)('%s 지정 시 세 번째 행동은 변태 한 번뿐이며 부�
   expect(end.enemies).toHaveLength(1);
   expect(first(end)).toMatchObject({ archetype: form, aiStep: 0, id: 'e1', order: 1, origin: 'initial',
     hp: 150, maxHp: 150, shield: 8, life: 1, hiveStacks: 2, grid: a.grid, position: a.position,
-    wound: 7, explosionStack: 7, mutations: s.mutations, revivalSpent: false, splitSpent: false,
+    wound: 6, explosionStack: 7, mutations: s.mutations, revivalSpent: false, splitSpent: false,
     vulnerable: { percent: 40, remaining: 2, grants: [{ percent: 40, remaining: 2 }, { percent: 20, remaining: 3 }] } });
   expect(first(end).cocoon).toBeUndefined();
   first(end).hp = 0;

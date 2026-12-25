@@ -4,7 +4,7 @@ export const WEAPON_HEAT_BALANCE = {
   turnCoolingBps: 5000,
 };
 
-export const WOUND_BALANCE = { turnLoss: 2, legacyLossBps: 5000 } as const;
+export const WOUND_BALANCE = { minimumTurnLoss: 2, legacyFixedLoss: 2, legacyLossBps: 5000 } as const;
 
 export const EXPLOSION_BALANCE = {
   diagnosticLaneRadius: 1,

@@ -5,7 +5,7 @@ import { perkIds, zoneIds } from '../prototype/tactics';
 import { playFourFight, playFourStep } from '../simulation/FourEncounterPolicy';
 import { acknowledgeResults, advanceRun, choosePerk, chooseRoute, commitVolley, createOperation, createV24Operation,
   currentEncounter, encounterDeckSeed, enterEncounter, finishFight, firstAid, mutationLimit, removeOwnedAmmo, replayFight,
-  rerollShop, resolveModification, setEquipment, takeOffer, type RunState } from './campaign';
+  rerollShop, resolveModification, setEquipment, takeOffer, type RunState, type VolleyInput } from './campaign';
 import { floorAt, floorSize, positionAt, routeOptions, RUN_VERSION } from './content';
 import { addTurn, beginAttempt, newReport, observedTurn, committed } from './debug/report';
 import { verifyFailure } from './debug/verify';
@@ -102,6 +102,32 @@ function shopStep(r: RunState, task?: string) {
   return takeOffer(r,r.offers.find(o=>o.id.endsWith('/'+task))!.id,rev);
 }
 
+// 봄-8에서 F2로 달라지는 두 구간은 손패의 실제 실탄을 직접 고른다.
+// 14전 6턴에는 톱니탄을 분열탄보다 먼저 쓰고, 심연에서는 6턴 비명을 견디고 지연 처치를 노린다.
+function springFight(r: RunState) {
+  const automatic = playFourFight(r);
+  if (r.depth !== 14 && r.depth !== 22) return automatic;
+  const id = currentEncounter(r).id;
+  const volleys = automatic.volleys.slice(0, r.depth === 14 ? 5 : 3);
+  function fire(targetId: string, copyIds: number[], exchangeId?: number) {
+    const magazine = copyIds.map(copyId => r.copies!.find(c => c.id === copyId)!.round);
+    const input: VolleyInput = { targetId, turn: volleys.length, magazine, copyIds };
+    if (exchangeId !== undefined) input.exchangeId = exchangeId;
+    volleys.push(input);
+  }
+  if (r.depth === 14) {
+    fire(id + '-e2', [15,13,16,17], 7);
+    fire('split-' + id + '-e3', [15,13,14,4], 9);
+    fire('split-' + id + '-e2', [10,17,16,18], 6);
+  } else {
+    fire('tongue', [19,13,20,21]);
+    fire('core', [10,13,14,16], 8);
+    fire('core', [17,20,15,12], 9);
+    fire('core', [10,13,20,18], 8);
+  }
+  return replayFight(r, id, volleys, r.revision)!;
+}
+
 it('실제 22승을 재생하고 교범·개조·마지막 상점·보스전 중단 및 지연 처치를 한 번씩만 확정한다', () => {
   const map = new Map<string,string>();
   const storage = { getItem: (k:string)=>map.get(k) ?? null, setItem: (k:string,v:string)=>map.set(k,v) };
@@ -127,10 +153,14 @@ it('실제 22승을 재생하고 교범·개조·마지막 상점·보스전 중
       expect(r.manual).toBe(true);
       expect(new Set(r.perkOffers).size).toBe(Math.min(3,4-r.perks!.length));
       next = choosePerk(r, (['quick','reserve','reload','confirm'] as const)[r.perks!.length]!,rev);
+    } else if (r.phase === 'combat' && d===14) {
+      const fight = springFight(r);
+      expect(fight.state.phase).toBe('victory');
+      next = finishFight(r,id,fight.volleys,rev);
     } else if (r.phase === 'combat' && d>=20) {
       loadouts.push([r.copies,r.attachments,r.attachmentLevels,r.perks,r.credits]);
       expect(r.hp).toBe(5);
-      const fight = playFourFight(r);
+      const fight = springFight(r);
       expect(fight.state.phase).toBe('victory');
       expect(finishFight(r,id,[...fight.volleys,fight.volleys[0]!],rev)).toBe(r);
       next = r;
