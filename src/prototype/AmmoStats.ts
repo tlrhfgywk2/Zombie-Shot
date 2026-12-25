@@ -8,6 +8,8 @@ import { explosionConsumptionPercent } from './combatBalance';
 import { formatCharge, formatGrant, shockHelp } from './weaponCharge';
 import { ammoForEra, knownAmmo as ammo, type DamageInstance, type Round, type Shot } from './rules';
 
+export const woundHelp = '타격마다 상처 수치만큼 추가 피해를 받습니다. 한 발로 같은 대상에게 상처 피해를 2회 이상 주면 모든 직접 타격 후 상처를 1 소모합니다. 턴 종료 시 상처의 25%가 감소합니다. (올림, 최소 2)';
+
 export function ammoStat(icon: CombatIcon, value: string | number, description?: string) {
   const label = combatIconLabel(icon);
   return `<span class="ammo-stat" data-ammo-stat="${icon}"${description ? ` data-ammo-description="${html(description)}"` : ''}>${combatIcon(icon)}<span class="sr-only">${label}${value === '' ? '' : ' '}</span>${value === '' ? '' : `<b>${html(value)}</b>`}</span>`;
@@ -55,7 +57,7 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
 
 // Interactive cards provide their own focus target. Static rows get one stop for the entire stat group.
 export function ammoStats(round: Round, insideButton = false, effects = new AttachmentEffects(),
-  context?: { tileBlast?: boolean; mod?: Mod; physical?: boolean; deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
+  context?: { legacyFixedWounds?: boolean; tileBlast?: boolean; mod?: Mod; physical?: boolean; deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
   const shot = context?.shot;
   const d = context?.deckMode && round === 'preserve_round' ? deckPreserve : ammoForEra(effects.era)[shot?.source ?? round];
   const stats: string[] = [];
@@ -122,9 +124,10 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   }
   if ('wound' in d) {
     const wound = shot?.woundApplied ?? d.wound;
-    stats.push(ammoStat('wound', '+' + wound, (shot ? `표적에 적용된 상처 +${wound}` : `생존한 표적에 상처 +${wound}`)
-      + (isV16OrLater(effects.era) ? ' · 직접 타격마다 상처만큼 추가 피해' : '')
-      + (isV19OrLater(effects.era) ? ' · 턴 종료 시 상처 2 감소' : '')));
+    const help = effects.era === 'current' && !context?.legacyFixedWounds ? ' · ' + woundHelp
+      : (isV16OrLater(effects.era) ? ' · 직접 타격마다 상처만큼 추가 피해' : '')
+        + (isV19OrLater(effects.era) ? ' · 턴 종료 시 상처 2 감소' : '');
+    stats.push(ammoStat('wound', '+' + wound, (shot ? `표적에 적용된 상처 +${wound}` : `생존한 표적에 상처 +${wound}`) + help));
   }
   if ('transferBps' in d) {
     const own = shot?.hits[0]?.ownTransferBps ?? d.transferBps;

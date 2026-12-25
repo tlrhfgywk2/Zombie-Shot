@@ -20,7 +20,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoStock, ammoStats } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
 import { knownAmmo as ammo, isRoundForEra } from '../prototype/rules';
-import { firstAidPreview, hasRecovery, isFloorRun, hasCapacityGrowth, capacityExpansionPreview, runEra, combatLoadout, ammoRemovalPreview, canManageAttachments, currentEncounter, mutationLimit, offerPreview, type RunState } from './campaign';
+import { firstAidPreview, hasRecovery, isFloorRun, hasCapacityGrowth, capacityExpansionPreview, runEra, usesFixedWounds, combatLoadout, ammoRemovalPreview, canManageAttachments, currentEncounter, mutationLimit, offerPreview, type RunState } from './campaign';
 import type { RunRecord } from './save';
 
 export const formatTime = (ms: number) => `${Math.floor(ms / 60000)}분 ${Math.floor(ms / 1000) % 60}초`;
@@ -137,7 +137,7 @@ export function kit(run: RunState) {
   return `<details class="run-kit" data-inventory-revision="${run.revision}"><summary>휴대 장비 <span>P220 · <span data-mag-capacity>${displaySize}</span>칸</span><span>${deckCount(run)}특수탄 ${capacityCount(run)}</span></summary>
     <div class="kit-grid"><section><h3>휴대 탄약 <span>${capacityCount(run)}</span></h3>
     <ul><li data-ammo-info><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard', false, effects, { physical: isFour(run) })}</span>${run.ammoMode ? ammoStock(run.standardCount ?? PREVIOUS_STANDARDS, { unit: '발' }) : ammoStock(Infinity)}</li>
-    ${stock.map(r => `<li data-ammo-info><span class="kit-ammo">${ammo[r].name}${ammoStats(r, false, effects, { deckMode: !!run.ammoMode, tileBlast: usesTileBlast(run.version) })}</span><span class="kit-quantity">${ammoStock(run.ownedAmmo[r] ?? 0, { unit: '발' })}
+    ${stock.map(r => `<li data-ammo-info><span class="kit-ammo">${ammo[r].name}${ammoStats(r, false, effects, { deckMode: !!run.ammoMode, legacyFixedWounds: usesFixedWounds(run), tileBlast: usesTileBlast(run.version) })}</span><span class="kit-quantity">${ammoStock(run.ownedAmmo[r] ?? 0, { unit: '발' })}
       ${ammoRemovalPreview(run, 'discard', r, 1, runEra(run)).valid ? `<button data-open-discard="${r}" aria-label="${ammo[r].name} 폐기">폐기</button>` : ''}</span></li>`).join('')}</ul></section>
     <section>${isFour(run) ? `${run.perks?.length ? '<h3>전술 특성</h3>' : ''}
       ${run.perks?.map(p => `<details><summary>${PERKS[p].name}</summary>${PERKS[p].detail}</details>`).join('')}
@@ -164,7 +164,7 @@ function removalList(run: RunState) {
     const label = (round === 'standard' ? '표준탄' : '특수탄') + ' 1발 제거';
     return `<li data-family="${ammo[round].family}">
       <div><strong>${ammo[round].name}</strong>${ammoStock(p.owned, { unit: '발' })}</div>
-      ${ammoStats(round, false, effects, { deckMode: true })}
+      ${ammoStats(round, false, effects, { deckMode: true, legacyFixedWounds: usesFixedWounds(run) })}
       <div class="sale-terms">비용 · 보급권 ${p.cost}장${p.reason ? `<span>${p.reason}</span>` : ''}</div>
       <button data-open-remove="${round}" aria-label="${round === 'standard' ? '' : ammo[round].name + ' · '}${label}" ${p.valid ? '' : 'disabled'}>${label}</button></li>`;
   }).join('')}</ul>`;
@@ -176,7 +176,7 @@ function saleList(run: RunState) {
   if (!stock.length) return '<p class="sale-empty">판매할 특수탄이 없습니다.</p>';
   return `<ul class="sale-list">${stock.map(r => {
     const p = ammoRemovalPreview(run, 'sell', r, 1, runEra(run));
-    return `<li data-ammo-info><div><strong>${ammo[r].name}</strong>${ammoStats(r, false, effects, { deckMode: !!run.ammoMode, tileBlast: usesTileBlast(run.version) })}<span class="sale-terms">${ammoStock(p.owned, { unit: '발' })} · 보급권 ${p.unitPrice}장/발</span></div>
+    return `<li data-ammo-info><div><strong>${ammo[r].name}</strong>${ammoStats(r, false, effects, { deckMode: !!run.ammoMode, legacyFixedWounds: usesFixedWounds(run), tileBlast: usesTileBlast(run.version) })}<span class="sale-terms">${ammoStock(p.owned, { unit: '발' })} · 보급권 ${p.unitPrice}장/발</span></div>
       <button data-open-sell="${r}" aria-label="${ammo[r].name} 판매">판매</button></li>`;
   }).join('')}</ul>`;
 }
@@ -197,7 +197,7 @@ function offerCard(run: RunState, o: RunOffer) {
   return `<article class="offer-card" data-offer-kind="${effect.kind}"${item ? ` data-rarity="${item.rarity}"` : ''}${r ? ` data-ammo-info` : ''}>
     ${r && effect.kind === 'ammo' ? `<span class="sector-label ammo-category">${ammo[r].role === 'support' ? '지원' : '공격'} · 특수탄</span>
       <div class="ammo-offer-head"><h2><i class="round-mark" aria-hidden="true"></i>${html(o.name)}</h2>${ammoStock(owned)}</div>
-      ${ammoStats(r, false, new AttachmentEffects(combatLoadout(run), runEra(run)), { deckMode: !!run.ammoMode, tileBlast: usesTileBlast(run.version) })}<small>${run.ammoMode
+      ${ammoStats(r, false, new AttachmentEffects(combatLoadout(run), runEra(run)), { deckMode: !!run.ammoMode, legacyFixedWounds: usesFixedWounds(run), tileBlast: usesTileBlast(run.version) })}<small>${run.ammoMode
         ? (done || run.purchased.includes(o.id) ? '덱에 추가 완료' : `덱에 ${effect.amount}발 추가`) : duplicate
         ? `조우당 보유량 ${owned}발${done ? '' : ` → ${owned + 1}발`}` : reward ? '' : `조우당 보유량 +${effect.amount}발`}</small>`
       : `${item ? `<span class="sector-label">${ATTACHMENT_SLOT_NAMES[item.slot]} · ${ATTACHMENT_RARITY_NAMES[item.rarity]}</span>` : effect.kind === 'catalyst'

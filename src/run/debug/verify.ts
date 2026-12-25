@@ -53,6 +53,13 @@ export function verifyFailure(report: Report) {
   check('조우 순서', positionAt(e.depth, report.version), e.slot);
   check('규칙 경계', report.balance, e.boundaries);
   const { revision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts } = e;
+  if (run.version >= 25) {
+    run.f2WoundSince = e.boundaries.f2WoundSince;
+    if (e.resumedTurns !== undefined) {
+      if (!e.encounter.finalBoss || !Number.isSafeInteger(e.resumedTurns) || e.resumedTurns < 1 ||
+          e.resumedTurns >= revision || e.resumedTurns >= a.turns.length) throw Error('재개 턴 오류');
+    }
+  }
   if (run.version >= 23) run.wingbeatSince = e.boundaries.wingbeatSince;
   if (isFiniteRun(run)) check('작전 규칙 경계', boundaries(run), e.boundaries);
   const rules = boundaries(e.boundaries);
@@ -60,7 +67,9 @@ export function verifyFailure(report: Report) {
     Object.values(rules).some(value => value !== undefined && (!Number.isSafeInteger(value) || value < 0 || value > revision))) {
     throw Error('정산 또는 전투 규칙 경계 누락·범위 오류');
   }
-  Object.assign(run, rules, { revision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts,
+  // 보고서는 재개 이전 탄창도 첫 턴부터 재생한다. 교전 입구와 보고서 기록 시작 리비전을 구분한다.
+  const entryRevision = revision - (run.version >= 25 ? e.resumedTurns ?? 0 : 0);
+  Object.assign(run, rules, { revision: entryRevision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts,
     phase: 'combat', encounters: depth - 1, schedule: fourVersion(run.version) ? [] : generateFloor(report.seed, e.floor, rules.setbackFromDepth ?? Infinity) });
   if (fourVersion(run.version)) {
     if (report.ammoMode !== 'deck' || !e.copies || !e.branches || !e.perks || e.branches.length !== e.slot ||
@@ -130,7 +139,7 @@ export function verifyFailure(report: Report) {
   const fatal = a.turns.at(-1)!.incoming.at(-1);
   if (!fatal || fatal.after !== 0) throw Error('마지막 피해 누락');
   check('사망 원인', fatal, a.fatal);
-  const settled = finishFight(run, encounter.id, choices, revision);
+  const settled = finishFight(run, encounter.id, choices, entryRevision);
   const fight = settled.log.at(-1);
   if (fight?.type !== 'fight' || settled.phase !== 'death') throw Error('사망 정산 실패');
   check('교전 피해', fight.result.damageTaken, a.loss);

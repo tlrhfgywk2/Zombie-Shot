@@ -16,15 +16,16 @@ type Fight = Extract<Action, { type: 'fight' }>;
 export const boundaries = (run: Partial<RunState>) => {
   const { openingDrawSince, arsenalSince, retentionSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
     carryoverWoundRuleSince, manualShockRuleSince, encounterShockSince, meleeDamageSince, setbackFromDepth, recoverySince,
-    vulnerabilityStackingSince, wingbeatSince, attachmentBalanceRevision, contentBalanceRevision } = run;
+    vulnerabilityStackingSince, wingbeatSince, f2WoundSince, attachmentBalanceRevision, contentBalanceRevision } = run;
   return { openingDrawSince, arsenalSince, retentionSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
     carryoverWoundRuleSince, manualShockRuleSince, encounterShockSince, meleeDamageSince, setbackFromDepth, recoverySince,
-    vulnerabilityStackingSince, wingbeatSince, attachmentBalanceRevision, contentBalanceRevision };
+    vulnerabilityStackingSince, wingbeatSince, f2WoundSince, attachmentBalanceRevision, contentBalanceRevision };
 };
 
 function entry(run: RunState) {
   const { depth, revision, hp, maxHp, credits, ownedAmmo, ownedAttachments, attachments, attachmentLevels, capacity, catalysts } = run;
   return { depth, floor: floorAt(depth, run.version), slot: positionAt(depth, run.version),
+    ...(run.inFlight && { resumedTurns: run.inFlight.length }),
     ...(run.copies && { copies: run.copies, perks: run.perks, branches: run.schedule.map(e => e.branch ?? 0) }), revision, encounter: currentEncounter(run),
     hp, maxHp, credits, capacity, catalysts, ownedAmmo, standard: run.ammoMode ? run.standardCount ?? PREVIOUS_STANDARDS : null,
     ownedAttachments, attachments, attachmentLevels, loadout: combatLoadout(run), era: runEra(run), boundaries: boundaries(run) };

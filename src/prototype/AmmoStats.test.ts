@@ -88,7 +88,9 @@ describe('탄약 능력치', () => {
     expect(stats).toContain('충격 피해 40');
     expect(ammoStats('shock_round')).toContain('보유 충격을 모두 소모합니다.');
     expect(ammoStats('pulse_shock_round')).toContain('충격 +2×2 · 턴당 충격 +2');
-    expect(ammoStats('wounding_round')).toContain('턴 종료 시 상처 2 감소');
+    expect(ammoStats('wounding_round')).toContain('턴 종료 시 상처의 25%가 감소합니다. (올림, 최소 2)');
+    expect(ammoStats('serrated_round')).toContain('모든 직접 타격 후 상처를 1 소모');
+    expect(ammoStats('wounding_round', false, undefined, { legacyFixedWounds: true })).toContain('턴 종료 시 상처 2 감소');
     expect(ammoStats('wounding_round', false, new AttachmentEffects({}, 'v18'))).toContain('상처 +3');
   });
 

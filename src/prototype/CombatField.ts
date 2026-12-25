@@ -1,3 +1,4 @@
+import { woundHelp } from './AmmoStats';
 import { bossForecast, partName } from './BossForecast';
 import { bindFormPicker, formButton, formStatus } from './FormControl';
 import { tileBlastIndices } from './combatGrid';
@@ -30,9 +31,11 @@ const phaseNames = {
 
 export const combatField = `<div class="run-scene-dock"></div><div class="grid-forecast" hidden aria-label="선택 표적의 예상 행동"></div><div class="lab-targets" aria-label="표적 순서"></div><div class="lab-heat"><div>${combatIcon('heat')} 무기 열 <b data-weapon-heat></b></div><div data-shock-hud hidden>${combatIcon('shock')} 충격 <b data-weapon-charge></b></div><div>타격 배율 <b data-heat-multiplier></b></div><div>완료 턴 <b data-turns></b></div></div>`;
 
-export function renderCombatField(root: HTMLElement, scene: GamePresentation, game: CombatController, kind?: LabFrame['kind'] | 'reset', preview: LabFrame[] = []) {
+export function renderCombatField(root: HTMLElement, scene: GamePresentation, game: CombatController, kind?: LabFrame['kind'] | 'reset', frames: LabFrame[] = []) {
   const el = (selector: string) => root.querySelector<HTMLElement>(selector)!;
   const { state } = game;
+  // 재고 시험장은 적의 현재 행동을 표시하면서 상처만 턴 종료까지 예측한다.
+  const preview = state.deck || state.playerHp !== undefined ? frames : [];
   const last = game.frames.at(-1);
   el('[data-phase-label]').textContent = preview.length ? '사격 후 행동 예상' : phaseNames[state.phase];
   const conditions = root.querySelector<HTMLElement>('[data-conditions]');
@@ -56,7 +59,8 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   if (kind === 'approach' && last?.kind === 'approach') scene.showLabAction(last.actorId, last.strike ?? last.action);
   if (kind && last?.kind === kind)
     for (const event of last.events) if (event.type === 'burst' || event.type === 'rupture') scene.showLabBurst(event.enemyId);
-  const projected = preview.find(f => f.kind === 'turn')?.state;
+  const turn = frames.find(f => f.kind === 'turn')?.state;
+  const projected = preview.length ? turn : undefined;
   const projectedById = new Map(projected?.enemies.map(e => [e.id, e]));
   const movementPercent = magazineMovementPercent(game.loadout, game.era);
   const grid = !!state.enemies[0]?.grid;
@@ -150,6 +154,10 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       else if (burstSacDanger(e)) warning += `<span class="threat-forecast" data-rupture-warning><strong class="fatal-intent">사망 파열 · ${state.playerHp === undefined ? '작전 ' : ''}${BURST_SAC.damage} 피해${state.playerHp === 1 ? ' · 치명' : ''}</strong></span>`;
       const counter = counters.find(f => f.kind === 'approach' && f.actorId === e.id);
       const status = formStatus(e, acting, attacks, game.slots.length, !!counter);
+      const survivor = turn?.enemies.find(enemy => enemy.id === e.id && enemy.hp > 0 && enemy.life === e.life);
+      const predictWound = planning && survivor && survivor.wound !== e.wound;
+      const woundTip = game.era === 'current' && !state.legacyFixedWounds
+        ? `data-ammo-stat="wound" data-ammo-description="${woundHelp}${predictWound ? ' · 턴 종료 예상 ' + survivor.wound : ''}"` : '';
       const statuses = [
         status,
         next?.pulledTo !== undefined ? `<span>견인 → ${next.pulledTo}칸</span>` : '',
@@ -157,7 +165,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
         e.hiveStacks ? `<span>군체 ×${e.hiveStacks}</span>` : '',
         !grid && currentSac && !burstSacDanger(e) ? `<span>사망 파열 ${BURST_SAC.radiusMeters} m 이내</span>` : '',
         e.ownerId ? '<span>새끼</span>' : '',
-        e.wound ? `<span>${combatIcon('wound')} 상처 ${e.wound}</span>` : '',
+        e.wound || predictWound ? `<span ${woundTip}>${combatIcon('wound')} 상처 ${e.wound}${predictWound ? ' → ' + survivor.wound : ''}</span>` : '',
         e.vulnerable && e.id !== 'body' ? `<span>${combatIcon('vulnerability')} 취약 +${e.vulnerable.percent}% · ${e.vulnerable.remaining}턴</span>` : '',
         e.explosionStack ? `<span title="${blastHelp}">${combatIcon('explosive')} 폭발치 ${e.explosionStack}</span>` : '',
       ].filter(Boolean);

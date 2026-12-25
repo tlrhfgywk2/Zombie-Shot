@@ -185,10 +185,11 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   directDamage: readonly (number | ((target: T) => DamagePower))[], transferBps = 0, payload?: ExplosionPayload,
   effects?: AttachmentEffects, log: Activation[] = [], affectedIndices?: readonly number[],
   hitLanes: readonly number[] = [], firstTransfer = transferBps, shareWith?: (formation: readonly T[], target: T) => T | undefined,
-  rule: ImpactRules = 'current', shock?: ShockRelease) {
+  rule: ImpactRules = 'current', shock?: ShockRelease, useF2 = rule === 'current') {
   const formation = [...start];
   const target = formation[origin];
   const hits: DamageInstance[] = [];
+  const woundCosts: number[] = [];
   const stackGrants: { lane: number; amount: number }[] = [];
   let attemptedHits = 0;
   let shockAllocation: DamageInstance | undefined;
@@ -196,7 +197,7 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   const charged = shock?.charge ?? 0;
   let explosion: ExplosionEvent | null = null;
   if (!round || isSupport(round) || !target || target.hp <= 0 || target.revivalPending || target.phase === 'victory' || target.phase === 'defeat') {
-    return { formation, hits, attemptedHits, explosion, stackGrants, remainingAtOrigin: 0, shockAllocation,
+    return { formation, hits, woundCosts, attemptedHits, explosion, stackGrants, remainingAtOrigin: 0, shockAllocation,
       ...discharge, chargeRemaining: charged };
   }
 
@@ -244,6 +245,20 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   }
 
   releaseAlone();
+  // 이 한 발의 직접 타격만 집계한다. 사망 정리나 새 개체 생성 전에 대형의 위치가 고정돼 있다.
+  if (useF2 && hits.length >= 2) {
+    const counts = new Map<number, number>();
+    for (const { lane, woundDamage } of hits) {
+      if (lane !== undefined && woundDamage > 0) counts.set(lane, (counts.get(lane) ?? 0) + 1);
+    }
+    for (const [lane, count] of counts) {
+      const enemy = formation[lane]!;
+      if (count < 2 || enemy.hp <= 0) continue;
+      formation[lane] = { ...enemy, wound: Math.max(0, enemy.wound - 1) };
+      woundCosts.push(lane);
+    }
+  }
+
   let remainingAtOrigin = power;
   // 개편 전 일부 원장은 양의 직접 피해가 있어야 기폭했다.
   if (power > 0 && (rule !== 'v11' || hits.some(hit => hit.lane === origin))) {
@@ -277,6 +292,6 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     const explosionStack = remaining + amount;
     if (explosionStack !== enemy.explosionStack) formation[lane] = { ...enemy, explosionStack };
   }
-  return { formation, hits, attemptedHits, explosion, stackGrants, remainingAtOrigin, shockAllocation,
+  return { formation, hits, woundCosts, attemptedHits, explosion, stackGrants, remainingAtOrigin, shockAllocation,
     ...discharge, chargeRemaining: exactAmount(rawCharge(charged) - rawCharge(discharge.chargeSpent)) };
 }
