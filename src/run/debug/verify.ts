@@ -53,6 +53,7 @@ export function verifyFailure(report: Report) {
   check('조우 순서', positionAt(e.depth, report.version), e.slot);
   check('규칙 경계', report.balance, e.boundaries);
   const { revision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts } = e;
+  if (run.version >= 23) run.wingbeatSince = e.boundaries.wingbeatSince;
   if (isFiniteRun(run)) check('작전 규칙 경계', boundaries(run), e.boundaries);
   const rules = boundaries(e.boundaries);
   if (rules.recoverySince === undefined || !Number.isSafeInteger(revision) || revision < 1 ||

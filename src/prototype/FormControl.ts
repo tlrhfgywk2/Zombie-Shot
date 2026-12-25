@@ -29,7 +29,7 @@ export function formStatus(enemy: LabEnemy, projected: LabEnemy, attacks: number
       return tag(`${enemy.flight === 'airborne' ? '비행' : enemy.flight === 'landed' ? '착지' : '지상'} · 타격 피해 ${F.flightPercent[enemy.flight ?? 'ground']}%`,
         '비행 중에도 같은 칸에서 조준할 수 있습니다. 착지 직후 한 턴은 타격 피해가 증가합니다.');
     case 'galeWing':
-      return tag('날갯짓 · 후방 견인', '날갯짓 때 자신보다 뒤에 있는 모든 감염체를 자신의 칸으로 당깁니다.');
+      return tag('날갯짓 · 후방 견인', '세 번째 행동마다 뒤에 있는 감염체를 모두 자기 칸으로 당깁니다. 뒤에 아무도 없으면 기본 행동을 합니다.');
     case 'stinger':
       return tag(enemy.spikes === undefined ? '직격 1타당 독침 −1' :
         `독침 ${enemy.spikes}/${F.spikes}${projected.spikes !== undefined && projected.spikes !== enemy.spikes ? ' → ' + projected.spikes : ''}`, `직격 한 타마다 독침 하나를 부숩니다. 남은 독침 하나당 피해 ${F.spikeDamage}.`);

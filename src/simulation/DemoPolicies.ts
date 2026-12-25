@@ -3,7 +3,7 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { arenaNeighbors } from '../prototype/labArena';
 import { type LabEncounter } from '../prototype/labEncounter';
-import { enemyThreat } from '../prototype/labMonsters';
+import { enemyThreat, nextAction } from '../prototype/labMonsters';
 import { availableAmmo, type AmmoStock } from '../prototype/labStock';
 import type { Round } from '../prototype/rules';
 
@@ -78,7 +78,7 @@ export function policyTarget(policy: Policy, state: LabEncounter) {
   const rank = (enemy: typeof living[number]) => {
     const adjacent = arenaNeighbors(living, enemy, state.arena.neighborRadius).length;
     const distance = playerDistance(enemy);
-    if (enemyThreat(enemy)?.kind === 'contact') return 100 - enemy.hp / 10000;
+    if (enemyThreat(enemy, nextAction(enemy, living))?.kind === 'contact') return 100 - enemy.hp / 10000;
     if (enemy.archetype !== 'artillery' && enemy.bossPhase !== 2 && distance <= 3.3) return 20 - distance;
     if (enemy.archetype === 'burstSac' && adjacent) return 10 + adjacent;
     if (enemy.archetype === 'artillery') return 9;

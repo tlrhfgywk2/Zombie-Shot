@@ -79,7 +79,7 @@ it('75dd238에서 구매한 실탄과 진열을 그대로 복구하고 재추첨
   const data = new Map([[priorKey, JSON.stringify(fixture)]]);
   const storage = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
   const prior = readPlayableRun(storage, false, 'deck')!;
-  expect(prior).toEqual(fixture);
+  expect(prior).toEqual({ ...fixture, wingbeatSince: fixture.revision });
   expect(prior.ownedAmmo[retired]).toBe(1);
   expect(prior.copies!.at(-1)!.round).toBe(retired);
   const next = rerollShop(prior, prior.revision);

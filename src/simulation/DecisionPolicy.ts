@@ -4,7 +4,8 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { tileBlastIndices } from '../prototype/combatGrid';
 import { arenaNeighbors } from '../prototype/labArena';
-import { enemyIntent, enemyThreat, type LabEncounter } from '../prototype/labEncounter';
+import type { LabEncounter } from '../prototype/labEncounter';
+import { enemyIntent, enemyThreat, nextAction } from '../prototype/labMonsters';
 import { availableAmmo, type AmmoStock } from '../prototype/labStock';
 import { isRoundForEra, shockAmmo, type Round } from '../prototype/rules';
 import { offerPreview, type RunState } from '../run/legacy/branching/campaign';
@@ -21,7 +22,7 @@ export function decisionTarget(state: LabEncounter, policy: DecisionPolicy = 'P2
   const ordered = [...alive].sort(byHealth);
   const movementPercent = magazineMovementPercent(loadout, era);
   const immediate = ordered.find(e => {
-    const threat = enemyThreat(e, undefined, movementPercent);
+    const threat = enemyThreat(e, nextAction(e, alive), movementPercent);
     return threat?.kind === 'contact' || (threat?.kind === 'ranged' && state.playerHp! <= threat.damage);
   });
   const close = ordered.find(e => {

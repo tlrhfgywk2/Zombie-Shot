@@ -11,6 +11,7 @@ export const HAND_SIZE = 6;
 export const OPENING_DRAW_BONUS = 2;
 export const PREVIOUS_STANDARDS = 8;
 export type DeckSeed = {
+  legacyEmptyWingbeat?: boolean;
   rules?: import('../run/operation').Operation;
   finalBoss?: import('./finalParts').FinalBoss;
   tileBlast?: boolean;

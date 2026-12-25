@@ -13,6 +13,7 @@ export interface LabEnemy extends EnemySetup, DamageTarget {
   era: BalanceEra;
   maxHp: number;
   aiStep: number;
+  legacyEmptyWingbeat?: boolean;
   cocoon?: { remaining: number; adultMaxHp: number; key: string; forced?: Adult };
   drainsSpent?: number;
   shield: number;
@@ -187,7 +188,7 @@ export type EnemyAction = 'move' | 'prepare' | 'leap' | 'brace' | 'charge' | 'ai
   | 'takeoff' | 'dive' | 'wingbeat' | 'armSpikes' | 'fireSpikes'
   | 'summon' | 'skipSummon' | 'windup' | 'heavyAdvance';
 
-function nextAction(enemy: LabEnemy, step = enemy.aiStep): EnemyAction {
+export function nextAction(enemy: LabEnemy, enemies: readonly LabEnemy[] = [], step = enemy.aiStep): EnemyAction {
   if (enemy.bossPhase === 2) return (step + 1) % (enemy.zone === 'fog' ? 3 : 2) ? 'windup' : 'ranged';
   if (enemy.summonsRemaining === 0) return 'move';
   const preparation = enemyStats(enemy).preparation + Number(enemy.zone === 'fog' && enemy.archetype === 'artillery');
@@ -199,7 +200,8 @@ function nextAction(enemy: LabEnemy, step = enemy.aiStep): EnemyAction {
       if (enemy.drainLoss === undefined) return 'prepareDrain';
       return enemy.drainLoss >= drainThreshold(enemy.maxHp) ? 'interrupted' : 'drain';
     case 'skydancer': return (['move', 'takeoff', 'dive'] as const)[step % 3]!;
-    case 'galeWing': return step % 3 === 2 ? 'wingbeat' : 'move';
+    case 'galeWing':
+      return step % 3 === 2 && (enemy.legacyEmptyWingbeat || pullTargets(enemies, enemy).length > 0) ? 'wingbeat' : 'move';
     case 'stinger': return (['armSpikes', 'fireSpikes', 'move'] as const)[step % 3]!;
     case 'pouncer': return step % (preparation + 1) < preparation ? 'prepare' : 'leap';
     case 'artillery': return step < preparation ? 'aim' : 'ranged';
@@ -220,7 +222,7 @@ const preparationActions = new Set<EnemyAction>(['prepare', 'brace', 'aim', 'win
 /** Hold the preparation pose between actions, until the leap, charge or shot is executed. */
 export function enemyPrepared(enemy: LabEnemy): boolean {
   if (enemy.drainLoss !== undefined) return enemy.hp > 0 && nextAction(enemy) === 'drain';
-  return enemy.hp > 0 && enemy.aiStep > 0 && preparationActions.has(nextAction(enemy, enemy.aiStep - 1));
+  return enemy.hp > 0 && enemy.aiStep > 0 && preparationActions.has(nextAction(enemy, [], enemy.aiStep - 1));
 }
 
 export function enemyIntent(enemy: LabEnemy, movementPercent = 100, action = nextAction(enemy)): string {
@@ -294,8 +296,13 @@ function relocate(enemy: LabEnemy, tile: number) {
   enemy.grid = { tile, credit: tile ? enemy.grid!.credit : 0 };
 }
 
-function allies(enemies: LabEnemy[], self: LabEnemy) {
+function allies(enemies: readonly LabEnemy[], self: LabEnemy) {
   return enemies.filter(e => e.id !== self.id && e.hp > 0 && !e.revivalPending && e.grid);
+}
+
+function pullTargets(enemies: readonly LabEnemy[], wing: LabEnemy) {
+  const tile = wing.grid?.tile;
+  return tile === undefined ? [] : allies(enemies, wing).filter(e => e.grid!.tile > tile);
 }
 
 function transform(enemy: LabEnemy, enemies: LabEnemy[]): LabEvent {
@@ -318,7 +325,7 @@ function transform(enemy: LabEnemy, enemies: LabEnemy[]): LabEvent {
 
 /** Each survivor gets exactly one action. A blocked summon still advances the scheduled cycle. */
 export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = false, movementPercent = 100) {
-  let action = nextAction(enemy);
+  let action = nextAction(enemy, enemies);
   const events: LabEvent[] = [];
   const stats = enemyStats(enemy);
   const threat = enemyThreat(enemy, action, movementPercent);
@@ -342,7 +349,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
     case 'wingbeat': {
       if (!enemy.grid) break;
       const tile = enemy.grid.tile;
-      const pulled = allies(enemies, enemy).filter(e => e.grid!.tile > tile);
+      const pulled = pullTargets(enemies, enemy);
       for (const target of pulled) relocate(target, tile);
       events.push({ type: 'pull', enemyId: enemy.id, tile, targets: pulled.map(e => e.id) });
       break;
@@ -421,7 +428,7 @@ export function forecastActions(arena: Arena, enemies: readonly LabEnemy[], move
         continue;
       }
       // 행동 전 고치의 남은 턴은 행동 후와 다르다.
-      const intent = enemyIntent(enemy, movementPercent);
+      const intent = enemyIntent(enemy, movementPercent, nextAction(enemy, formation));
       const { action, threat, events } = act(arena, formation, enemy, true, movementPercent);
       for (const event of events) if (event.type === 'pull') {
         for (const id of event.targets) pulls.set(id, event.tile);

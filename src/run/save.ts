@@ -446,6 +446,12 @@ export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem
 // 개발용 연습도 확정 입력을 같은 경로로 검증한다. 실제 저장은 항상 판본별 최초 작전에서 시작한다.
 export function verifyDeckLog(initial: RunState, data: RunState & { blocksV1?: string[] }) {
   let run = { ...initial };
+  if (initial.version >= 23) {
+    // 이전 저장의 확정 교전은 대상이 없어도 날갯짓을 소비하던 규칙으로 재생한다.
+    if (data.wingbeatSince === undefined) data.wingbeatSince = data.revision;
+    if (!Number.isSafeInteger(data.wingbeatSince) || data.wingbeatSince < 0 || data.wingbeatSince > data.revision) return null;
+    run.wingbeatSince = data.wingbeatSince;
+  }
   const verified: RunState['log'] = [];
   for (const action of data.log) {
     const next = replay(run, action, runEra(run));
