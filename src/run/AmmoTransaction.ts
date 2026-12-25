@@ -5,7 +5,7 @@ import { ammoStats } from '../prototype/AmmoStats';
 import { combatIcon } from '../prototype/CombatIcons';
 import { stockSize } from './inventory';
 import { knownAmmo as ammo, type Round } from '../prototype/rules';
-import { usesFixedWounds, combatLoadout, runEra, ammoRemovalPreview, capacityExpansionPreview, type AmmoRemovalMode, type RunState } from './campaign';
+import { encounterBalance, combatLoadout, runEra, ammoRemovalPreview, capacityExpansionPreview, type AmmoRemovalMode, type RunState } from './campaign';
 
 /** 화면에 표시한 재고와 가격을 확인한 뒤 해당 판본에만 적용한다. */
 export function mountAmmoTransaction(host: HTMLElement, current: () => RunState | null,
@@ -100,7 +100,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       confirm.setAttribute('data-confirm-ammo', '');
       find('[data-operation]').textContent = mode === 'remove' ? '이번 작전의 덱에서 영구 제거' : mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
       find('h2').textContent = ammo[round].name + (copy ? ' #' + (copy.id + 1) : '');
-      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)), { legacyFixedWounds: usesFixedWounds(run), tileBlast: usesTileBlast(run.version), deckMode: !!run.ammoMode, physical: !!run.copies, mod: copy?.mod });
+      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)), { ...encounterBalance(run), tileBlast: usesTileBlast(run.version), deckMode: !!run.ammoMode, physical: !!run.copies, mod: copy?.mod });
       const terms = find('[data-terms]');
       terms.hidden = mode !== 'sell' && !copy?.mod;
       terms.textContent = copy?.mod ? MODS[copy.mod].name + ' 개조도 함께 사라집니다.' : `1발당 보급권 ${preview.unitPrice}장`;

@@ -67,7 +67,7 @@ it('종결탄·축전탄의 위치는 빈 칸을 제외하고 지원탄을 포�
   expect(deck(['finisher', null, 'insulate_round']).shots[0]).toMatchObject({ damage: 8, bonus: 0 });
   expect(deck(['finisher', 'copy']).shots.map(s => s.bonus)).toEqual([0, 0]);
   for (const [round, events, direct, next] of [
-    ['shock_round', [5], [7], 6], ['reserve_shock_round', [11], [2], 12], ['pulse_shock_round', [2, 2], [3, 3], 6],
+    ['shock_round', [7], [7], 8], ['reserve_shock_round', [11], [2], 12], ['pulse_shock_round', [2, 2], [3, 3], 6],
   ] as const) {
     const { shots, end } = deck([null, round, null]);
     expect(shots[0]).toMatchObject({ chargeEvents: events, chargeAfter: next - events.length, chargeRateAfter: events.length, heatAfter: 5 });

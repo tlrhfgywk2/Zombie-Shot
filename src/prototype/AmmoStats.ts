@@ -1,5 +1,5 @@
 import { MODS, type Mod } from './tactics';
-import { blastRange, deckPreserve, operationAmmo } from './ammoCatalog';
+import { blastRange, deckPreserve, operationAmmo, shockProfile } from './ammoCatalog';
 import { isV19OrLater, isV16OrLater } from '../data/previousAttachmentBalance';
 import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
 import { heatMultiplierLabel, html } from './labDom';
@@ -57,7 +57,7 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
 
 // Interactive cards provide their own focus target. Static rows get one stop for the entire stat group.
 export function ammoStats(round: Round, insideButton = false, effects = new AttachmentEffects(),
-  context?: { legacyFixedWounds?: boolean; tileBlast?: boolean; mod?: Mod; physical?: boolean; deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
+  context?: { legacyFixedWounds?: boolean; legacyShockCharge?: boolean; tileBlast?: boolean; mod?: Mod; physical?: boolean; deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
   const shot = context?.shot;
   const d = context?.deckMode && round === 'preserve_round' ? deckPreserve : ammoForEra(effects.era)[shot?.source ?? round];
   const stats: string[] = [];
@@ -80,8 +80,10 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     const rate = shot.chargeEvents ? ` · 턴당 충격 +${shot.chargeEvents.length}` : '';
     stats.push(ammoStat('shock', grant, `충격 ${grant}${rate} · 발사 후 충격 ${formatCharge(shot.chargeAfter)} 저장`));
   } else if (!shot && 'charge' in d) {
-    const count = 'chargeCount' in d ? d.chargeCount : 1;
-    const grant = '+' + d.charge + (count > 1 ? '×' + count : '');
+    const profile = effects.era === 'current'
+      ? shockProfile(round, context?.legacyShockCharge ? 'v24' : 'encounter', context?.mod === 'rapid')! : d;
+    const count = 'chargeCount' in profile ? profile.chargeCount : 1;
+    const grant = '+' + profile.charge + (count > 1 ? '×' + count : '');
     const last = 'lastCharge' in d ? ` · 마지막 장전 위치 +${d.lastCharge}` : '';
     const help = isV19OrLater(effects.era) ? `턴당 충격 +${count} · ${shockHelp}` : '다른 공격탄에서 자동으로 전량 방출합니다.';
     stats.push(ammoStat('shock', 'lastCharge' in d ? grant + '/' + d.lastCharge : grant, `충격 ${grant}${last} · ${help}`));

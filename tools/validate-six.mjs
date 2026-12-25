@@ -49,6 +49,7 @@ const both=trace(20,'shot-0','direct',4,true).frames[7];
 const warden=trace(20,'shot-2','wound',3).frames.at(-1);
 const origin=trace(21,'shot-3','direct').frames;
 const opening=trace(21,'shot-0','wound',6).frames[0];
+const shock=trace(21,'shot-32','shock',6).frames[0];
 const abyss=trace(22,'shot-0','shock').frames;
 const finish=trace(22,'shot-1','wound',5).frames.at(-1);
 const tail=trace(22,'shot-0','blast').frames.at(-1);
@@ -172,6 +173,20 @@ async function validate(width,height) {
     assert.ok(await page.evaluate(()=>window.wounds.some(text=>text.includes('상처 3'))));
     assert.match(await wound.innerText(),/상처 1$/);
     await screen('wound-next');
+    await open(shock, false);
+    for (const [id, grant] of [[0,'+2×3'], [1,'+7'], [3,'+2×2'], [4,'+7']]) {
+      assert.equal(await loc('[data-copy="'+id+'"] [data-ammo-stat="shock"] b').innerText(), grant);
+    }
+    await press('[data-copy="1"]');
+    await press('[data-copy="0"]');
+    assert.match(await loc('.volley-effects').textContent(), /충격 잔량 13 → 다음 턴 17/);
+    const pulse = await loc('[data-slot="1"] template').evaluate(el => el.innerHTML);
+    assert.match(pulse, /충격 \+2×3 · 턴당 충격 \+3/);
+    await screen('shock-charge');
+    await press('[data-fire]');
+    await page.waitForFunction(()=>document.querySelector('.grid-forecast')?.innerText.startsWith('2턴'));
+    assert.equal(await loc('[data-weapon-charge]').innerText(), '17 (+4/턴)');
+    await screen('shock-next');
     await open(origin[3]);
     await screen('reverse');
     await open(origin[7]);

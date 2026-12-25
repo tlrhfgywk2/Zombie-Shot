@@ -99,7 +99,7 @@ async function validate(width, height) {
     assert.match(await text('[data-slot="1"] .slot-shock'), /충격 \+2×2/);
     assert.match(await text('[data-slot="2"] .slot-shock'), /충격 \+2×2/);
     assert.equal(await loc('[data-discharge]:disabled').count(), 3);
-    assert.match(await text('.volley-effects'), /충격 잔량 25 → 다음 턴 31/);
+    assert.match(await text('.volley-effects'), /충격 잔량 27 → 다음 턴 33/);
     const toggle = '[data-discharge="3"]';
     const editing = await text('[data-selected]');
     await click(toggle);
@@ -109,14 +109,14 @@ async function validate(width, height) {
     await click(toggle);
     assert.equal(await loc(toggle).getAttribute('aria-pressed'), 'false');
     await click(toggle);
-    assert.match(await text('[data-slot="3"] .slot-shock'), /충격 25→0.*충격 피해 25/s);
-    assert.match(await text('[data-preview]'), /충격 피해 25/);
+    assert.match(await text('[data-slot="3"] .slot-shock'), /충격 27→0.*충격 피해 27/s);
+    assert.match(await text('[data-preview]'), /충격 피해 27/);
     assert.doesNotMatch(await text('[data-preview]'), /방출 피해/);
-    assert.match(await text('.volley-effects'), /전량 방출 25 · 충격 잔량 0 → 다음 턴 6/);
+    assert.match(await text('.volley-effects'), /전량 방출 27 · 충격 잔량 0 → 다음 턴 6/);
     await capture('release');
     if (!touch) {
       await loc('[data-slot="3"]').hover();
-      await loc('#ammo-stat-tooltip').getByText('충격 피해 25', { exact: true }).waitFor();
+      await loc('#ammo-stat-tooltip').getByText('충격 피해 27', { exact: true }).waitFor();
       await capture('pointer');
       await page.keyboard.press('Escape');
       await loc(toggle).focus();
@@ -125,19 +125,19 @@ async function validate(width, height) {
       await page.keyboard.press('Enter');
       assert.equal(await loc(toggle).getAttribute('aria-pressed'), 'true');
       await page.keyboard.press('Tab');
-      await loc('#ammo-stat-tooltip').getByText('충격 피해 25', { exact: true }).waitFor();
+      await loc('#ammo-stat-tooltip').getByText('충격 피해 27', { exact: true }).waitFor();
       await capture('keyboard');
       await page.keyboard.press('Escape');
     } else {
       await click('[data-slot="3"]');
-      await loc('#ammo-stat-tooltip').getByText('충격 피해 25', { exact: true }).waitFor();
+      await loc('#ammo-stat-tooltip').getByText('충격 피해 27', { exact: true }).waitFor();
       await capture('touch');
     }
     await capture('cards', card('pulse_shock_round'));
     await click('[data-fire]');
     await phase('planning');
     assert.equal(await text('[data-weapon-charge]'), '6 (+6/턴)');
-    assert.match(await text('[data-log]'), /충격 피해 25/);
+    assert.match(await text('[data-log]'), /충격 피해 27/);
     assert.doesNotMatch(await text('[data-log]'), /방출 피해/);
     await capture('fired', '.lab-heat');
     await setup(1, 1);

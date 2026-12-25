@@ -124,6 +124,7 @@ export interface ReplayRules {
   legacyShockHeat?: boolean;
   legacyCarryoverWounds?: boolean;
   legacyFixedWounds?: boolean;
+  legacyShockCharge?: boolean;
   legacyAutoDischarge?: boolean;
   legacyDoublingShock?: boolean;
   legacyVulnerability?: boolean;
@@ -136,7 +137,7 @@ export interface ReplayRules {
 
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
-  { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyFixedWounds, legacyAutoDischarge, legacyDoublingShock, legacyVulnerability,
+  { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyFixedWounds, legacyShockCharge, legacyAutoDischarge, legacyDoublingShock, legacyVulnerability,
     legacyGrants, legacyPreserve, dischargeIndex, mods, zone }: ReplayRules & { mods?: (Mod | undefined)[]; zone?: Zone } = {},
   startCharge: Charge = 0, deckMode = false) {
   if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
@@ -148,8 +149,9 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   const validSelection = dischargeIndex === undefined ||
     (manual && rawCharge(startCharge) > 0n && dischargeEligible(locked, dischargeIndex));
   const ammo = ammoForEra(isV19OrLater(era) && legacyCarryoverWounds ? 'v18' : era, legacyGrants);
-  const shockRule = !manual ? 'automatic' : legacyDoublingShock ? 'doubling' : era === 'v23' ? 'v23' : 'encounter';
-  const encounterShock = shockRule === 'encounter' || shockRule === 'v23';
+  const shockRule = !manual ? 'automatic' : legacyDoublingShock ? 'doubling'
+    : era === 'v23' ? 'v23' : legacyShockCharge ? 'v24' : 'encounter';
+  const encounterShock = manual && !legacyDoublingShock;
   const counts = new Map<Round, number>();
   for (const round of locked) counts.set(round, (counts.get(round) ?? 0) + 1);
   const largestGroup = Math.max(0, ...counts.values());
@@ -186,6 +188,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     weapon: WeaponShock & { weaponHeat: number; hasFired: boolean }, affectedIndices?: readonly number[], secondary?: number,
     shareWith?: (formation: readonly T[], target: T) => T | undefined, threatens?: (target: T) => boolean) {
     const round = locked[index]!;
+    const mod = mods?.[index];
     if (isSupport(round)) throw new Error('지원탄에는 공격 표적을 지정할 수 없습니다.');
     const afterKill = killPending;
     killPending = false;
@@ -215,7 +218,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
         bonus = Math.min(24, Math.floor(previousDamage * ratio / 100));
       }
       effect = { source: round, bonus,
-        chargeEvents: chargeEventsFor(round, index === locked.length - 1, shockRule) };
+        chargeEvents: chargeEventsFor(round, index === locked.length - 1, shockRule, mod === 'rapid') };
       if (round === 'linked_round') effect.linkedHits = Math.min(2, support.activated.size);
       if (round === 'pursuit_round' && previousFamily !== undefined && previousFamily !== ammo[round].family) {
         effect.pursuitDamage = ammo[round].pursuitDamage;
@@ -255,7 +258,6 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     }
     for (let i = 0; i < (effect.linkedHits ?? 0); i++) baseHits.push(historical ? 4 : 6);
     if (pending.has('repeat_round') && base) baseHits.push(base);
-    const mod = mods?.[index];
     if (mod === 'rapid' && base > 0) baseHits.push(MODS.rapid.value);
     const terminal = pending.has('terminal_round') && base
       ? (source === 'finisher' && !bonus ? base : 0) + (historical ? 0 : (locked.length - index - 1) * 5) : 0;

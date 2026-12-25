@@ -447,9 +447,11 @@ export function writeRun(run: RunState, storage: Reader & Pick<Storage, 'setItem
 export function verifyDeckLog(initial: RunState, data: RunState & { blocksV1?: string[] }) {
   let run = { ...initial };
   if (initial.version >= 25) {
-    if (data.f2WoundSince === undefined) data.f2WoundSince = data.revision;
-    if (!Number.isSafeInteger(data.f2WoundSince) || data.f2WoundSince < 0 || data.f2WoundSince > data.revision) return null;
-    run.f2WoundSince = data.f2WoundSince;
+    for (const key of ['f2WoundSince', 'shockChargeSince'] as const) {
+      const since = data[key] === undefined ? data.revision : data[key];
+      if (!Number.isSafeInteger(since) || since < 0 || since > data.revision) return null;
+      run[key] = data[key] = since;
+    }
   }
   if (initial.version >= 23) {
     // 이전 저장의 확정 교전은 대상이 없어도 날갯짓을 소비하던 규칙으로 재생한다.

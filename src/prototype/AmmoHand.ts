@@ -69,7 +69,7 @@ export function mountAmmoHand(root: HTMLElement, game: CombatController) {
         const d = ammo[round];
         return `<button data-round="${round}" data-copy="${id}" data-family="${d.family}" data-ammo-info>
           <span class="hand-action"><i class="round-mark" aria-hidden="true"></i><span></span></span>
-          <b class="lab-ammo-name">${d.name}</b>${ammoStats(round, true, effects, { legacyFixedWounds: game.state.legacyFixedWounds, tileBlast: game.state.tileBlast, deckMode: true, hand: true, physical: deck.physical, mod })}${modBadge(mod)}</button>`;
+          <b class="lab-ammo-name">${d.name}</b>${ammoStats(round, true, effects, { legacyFixedWounds: game.state.legacyFixedWounds, legacyShockCharge: game.state.legacyShockCharge, tileBlast: game.state.tileBlast, deckMode: true, hand: true, physical: deck.physical, mod })}${modBadge(mod)}</button>`;
       }).join('');
       cards = [...choices.querySelectorAll('button')];
     }

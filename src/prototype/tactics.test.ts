@@ -163,6 +163,22 @@ describe('환경은 해당 교전의 같은 판정기를 통과한다', () => {
     expect(fire(setup(['standard'], 'hot', [], 90), [0], { magazine: 'lightweightMagazine' }).turn.cooling).toBe(5);
     expect(fire(setup(['standard', 'standard'], undefined, [], 200), [0, 1]).shots).toHaveLength(2);
   });
+  it('속사 맥동만 충전을 한 번 더 하고 복제탄은 원본의 확정 충전을 반복한다', () => {
+    const state = setup([['pulse_shock_round', 'rapid'], 'copy', ['shock_round', 'rapid'], ['reserve_shock_round', 'rapid']]);
+    const result = fire(state, [0, 1, 2, 3]);
+    expect(result.shots.map(s => s.chargeEvents)).toEqual([[2, 2, 2], [2, 2, 2], [7], [11]]);
+    expect(result.shots.map(s => s.chargeAfter)).toEqual([6, 12, 19, 30]);
+    expect(result.shots.map(s => s.chargeRateAfter)).toEqual([3, 6, 7, 8]);
+    expect(result.end).toMatchObject({ weaponCharge: 38, weaponChargeRate: 8 });
+    const preview = [...resolveLabVolley(state, result.shots.map(s => s.round), {}, 'current',
+      { copyIds: [0, 1, 2, 3], forecast: true })];
+    expect(preview.at(-1)!.state).toEqual(result.end);
+    state.enemies[0]!.hp = 1;
+    const lethal = fire(state, [0, 1]);
+    expect(lethal.shots).toHaveLength(1);
+    expect(lethal.shots[0]!.hits).toHaveLength(1);
+    expect(lethal.shots[0]).toMatchObject({ chargeEvents: [2, 2, 2], chargeAfter: 6, chargeRateAfter: 3 });
+  });
   it('열 100에서 다단 사격·단발 충전·기폭 완료, 고온 반올림 및 정확한 초과 피해', () => {
     const state = setup([['split_round', 'rapid'], 'reinforced'], 'hot', [], 100);
     const e = state.enemies[0]!;
@@ -182,8 +198,8 @@ describe('환경은 해당 교전의 같은 판정기를 통과한다', () => {
     expect(shock.end.stats.damage.shock).toBe(exactAmount(amount));
     expect(shock.end.stats.overkill).toBe(exactAmount(amount + 15n - 10000n));
     const pulse = fire(setup([['pulse_shock_round', 'rapid']], 'hot', [], 100), [0]);
-    expect(pulse.shots[0]!.chargeEvents).toEqual([2, 2]);
-    expect(pulse.end.weaponCharge).toBe(6);
+    expect(pulse.shots[0]!.chargeEvents).toEqual([2, 2, 2]);
+    expect(pulse.end).toMatchObject({ weaponCharge: 9, weaponChargeRate: 3 });
     expect(pulse.shots[0]!.hits).toHaveLength(3);
     const follow = fire(setup(['reinforced', 'follow_up'], 'hot'), [0, 1]).shots;
     expect(follow[1]!.bonus).toBe(8);
