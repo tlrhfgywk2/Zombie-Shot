@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
 import { dischargeEligible, isRoundForEra, shockAmmo } from '../prototype/ammoCatalog';
-import { createRun, currentEncounter, enterEncounter, finishFight, acknowledgeResults, advanceRun, combatLoadout,
+import { bossVolley } from '../simulation/BossPolicy';
+import { sixFixture } from './debug/sixFixture';
+import { commitVolley, createOperation, createV24Operation, encounterDeckSeed, replayFight, createRun, currentEncounter, enterEncounter, finishFight, acknowledgeResults, advanceRun, combatLoadout,
   takeOffer, runEra, removeOwnedAmmo, type RunState, type VolleyInput } from './campaign';
 import { ammoOptions, shopOffers, offerPreview } from './economy';
 import { rewardPool } from './ammoRewards';
-import { readRun, V16_SAVE_KEY, RUN_SAVE_KEY, writeRun } from './save';
+import { verifyDeckLog, readRun, V16_SAVE_KEY, RUN_SAVE_KEY, writeRun } from './save';
 import doubling from './fixtures/v19-doubling.json';
 import checkpoints from '../../docs/validation/v16/checkpoints.json';
 
@@ -143,4 +145,33 @@ describe('v17 충격 특수탄 획득·원장', () => {
       expect(JSON.parse(store.getItem(RUN_SAVE_KEY)!).version).toBe(16);
     }
   });
+});
+
+it('충전 변경 이전의 보스전은 상처 F2를 유지하고 다시 저장해도 진입 당시 충전량을 쓴다', () => {
+  const initial = sixFixture(21, 'shot-32', 'shock', 6);
+  const id = currentEncounter(initial).id;
+  const entry = enterEncounter(initial, id, 0, 0);
+  const input: VolleyInput = { turn: 0, targetId: 'hearts', magazine: ['shock_round', 'pulse_shock_round'], copyIds: [1, 0] };
+  const saved = commitVolley(entry, id, input, entry.revision);
+  const replay = (run: RunState) => replayFight(run, id, run.inFlight!, run.revision)!.state;
+  expect(createOperation('충전').shockChargeSince).toBe(0);
+  expect(encounterDeckSeed(createV24Operation('충전'))?.legacyShockCharge).toBe(true);
+  expect(replay(saved)).toMatchObject({ weaponCharge: 17, weaponChargeRate: 4 });
+  const old = structuredClone(saved);
+  delete old.shockChargeSince;
+  const resumed = verifyDeckLog(initial, old)!;
+  expect(resumed).toMatchObject({ shockChargeSince: 2, f2WoundSince: 0 });
+  expect(replay(resumed)).toMatchObject({ weaponCharge: 12, weaponChargeRate: 3 });
+  expect(replay(resumed).legacyFixedWounds).toBeUndefined();
+  const next = commitVolley(resumed, id, bossVolley(replay(resumed), 'order'), resumed.revision);
+  expect(next.revision).toBe(3);
+  expect(verifyDeckLog(initial, structuredClone(next))).toEqual(next);
+  expect(replay(next).legacyShockCharge).toBe(true);
+  for (const shockChargeSince of [-1, 0.5, null, 4]) {
+    expect(verifyDeckLog(initial, JSON.parse(JSON.stringify({ ...next, shockChargeSince })))).toBeNull();
+  }
+  const beforeEntry = structuredClone(initial);
+  delete beforeEntry.shockChargeSince;
+  const fresh = verifyDeckLog(initial, beforeEntry)!;
+  expect(encounterDeckSeed(enterEncounter(fresh, id, 0, fresh.revision))?.legacyShockCharge).toBeUndefined();
 });

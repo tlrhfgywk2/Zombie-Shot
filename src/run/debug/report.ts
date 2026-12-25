@@ -16,10 +16,10 @@ type Fight = Extract<Action, { type: 'fight' }>;
 export const boundaries = (run: Partial<RunState>) => {
   const { openingDrawSince, arsenalSince, retentionSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
     carryoverWoundRuleSince, manualShockRuleSince, encounterShockSince, meleeDamageSince, setbackFromDepth, recoverySince,
-    vulnerabilityStackingSince, wingbeatSince, f2WoundSince, attachmentBalanceRevision, contentBalanceRevision } = run;
+    vulnerabilityStackingSince, wingbeatSince, f2WoundSince, shockChargeSince, attachmentBalanceRevision, contentBalanceRevision } = run;
   return { openingDrawSince, arsenalSince, retentionSince, resultsSince, detonationSince, ammoRevisionSince, placementSince, shockRuleSince,
     carryoverWoundRuleSince, manualShockRuleSince, encounterShockSince, meleeDamageSince, setbackFromDepth, recoverySince,
-    vulnerabilityStackingSince, wingbeatSince, f2WoundSince, attachmentBalanceRevision, contentBalanceRevision };
+    vulnerabilityStackingSince, wingbeatSince, f2WoundSince, shockChargeSince, attachmentBalanceRevision, contentBalanceRevision };
 };
 
 function entry(run: RunState) {

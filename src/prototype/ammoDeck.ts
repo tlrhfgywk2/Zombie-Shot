@@ -13,6 +13,7 @@ export const PREVIOUS_STANDARDS = 8;
 export type DeckSeed = {
   legacyEmptyWingbeat?: boolean;
   legacyFixedWounds?: boolean;
+  legacyShockCharge?: boolean;
   rules?: import('../run/operation').Operation;
   finalBoss?: import('./finalParts').FinalBoss;
   tileBlast?: boolean;

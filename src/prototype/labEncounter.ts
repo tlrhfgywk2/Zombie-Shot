@@ -48,6 +48,7 @@ export interface LabStats {
 export interface LabEncounter extends WeaponShock {
   boss?: BossState;
   legacyFixedWounds?: boolean;
+  legacyShockCharge?: boolean;
   rules?: import('../run/operation').Operation;
   tileBlast?: boolean;
   zone?: Zone;
@@ -137,6 +138,7 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
     stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0,
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0, ...(isV17OrLater(era) && { shock: 0 }) }, activations: {} },
   };
+  if (deckSeed?.legacyShockCharge) state.legacyShockCharge = true;
   if (deckSeed?.legacyFixedWounds) state.legacyFixedWounds = true;
   if (deckSeed?.copies) {
     if (deckSeed.rules) {
@@ -302,7 +304,9 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   let attacks = 0;
   state.phase = 'firing';
   retarget(state);
-  const magazine = magazineResolution(locked, loadout, start.bank, era, { legacyFixedWounds: start.legacyFixedWounds, ...replayRules, mods, zone: start.zone }, start.weaponCharge, !!state.deck);
+  const magazine = magazineResolution(locked, loadout, start.bank, era, {
+    legacyFixedWounds: start.legacyFixedWounds, legacyShockCharge: start.legacyShockCharge, ...replayRules, mods, zone: start.zone,
+  }, start.weaponCharge, !!state.deck);
   if (!magazine.validSelection) return;
   const echoes: { shotIndex: number; targetId: string; power: number; heat: number }[] = [];
 

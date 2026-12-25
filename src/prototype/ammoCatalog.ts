@@ -91,18 +91,31 @@ const v23ShockAmmo = {
   pulse_shock_round: { ...legacyShockAmmo.pulse_shock_round, charge: 2, chargeCount: 2 },
   reserve_shock_round: { ...legacyShockAmmo.reserve_shock_round, charge: 3, lastCharge: 8, chargeCount: 1 },
 } as const;
-export const shockAmmo = {
+const v24ShockAmmo = {
   ...v23ShockAmmo,
   shock_round: { ...v23ShockAmmo.shock_round, base: 7 },
   reserve_shock_round: { ...v23ShockAmmo.reserve_shock_round, lastCharge: 11 },
 } as const;
+export const shockAmmo = {
+  ...v24ShockAmmo,
+  shock_round: { ...v24ShockAmmo.shock_round, charge: 7 },
+} as const;
 export type ShockRound = keyof typeof shockAmmo;
 
-const shockCatalogs = { automatic: legacyShockAmmo, doubling: doublingShockAmmo, v23: v23ShockAmmo, encounter: shockAmmo };
+const shockCatalogs = { automatic: legacyShockAmmo, doubling: doublingShockAmmo, v23: v23ShockAmmo, v24: v24ShockAmmo, encounter: shockAmmo };
 
-export function chargeEventsFor(round: Round, last: boolean, rule: keyof typeof shockCatalogs) {
+export function shockProfile(round: Round, rule: keyof typeof shockCatalogs, rapid: boolean) {
   if (!isShockRound(round)) return;
   const definition = shockCatalogs[rule][round];
+  if (rule === 'encounter' && round === 'pulse_shock_round' && rapid) {
+    return { ...shockAmmo.pulse_shock_round, chargeCount: shockAmmo.pulse_shock_round.chargeCount + 1 };
+  }
+  return definition;
+}
+
+export function chargeEventsFor(round: Round, last: boolean, rule: keyof typeof shockCatalogs, rapid = false) {
+  const definition = shockProfile(round, rule, rapid);
+  if (!definition) return;
   const amount = last && 'lastCharge' in definition ? definition.lastCharge : definition.charge;
   return Object.freeze(Array<number>('chargeCount' in definition ? definition.chargeCount : 1).fill(amount));
 }

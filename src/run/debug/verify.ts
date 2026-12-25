@@ -55,6 +55,7 @@ export function verifyFailure(report: Report) {
   const { revision, depth, hp, credits, ownedAmmo, attachments, attachmentLevels, capacity, catalysts } = e;
   if (run.version >= 25) {
     run.f2WoundSince = e.boundaries.f2WoundSince;
+    run.shockChargeSince = e.boundaries.shockChargeSince;
     if (e.resumedTurns !== undefined) {
       if (!e.encounter.finalBoss || !Number.isSafeInteger(e.resumedTurns) || e.resumedTurns < 1 ||
           e.resumedTurns >= revision || e.resumedTurns >= a.turns.length) throw Error('재개 턴 오류');

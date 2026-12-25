@@ -102,6 +102,7 @@ export interface RunState extends Inventory {
   wingbeatSince?: number;
   /** 이 리비전부터 새로 진입한 교전에 F2를 적용한다. */
   f2WoundSince?: number;
+  shockChargeSince?: number;
   meleeDamageSince?: number;
   setbackFromDepth?: number;
   recoverySince?: number;
@@ -192,14 +193,18 @@ function createDeckOperation(seed: string, buildId: string, instanceId: string, 
   return { ...run, version, generation, scheduleGeneration: generation,
     ...(distanceRule === 'grid-v1' && { distanceRule }),
     ...(version >= 23 && { wingbeatSince: 0 }),
-    ...(version >= 25 && { f2WoundSince: 0 }),
+    ...(version >= 25 && { f2WoundSince: 0, shockChargeSince: 0 }),
     copies, nextId: copies.length, perks: [], manual: false, schedule: routeOptions(seed, 1, [], distanceRule, version) };
 }
 
-export function usesFixedWounds(run: RunState) {
+export function encounterBalance(run: RunState) {
   // 보스전 도중 탄창을 저장해도 교전에 진입할 때의 규칙을 유지한다.
   const entry = run.revision - (run.inFlight?.length ?? 0) - (run.phase === 'combat' ? 1 : 0);
-  return run.version === 24 || (run.version >= 25 && entry < (run.f2WoundSince ?? Infinity));
+  const before = (since?: number) => run.version === 24 || (run.version >= 25 && entry < (since ?? Infinity));
+  return {
+    ...(before(run.f2WoundSince) && { legacyFixedWounds: true }),
+    ...(before(run.shockChargeSince) && { legacyShockCharge: true }),
+  };
 }
 
 export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
@@ -207,7 +212,7 @@ export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
   const encounter = currentEncounter(run);
   return { seed: run.seed, depth: run.depth, encounterId: encounter.id, stageId: encounter.stage.id,
     ...(isEleven(run) && { rules: ELEVEN }),
-    ...(usesFixedWounds(run) && { legacyFixedWounds: true }),
+    ...encounterBalance(run),
     ...(isSix(run) && { rules: SIX, finalBoss: encounter.finalBoss }),
     ...(usesTileBlast(run.version) && { tileBlast: true }),
     ...(run.version >= 23 && run.revision < (run.wingbeatSince ?? Infinity) && { legacyEmptyWingbeat: true }),
