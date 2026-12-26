@@ -26,9 +26,37 @@ npm run simulate:expedition -- --matrix --count 100 --prefix D-val- --config def
 
 `--matrix`는 혼합 빌드의 위 다섯 경로와, 혼합 경로의 직접(direct)·상처(wound)·폭발(blast)·충격(shock) 네 선호를 실행한다. 두 진단 조건은 혼합 경로의 표준탄 중심(standard)과 혼합 조건의 단순 사격(simple)이다. 표준탄 중심은 초기 특수탄과 실제 장비를 쓰되 추가 탄약을 고르거나 표준탄을 제거하지 않는다. 한 조건만 고르려면 `--route manual --build wound --policy search --budget 10`처럼 지정한다. 무기·덱·실탄·개조·특성은 작전 도중 합법적으로 얻은 것만 쓴다.
 
+## 조달과 탄창 교체 비교
+
+개선한 기본 조달로 한 작전을 실행하려면 `npm run simulate:loadout -- --build direct --seed D-kit-test-1 --trace --out simulation/new.local`을 사용한다. 기존 `simulate:expedition`의 기본 조달은 이전 결과 재현용으로 유지한다.
+
+[후속 실험 보고서](../../docs/expedition-d-loadout.md)와 [축약 결과](loadout/)를 함께 본다. 아래 Bash 명령은 새 실험 경로에서 실행하거나 동일 구성으로 재개할 수 있다. Node 24.22.1에서 검증했다. 마지막 두 명령은 한 묶음의 모든 조건이 끝난 뒤 실행한다.
+
+```bash
+set -eu
+for batch in cal test; do
+  root="simulation/kit-$batch.local"
+  for cond in direct-original direct-limit direct-lean direct-neutral direct-adaptive mixed-original mixed-adaptive mixed-store mixed-light mixed-switch direct-store direct-light direct-switch; do
+    n=100
+    if [[ $batch = test && $cond =~ -(store|light|switch)$ ]]; then n=300; fi
+    node tools/expedition.mjs --supply "${cond#*-}" --build "${cond%-*}" --count "$n" \
+      --prefix "D-kit-$batch-" --out "$root/$cond" --workers 4
+  done
+  node tools/expedition-loadout-report.mjs "$root" > "$root/report.json"
+  node tools/expedition-order-audit.mjs "$root" > "$root/order.json"
+done
+```
+
+- `--supply`는 혼합·직접 선호의 단일 자연 작전에만 쓴다. 생략하면 과거 `d-1` 실험이 유지된다. `original`은 그 결정을 기록하고 `limit`은 16발부터 상점의 유료 탄약만 제외한다. `lean`은 과거 장비 우선 진단이다.
+- `adaptive`는 강화가 반영된 현재 장비와의 차이, 탄종 중복, 발열, 잔액을 고려한다. `neutral`은 직접 빌드의 후속탄 구매 가중치만 강화탄과 같게 둔다. 상세 수치와 분기는 [조달 정책](../../src/simulation/ExpeditionLoadout.ts)에 있다.
+- `store`·`light`·`switch`는 경량 탄창을 살 수 있는 첫 진열에서 구입하고 다른 탄창은 사지 않는다. 각각 기본 유지, 경량 유지, 고온과 18·19에서만 기본으로 교체한다. 장비를 지급하지 않는다. 미구매도 모두 완주율 분모에 남긴다.
+- `supply.shops`는 진열당 최초 잔액·경량 노출·당시 구매 가능 여부·실구매·자동 장착을, `purchases`는 비용을, `owned`는 보유한 채 진입한 교전 번호를 기록한다. `pairs`는 보관군의 11·15~21에서만 생성한다. 입장 직전에 보유한 경량을 장착한 별도 전투를 실행하고 본 작전은 기본 탄창으로 계속한다.
+- `report.json`의 `comparisons`는 공통 시작 구간의 시드 쌍 전체를 사용한다. `buyers`는 탄창 실험 세 조건에서 구매 시점까지 진열과 잔액이 같음을 검증한 뒤 구매자끼리 비교한다. `owners`는 한 전투의 동일 입구 대조다. `order.json`은 두 빌드의 개선군 패배 전체와 상시 착용군 중 3칸 패배에 한해 마지막 탄창의 실탄 순서만 바꾼 진단이다. 대체 입력의 생존에는 전투 승리가 포함된다.
+- 개별 원장은 `node tools/expedition.mjs --build direct --supply adaptive --seed D-kit-test-1 --trace --out simulation/replay.local`로 생성하고 `node tools/expedition.mjs --replay simulation/replay.local/mixed-direct-search-1.json`으로 검증한다.
+
 ## 정책과 검증
 
-- 고정 정책 `d-1`의 기준 파일은 `src/simulation/ExpeditionPolicy.ts`다. SHA-256은 `e952910046d64860e429af31619542fa3e9ae54367066cd0ee858dc9fd3841a9`다. 표적별 후보를 교대로 검사하고 한 턴 최대 10개까지 평가한다. 벽시계 제한은 없다.
+- 고정 정책 `d-1`의 기준 파일은 develop `e56bec7`의 `src/simulation/ExpeditionPolicy.ts`다. SHA-256은 `e952910046d64860e429af31619542fa3e9ae54367066cd0ee858dc9fd3841a9`다. 후속 조달 실험에서 상점의 유료 탄약만 제외할 수 있는 선택 인수를 추가했다. 기본값은 기존대로 허용한다. 표적별 후보를 교대로 검사하고 한 턴 최대 10개까지 평가한다. 벽시계 제한은 없다.
 - 교환을 결정한 뒤에만 실제 덱에서 교환한다. 후보 평가용 덱은 키와 뽑기·버림 순서를 가린다. 현재 턴의 적 행동, 현재 손패, 장비, 체력, 열, 충격, 상태 효과를 사용한다. 정산 전의 다음 손패나 새 손에서 얻는 열은 평가에 포함하지 않는다.
 - 공개된 손에서 취약·상처·폭발 누적, 다단 타격, 복제, 마지막 탄, 방출과 빈칸의 위치에 따라 순서를 바꾼다. 감응체·청음수의 반격, 강제 냉각, 개방 기한, 문지기 다리 차단, 심장 두 칸과 심연 공명을 현재 턴의 실제 판정으로 평가한다. 단순 정책은 기존 `physicalVolley`의 가득 채우기 성향과 결전 규칙을 쓴다. 경로와 상점 정책은 같다.
 - 사격 후보와 실제 진행은 `resolveLabVolley`의 임시 프레임을 매번 즉시 소비한다. 매 전투의 전체 명령을 `finishFight`에 전달해 공개 프레임 생성과 입력 검증을 다시 수행한다. 모든 전투의 종료 체력·누적 실손·턴 수·승패·피격 합계를 대조한다. 각 조건 첫 시드와 `--trace`에서 모든 전투의 최종 상태 전체를 대조하고 자연 진행 종료 원장을 저장·재생한다.
