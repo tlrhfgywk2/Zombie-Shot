@@ -18,7 +18,7 @@ const source = [
 const readBundle = async code => import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 
 async function worker() {
-  const {code,config,bank,lean,flight} = workerData;
+  const {code,config,bank,lean,flight,supply} = workerData;
   const api = await readBundle(code);
   Object.assign(api.dTuning,config);
   parentPort.on('message', job => {
@@ -32,18 +32,19 @@ async function worker() {
         const {snapshot,donor} = group[(n-1)%group.length];
         fixture = {...checkpoint,snapshot,donor};
       }
-      const {record,run} = (flight ? api.flightFirst : lean ? api.supplyDiagnostic : api.simulate)(seed,plan,fixture,verify,r=>{
-        if (capture) snapshots[r.depth] = api.inventory(r);
-      });
+      const {record,run} = supply ? api.simulateLoadout(seed,plan,supply,verify)
+        : (flight ? api.flightFirst : lean ? api.supplyDiagnostic : api.simulate)(seed,plan,fixture,verify,r=>{
+          if (capture) snapshots[r.depth] = api.inventory(r);
+        });
       parentPort.postMessage({record:{id,n,...record,verify,donor:fixture?.donor},snapshots,
-        trace:trace ? {seed,plan,config,fixture,save:JSON.parse(api.serializeRun(run))}:undefined});
+        trace:trace ? {seed,plan,config,fixture,supply,save:JSON.parse(api.serializeRun(run))}:undefined});
     } catch (error) {
       parentPort.postMessage({record:{id,n,seed,status:error.kind ?? 'engine',error:String(error.message),fights:[]}});
     }
   });
 }
 const optionNames = ['out','count','start','prefix','route','build','policy','budget','workers','config','replay','bank',
-  'depth','zone','capacity','hp','compare','capture','seed'];
+  'depth','zone','capacity','hp','compare','capture','seed','supply'];
 const flags = ['matrix','fixtures','trace','summarize','lean','flight','help'];
 function positive(value, name) {
   const n = Number(value);
@@ -105,6 +106,7 @@ async function main() {
       '  --matrix | --fixtures | --depth 번호 [--capacity 3..6] [--zone toxic] [--hp 3]',
       '  --route safe|danger|mixed|both|manual --build mixed|direct|wound|blast|shock|standard',
       '  --policy search|simple --budget 10 --workers 3 --config baseline|default|JSON',
+      '  --supply original|lean|limit|neutral|adaptive|store|light|switch (직접·혼합 자연 진행)',
       '  --prefix D-cal- --start 1 --count 100 | --seed 개별시드',
       '  --out 경로 [--compare 기준선경로] [--trace] [--summarize] | --replay 재생파일',
       '세부 판정 및 진단 명령은 simulation/expedition/README.md를 참조하세요.',
@@ -118,11 +120,15 @@ async function main() {
   if (o.lean && (o.depth || o.matrix || o.fixtures || o.capture || !['direct','shock'].includes(o.build)))
     throw Error('조달 진단은 direct, shock 단일 자연진행에서만 가능합니다');
   if (o.flight && (o.depth!=='8' || o.matrix || o.fixtures || o.capture || o.lean)) throw Error('비상체 선제 조준은 08 고정 진입 전용입니다');
-  const contents = source + (o.flight ? "\nexport * from './src/simulation/ExpeditionOpener';" : '') + (o.lean ? "\nexport * from './src/simulation/ExpeditionSupply';" : '');
+  if (o.supply !== undefined && (o.lean || o.flight || o.depth || o.matrix || o.fixtures || o.capture ||
+      !['mixed','direct'].includes(o.build ?? 'mixed'))) throw Error('조달 비교는 direct, mixed 단일 자연 진행 전용입니다');
+  const extra = o.supply !== undefined ? 'ExpeditionLoadout' : o.flight ? 'ExpeditionOpener' : o.lean ? 'ExpeditionSupply' : '';
+  const contents = source + (extra ? "\nexport * from './src/simulation/" + extra + "';" : '');
   const bundle = await build({stdin:{contents,resolveDir:process.cwd(),loader:'ts'},bundle:true,
     write:false,platform:'node',format:'esm',metafile:true});
   const code = bundle.outputFiles[0].text;
   const api = await readBundle(code);
+  if (o.supply !== undefined && !api.supplyModes.includes(o.supply)) throw Error('조달 정책 오류');
   if (o.replay) {
     const {config,save,fixture,seed} = load(o.replay);
     Object.assign(api.dTuning,config);
@@ -146,7 +152,7 @@ async function main() {
   const list = conditions(o,api);
   const bank = list.some(c=>c.checkpoint) ? load(o.bank ?? 'simulation/expedition/decks.json') : {};
   const descriptor = {version:api.POLICY, config, prefix, seed:o.seed, start, count, routes:api.routes,
-    hash:hash(code), lean:o.lean, flight:o.flight, bank:hash(json(bank)), list,trace:o.trace,capture:o.capture};
+    hash:hash(code), supply:o.supply, supplyVersion:api.SUPPLY_VERSION, lean:o.lean, flight:o.flight, bank:hash(json(bank)), list,trace:o.trace,capture:o.capture};
   mkdirSync(out,{recursive:true});
   const meta = resolve(out,'experiment.json');
   const path = resolve(out,'runs.ndjson');
@@ -174,7 +180,7 @@ async function main() {
   if (o.capture && done.size) throw Error('덱 추출은 빈 경로에서 실행하세요');
   console.log('실험',out,api.POLICY,'시작',total,'이미 완료',done.size);
   const launch = () => new Promise((accept,reject)=>{
-    const child = new Worker(new URL(import.meta.url),{workerData:{code,config,bank,lean:o.lean,flight:o.flight}});
+    const child = new Worker(new URL(import.meta.url),{workerData:{code,config,bank,supply:o.supply,lean:o.lean,flight:o.flight}});
     child.on('error',reject);
     function assign() {
       const job = jobs.shift();
