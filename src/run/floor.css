@@ -178,3 +178,7 @@
   background: repeating-linear-gradient(90deg, #ffb952 0 8px, transparent 8px 12px);
   pointer-events: none;
 }
+
+.d-brief { display:flex; flex-wrap:wrap; gap:4px 18px; padding:10px 14px; margin-block:10px; background:#1a302b; border-left:3px solid #96e4e5; color:#d5e7de; }
+.d-brief b { color:#96e4e5; }
+.d-brief, .d-advice { line-height:1.5; font-size:var(--combat-value-size); word-break:keep-all; }

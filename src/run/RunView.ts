@@ -1,3 +1,6 @@
+import { hearingPair, newFlower } from '../prototype/descentBoss';
+import { debugD } from './debug/dFixture';
+import { combatLoadout, isD } from './campaign';
 import { loadAudioPreferences } from '../presentation/AudioPreferences';
 import { mountConclusion } from './Conclusion';
 import { startBoss } from '../prototype/finalBoss';
@@ -56,7 +59,7 @@ export function mountRun(root: HTMLElement) {
   };
   const mode = new URLSearchParams(location.search).get('ammoMode') === 'legacy' ? 'legacy' : 'deck';
   const practice = import.meta.env.DEV && mode === 'deck' && !new URLSearchParams(location.search).has('rules')
-    ? debugFixture(new URLSearchParams(location.search)) : undefined;
+    ? debugD(new URLSearchParams(location.search)) ?? debugFixture(new URLSearchParams(location.search)) : undefined;
   const recorder = !practice && new URLSearchParams(location.search).get('runDebug') === '1' ? new Recorder(BUILD_ID, mode) : undefined;
   if (recorder) mountReportPanel(main, recorder);
   const otherMode = mode === 'legacy' ? 'deck' : 'legacy';
@@ -204,7 +207,7 @@ export function mountRun(root: HTMLElement) {
     const home = el<HTMLButtonElement>('[data-home]');
     home.hidden = atHome;
     home.disabled = false;
-    home.textContent = !playing(save) ? '시작 화면' : phase === 'combat' ? save?.inFlight || (save && currentEncounter(save)?.finalBoss) ? '중단 · 턴 저장' : '중단 · 조우 입구 저장' : '작전 중단';
+    home.textContent = !playing(save) ? '시작 화면' : phase === 'combat' ? save?.inFlight || (save && (isD(save) || currentEncounter(save)?.finalBoss)) ? '중단 · 턴 저장' : '중단 · 조우 입구 저장' : '작전 중단';
     if (practice) {
       el('.mission-brand').textContent = '연습 · 기록 제외';
       home.textContent = '연습 종료';
@@ -217,13 +220,13 @@ export function mountRun(root: HTMLElement) {
       content.innerHTML = configuring
         ? newOperationScreen(playing(save), new URLSearchParams(location.search).get('seed')?.slice(0, 96) ?? '', readRunHistory(save, localStorage, mode), mode)
         : titleScreen(playing(save) ? save : null, best, mode, otherMode === 'deck' ? !!resumableDeck() : !!readPlayableRun(localStorage, false, otherMode), version);
-      if (!configuring && historical) el('[data-new]').textContent = '6층 작전으로 →';
+      if (!configuring && historical) el('[data-new]').textContent = '심부 탐사로 →';
       if (!configuring && mode === 'deck') {
         for (const old of PREVIOUS_DECK_VERSIONS) {
           if (old === version || !readPlayableRun(localStorage, false, mode, old)) continue;
           const button = document.createElement('button');
           button.dataset.resumeOld = 'v' + old;
-          button.textContent = old >= 21 ? '이전 11층 작전 이어하기 · v' + old + ' →' : old === 20 ? '이전 4교전 무한 작전 이어하기 →' : '이전 8교전 작전 이어하기 →';
+          button.textContent = old === 25 ? '이전 6층 작전 이어하기 · v25 →' : old >= 21 ? '이전 11층 작전 이어하기 · v' + old + ' →' : old === 20 ? '이전 4교전 무한 작전 이어하기 →' : '이전 8교전 작전 이어하기 →';
           el('.cover-actions').append(button);
         }
       }
@@ -249,7 +252,9 @@ export function mountRun(root: HTMLElement) {
         const presentation = getScene();
         presentation.resetLabScene();
         presentation.setAttachments(run.attachments);
-        presentation.setLabEnemies(stage.enemies.map(e => ({ ...e, ...e.position, ...previewVitals(run, e) })), null, stage.arena, finalBoss && startBoss(finalBoss, 4));
+        presentation.setLabEnemies(stage.enemies.map(e => ({ ...e, ...e.position, ...previewVitals(run, e),
+          ...(e.archetype === 'listener' && { hearing: hearingPair(1, combatLoadout(run)) }),
+          ...(e.archetype === 'bloomLord' && { flower: newFlower() }) })), null, stage.arena, finalBoss && startBoss(finalBoss, 4));
         break;
       }
       case 'combat': {
@@ -260,13 +265,13 @@ export function mountRun(root: HTMLElement) {
           el<HTMLMeterElement>('[data-hp-bar]').value = hp;
           home.disabled = content.dataset.phase !== 'planning';
         }, volleys => {
-          if (finalBoss) {
+          if (finalBoss || isD(run)) {
             // 마지막 입력의 정산은 첫 프레임에서 시작했다. 같은 잠금 뒤에 결과만 표시한다.
             withSaveLock(() => {
               if (!menu && save?.instanceId === run.instanceId && save.phase !== 'combat') {
                 if (previousBattle) recorder?.commit(previousBattle, save);
                 previousBattle = undefined;
-                showEnding = save.phase === 'victory' || save.phase === 'results';
+                showEnding = !!finalBoss && (save.phase === 'victory' || save.phase === 'results');
                 render();
               }
             });

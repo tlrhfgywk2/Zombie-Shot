@@ -73,6 +73,7 @@ it('10층 교범·개조와 11층 마지막 교전에서 저장을 끊어도 승
       if (action.type === 'enter') expect(action.appliedMutationIds).toHaveLength(Math.floor((run.depth-1)/4));
       if (action.type === 'fight') {
         expect(action.settlement.mutationBonus).toBe(0);
+        if (action.kind === "elite") throw Error("이전 작전에 정예전이 등장했습니다.");
         expect(action.settlement.totalCredits).toBe({ normal: 2, danger: 2, anomaly: 0, boss: 3 }[action.kind]);
         if (action.kind !== 'boss') {
           expect(action.result.combatHp).toBe(next.hp);

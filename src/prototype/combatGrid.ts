@@ -21,7 +21,7 @@ export function tileBlastIndices(enemies: readonly Pick<LabEnemy, 'grid' | 'hp' 
 export const TILE_COST = 10_000;
 export const RUPTURE_TILES = 2;
 const approach: Record<Archetype, number> = {
-  ...F.mobility, remnant: 100, pouncer: 0, rambeast: 80, burstSac: 70, broodmother: 60, colossus: 50, artillery: 0,
+  ...F.mobility, bloomLord: 0, listener: 0, remnant: 100, pouncer: 0, rambeast: 80, burstSac: 70, broodmother: 60, colossus: 50, artillery: 0,
 };
 const advance = { dive: F.dive, leap: 300, charge: 330, heavyAdvance: 250 };
 

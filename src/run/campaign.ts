@@ -1,7 +1,7 @@
 import { validFormChoice, type FormChoice } from '../prototype/metamorphosis';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { canModify, modIds, perkIds, type Perk, type Mod } from '../prototype/tactics';
-import { SIX, operationAt, operationPosition } from './operation';
+import { D, D_DEPTH, SIX, SIX_VERSION, operationAt, operationPosition } from './operation';
 import { ELEVEN, FINAL_DEPTH, floorMutations, matchesFloor } from './eleven';
 import { shuffle } from './random';
 import { isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
@@ -32,6 +32,9 @@ export interface FightResult {
   turns: number;
   shots: number;
   hits: number;
+  attacks?: number;
+  impacts?: number;
+  collapse?: true;
   deathCause?: DeathCause;
   finish?: import('../prototype/finalBoss').Finisher;
   details?: Pick<LabStats, 'damage' | 'hpRemoved' | 'absorbed' | 'overkill' | 'kills' | 'usedAmmo'> & { consumedSpecial: number; waves?: number };
@@ -85,11 +88,11 @@ export interface RunState extends Inventory {
   selectedCopy?: number | null;
   nextId?: number;
   inFlight?: VolleyInput[];
-  version: typeof RUN_VERSION | 24 | 23 | 22 | 21 | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13;
-  generation: typeof SIX | typeof ELEVEN | typeof FOUR_GENERATION | typeof RUN_GENERATION | typeof LINEAR_GENERATION;
+  version: typeof RUN_VERSION | 25 | 24 | 23 | 22 | 21 | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13;
+  generation: typeof SIX | typeof D | typeof ELEVEN | typeof FOUR_GENERATION | typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
   upgradesUsed?: number;
-  scheduleGeneration: ScheduleGeneration | typeof SIX | typeof FOUR_GENERATION | typeof ELEVEN;
+  scheduleGeneration: ScheduleGeneration | typeof SIX | typeof D | typeof FOUR_GENERATION | typeof ELEVEN;
   resultsSince: number;
   detonationSince: number;
   ammoRevisionSince: number;
@@ -127,8 +130,9 @@ export interface RunState extends Inventory {
 }
 
 export const isEleven = (run: RunState) => run.scheduleGeneration === ELEVEN;
+export const isD = (run: RunState) => run.scheduleGeneration === D;
 export const isSix = (run: RunState) => run.scheduleGeneration === SIX;
-export const isFiniteRun = (run: RunState) => isEleven(run) || isSix(run);
+export const isFiniteRun = (run: RunState) => isEleven(run) || isSix(run) || isD(run);
 export const isFour = (run: RunState) => isFiniteRun(run) || run.scheduleGeneration === FOUR_GENERATION;
 export const isEndless = (run: RunState) => run.scheduleGeneration === FOUR_GENERATION || run.scheduleGeneration === RUN_GENERATION;
 export const isFloorRun = (run: RunState) => isFiniteRun(run) || isEndless(run);
@@ -159,6 +163,10 @@ export function createOperation(seed: string, buildId = 'LOCAL', instanceId = se
   return createDeckOperation(seed, buildId, instanceId, mode, 'grid-v1', RUN_VERSION);
 }
 
+export function createV25Operation(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
+  return createDeckOperation(seed, buildId, instanceId, 'deck', 'grid-v1', SIX_VERSION);
+}
+
 export function createV24Operation(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
   return createDeckOperation(seed, buildId, instanceId, 'deck', 'grid-v1', 24);
 }
@@ -181,7 +189,7 @@ export function createV20Operation(seed: string, buildId = 'LOCAL', instanceId =
 }
 
 function createDeckOperation(seed: string, buildId: string, instanceId: string, mode: AmmoMode,
-  distanceRule: DistanceRule, version: 20 | 21 | 22 | 23 | 24 | typeof RUN_VERSION): RunState {
+  distanceRule: DistanceRule, version: 20 | 21 | 22 | 23 | 24 | 25 | typeof RUN_VERSION): RunState {
   const run = createV19Operation(seed, buildId, instanceId, mode);
   if (mode === 'legacy') return run;
   delete run.capacity;
@@ -189,7 +197,7 @@ function createDeckOperation(seed: string, buildId: string, instanceId: string, 
   delete run.catalystVisit;
   const specials = Object.entries(T.deckStartingAmmo).flatMap(([round, count]) => Array<Round>(count).fill(round as Round));
   const copies = [...Array<Round>(BASE_STANDARDS).fill('standard'), ...specials].map((round, id) => ({ id, round }));
-  const generation = version === RUN_VERSION ? SIX : elevenVersion(version) ? ELEVEN : FOUR_GENERATION;
+  const generation = version === RUN_VERSION ? D : version === SIX_VERSION ? SIX : elevenVersion(version) ? ELEVEN : FOUR_GENERATION;
   return { ...run, version, generation, scheduleGeneration: generation,
     ...(distanceRule === 'grid-v1' && { distanceRule }),
     ...(version >= 23 && { wingbeatSince: 0 }),
@@ -213,12 +221,13 @@ export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
   return { seed: run.seed, depth: run.depth, encounterId: encounter.id, stageId: encounter.stage.id,
     ...(isEleven(run) && { rules: ELEVEN }),
     ...encounterBalance(run),
+    ...(isD(run) && { rules: D, branch: encounter.branch, finalBoss: encounter.finalBoss }),
     ...(isSix(run) && { rules: SIX, finalBoss: encounter.finalBoss }),
     ...(usesTileBlast(run.version) && { tileBlast: true }),
     ...(run.version >= 23 && run.revision < (run.wingbeatSince ?? Infinity) && { legacyEmptyWingbeat: true }),
-    ...(run.version >= 23 && { hpGroup: encounterGroup(encounter.kind, positionAt(run.depth, run.version)) }),
+    ...(!isD(run) && run.version >= 23 && { hpGroup: encounterGroup(encounter.kind, positionAt(run.depth, run.version)) }),
     ...(run.copies && { copies: run.copies, perks: run.perks, zone: encounter.zone,
-      ...(encounter.kind === 'boss' && !encounter.finalBoss && { bossFloor: floorAt(run.depth, run.version) }) }),
+      ...(!isD(run) && encounter.kind === 'boss' && !encounter.finalBoss && { bossFloor: floorAt(run.depth, run.version) }) }),
     standardCount: run.standardCount ?? PREVIOUS_STANDARDS, legacyDraw: run.arsenalSince === undefined,
     legacyOpeningHand: run.revision < (run.openingDrawSince ?? 0) };
 }
@@ -252,9 +261,21 @@ export function mutationLimit(run: RunState) {
   return Math.min(run.catalysts ?? 0, mutationOrder(run.seed, currentEncounter(run)).length);
 }
 
+export function runPlan(run: RunState) {
+  return isSix(run) || isD(run) ? operationAt(isD(run) ? D : SIX, run.depth, run.seed) : undefined;
+}
+
+function validDescent(run: RunState) {
+  return isD(run) && run.version === RUN_VERSION && run.generation === D && run.distanceRule === 'grid-v1' &&
+    Number.isSafeInteger(run.depth) && run.depth >= 1 && run.depth <= D_DEPTH && run.depth === run.encounters + 1 &&
+    run.ammoMode === 'deck' && Number.isSafeInteger(run.hp) && run.hp > 0 && run.hp <= run.maxHp;
+}
+
 function validRoute(run: RunState) {
-  if (!isSix(run)) return true;
-  if (run.version !== RUN_VERSION || run.generation !== SIX || run.hp <= 0) return false;
+  if (run.version === RUN_VERSION || isD(run)) {
+    if (!validDescent(run) || !currentEncounter(run)) return false;
+  } else if (!isSix(run)) return true;
+  else if (run.version !== SIX_VERSION || run.generation !== SIX || run.hp <= 0) return false;
   const slot = positionAt(run.depth, run.version);
   if (run.schedule.length !== slot) return false;
   const { appliedMutationIds, ...encounter } = currentEncounter(run);
@@ -266,8 +287,9 @@ function validRoute(run: RunState) {
 }
 
 export function enterEncounter(run: RunState, encounterId: string, count: number, revision: number): RunState {
+  if (run.phase !== 'entry' || revision !== run.revision || !validRoute(run)) return run;
   const encounter = currentEncounter(run);
-  if (run.phase !== 'entry' || revision !== run.revision || !validRoute(run) || encounterId !== encounter.id ||
+  if (encounterId !== encounter.id ||
       !Number.isSafeInteger(count) || count < 0 || (isFiniteRun(run)
         ? encounter.generation !== run.generation || encounter.appliedMutationIds !== undefined || count !== mutationLimit(run)
         : count > (run.catalysts ?? 0))) return run;
@@ -287,8 +309,9 @@ export function historicalGrants(run: RunState): HistoricalGrants | undefined {
 export function replayFight(run: RunState, encounterId: string, inputs: readonly VolleyInput[], revision: number,
   era: BalanceEra = runEra(run), observe?: (start: import('../prototype/labEncounter').LabEncounter, input: VolleyInput,
     frames: import('../prototype/labEncounter').LabFrame[]) => void) {
+  if (revision !== run.revision || run.phase !== 'combat' || !validRoute(run)) return;
   const encounter = currentEncounter(run);
-  if (revision !== run.revision || run.phase !== 'combat' || !validRoute(run) || encounterId !== encounter.id ||
+  if (encounterId !== encounter.id ||
       !encounter.appliedMutationIds || !Array.isArray(inputs) ||
       (isEleven(run) && (encounter.generation !== ELEVEN || !matchesFloor(run.seed, run.depth, encounter.appliedMutationIds)))) return;
   const loadout = combatLoadout(run);
@@ -320,8 +343,8 @@ export function replayFight(run: RunState, encounterId: string, inputs: readonly
     if (Object.hasOwn(input, 'dischargeIndex') && !Number.isSafeInteger(dischargeIndex)) return;
     if (state.deck && (input.turn !== state.turns || !matchesHand(state.deck, magazine, input.copyIds))) return;
     const copies = state.deck ? { turn: state.turns, copyIds: [...input.copyIds!] } : {};
-    if (Object.hasOwn(input, 'formChoice') && (run.version < 23 || !validFormChoice(input.formChoice))) return;
-    if (Object.hasOwn(input, 'cells') && (!encounter.finalBoss || !Array.isArray(input.cells))) return;
+    if (Object.hasOwn(input, 'formChoice') && (isD(run) || run.version < 23 || !validFormChoice(input.formChoice))) return;
+    if (Object.hasOwn(input, 'cells') && ((!encounter.finalBoss && !isD(run)) || !Array.isArray(input.cells))) return;
     const choice = { ...(input.cells && { cells: [...input.cells] }), ...(input.formChoice && { formChoice: { ...input.formChoice } }), ...(dischargeIndex !== undefined && { dischargeIndex }),
       ...(input.forceCool && { forceCool: input.forceCool }),
       ...(input.exchangeId !== undefined && { exchangeId: input.exchangeId }) };
@@ -336,9 +359,9 @@ export function replayFight(run: RunState, encounterId: string, inputs: readonly
   return { state, volleys };
 }
 
-// 보스전의 저장 단위는 입력이 확정된 탄창 한 개다. 연출 프레임이나 파생 수치는 저장하지 않는다.
+// 심부 탐사와 과거 결전의 저장 단위는 입력이 확정된 탄창 한 개다. 연출 프레임이나 파생 수치는 저장하지 않는다.
 export function commitVolley(run: RunState, encounterId: string, input: VolleyInput, revision: number): RunState {
-  if (run.phase !== 'combat' || !currentEncounter(run)?.finalBoss || !isSix(run)) return run;
+  if (run.phase !== 'combat' || (!isD(run) && (!currentEncounter(run)?.finalBoss || !isSix(run)))) return run;
   const inputs = [...run.inFlight ?? [], input];
   const replay = replayFight(run, encounterId, inputs, revision);
   if (!replay) return run;
@@ -348,11 +371,11 @@ export function commitVolley(run: RunState, encounterId: string, input: VolleyIn
 
 export function finishFight(run: RunState, encounterId: string, inputs: readonly VolleyInput[], revision: number,
   era: BalanceEra = runEra(run)): RunState {
-  const encounter = currentEncounter(run);
   const replay = replayFight(run, encounterId, inputs, revision, era);
   if (!replay) return run;
+  const encounter = currentEncounter(run);
   const { state, volleys } = replay;
-  const plan = isSix(run) ? operationAt(SIX, run.depth, run.seed) : undefined;
+  const plan = runPlan(run);
   const route = plan?.routes.find(r => r.id === encounter.id);
   if (state.phase !== 'victory' && state.phase !== 'defeat') return run;
   // 구 원장의 전투에는 확인 단계가 없다. 이관 후 처음 끝낸 교전부터 상세 기록을 남긴다.
@@ -360,6 +383,8 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   const { damage, hpRemoved, absorbed, overkill, kills, usedAmmo } = state.stats;
   const result: FightResult = { hp: state.playerHp!, damageTaken: state.stats.damageTaken, turns: state.turns,
     ...(state.boss?.finish && { finish: state.boss.finish }),
+    ...(isD(run) && { attacks: state.stats.attacks, impacts: state.stats.impacts }),
+    ...(state.collapse && { collapse: true }),
     shots: state.stats.cartridges, hits: state.stats.hits, ...(state.deathCause && { deathCause: state.deathCause }),
     ...(showResults && { details: { damage, hpRemoved, absorbed, overkill, kills, usedAmmo,
       ...(state.bossFloor && { waves: state.stats.waves ?? 0 }),
@@ -391,6 +416,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   return record(run, { type: 'fight', encounterId, kind: encounter.kind, volleys, result, settlement, ...(reward && { reward }) }, {
     ...(reward && run.progression && { progression: { ...run.progression, reward: [...reward] } }),
     ...(manual && { manual: true }),
+    ...(isD(run) && { inFlight: undefined, ...(!won && { manual: false }) }),
     ...(encounter.finalBoss && { inFlight: undefined, manual: false }),
     ...(isEleven(run) && final && won && { manual: false }),
     ...(result.capacityGrowth && { capacity: result.capacityGrowth.after }),
@@ -399,14 +425,14 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
 }
 
 export function acknowledgeResults(run: RunState, revision: number): RunState {
-  if (revision !== run.revision || run.phase !== 'results') return run;
+  if (revision !== run.revision || run.phase !== 'results' || run.hp <= 0) return run;
   const next = record(run, { type: 'acknowledgeResults', encounterId: currentEncounter(run).id }, { phase: 'reward' });
   if (currentEncounter(run).finalBoss) return nextEncounter(next);
   if (isFour(run)) {
-    if (currentEncounter(run).kind === 'boss') {
+    if (runPlan(run)?.routes[0]?.modify ?? (currentEncounter(run).kind === 'boss')) {
       const earned = run.manual && (!isSix(run) || run.schedule.some(e => e.kind === 'anomaly'));
       if (!earned || !remainingPerks(run).length) return openModification(next);
-      const perkOffers = shuffle(remainingPerks(run), seededRandom(run.seed + ':perk:' + run.depth)).slice(0, 3);
+      const perkOffers = shuffle(remainingPerks(run), seededRandom(offerKey(run, 'perk'))).slice(0, 3);
       return { ...next, phase: 'perk', perkOffers };
     }
     if (currentEncounter(run).kind !== 'danger') return openShop(next, runEra(run));
@@ -421,7 +447,7 @@ function openShop(run: RunState, era: BalanceEra): RunState {
 }
 
 function nextEncounter(run: RunState): RunState {
-  const depth = isSix(run) ? operationPosition(SIX, run.depth).successor : run.depth + 1;
+  const depth = isSix(run) || isD(run) ? runPlan(run)!.successor : run.depth + 1;
   if (!depth) return run;
   const visited = positionAt(depth, run.version) === 1 ? [] : run.schedule;
   const routes = routeOptions(run.seed, depth, visited, run.distanceRule ?? 'meters', run.version);
@@ -593,6 +619,11 @@ export function setEquipment(run: RunState, revision: number, slot: AttachmentSl
   return record(run, { type: 'equipment', slot, item }, { attachments });
 }
 export function chooseRoute(run: RunState, encounterId: string, revision: number) {
+  if (isD(run) || run.version === RUN_VERSION) {
+    if (!validDescent(run) || run.schedule.length !== positionAt(run.depth, run.version) - 1) return run;
+    const expected = routeOptions(run.seed, run.depth, run.schedule, run.distanceRule, run.version);
+    if (expected.length !== 2 || JSON.stringify(run.routes) !== JSON.stringify(expected)) return run;
+  }
   const selected = run.routes?.find(e => e.id === encounterId);
   if (run.phase !== 'route' || run.revision !== revision || !selected) return run;
   return record(run, { type: 'route', encounterId }, { phase: 'entry', schedule: [...run.schedule, selected], routes: undefined });
@@ -602,9 +633,13 @@ export function remainingPerks(run: RunState) {
   return perkIds.filter(p => !run.perks?.includes(p));
 }
 
+function offerKey(run: RunState, type: string) {
+  return isD(run) ? JSON.stringify([D,run.seed,currentEncounter(run).id,type]) : run.seed + ':' + type + ':' + run.depth;
+}
+
 function openModification(run: RunState): RunState {
   const compatible = modIds.filter(mod => run.copies!.some(c => canModify(mod, c, runEra(run))));
-  const modOffers = shuffle(compatible, seededRandom(run.seed + ':mod:' + run.depth)).slice(0, 3);
+  const modOffers = shuffle(compatible, seededRandom(offerKey(run, 'mod'))).slice(0, 3);
   return { ...run, phase: 'mod', manual: false, perkOffers: undefined, selectedCopy: null, selectedMod: null, modOffers };
 }
 
@@ -628,8 +663,8 @@ export function selectCopy(run: RunState, copyId: number | null, revision: numbe
 
 export function resolveModification(run: RunState, revision: number, skip = false) {
   if (run.phase !== 'mod' || revision !== run.revision || !run.copies || (isEleven(run) && run.depth >= FINAL_DEPTH)) return run;
-  const route = isSix(run) ? operationAt(SIX, run.depth, run.seed).routes[0] : undefined;
-  if (isSix(run) && !route?.modify) return run;
+  const route = runPlan(run)?.routes[0];
+  if ((isSix(run) || isD(run)) && !route?.modify) return run;
   const { selectedCopy: copyId, selectedMod: mod } = run;
   let copies = run.copies;
   let action: Action = { type: 'skipMod' };

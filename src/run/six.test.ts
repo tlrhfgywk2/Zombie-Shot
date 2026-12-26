@@ -1,12 +1,13 @@
+import { SIX_VERSION } from './operation';
 import { expect, it } from 'vitest';
 import { startLabEncounter } from '../prototype/labEncounter';
 import { reinforce } from '../prototype/reinforcements';
 import { perkIds, zoneIds } from '../prototype/tactics';
 import { playFourFight, playFourStep } from '../simulation/FourEncounterPolicy';
-import { acknowledgeResults, advanceRun, choosePerk, chooseRoute, commitVolley, createOperation, createV24Operation,
+import { acknowledgeResults, advanceRun, choosePerk, chooseRoute, commitVolley, createV25Operation, createV24Operation,
   currentEncounter, encounterDeckSeed, enterEncounter, finishFight, firstAid, mutationLimit, removeOwnedAmmo, replayFight,
   rerollShop, resolveModification, setEquipment, takeOffer, type RunState, type VolleyInput } from './campaign';
-import { floorAt, floorSize, positionAt, routeOptions, RUN_VERSION } from './content';
+import { floorAt, floorSize, positionAt, routeOptions } from './content';
 import { addTurn, beginAttempt, newReport, observedTurn, committed } from './debug/report';
 import { verifyFailure } from './debug/verify';
 import { sixFixture } from './debug/sixFixture';
@@ -16,7 +17,7 @@ import { summaryScreen } from './RunScreens';
 import { bestPosition, readRun, readRunHistory, storageKeys, writeRun } from './save';
 
 it('판본별 절대 교전 번호와 층 내 번호를 분리하고 기존 전장과 체력을 유지한다', () => {
-  expect(createOperation('새 작전')).toMatchObject({ version: 25, generation: SIX, depth: 1 });
+  expect(createV25Operation('새 작전')).toMatchObject({ version: 25, generation: SIX, depth: 1 });
   expect(createV24Operation('이전')).toMatchObject({ version: 24, generation: ELEVEN });
   const seed = '층 경계';
   const sizes: number[] = [];
@@ -133,11 +134,11 @@ it('실제 22승을 재생하고 교범·개조·마지막 상점·보스전 중
   const storage = { getItem: (k:string)=>map.get(k) ?? null, setItem: (k:string,v:string)=>map.set(k,v) };
   const resume = (r: RunState) => {
     expect(writeRun(r,storage)).toBe(true);
-    const restored = readRun(storage,true,'deck',RUN_VERSION);
+    const restored = readRun(storage,true,'deck',SIX_VERSION);
     expect(restored).toEqual(r);
     return restored!;
   };
-  let r = createOperation('봄-8');
+  let r = createV25Operation('봄-8');
   const shops: number[] = [];
   let queue: string[] = [];
   const loadouts: unknown[] = [];
@@ -220,7 +221,7 @@ it('실제 22승을 재생하고 교범·개조·마지막 상점·보스전 중
   expect(acknowledgeResults(r,r.revision)).toBe(r);
   expect(summaryScreen(r)).toContain('지연 메아리');
   expect(readRun(storage,false,'deck')).toBeNull();
-  expect(bestPosition(storage,'deck')).toBe(22);
+  expect(bestPosition(storage,'deck',25)).toBe(22);
   expect(readRunHistory(r,storage,'deck')).toHaveLength(1);
   const tamper = (change:(bad:RunState)=>void) => {
     const bad = structuredClone(r);
@@ -231,13 +232,13 @@ it('실제 22승을 재생하고 교범·개조·마지막 상점·보스전 중
   tamper(bad=>{bad.hp=5;});
   tamper(bad=>{currentEncounter(bad).zone='fog';});
   tamper(bad=>{ const a=bad.log.find(a=>a.type==='volley')!; if (a.type==='volley') a.input.targetId='core'; });
-  const restarted = createOperation('다시 시작');
+  const restarted = createV25Operation('다시 시작');
   expect(resume(restarted)).toMatchObject({depth:1,encounters:0,manual:false,perks:[]});
-  expect(bestPosition(storage,'deck')).toBe(22);
+  expect(bestPosition(storage,'deck',25)).toBe(22);
 },30000);
 
 it('다른 갈래·교범 소진·남은 특성 수와 보스 사이 장비 변경을 검사한다', () => {
-  let r = createOperation('봄-8');
+  let r = createV25Operation('봄-8');
   r = playFourStep(playFourStep(r));
   r = advanceRun(acknowledgeResults(r,r.revision),r.revision+1);
   expect(chooseRoute(r,'encounter-3-2',r.revision)).toBe(r);

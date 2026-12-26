@@ -1,3 +1,7 @@
+import { D } from '../run/operation';
+import type { DeckSeed } from './ammoDeck';
+import { matchesDStage } from './labEncounter';
+import { isDescentBoss } from './descentBoss';
 import { isAdult, isNewEnemy } from './metamorphosis';
 import { tileCost } from './combatGrid';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
@@ -45,13 +49,21 @@ export function validEditorStage(value: unknown): value is StagePreset {
 
 // 이전 판본은 원래의 소유 관계까지 검증하고, 새 감염체와 섞은 대형은 거부한다.
 export function validStage(value: unknown): value is StagePreset {
+  return checkStage(value);
+}
+
+function checkStage(value: unknown, deckSeed?: DeckSeed): value is StagePreset {
   if (!record(value) || !fields(value, ['version', 'id', 'name', 'purpose', 'seed', 'arena', 'enemies', 'initialHeat']) || !header(value)
     || !integer(value.seed) || !optionalInteger(value.initialHeat) || !record(value.arena) || !fields(value.arena, ['halfWidth', 'depth', 'neighborRadius'])
     || !positive(value.arena.halfWidth) || !positive(value.arena.depth) || !nonnegative(value.arena.neighborRadius)
     || !Array.isArray(value.enemies) || value.enemies.length > MAX_LIVING || !value.enemies.every(validEnemy)) return false;
   const stage = value as unknown as StagePreset;
   const { enemies } = stage;
-  if (enemies.filter(e => e.archetype === 'cocoon').length > 1 || enemies.some(e => isAdult(e.archetype))) return false;
+  // 고치 없이 출현하는 성체와 고정 보스는 작전 판본과 편성이 정확히 일치할 때만 허용한다.
+  if (deckSeed?.rules === D) {
+    if (!matchesDStage(stage, deckSeed)) return false;
+  } else if (enemies.some(e => isAdult(e.archetype) || isDescentBoss(e.archetype))) return false;
+  if (enemies.filter(e => e.archetype === 'cocoon').length > 1) return false;
   if (enemies.some(e => isNewEnemy(e.archetype)) && isArchivedStage(stage)) return false;
   return enemies.every(e => !!e.grid === !!enemies[0]?.grid) && usableArena(stage.arena) && new Set(enemies.map(e => e.id)).size === enemies.length && new Set(enemies.map(e => e.order)).size === enemies.length
     && enemies.every(e => validPlacement(stage.arena, enemies, e)
@@ -74,9 +86,9 @@ function checkBuild(value: unknown, manualEntry: boolean, era: BalanceEra = 'cur
 export function validBuild(value: unknown): value is BuildPreset {
   return checkBuild(value, false);
 }
-export function validateSetup(value: unknown, manualEntry = false, era: BalanceEra = 'current', allowArchive = false): value is LabSetup {
+export function validateSetup(value: unknown, manualEntry = false, era: BalanceEra = 'current', allowArchive = false, deckSeed?: DeckSeed): value is LabSetup {
   return record(value) && value.version === 1 && fields(value, ['version', 'stage', 'build', 'targetId'])
-    && validStage(value.stage) && (allowArchive || !isArchivedStage(value.stage))
+    && checkStage(value.stage, manualEntry ? deckSeed : undefined) && (allowArchive || !isArchivedStage(value.stage))
     && (manualEntry || !value.stage.enemies[0]?.grid) && checkBuild(value.build, manualEntry, era)
     && (value.targetId === undefined || value.stage.enemies.some(e => e.id === value.targetId));
 }

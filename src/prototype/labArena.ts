@@ -29,6 +29,8 @@ function monster(name: string, hp: number, footprint: number, stats: Partial<Mon
   return Object.freeze({ name, hp, footprint, contact: 0, stats: Object.freeze({ ...baseline, ...stats }) });
 }
 export const MONSTERS = Object.freeze({
+  bloomLord: monster('만개수', 540, 1.4, { approach: 0 }),
+  listener: monster('청음수', 720, 1.4, { approach: 0 }),
   remnant: monster('잔존자', 90, 0.4),
   pouncer: monster('도약수', 60, 0.52, { advance: 3 }),
   rambeast: monster('충각수', 325, 0.72, { approach: 0.8, advance: 3.3 }),

@@ -11,7 +11,7 @@ import type { LabFrame } from '../prototype/labEncounter';
 import type { LabSetup } from '../prototype/labPresets';
 import { mutationDescription } from '../prototype/mutations';
 import { combatIcon } from '../prototype/CombatIcons';
-import { replayFight, isFiniteRun, combatLoadout, encounterDeckSeed, runEra, currentEncounter, type VolleyInput, type RunState } from './campaign';
+import { isD, replayFight, isFiniteRun, combatLoadout, encounterDeckSeed, runEra, currentEncounter, type VolleyInput, type RunState } from './campaign';
 import { html } from '../prototype/labDom';
 
 function entrySetup(run: RunState): LabSetup {
@@ -28,7 +28,7 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
   const rules = isFiniteRun(run) ? [] : ids.map(id => mutationDescription(id, runEra(run), !!run.distanceRule));
   const { zone, kind } = currentEncounter(run);
   const conditions = zone ? `<details class="zone-strip"><summary data-conditions></summary><p>${zoneDetail(zone, !!run.distanceRule)}</p></details>`
-    : run.copies && !deckSeed?.finalBoss && kind === 'boss' && run.depth > 4 ? '<div class="zone-strip" data-conditions></div>' : '';
+    : !isD(run) && run.copies && !deckSeed?.finalBoss && kind === 'boss' && run.depth > 4 ? '<div class="zone-strip" data-conditions></div>' : '';
   const mutations = isFiniteRun(run) ? mutationPanel(run) : rules.length ? `<details class="mutation-strip">
     <summary>${combatIcon('mutation')} 변이 ${rules.length} · ${rules.map(m => m.name).join(' · ')}</summary>
     ${rules.map(m => `<p><b>${m.name}</b> ${m.detail}</p>`).join('')}</details>` : '';
@@ -52,7 +52,7 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
   function render(kind?: LabFrame['kind'] | 'reset') {
     if (!active) return;
     const state = game.state;
-    if (state.boss && kind && game.frames.length === 1) onVolley?.(game.history.at(-1)!);
+    if ((isD(run) || state.boss) && kind && game.frames.length === 1) onVolley?.(game.history.at(-1)!);
     if (recorder) {
       if (kind && kind !== 'reset' && game.frames.length) {
         // 미리보기는 game.frames를 쓰지 않는다. 연출 중 이탈한 경우에도 실제 발사까지만 남긴다.

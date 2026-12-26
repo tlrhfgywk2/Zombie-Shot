@@ -1,4 +1,7 @@
+import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { hearingDamage, newFlower, nextFlower, nextHearing, rootDamage, type Hearing } from './descentBoss';
 import { drainThreshold, FORM_TUNING as F, isNewEnemy, randomAdult, type Adult } from './metamorphosis';
+import { D } from '../run/dPlan';
 import { summonGrid } from '../run/gridSpawns';
 import { gridMovement, playerDistance, RUPTURE_TILES } from './combatGrid';
 import { isV19OrLater, isV16OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
@@ -13,6 +16,7 @@ export interface LabEnemy extends EnemySetup, DamageTarget {
   era: BalanceEra;
   maxHp: number;
   aiStep: number;
+  hearing?: Hearing;
   legacyEmptyWingbeat?: boolean;
   cocoon?: { remaining: number; adultMaxHp: number; key: string; forced?: Adult };
   drainsSpent?: number;
@@ -53,6 +57,9 @@ export function createLabEnemy(spec: EnemySetup, run = false, mutations: readonl
   origin: LabEnemy['origin'] = 'initial', era: BalanceEra = 'current', group?: 1 | 2 | 3 | 4): LabEnemy {
   return {
     ...structuredClone(spec), ...spawnVitals(spec, mutations), mutations, origin, era, aiStep: 0,
+    ...(spec.archetype === 'bloodsucker' && { drainsSpent: 0 }),
+    ...(spec.archetype === 'skydancer' && { flight: 'ground' as const }),
+    ...(spec.archetype === 'bloomLord' && { flower: newFlower() }),
     ...(spec.archetype === 'bloomer' && { bloom: true as const }),
     ...(spec.archetype === 'cocoon' && { cocoon: { remaining: F.turns, key: spec.id,
       adultMaxHp: adultMaxHp(spec, mutations, group) } }),
@@ -184,11 +191,14 @@ export function beginPlanning(field: Battlefield) {
 }
 
 export type EnemyAction = 'move' | 'prepare' | 'leap' | 'brace' | 'charge' | 'aim' | 'ranged'
+  | 'root' | 'burrow' | 'track' | 'slam'
   | 'incubate' | 'transform' | 'scales' | 'counter' | 'prepareDrain' | 'drain' | 'interrupted'
   | 'takeoff' | 'dive' | 'wingbeat' | 'armSpikes' | 'fireSpikes'
   | 'summon' | 'skipSummon' | 'windup' | 'heavyAdvance';
 
 export function nextAction(enemy: LabEnemy, enemies: readonly LabEnemy[] = [], step = enemy.aiStep): EnemyAction {
+  if (enemy.flower) return enemy.flower.turn % 3 ? 'burrow' : rootDamage(enemy.flower) ? 'root' : 'interrupted';
+  if (enemy.hearing) return enemy.hearing.turn % 2 ? 'track' : 'slam';
   if (enemy.bossPhase === 2) return (step + 1) % (enemy.zone === 'fog' ? 3 : 2) ? 'windup' : 'ranged';
   if (enemy.summonsRemaining === 0) return 'move';
   const preparation = enemyStats(enemy).preparation + Number(enemy.zone === 'fog' && enemy.archetype === 'artillery');
@@ -221,14 +231,25 @@ const preparationActions = new Set<EnemyAction>(['prepare', 'brace', 'aim', 'win
 
 /** Hold the preparation pose between actions, until the leap, charge or shot is executed. */
 export function enemyPrepared(enemy: LabEnemy): boolean {
+  if (enemy.flower) return enemy.hp > 0 && enemy.flower.turn % 3 === 0 && !!rootDamage(enemy.flower);
+  if (enemy.hearing) return enemy.hp > 0 && !!hearingDamage(enemy.hearing);
   if (enemy.drainLoss !== undefined) return enemy.hp > 0 && nextAction(enemy) === 'drain';
   return enemy.hp > 0 && enemy.aiStep > 0 && preparationActions.has(nextAction(enemy, [], enemy.aiStep - 1));
 }
 
 export function enemyIntent(enemy: LabEnemy, movementPercent = 100, action = nextAction(enemy)): string {
+  if (enemy.flower) {
+    if (action === 'interrupted') return '뿌리 관통 차단';
+    if (action === 'burrow') return enemy.flower.turn % 3 === 1 ? '뿌리 침투' : '발밑 집결';
+  }
+  if (enemy.hearing && action === 'slam') {
+    const damage = hearingDamage(enemy.hearing);
+    return damage === 2 ? '한도 초과 · 지면 강타' : damage ? '지반 붕괴' : '추적 회피';
+  }
   if (enemy.bossPhase === 2) return action === 'windup' ? '2단계 · 충격파 준비' : '2단계 · 충격파';
   const preparation = enemyStats(enemy).preparation + Number(enemy.zone === 'fog' && enemy.archetype === 'artillery');
   const labels: Record<EnemyAction, string> = {
+    root: '뿌리 관통', burrow: '뿌리 침투', track: '총성 추적', slam: '지면 강타',
     incubate: `변태까지 ${enemy.cocoon?.remaining}턴`, transform: '이번 턴 종료 시 변태',
     scales: '인분 살포', counter: '반격', prepareDrain: '흡혈 준비', drain: '흡혈', interrupted: '흡혈 차단',
     takeoff: '이륙', dive: '급강하', wingbeat: '날갯짓', armSpikes: `독침 ${F.spikes}개 생성`,
@@ -262,13 +283,18 @@ function meterMovement(enemy: LabEnemy, action: EnemyAction, movementPercent: nu
   return 0;
 }
 
-type RangedCause = keyof typeof RUN_RANGED_DAMAGE | 'counter' | 'drain' | 'fireSpikes';
+type RangedCause = keyof typeof RUN_RANGED_DAMAGE | 'counter' | 'drain' | 'fireSpikes' | 'root' | 'slam';
 export type DeathCause = import('./finalBoss').Strike | 'poison' | 'contact' | 'rupture' | RangedCause;
 type AttackThreat = { kind: 'contact'; damage?: number } | { kind: 'ranged'; cause: RangedCause; damage: number };
 
 /** 적 의도와 실제 행동 모두 이번 움직임으로 접촉점에 도달하는지 확인한다. */
 export function enemyThreat(enemy: LabEnemy, action = nextAction(enemy), movementPercent = 100): AttackThreat | undefined {
   if (enemy.hp <= 0) return;
+  if (action === 'root' || action === 'slam') {
+    const damage = enemy.flower ? rootDamage(enemy.flower) : enemy.hearing ? hearingDamage(enemy.hearing) : 0;
+    if (damage) return { kind: 'ranged', cause: action, damage };
+    return;
+  }
   if (action === 'counter' || action === 'drain' || action === 'fireSpikes') {
     const damage = action === 'counter' ? F.counter : action === 'drain' ? F.drain : (enemy.spikes ?? 0) * F.spikeDamage;
     if (damage) return { kind: 'ranged', cause: action, damage: rangedDamage(enemy, damage) };
@@ -293,7 +319,8 @@ export function enemyThreat(enemy: LabEnemy, action = nextAction(enemy), movemen
 
 // 칸만 이동한다. 공생·흡수 등 평면상의 근접 판정과 기동력 잔액은 독립적이다.
 function relocate(enemy: LabEnemy, tile: number) {
-  enemy.grid = { tile, credit: tile ? enemy.grid!.credit : 0 };
+  // D에서는 0칸으로 견인되어도 다음 자기 이동 시점까지 잔량을 보존한다.
+  enemy.grid = { tile, credit: tile || enemy.rules === D ? enemy.grid!.credit : 0 };
 }
 
 function allies(enemies: readonly LabEnemy[], self: LabEnemy) {
@@ -324,13 +351,15 @@ function transform(enemy: LabEnemy, enemies: LabEnemy[]): LabEvent {
 }
 
 /** Each survivor gets exactly one action. A blocked summon still advances the scheduled cycle. */
-export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = false, movementPercent = 100) {
+export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = false, movementPercent = 100, loadout?: LoadoutSnapshot) {
   let action = nextAction(enemy, enemies);
   const events: LabEvent[] = [];
   const stats = enemyStats(enemy);
   const threat = enemyThreat(enemy, action, movementPercent);
   if (!enemy.hp || enemy.revivalPending || enemy.awaitingPlanning) return { action, events, threat: undefined };
   enemy.aiStep++;
+  if (enemy.flower) enemy.flower = nextFlower(enemy.flower);
+  if (enemy.hearing) enemy.hearing = nextHearing(enemy.hearing, loadout);
   switch (action) {
     case 'incubate': enemy.cocoon!.remaining--; break;
     case 'transform': events.push(transform(enemy, enemies)); break;

@@ -1,3 +1,5 @@
+import { createDescentMonster } from './DescentMonsters';
+import { isDescentBoss } from '../prototype/descentBoss';
 import { isAdult } from '../prototype/metamorphosis';
 import * as THREE from 'three';
 import type { Archetype } from '../prototype/labArena';
@@ -6,6 +8,8 @@ import { createZombieModel } from './SceneModels';
 type Point = [number, number, number];
 
 const palettes: Record<Archetype, [number, number, number]> = {
+  bloomLord: [0x6d1937, 0xff985a, 0xffcd61],
+  listener: [0x244373, 0x8ac5ed, 0x58ffde],
   remnant: [0x50654e, 0xbba47b, 0xbde85b],
   pouncer: [0x75574c, 0xd39d72, 0xffac59],
   rambeast: [0x51616b, 0xbabcb1, 0x71e0ea],
@@ -29,6 +33,7 @@ export function createLabMonster(kind: Archetype, offspring: boolean, root = new
   const wings: THREE.Group[] = [];
   const spikes: THREE.Mesh[] = [];
   const cracks: THREE.Mesh[] = [];
+  const sensors: THREE.Mesh[] = [];
   const limbs: THREE.Group[] = [];
   const plates: THREE.Mesh[] = [];
   const [skinColor, boneColor, organColor] = palettes[kind];
@@ -92,7 +97,13 @@ export function createLabMonster(kind: Archetype, offspring: boolean, root = new
   }
   let aimHeight = 1;
   let radius = .68;
-  if (kind === 'remnant') {
+  let animate: ReturnType<typeof createDescentMonster> | undefined;
+  if (isDescentBoss(kind)) {
+    const flower = kind === 'bloomLord';
+    animate = createDescentMonster(rig, flower);
+    aimHeight = flower ? 2.18 : 1.42;
+    radius = flower ? 1.54 : 2.25;
+  } else if (kind === 'remnant') {
     const zombie = createZombieModel();
     if (offspring) (zombie.torso.material as THREE.MeshStandardMaterial).color.setHex(0x879376);
     zombie.root.scale.setScalar(.7);
@@ -220,6 +231,12 @@ export function createLabMonster(kind: Archetype, offspring: boolean, root = new
         oval([side * .28, .29, .29], [.18, .18, .15], joint, wing);
         spikes.push(strut([side * .27, .28, .26], [side * .53, 1.27, .59], .16, .006, eye, wing));
       } else {
+        // 감응체 턱의 감각판은 실제 발사한 공격탄에만 반응한다.
+        for (let i = 0; i < 3; i++) {
+          const fin = oval([side * (.17 + i * .12), height - .22, .72 - i * .11], [.055, .26, .08], eye);
+          fin.rotation.z = -side * (.55 + i * .18);
+          sensors[2 * i + (side > 0 ? 1 : 0)] = fin;
+        }
         // 감응체의 공명 고리
         for (let j = 0; j < 2; j++) {
           const ring = part(new THREE.TorusGeometry(.39 - j * .16, .056, 6, 18), j ? organ : bone,
@@ -253,11 +270,15 @@ export function createLabMonster(kind: Archetype, offspring: boolean, root = new
     aimHeight = 1.74;
     radius = 1.51;
   }
+  if (kind === 'skydancer') {
+    const shadow = new THREE.MeshBasicMaterial({ color: 0x0a1721, transparent: true, opacity: .58, depthWrite: false });
+    oval([0, .004, 0], [.89, .008, .59], shadow, root);
+  }
   const bodyScale = offspring ? .69 : kind === 'colossus' ? 1.24 : 1;
   rig.scale.setScalar(bodyScale);
   root.add(rig);
   return {
-    root, rig, petals, wings, cracks, spikes, limbs, plates, organ, aimHeight: aimHeight * bodyScale, radius: radius * bodyScale, bodyScale,
+    root, rig, animate, sensors, petals, wings, cracks, spikes, limbs, plates, organ, aimHeight: aimHeight * bodyScale, radius: radius * bodyScale, bodyScale,
     dispose() {
       // Remnants also own the geometry/materials produced by the existing zombie model.
       const ownedMaterials = new Set<THREE.Material>(materials);

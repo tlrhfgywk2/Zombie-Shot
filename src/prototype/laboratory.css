@@ -251,3 +251,23 @@
   .combat-lab .cocoon-slot:only-child > .target-card { flex:1 1 0; }
   .combat-lab .cocoon-slot:only-child > [data-form-picker] { align-self:center; padding-inline:12px; }
 }
+
+.campaign [data-descent] .grid-forecast:not([hidden]) {
+  display: block; padding: 8px 14px; line-height: 1.42;
+  background: #122422; font-size: var(--combat-value-size);
+}
+[data-descent] .grid-forecast div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; }
+[data-descent] .grid-forecast div :is(strong,b) { font-size: var(--combat-value-prominent); white-space: normal; }
+[data-descent] .grid-forecast div b { color: #ffcf8e; }
+[data-descent] .grid-forecast div .fatal-intent { color: #ff998b; }
+[data-descent] .grid-forecast p { margin: 2px 0 0; }
+.campaign [data-descent] .target-card {
+  grid-template-columns: 1fr auto; grid-template-rows: auto auto auto;
+}
+.campaign [data-descent] .target-card > i { grid-column: 1 / -1; }
+.campaign [data-descent] .lab-target-statuses { justify-self: end; }
+@media (max-width: 760px) {
+  .campaign [data-descent] .grid-forecast:not([hidden]) { padding: 4px 8px; font-size: .9rem; }
+  .campaign [data-descent] .grid-forecast div :is(strong,b) { font-size: .97rem; }
+  .campaign [data-descent] .lab-target-statuses { justify-self: start; }
+}

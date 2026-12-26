@@ -9,16 +9,16 @@ await mkdir(dir, { recursive: true });
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const base = `http://127.0.0.1:${server.httpServer.address().port}/Zombie-Shot/`;
 const modules = await createServer({ server: { middlewareMode: true, hmr: false } });
-const { createOperation, currentEncounter } = await modules.ssrLoadModule('/src/run/campaign.ts');
+const { createV25Operation, currentEncounter } = await modules.ssrLoadModule('/src/run/campaign.ts');
 const { playFourStep } = await modules.ssrLoadModule('/src/simulation/FourEncounterPolicy.ts');
 const { storageKeys } = await modules.ssrLoadModule('/src/run/save.ts');
-let run = createOperation('v004-1');
+let run = createV25Operation('v004-1');
 while (run.depth !== 2 || run.phase !== 'combat') {
   assert.ok(run.revision < 20 && run.phase !== 'death');
   run = playFourStep(run, [2, 1]);
 }
 assert.equal(currentEncounter(run).stage.id, 'nest');
-const key = storageKeys('deck').save;
+const key = storageKeys('deck',25).save;
 await modules.close();
 const browser = await chromium.launch({ executablePath: process.env.BROWSER_PATH, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
 const forms = { dustwing: '인분체', resonator: '감응체', bloodsucker: '흡혈체', skydancer: '비상체', galeWing: '선풍체', stinger: '산란침체' };
@@ -156,7 +156,7 @@ async function check(width, height) {
         assert.match(await loc('[data-target=e3]').innerText(), /거리 3칸/);
       }
     }
-    await page.goto(base);
+    await page.goto(base + '?rules=v25');
     await page.evaluate(([k, v]) => localStorage.setItem(k, v), [key, JSON.stringify(run)]);
     await page.reload();
     await click('[data-continue]');

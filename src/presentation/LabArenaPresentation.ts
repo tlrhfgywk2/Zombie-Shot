@@ -1,3 +1,4 @@
+import type { Flower, Hearing } from '../prototype/descentBoss';
 import { FORM_TUNING as F, isAdult, type Flight } from '../prototype/metamorphosis';
 import * as THREE from 'three';
 import type { Archetype, Arena } from '../prototype/labArena';
@@ -19,10 +20,16 @@ export interface LabEnemyVisual {
   flight?: Flight;
   spikes?: number;
   counterReady?: boolean;
+  flower?: Flower;
+  hearing?: Hearing;
+  predictedShots?: number;
+  attacks?: number;
+  drainLoss?: number;
   ownerId?: string;
   small?: boolean;
   grid?: { tile: number };
   landing?: number;
+  pulledTo?: number;
   rupture?: 'approaching' | 'danger';
   defeated?: boolean;
   inBlastRange?: boolean;
@@ -33,6 +40,7 @@ interface Actor {
   model: ReturnType<typeof createLabMonster>;
   ring: THREE.Mesh;
   blastRing: THREE.Mesh;
+  pull?: THREE.Mesh;
   destination: THREE.Vector3;
   origin: THREE.Vector3;
   move: number;
@@ -139,7 +147,7 @@ export class LabArenaPresentation {
     block([2.7, .075, .08], [0, floorY + 3.54, end - .28], lamps);
     block([18, .22, 16], [0, floorY + 4.66, middle - 1.5], steelDark);
     for (const z of [end - .24, middle, floorFront]) {
-      block([11.5, .21, .20], [0, floorY + 4.43, z], steel);
+      block([11.5, .21, .20], [0, floorY + 4.43, z], steel).userData.ceilingBeam = true;
       for (const side of [-1, 1]) {
         block([1.35, .05, .1], [side * 3.65, floorY + 4.30, z], lamps);
       }
@@ -200,7 +208,7 @@ export class LabArenaPresentation {
     const slots = new Map<string, { x: number; scale: number }>();
     if (living.length < 2) return slots;
     const widths: Record<Archetype, number> = {
-      bloomer: 1.35, cocoon: .94, dustwing: 1.65, resonator: 1.27, bloodsucker: 1.1,
+      bloomLord: 2.4, listener: 3.1, bloomer: 1.35, cocoon: .94, dustwing: 1.65, resonator: 1.27, bloodsucker: 1.1,
       skydancer: 1.47, galeWing: 1.86, stinger: 1.06,
       remnant: .69, pouncer: .91, rambeast: 1.12, artillery: 1, burstSac: .86, broodmother: 1.49, colossus: 2.42,
     };
@@ -262,6 +270,10 @@ export class LabArenaPresentation {
       this.lines.select(this.final.marker(selected), 1);
       this.arena.updateMatrixWorld(true);
       return;
+    }
+    const descentBoss = !!enemies[0]?.hearing || !!enemies[0]?.flower;
+    for (const object of this.perimeter.children) {
+      if (object.userData.ceilingBeam) object.visible = !descentBoss;
     }
     if (arena) this.bounds = arena;
     this.selected = selected;
@@ -328,6 +340,7 @@ export class LabArenaPresentation {
       }
       if (enemy.prepared !== undefined) actor.prepared = enemy.prepared;
       actor.enemy = { ...enemy };
+      actor.model.sensors.forEach((sensor, i) => { sensor.visible = i < (enemy.attacks ?? 0); });
       actor.model.spikes.forEach((spike, i) => { spike.visible = i < (enemy.spikes ?? 0); });
       actor.model.cracks.forEach((line, i) => { line.visible = i % 4 < (F.turns - (enemy.cocoon?.remaining ?? F.turns)) * 2; });
       if (enemy.flight) {
@@ -340,6 +353,20 @@ export class LabArenaPresentation {
         actor.model.organ.color.setHex(color);
         actor.model.organ.emissive.setHex(color);
       }
+      if (actor.pull) actor.pull.visible = false;
+      if (enemy.grid && enemy.pulledTo !== undefined && enemy.pulledTo < enemy.grid.tile) {
+        if (!actor.pull) {
+          const geometry = new THREE.ShapeGeometry(new THREE.Shape([
+            [-.046,0], [.046,0], [.046,.76], [.23,.76], [0,1], [-.23,.76], [-.046,.76],
+          ].map(([x,y]) => new THREE.Vector2(x,y))));
+          actor.pull = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0xafffe5, side: THREE.DoubleSide }));
+          actor.pull.rotation.x = Math.PI / 2;
+          actor.pull.position.y = .05;
+          actor.model.root.add(actor.pull);
+        }
+        actor.pull.visible = true;
+        actor.pull.scale.y = (tileDepth(enemy.pulledTo) - tileDepth(enemy.grid.tile)) / actor.model.root.scale.z;
+      }
       actor.ring.visible = enemy.id === selected;
       actor.blastRing.visible = !!enemy.inBlastRange && !actor.ring.visible;
       if (actor.ring.visible && enemy.grid) {
@@ -351,7 +378,7 @@ export class LabArenaPresentation {
       }
       const facing = grid ? Math.atan2(-destination.x, this.cameraDepth - destination.z)
         : Math.atan2(-enemy.x, Math.max(.1, enemy.z));
-      actor.model.rig.rotation.y = facing + (enemy.archetype === 'remnant' ? .06 : .30);
+      actor.model.rig.rotation.y = actor.model.animate ? 0 : facing + (enemy.archetype === 'remnant' ? .06 : .30);
       const integrity = Math.max(0, enemy.hp / enemy.maxHp);
       actor.model.plates.forEach((plate, index, all) => {
         // Damage removes plates gradually while retaining the body as a single target.
@@ -362,6 +389,7 @@ export class LabArenaPresentation {
       if (living.has(id) || actor.death !== null) continue;
       actor.ring.visible = false;
       actor.blastRing.visible = false;
+      if (actor.pull) actor.pull.visible = false;
       actor.death = 0;
     }
     this.fresh = false;
@@ -472,6 +500,11 @@ export class LabArenaPresentation {
       const { model, enemy } = actor;
       if (actor.death !== null) {
         actor.death += dt;
+        if (model.animate) {
+          model.animate(actor, this.time, dt);
+          if (actor.death >= 1.17) this.removeActor(id);
+          continue;
+        }
         const fall = Math.min(1, actor.death / .28);
         model.rig.rotation.z = fall * .95;
         model.rig.scale.setScalar(model.bodyScale * (1 - fall ** 2));
@@ -484,6 +517,10 @@ export class LabArenaPresentation {
       actor.birth = Math.min(1, actor.birth + dt * 4);
       model.root.position.lerpVectors(actor.origin, actor.destination, THREE.MathUtils.smoothstep(actor.move, 0, 1));
       if (actor.ring.visible && enemy.grid) this.lines.follow(model.root.position);
+      if (model.animate) {
+        model.animate(actor, this.time, dt);
+        continue;
+      }
       const beat = Math.sin(this.time * 3 + enemy.z) * .018;
       const travel = Math.sin(actor.move * Math.PI);
       const reaction = Math.sin(actor.actionTime * Math.PI);
@@ -500,6 +537,7 @@ export class LabArenaPresentation {
         petal.rotation.x = THREE.MathUtils.damp(petal.rotation.x, angle, 17, dt);
       });
       model.wings.forEach((wing, i) => {
+        if (enemy.archetype === 'bloodsucker') wing.scale.setScalar(enemy.drainLoss !== undefined ? 1.36 + 3 * beat : 1);
         const flap = enemy.flight === 'airborne' ? .54 : .08;
         wing.rotation.y = (i ? 1 : -1) * (Math.sin(this.time * 10) * flap + reaction * .55);
         wing.rotation.z = (i ? 1 : -1) * (enemy.flight === 'landed' ? -.55 : actor.prepared ? .24 : 0);
@@ -540,7 +578,7 @@ export class LabArenaPresentation {
   }
 
   reset() {
-    if (this.final) this.perimeter.children.forEach(object => { object.visible = true; });
+    this.perimeter.children.forEach(object => { object.visible = true; });
     this.final?.dispose();
     this.final = undefined;
     this.lines.root.position.y = 0;

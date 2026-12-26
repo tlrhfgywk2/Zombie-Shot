@@ -1,10 +1,13 @@
+import { D } from '../run/operation';
 import { activeWindow, ARMS, bossIntents, bossPhase, GATE, heartbeat, strikes, type FixedHit } from './finalBoss';
 import { PARTS, type Part } from './finalParts';
 import type { LabEncounter, LabEnemy, LabFrame } from './labEncounter';
 
-export const partName = (id: string) => PARTS[id as Part]?.name ?? '동굴';
-export function fixedLabel(hit: FixedHit) {
-  return `<li>${hit.type === 'heartbreak' ? '심장 파열' : hit.method === 'instant' ? '즉시 메아리' : '지연 메아리'} ${hit.power} → ${partName(hit.target)} · 체력 −${hit.removed}</li>`;
+// 예고 속 노출 여부가 아니라 플레이어가 지금 볼 수 있는 표적을 기준으로 한다.
+export const partName = (id: string, visible?: LabEncounter) =>
+  id === 'core' && visible?.rules === D && !visible.boss?.exposed ? '미확인 표적' : PARTS[id as Part]?.name ?? '동굴';
+export function fixedLabel(hit: FixedHit, visible: LabEncounter) {
+  return `<li>${hit.type === 'heartbreak' ? '심장 파열' : hit.method === 'instant' ? '즉시 메아리' : '지연 메아리'} ${hit.power} → ${partName(hit.target, visible)} · 체력 −${hit.removed}</li>`;
 }
 
 export function bossForecast(state: LabEncounter, preview: LabFrame[]) {
@@ -38,7 +41,7 @@ export function bossForecast(state: LabEncounter, preview: LabFrame[]) {
     if (!projected.finish) note += `<br>${clock(marks.execute)} ${strikes[marks.strike]} · 피해 ${intents[0]!.power}`;
   } else {
     const last = projected.records.at(-1);
-    const resonance = wave ? `${wave.method === 'instant' ? '즉시' : '다음 턴'} 메아리 ${wave.power} → ${partName(wave.target)}` +
+    const resonance = wave ? `${wave.method === 'instant' ? '즉시' : '다음 턴'} 메아리 ${wave.power} → ${partName(wave.target, state)}` +
       (hit?.kind === 'fixed' ? ` −${hit.hit.removed}${hit.state.enemies.find(e => e.id === hit.hit.target)?.hp === 0 ? ' 파괴' : ''}` : '')
       : last ? '메아리 없음' : `끝탄 피해 +${capacity === 3 ? 100 : 80} · 만탄은 다음 턴, 부분 장전은 즉시`;
     note = (last ? `끝탄 ${last.removed} · ` : '') + resonance;

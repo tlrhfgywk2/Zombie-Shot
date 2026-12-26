@@ -1,4 +1,4 @@
-import { routeCredits, SIX } from './operation';
+import { D, descentCredits, routeCredits, SIX } from './operation';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { attachmentDefinition, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
 import { isV19OrLater, PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
@@ -59,9 +59,11 @@ const gearOffer = (id: string, item: AttachmentId, era: BalanceEra, grid: boolea
 });
 
 export function combatCredits(encounter: RunEncounter, won: boolean, recovery = true) {
-  if (encounter.generation || encounter.kind === 'anomaly') {
-    const amount = !won ? 0 : encounter.generation === SIX ? routeCredits(encounter.kind, encounter.finalBoss)
-      : { normal: 2, danger: 2, anomaly: 0, boss: 3 }[encounter.kind];
+  if (encounter.generation || encounter.kind === 'anomaly' || encounter.kind === 'elite') {
+    const amount = !won ? 0 : encounter.generation === D
+      ? descentCredits(encounter.depth!, encounter.kind)
+      : encounter.generation === SIX ? routeCredits(encounter.kind, encounter.finalBoss)
+      : { normal: 2, danger: 2, anomaly: 0, boss: 3, elite: 3 }[encounter.kind];
     return { baseVictoryCredits: amount, mutationBonus: 0, totalCredits: amount };
   }
   const baseVictoryCredits = won ? T.victoryCredits[encounter.kind] : 0;
@@ -73,7 +75,7 @@ export function combatCredits(encounter: RunEncounter, won: boolean, recovery = 
 
 export function shopOffers(seed: string, encounterId: string, rerolls: number, bag: Inventory, era: BalanceEra = 'current'): RunOffer[] {
   const setId = encounterId + '/shop/' + rerolls;
-  const key = seed + ':' + setId;
+  const key = 'generation' in bag && bag.generation === D ? JSON.stringify([D,seed,setId]) : seed + ':' + setId;
   const rounds = sampleRounds(key + ':ammo', roundsForEra(era)).slice(0, bag.copies ? 3 : 2);
   // v11~23 원장 전용. 기존 진열의 조합 보정과 난수 순서를 보존한다.
   if (era !== 'current' && (isV12OrLater(era) || era === 'v11') && rounds.includes('amplify_round') && !usableSupport('amplify_round', bag.ownedAmmo, false, era)) {
