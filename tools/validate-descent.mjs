@@ -150,9 +150,72 @@ async function check(width, height) {
   assert.deepEqual(errors, []);
   await page.close();
 }
+// 연습 입구에서 매 턴 화면에 있는 탄만 고른다. 마지막 발사 때만 연출 시계를 고정한다.
+async function checkDeath(depth) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  page.setDefaultTimeout(120000);
+  await page.clock.install();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  const query = new URLSearchParams({ runDebug: '1', operation: 'd', encounter: depth,
+    capacity: depth === 11 ? 4 : 6, build: 'wound', seed: '훈련-1' });
+  await page.goto(base + '?' + query);
+  const press = selector => page.locator(selector).first().evaluate(button => button.click());
+  const photo = label => page.screenshot({ path: dir + '/1440-' + depth + '-' + label + '.png' });
+  await press('[data-enter]');
+  await page.locator('[data-phase=planning] [data-fire]').waitFor();
+  for (let turn = 1; turn <= 15; turn++) {
+    const lethal = await page.evaluate(() => {
+      const text = () => document.querySelector('.grid-forecast').innerText;
+      const capacity = document.querySelectorAll('[data-slot]').length;
+      if (!document.querySelector('[data-cool]')) {
+        for (let i = 0; i < capacity && !text().includes('처치 예상'); i++) {
+          const next = document.querySelector('[data-copy][aria-pressed=false]:not(:disabled)');
+          if (!next) break;
+          next.click();
+        }
+      }
+      for (let i = 0; i < capacity && text().includes('초과') && !text().includes('처치 예상'); i++)
+        document.querySelector('[data-undo]').click();
+      return text().includes('처치 예상');
+    });
+    if (!lethal) {
+      await press('[data-fire]');
+      await page.waitForFunction(i => document.querySelector('[data-phase=planning] [data-turns]')?.textContent === String(i)
+        || !document.querySelector('[data-fire]'), turn);
+      assert.ok(await page.locator('[data-fire]').count());
+      continue;
+    }
+    await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 5000));
+    await photo('before-kill');
+    await press('[data-fire]');
+    for (let i = 0; i < 8 && await page.locator('.target-card').count(); i++) await page.clock.fastForward(300);
+    assert.equal(await page.locator('.target-card').count(), 0);
+    assert.ok(await page.locator('[data-phase=firing]').count());
+    for (let i = 1; i <= 22; i++) {
+      await page.clock.fastForward(48);
+      if ([6,14,22].includes(i)) await photo('dying-' + i * 48);
+    }
+    await page.clock.fastForward(250);
+    await page.clock.resume();
+    await page.locator('[data-results]').waitFor();
+    assert.equal(await page.locator('[data-credits]').innerText(), '3장');
+    assert.deepEqual(errors, []);
+    console.log(depth + '교전 처치 및 정산 확인', turn + '턴');
+    await page.close();
+    return;
+  }
+  throw Error(depth + '교전 15턴 이내 처치 실패');
+}
+
 try {
-  if (process.env.CHECK_WIDTH !== '390') await check(1440, 900);
-  if (process.env.CHECK_WIDTH !== '1440') await check(390, 844);
+  if (process.argv.includes('--death')) {
+    for (const depth of [11,18]) await checkDeath(depth);
+  } else {
+    if (process.env.CHECK_WIDTH !== '390') await check(1440, 900);
+    if (process.env.CHECK_WIDTH !== '1440') await check(390, 844);
+  }
 } finally {
   await browser.close();
   await server.close();

@@ -127,7 +127,8 @@ npm install --prefix /tmp/zombie-browser --no-save playwright
 export CHROMIUM_PATH="$(command -v chromium)"
 export COMBAT_VALIDATION_DIR=simulation/evidence.local
 PLAYWRIGHT_MODULE=/tmp/zombie-browser/node_modules/playwright/index.mjs node tools/validate-descent.mjs
+PLAYWRIGHT_MODULE=/tmp/zombie-browser/node_modules/playwright/index.mjs node tools/validate-descent.mjs --death
 PLAYWRIGHT_MODULE=/tmp/zombie-browser/node_modules/playwright node tools/validate-expedition.mjs
 ```
 
-첫 검사는 11·15·18의 장전·예고·대기와 복원을 다룬다. 두 번째는 실제 새 작전과 턴 저장, `D-cal-1`의 위험 경로에서 얻은 정산·상점·결전 원장을 쓴다. 20의 짧은 무전은 Playwright 시계를 진행해 대사와 공개 순서를 대조한다. 1440×900 마우스·키보드, 390×844 터치 에뮬레이션을 사용한다.
+첫 검사는 11·15·18의 장전·예고·대기와 복원을 다룬다. 두 번째는 11·18에서 처치 예고와 사망 연출을 288·672·1,056ms에 캡처하고 정산을 확인한다. 세 번째는 실제 새 작전과 턴 저장, `D-cal-1`의 위험 경로에서 얻은 정산·상점·결전 원장을 쓴다. 20의 짧은 무전은 Playwright 시계를 진행해 대사와 공개 순서를 대조한다. 1440×900 마우스·키보드, 390×844 터치 에뮬레이션을 사용한다.
