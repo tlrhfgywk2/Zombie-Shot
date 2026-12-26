@@ -62,7 +62,7 @@ function equipmentChange(r: RunState) {
     if (gearValue(item, r) > gearValue(current, r)) return setEquipment(r, r.revision, slot, item);
   }
 }
-function shop(r: RunState, plan: Plan) {
+export function shop(r: RunState, plan: Plan, allowAmmo = true) {
   const rev = r.revision;
   const heal = firstAidPreview(r);
   if (!heal.reason) return firstAid(r, heal.visit, rev);
@@ -75,7 +75,7 @@ function shop(r: RunState, plan: Plan) {
     const slot = attachmentDefinition(effect.item, 'current')!.slot;
     return gearValue(effect.item, r) - gearValue(r.attachments[slot], r);
   };
-  const best = r.offers.filter(o => !offerPreview(r, o).disabled).sort((a, b) => score(b) - score(a))[0];
+  const best = r.offers.filter(o => (allowAmmo || o.effect.kind !== 'ammo') && !offerPreview(r, o).disabled).sort((a, b) => score(b) - score(a))[0];
   const last = r.depth === 18;
   if (best && score(best) >= (last ? 14 : 20)) return takeOffer(r, best.id, rev);
   if (r.rerolls === 0 && r.credits >= 2) return rerollShop(r, rev);

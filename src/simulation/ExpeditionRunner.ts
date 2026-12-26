@@ -172,7 +172,8 @@ export function fight(run: RunState, plan: Plan, verify = false) {
     tickets:run.credits,paid:action.settlement.totalCredits,actions:{} as Counts,spent:0}};
 }
 
-export function simulate(seed:string, plan:Plan, fixture?:Fixture, verify=false, capture?:(run:RunState)=>void) {
+export function simulate(seed:string, plan:Plan, fixture?:Fixture, verify=false, capture?:(run:RunState)=>void,
+  camp = decideCamp) {
   let run = fixture ? atCheckpoint(seed,fixture) : createOperation(seed,POLICY);
   const fights: ReturnType<typeof fight>['row'][] = [];
   while (run.phase !== 'victory' && run.phase !== 'death') {
@@ -184,7 +185,7 @@ export function simulate(seed:string, plan:Plan, fixture?:Fixture, verify=false,
       run = next;
       if (fixture) break;
     } else {
-      const next = fixture ? enterEncounter(run,currentEncounter(run).id,0,run.revision) : decideCamp(run,plan);
+      const next = fixture ? enterEncounter(run,currentEncounter(run).id,0,run.revision) : camp(run,plan);
       if (run === next) throw new SimulationError('invalid',run.depth + '단계 명령 거부 ' + run.phase);
       const action = next.log.at(-1)!;
       const row = fights.at(-1);

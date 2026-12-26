@@ -1,11 +1,9 @@
 import { attachmentDefinition, type AttachmentId } from '../data/attachmentDefinitions';
-import { advanceRun, createOperation, firstAid, firstAidPreview, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
+import { advanceRun, firstAid, firstAidPreview, removeOwnedAmmo, rerollShop, setEquipment, takeOffer,
   upgradeAttachment, upgradePreview, type RunState } from '../run/campaign';
 import { ammoRemovalPreview, offerPreview } from '../run/economy';
-import { serializeRun } from '../run/saveLog';
-import { readRun } from '../run/save';
-import { decideCamp, POLICY, type Plan } from './ExpeditionPolicy';
-import { fight, SimulationError } from './ExpeditionRunner';
+import { decideCamp, type Plan } from './ExpeditionPolicy';
+import { simulate } from './ExpeditionRunner';
 
 // 직접 화력 선호의 손실이 상점 과구매 때문인지 분리한다. d-1과 다른 입력은 상점뿐이다.
 const rank: Partial<Record<AttachmentId,number>> = {
@@ -13,7 +11,7 @@ const rank: Partial<Record<AttachmentId,number>> = {
   lightweightGrip:36, heavyGrip:36, lastRoundGrip:32, secondRoundGrip:30, compensator:28,
   tacticalFlashlight:27, laserSight:26, linearCompensator:24, pistolScope:22, texturedGrip:18, extendedMagazine:17,
 };
-function leanShop(r: RunState) {
+export function leanShop(r: RunState) {
   const rev = r.revision;
   const heal = firstAidPreview(r);
   if (!heal.reason) return firstAid(r,heal.visit,rev);
@@ -41,30 +39,5 @@ function leanShop(r: RunState) {
   return advanceRun(r,rev);
 }
 export function supplyDiagnostic(seed:string,plan:Plan,_fixture:undefined,verify:boolean) {
-  let r = createOperation(seed,POLICY);
-  const fights: ReturnType<typeof fight>['row'][] = [];
-  while (r.phase!=='victory' && r.phase!=='death') {
-    if (r.revision>=500) throw new SimulationError('stall','조달 명령 한도');
-    if (r.phase==='combat') {
-      const {next,row} = fight(r,plan,verify);
-      fights.push(row);
-      r = next;
-      continue;
-    }
-    const next = r.phase==='shop' ? leanShop(r) : decideCamp(r,plan);
-    if (next===r) throw new SimulationError('invalid','조달 명령 거부 ' + r.depth);
-    const row = fights.at(-1);
-    const action = next.log.at(-1)!;
-    if (row && action.type!=='route' && action.type!=='enter') {
-      row.actions[action.type] = (row.actions[action.type] ?? 0) + 1;
-      row.spent += r.credits-next.credits;
-    }
-    r=next;
-  }
-  if (verify) {
-    const raw=serializeRun(r);
-    const restored=readRun({getItem:()=>raw},true,'deck',r.version);
-    if (JSON.stringify(restored)!==JSON.stringify(r)) throw Error('조달 원장 재생 불일치');
-  }
-  return {run:r,record:{seed,fights,status:r.phase}};
+  return simulate(seed,plan,undefined,verify,undefined,(r,p)=>r.phase==='shop' ? leanShop(r) : decideCamp(r,p));
 }
