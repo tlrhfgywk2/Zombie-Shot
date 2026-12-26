@@ -45,8 +45,15 @@ async function check(width,height){
   }
   const text=()=>loc('body').innerText();
   const stored=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
-  const resume=async state=>{
-    await page.goto(base);
+  // 앞선 저장을 새 게임에 한 번 더 로드하지 않도록 같은 출처의 빈 문서에서 교체한다.
+  await page.route(base+'restore',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>복원</title>'}));
+  const resume=async (state,radio=false)=>{
+    await page.goto(base+'restore');
+    if (radio) {
+      // 소프트웨어 렌더러에서 짧은 무전 구간이 통째로 건너뛰어지는 일을 방지한다.
+      await page.clock.install({time:new Date('2026-01-01T00:00:00Z')});
+      await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+    }
     await page.evaluate(([key,data])=>localStorage.setItem(key,data),[key,serializeRun(state)]);
     await page.goto(base+'?check='+state.depth+'-'+state.revision+'#continue');
     await loc('main[data-run-phase]:not([data-run-phase=title])').waitFor();
@@ -124,10 +131,13 @@ async function check(width,height){
     await resume(run[19]);
     await loc('[data-copy]').waitFor();
     await capture('20-hearts');
-    await resume(settlement(20));
+    await resume(settlement(20),true);
     await loc('[data-skip]').waitFor();
-    await page.waitForFunction(()=>document.body.innerText.includes('작전 목표 달성'));
+    await page.clock.fastForward(4500);
+    assert.match(await loc('.conclusion p').textContent(),/작전 목표 달성/);
     await capture('20-radio');
+    await page.clock.fastForward(9100);
+    await page.clock.resume();
     await loc('[data-enter]').waitFor();
     assert.equal((await stored()).depth,21);
     assert.doesNotMatch(await text(),/신경핵/);
@@ -143,6 +153,6 @@ async function check(width,height){
   } finally { await page.close(); }
 }
 try {
-  for (const [w,h] of [[1440,900],[390,844]]) await check(w,h);
+  for (const [w,h] of [[1440,900],[390,844]]) if (!process.env.CHECK_WIDTH || w===Number(process.env.CHECK_WIDTH)) await check(w,h);
   await writeFile(out+'/checks.json',JSON.stringify(evidence,null,2));
 } finally { await browser.close(); await server.close(); }

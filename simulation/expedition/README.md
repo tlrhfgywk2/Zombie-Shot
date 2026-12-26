@@ -76,8 +76,12 @@ done
 | direct.json | 기본판 혼합 경로 직접 선호 D-cal-1 | 19의 11턴 폐문으로 패배 |
 | toxic.json | 기준선 3칸·체력 3·독성, D-grid-7-6 | 18의 10턴, 보스 13 HP 잔존 |
 | crush.json | 기본판 위험 경로 D-cal-3 | 21의 8턴 압착으로 패배 |
+| paired-baseline.json | 기준선 3칸·체력 3·독성 D-fixed-val-12-2 | 10턴 강타 직전 처치 |
+| paired-default.json | 선택판 동일 진입 D-fixed-val-12-2 | 10턴 보스 4 HP 잔존, 강타로 패배 |
 | victory.json | 기본판 혼합 경로 D-cal-1 | 21의 9턴, 분열탄 실탄 19로 신경핵 파괴, 체력 2 |
 
 자연 진행은 저장 검증기를 통과해야 한다. 통제 진입은 파일의 초기 조건으로 다시 진입해 기록된 사격 명령을 재생한다. 두 방식 모두 직렬화한 결과 전체를 대조한다.
 
 `calibration.json`, `checkpoints.json`은 각각 기준선 자연 진행과 통제 진입이다. `flight.json`, `lean.json`은 위 부가 진단이고 `holdout-baseline.json`, `holdout-selected.json`은 독립 검증 시드의 자연 진행 결과다.
+
+`calibration-tuned.json`과 `checkpoints-tuned.json`은 보정 시드의 선택판이다. `checkpoints-validation.json`과 `checkpoints-validation-tuned.json`은 별도 검증 시드의 통제 진입이다. `trials.json`은 08·11·18의 단일 변수 실험을 모았다. [판단 근거와 전후 표](../../docs/expedition-d.md)를 함께 본다.
