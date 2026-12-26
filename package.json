@@ -15,7 +15,8 @@
     "test:balance": "vitest run src/simulation/BalanceSimulator.test.ts --reporter=verbose",
     "test:weapon-balance": "vitest run src/simulation/WeaponBalance.test.ts --reporter=verbose",
     "test:watch": "vitest",
-    "simulate:expedition": "node tools/expedition.mjs"
+    "simulate:expedition": "node tools/expedition.mjs",
+    "simulate:loadout": "node tools/expedition.mjs --supply adaptive"
   },
   "dependencies": {
     "fflate": "^0.8.3",
