@@ -1,10 +1,10 @@
 import type { AttachmentSlots } from '../../data/attachmentDefinitions';
 import type { CurrentRound } from '../../prototype/ammoCatalog';
 import { countRounds } from '../../prototype/ammoDeck';
-import { createOperation, type RunState } from '../campaign';
+import { createV25Operation, type RunState } from '../campaign';
 import { routeOptions, positionAt } from '../content';
 
-const builds = {
+export const builds = {
   direct: ['reinforced','reinforced','reinforced','follow_up','pain','finisher','execution','mixed'],
   blast: ['explosive','highExplosive','dispersal','highExplosive','explosive','dispersal','explosive','pain'],
   wound: ['serrated_round','wounding_round','split_round','serrated_round','split_round','split_round','wounding_round','split_round'],
@@ -14,13 +14,17 @@ const builds = {
 export type Build = keyof typeof builds;
 
 export function sixFixture(depth: number, seed: string, build: Build = 'wound', capacity = 4): RunState {
-  const run = createOperation(seed, 'LOCAL', '연습-' + seed);
+  const run = createV25Operation(seed, 'LOCAL', '연습-' + seed);
   run.depth = depth;
   run.encounters = depth - 1;
   run.schedule = [];
   for (let d = depth - positionAt(depth, run.version) + 1; d <= depth; d++) {
     run.schedule.push(routeOptions(seed, d, run.schedule, 'grid-v1', run.version)[0]!);
   }
+  return equipFixture(run, build, capacity);
+}
+
+export function equipFixture(run: RunState, build: Build, capacity: number) {
   const rounds: CurrentRound[] = [...builds[build], 'vulnerability','reinforced','reinforced','standard','standard','standard','standard'];
   run.copies = rounds.map((round, id) => ({ id, round, ...(id < 3 && { mod: 'rapid' as const }), ...(id === 3 && { mod: 'preheat' as const }) }));
   run.nextId = rounds.length;

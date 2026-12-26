@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { bossVolley } from '../simulation/BossPolicy';
 import { playFourStep } from '../simulation/FourEncounterPolicy';
-import { acknowledgeResults, commitVolley, createOperation, createV24Operation, currentEncounter,
+import { acknowledgeResults, commitVolley, createV25Operation, createV24Operation, currentEncounter,
   encounterDeckSeed, enterEncounter, replayFight, type RunState } from './campaign';
 import { addTurn, beginAttempt, committed, newReport, observedTurn } from './debug/report';
 import { sixFixture } from './debug/sixFixture';
@@ -13,7 +13,7 @@ const fixture = () => sixFixture(21, 'shot-0', 'wound', 6);
 const replay = (run: RunState) => replayFight(run, currentEncounter(run).id, run.inFlight ?? [], run.revision)!.state;
 
 it('새 판본 25는 즉시 F2를 사용하고 판본 24와 기존 교전은 고정 감소를 유지한다', () => {
-  const fresh = createOperation('경계');
+  const fresh = createV25Operation('경계');
   expect(fresh.f2WoundSince).toBe(0);
   expect(encounterDeckSeed(createV24Operation('경계'))?.legacyFixedWounds).toBe(true);
   const entry = playFourStep(fresh);

@@ -1,7 +1,7 @@
 import { mutationDescription, spawnVitals, type MutationId } from '../prototype/mutations';
 import { MONSTERS, type EnemySetup } from '../prototype/labArena';
 import { combatIcon } from '../prototype/CombatIcons';
-import { isFiniteRun, type RunState } from './campaign';
+import { isD, isFiniteRun, type RunState } from './campaign';
 import { floorAt } from './content';
 import { ELEVEN } from './eleven';
 import { SIX, operationAt } from './operation';
@@ -15,7 +15,7 @@ function effect(id: MutationId) {
 }
 
 export function mutationPanel(run: RunState) {
-  if (!isFiniteRun(run)) return '';
+  if (isD(run) || !isFiniteRun(run)) return '';
   const ids = plan(run).mutations;
   if (!ids.length) return '';
   return `<button type="button" class="floor-mutations" popovertarget="mutation-list">${combatIcon('mutation')} 돌연변이 ${ids.length}개 <span aria-hidden="true">▾</span></button>
@@ -27,7 +27,7 @@ export function mutationPanel(run: RunState) {
 }
 
 export function nextMutation(run: RunState) {
-  if (!isFiniteRun(run) || plan(run).terminal || plan(run).finalBoss) return '';
+  if (isD(run) || !isFiniteRun(run) || plan(run).terminal || plan(run).finalBoss) return '';
   const id = plan(run, run.depth + 1).mutations.at(-1);
   if (!id) return '<aside class="next-mutation">6층에서는 돌연변이와 이상 지대가 사라집니다.</aside>';
   return `<aside class="next-mutation"><strong>${combatIcon('mutation')} ${floorAt(run.depth + 1, run.version)}층부터 추가되는 돌연변이</strong>
@@ -35,12 +35,12 @@ export function nextMutation(run: RunState) {
 }
 
 export function previewVitals(run: RunState, enemy: EnemySetup) {
-  return spawnVitals(enemy, isFiniteRun(run) ? plan(run).mutations : []);
+  return spawnVitals(enemy, !isD(run) && isFiniteRun(run) ? plan(run).mutations : []);
 }
 
 export function rosterLine(run: RunState, enemy: EnemySetup) {
   const { hp, maxHp, shield } = previewVitals(run, enemy);
-  const part = run.generation === SIX && plan(run).finalBoss ? PARTS[enemy.id as Part] : undefined;
+  const part = (isD(run) || run.generation === SIX) && (isD(run) ? run.depth >= 19 : plan(run).finalBoss) ? PARTS[enemy.id as Part] : undefined;
   return `${part?.name ?? MONSTERS[enemy.archetype].name} <b>체력 ${hp}${hp !== maxHp ? '/' + maxHp : ''}</b>${shield ? ` <b class="roster-shield">보호막 ${shield}</b>` : ''}
     ${enemy.grid ? `<b class="tile-distance">거리 ${enemy.grid.tile}칸</b>` : ''}`;
 }

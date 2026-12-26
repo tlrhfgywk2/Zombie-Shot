@@ -1,3 +1,4 @@
+import { D } from './operation';
 import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { isSupport, type Round } from '../prototype/ammoCatalog';
@@ -25,8 +26,8 @@ export function drawReward(pool: ReturnType<typeof rewardPool>, kind: 'normal' |
 }
 
 export function ammoReward(seed: string, encounter: RunEncounter, bag: CarriedGear, era: BalanceEra = 'current'): Round[] {
-  if (encounter.kind === 'boss' || encounter.kind === 'anomaly' || (encounter.generation && encounter.kind !== 'danger')) return [];
-  const key = seed + ':ammo-reward:' + encounter.id;
+  if (encounter.kind === 'elite' || encounter.kind === 'boss' || encounter.kind === 'anomaly' || (encounter.generation && encounter.kind !== 'danger')) return [];
+  const key = encounter.generation === D ? JSON.stringify([D,seed,encounter.id,'reward']) : seed + ':ammo-reward:' + encounter.id;
   const rounds = drawReward(rewardPool(bag, era), encounter.kind, seededRandom(key));
   return shuffle(rounds, seededRandom(key + ':display'));
 }

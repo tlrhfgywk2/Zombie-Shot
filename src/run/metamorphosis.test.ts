@@ -1,17 +1,18 @@
+import { SIX_VERSION } from './operation';
 import { expect, it } from 'vitest';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
 import { ADULTS, type Adult } from '../prototype/metamorphosis';
 import { operationHp } from '../prototype/floorHealth';
 import { physicalVolley, playFourStep } from '../simulation/FourEncounterPolicy';
-import { combatLoadout, createOperation, createV23Operation, createV22Operation, currentEncounter, encounterDeckSeed, finishFight, type VolleyInput } from './campaign';
-import { routeOptions, RUN_VERSION } from './content';
+import { combatLoadout, createV25Operation, createV23Operation, createV22Operation, currentEncounter, encounterDeckSeed, finishFight, type VolleyInput } from './campaign';
+import { routeOptions } from './content';
 import { addTurn, beginAttempt, committed, newReport, observedTurn } from './debug/report';
 import { verifyFailure } from './debug/verify';
 import { escorts, RUN_ENCOUNTERS } from './encounters';
 import { readRun, storageKeys, writeRun } from './save';
 import previous from './fixtures/v22-nest.json';
 
-function nest(old = false, create = createOperation) {
+function nest(old = false, create = createV25Operation) {
   let run = (old ? createV22Operation : create)('v004-1', 'LOCAL', '이전 작전');
   while (run.phase !== 'combat' || run.depth !== 2) {
     if (run.revision > 20 || run.phase === 'death') throw Error('진입 실패');
@@ -55,7 +56,7 @@ function defeat(choices: (Adult | null | undefined)[]) {
   expect(verifyFailure(JSON.parse(JSON.stringify(report)))).toContain('사망 교전 일치');
   const storage = memory();
   expect(writeRun(end, storage)).toBe(true);
-  expect(readRun(storage, true, 'deck', RUN_VERSION)).toEqual(end);
+  expect(readRun(storage, true, 'deck', SIX_VERSION)).toEqual(end);
   return { state, inputs, run, e, end, enemyId };
 }
 it.each(ADULTS)('실전 산란장 %s 지정 입력을 사망 보고서·정산·저장 복원까지 재생한다', form => {
@@ -69,14 +70,14 @@ it('기존 작전은 확정 교전까지만 예전 날갯짓 규칙을 적용하
   expect(encounterDeckSeed(run)?.legacyEmptyWingbeat).toBe(true);
   const storage = memory();
   expect(writeRun(run, storage)).toBe(true);
-  const resumed = readRun(storage, false, 'deck', RUN_VERSION)!;
+  const resumed = readRun(storage, false, 'deck', SIX_VERSION)!;
   expect(resumed).toEqual({ ...run, wingbeatSince: run.revision });
   expect(encounterDeckSeed(resumed)?.legacyEmptyWingbeat).toBeUndefined();
   const next = playFourStep(resumed, [2, 1]);
   expect(writeRun(next, storage)).toBe(true);
-  expect(readRun(storage, true, 'deck', RUN_VERSION)).toEqual(next);
+  expect(readRun(storage, true, 'deck', SIX_VERSION)).toEqual(next);
   expect(writeRun({ ...next, wingbeatSince: next.revision + 1 }, storage)).toBe(true);
-  expect(readRun(storage, true, 'deck', RUN_VERSION)).toBeNull();
+  expect(readRun(storage, true, 'deck', SIX_VERSION)).toBeNull();
 });
 
 it('무작위와 명시적 해제의 결과·덱이 일치한다. 진입점 재개에 임시 선택을 넘기지 않는다', () => {

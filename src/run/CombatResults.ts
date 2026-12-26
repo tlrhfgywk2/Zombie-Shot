@@ -37,10 +37,10 @@ const stat = (id: string, label: string, value: ExactAmount) =>
 export function combatStats(result: FightResult, deckMode = false) {
   const { turns, shots, hits, damageTaken, hp, details } = result;
   return `<dl class="fight-stats">
-    ${stat('turns', '전투 턴', turns)}${stat('shots', '사용 탄약', shots)}${stat('hits', '타격 횟수', hits)}
+    ${stat('turns', '전투 턴', turns)}${stat('shots', '사용 탄약', shots)}${stat('hits', result.impacts === undefined ? '타격 횟수' : '직접 타격', result.impacts ?? hits)}
     ${stat('damageTaken', '받은 피해', damageTaken)}${stat('hp', '남은 체력', hp)}
     ${details ? stat('kills', '처치 수', details.kills) : ''}
-  </dl>${details ? `<div class="special-usage">${combatIcon('stock')} 특수탄 사용 ${shots - (details.usedAmmo.standard ?? 0)}발${deckMode ? '' : ` · 소모 ${details.consumedSpecial}발`}</div>` : ''}`;
+  </dl>${details ? `<div class="special-usage">${combatIcon('stock')} ${result.attacks !== undefined ? '공격탄 ' + result.attacks + '발 · ' : ''}특수탄 사용 ${shots - (details.usedAmmo.standard ?? 0)}발${deckMode ? '' : ` · 소모 ${details.consumedSpecial}발`}</div>` : ''}`;
 }
 
 export function damageReport({ details }: FightResult, era: BalanceEra = 'current') {

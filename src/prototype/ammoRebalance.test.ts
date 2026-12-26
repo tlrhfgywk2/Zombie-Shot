@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { BalanceEra } from '../data/previousAttachmentBalance';
-import { createOperation, encounterDeckSeed, currentEncounter } from '../run/campaign';
+import { createV25Operation, encounterDeckSeed, currentEncounter } from '../run/campaign';
 import { CombatController } from './CombatController';
 import { ammoStats } from './AmmoStats';
 import { startLabEncounter, resolveLabVolley } from './labEncounter';
@@ -19,7 +19,7 @@ function fire(rounds: Round[], era: BalanceEra = 'current', vulnerability = 0) {
 // 실제 작전의 격자·실탄·장전 검사를 거친 뒤 예측과 발사 결과를 대조한다.
 function deck(slots: (Round | null)[], mods: (Mod | undefined)[] = []) {
   vi.useFakeTimers();
-  const run = createOperation('v004-1');
+  const run = createV25Operation('v004-1');
   const stage = currentEncounter(run).stage;
   stage.enemies[0]!.hp = 2000;
   const copies = slots.flatMap((round, id) => round ? [{ id, round, mod: mods[id] }] : []);

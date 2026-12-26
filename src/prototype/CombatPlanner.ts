@@ -1,3 +1,5 @@
+import { drawForecast } from './DescentForecast';
+import { D } from '../run/operation';
 import { isV19OrLater } from '../data/previousAttachmentBalance';
 import { modBadge, overheated, ZONES, zoneDetail } from './tactics';
 import { chainBonus, chargeForecast, placementFeedback, slotValue } from './PlacementFeedback';
@@ -314,7 +316,9 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
       el(`[data-slot="${Number(e.key) - 1}"]`).focus();
     } else if (e.code === 'KeyR') {
       e.preventDefault();
-      game.fire();
+      if (game.state.rules === D && game.canCool) game.cool();
+      else if (game.state.enemies[0]?.hearing && game.canPass) game.pass();
+      else game.fire();
     } else if (e.code === 'Space' && !(e.target instanceof Element && e.target.closest('button:not([data-slot])'))) {
       e.preventDefault();
       selected = 0;
@@ -387,6 +391,11 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     if (state.bank) notices.push('이번 턴 첫 공격 +' + state.bank);
     if (planning && cells.length && game.slots.every(r => !r || isSupport(r))) notices.push('지원탄만 장전 · 적 행동 진행');
     const outcome = preview.at(-1)?.state;
+    if (state.rules === D && planning) {
+      const draw = drawForecast(state, preview, game.canCool ? 0 : cells.length, game.slots.length);
+      if (draw) notices.push(draw);
+      if (game.canPass && state.enemies[0]?.hearing) notices.push('공격탄 0발 · 1턴 진행');
+    }
     const forecast = chargeForecast(preview);
     if (planning && forecast) notices.push(forecast);
     if (!laboratory && outcome?.phase === 'defeat') notices.push('사망 예상');
@@ -405,7 +414,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     const focusedDischarge = focused?.dataset.discharge;
     const focusedRecipe = focused?.dataset.recipe;
     const targetName = (id: string, at = state) => {
-      if (at.boss) return partName(id);
+      if (at.boss) return partName(id, state);
       const enemy = at.enemies.find((e) => e.id === id) ?? outcome?.enemies.find(e => e.id === id) ?? snapshot.stage.enemies.find((e) => e.id === id);
       return enemy ? `${'origin' in enemy && enemy.origin === 'division' ? '소형 잔존자' : MONSTERS[enemy.archetype].name} ${enemy.order}` : '표적';
     };
@@ -484,9 +493,12 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     });
     const fire = el<HTMLButtonElement>('[data-fire]');
     fire.disabled = !game.canFire && !game.canCool && !game.canPass;
-    fire.textContent = game.canCool ? '강제 냉각' : game.canPass ? '턴 넘기기' : '발사';
+    const waiting = game.canPass && !!state.enemies[0]?.hearing;
+    fire.textContent = game.canCool ? '강제 냉각' : waiting ? '사격 대기' : game.canPass ? '턴 넘기기' : '발사';
+    if (waiting) fire.setAttribute('aria-description', '발사 없이 냉각과 손패 정산 후 적과 환경이 행동합니다. 추가 뽑기는 없습니다.');
+    else fire.removeAttribute('aria-description');
     fire.toggleAttribute('data-cool', game.canCool);
-    if (game.canCool || game.canPass) fire.removeAttribute('aria-keyshortcuts');
+    if ((game.canCool && state.rules !== D) || (game.canPass && !waiting)) fire.removeAttribute('aria-keyshortcuts');
     else fire.setAttribute('aria-keyshortcuts', 'R');
     const options: { label: string; rounds: readonly Round[] }[] = deckMode ? [] : [
       ...(laboratory ? [{ label: '추천 탄창', rounds: snapshot.build.magazine },
@@ -504,13 +516,13 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     const climate = state.zone ? '<p>' + ZONES[state.zone].name + ' · ' + zoneDetail(state.zone, !!state.enemies[0]?.grid) + '</p>' : '';
     const poison = state.zone === 'toxic' && (state.turns + 1) % 5 === 0
       && (outcome?.phase === 'planning' || outcome?.deathCause === 'poison');
-    el('[data-preview]').innerHTML = climate + (predicted.length || game.canCool
-      ? `<ol>${game.canCool ? '<li>강제 냉각 · 발사 없음</li>' : ''}${preview
+    el('[data-preview]').innerHTML = climate + (predicted.length || game.canCool || (state.rules === D && game.canPass)
+      ? `<ol>${game.canCool ? '<li>강제 냉각 · 발사 없음</li>' : game.canPass ? `<li>${waiting ? '사격 대기' : '턴 넘기기'} · 발사 없음</li>` : ''}${preview
           .map((f) => {
             const bursts = f.events.flatMap(event => event.type === 'burst' ? event.hits.map(({ targetId, hit }) =>
               `<li>파열 → ${targetName(targetId)} · ${loss(hit)}</li>`) : event.type === 'rupture' && event.damage
               ? [`<li>${targetName(event.enemyId)} 사망 파열 · 체력 −${event.damage}</li>`] : []).join('');
-            const line = f.kind === 'fixed' ? fixedLabel(f.hit) : f.kind === 'shot'
+            const line = f.kind === 'fixed' ? fixedLabel(f.hit, state) : f.kind === 'shot'
               ? shotPreview(f, targetName)
               : f.kind === 'support' ? `<li>${forecasts.get(f.support.index)?.text}</li>`
               : f.kind === 'echo'
@@ -535,7 +547,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     el('[data-log]').innerHTML = game.frames.length
       ? `<ol>${game.frames
           .map((f) => {
-            const line = f.kind === 'fixed' ? fixedLabel(f.hit) : f.kind === 'shot'
+            const line = f.kind === 'fixed' ? fixedLabel(f.hit, state) : f.kind === 'shot'
               ? shotRecord(
                   f.shot,
                   targetName(f.targetId, f.state),

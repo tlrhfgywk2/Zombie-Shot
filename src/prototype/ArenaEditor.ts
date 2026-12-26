@@ -1,3 +1,4 @@
+import { isDescentBoss } from './descentBoss';
 import { isAdult, isNewEnemy } from './metamorphosis';
 import { RUPTURE_TILES } from './combatGrid';
 import { BURST_SAC } from './runEnemyTuning';
@@ -72,7 +73,7 @@ export function mountArenaEditor(
     const sorted = [...enemies].sort((a, b) => a.order - b.order);
     root.innerHTML = `<section class="arena-map-panel">
       <div class="section-title"><h2>전장 배치</h2><strong>${enemies.length} / 4</strong></div>
-      <div class="arena-palette" aria-label="배치할 감염체">${Object.entries(MONSTERS).filter(([id]) => !isAdult(id) && id !== 'broodmother')
+      <div class="arena-palette" aria-label="배치할 감염체">${Object.entries(MONSTERS).filter(([id]) => !isAdult(id) && !isDescentBoss(id) && id !== 'broodmother')
         .map(
           ([id, m]) =>
             `<button data-place="${id}" aria-pressed="${placing === id}" ${enemies.length >= MAX_LIVING || (id === 'cocoon' && enemies.some(v => v.archetype === id)) ? 'disabled' : ''}>${m.name}</button>`,

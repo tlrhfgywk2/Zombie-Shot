@@ -1,3 +1,4 @@
+import { flowerOpen, peel, type Flower } from './descentBoss';
 import { FORM_TUNING as F, type Flight } from './metamorphosis';
 import type { Zone } from './tactics';
 import { MUTATION_TUNING } from './mutations';
@@ -18,6 +19,7 @@ export interface Vulnerability extends VulnerabilityGrant {
 
 export interface DamageTarget {
   bloom?: true;
+  flower?: Flower;
   flight?: Flight;
   spikes?: number;
   /** 흡혈 준비 후 실제로 잃은 체력. 보호막·초과분 제외. */
@@ -99,6 +101,7 @@ function allocate<T extends DamageTarget>(state: T, assigned: ExactAmount) {
   }
   const removed = before === Infinity ? 0 : before - after;
   const next = { ...state, hp: after };
+  if (next.flower && flowerOpen(next.flower)) next.flower = { ...next.flower, loss: next.flower.loss + removed };
   if (next.drainLoss !== undefined) next.drainLoss += removed;
   if (absorbed) next.shield = state.shield! - absorbed;
   if (!after) {
@@ -111,6 +114,7 @@ function allocate<T extends DamageTarget>(state: T, assigned: ExactAmount) {
 }
 
 export function directPercent(target: DamageTarget) {
+  if (target.flower && flowerOpen(target.flower)) return F.bloomPercent;
   if (target.bloom && target.directHitsThisTurn >= F.bloomHits) return F.bloomPercent;
   return target.flight ? F.flightPercent[target.flight] : 100;
 }
@@ -240,6 +244,8 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     }
     hits.push({ ...result.hit, directIndex: index, lane });
     formation[lane] = { ...result.state, directHitsThisTurn: enemy.directHitsThisTurn + 1,
+      // 상처·전이·방출이 함께 할당된 뒤에만 잎을 걷는다. 후속 폭발은 갱신된 대상을 참조한다.
+      ...(result.state.flower && { flower: peel(result.state.flower) }),
       ...(enemy.spikes !== undefined && { spikes: Math.max(0, enemy.spikes - 1) }),
       ...((fixedCost || rule === 'v15') && { hasDirectHit: true }) };
   }

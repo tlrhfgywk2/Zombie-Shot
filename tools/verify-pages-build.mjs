@@ -3,21 +3,24 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
 
-// v004-1는 왼쪽 4발씩 장전하면 세 번째 턴 두 번째 발에 끝난다.
-async function verifyDeck(page) {
+// D의 v004-6과 구판의 v004-1은 왼쪽 4발씩 장전하면 세 번째 턴 두 번째 발에 끝난다.
+async function verifyDeck(page, historical = false) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
-  assert.match(await loc('.cover-brief').innerText(), /6층 작전/);
+  assert.match(await loc('.cover-brief').innerText(), historical ? /6층 작전/ : /동굴 심부 탐사/);
   for (const [guide, selector, count] of [['ammo', '[data-guide-round]', 25], ['gear', '[data-guide-item]', 27]]) {
     await click('[data-guide="' + guide + '"]');
     assert.equal(await loc(selector).count(), count);
     await click('[data-close-guide]');
   }
-  await click('[data-new]');
-  await click('[data-confirm-new]');
+  if (historical) await click('[data-continue]');
+  else {
+    await click('[data-new]');
+    await click('[data-confirm-new]');
+  }
   await click('[data-enter]');
   const cards = loc('.lab-choices [data-copy]');
-  assert.match(await loc('.run-hud').innerText(), /1\/6층\s*·\s*1\s*\/\s*4/);
+  assert.match(await loc('.run-hud').innerText(), historical ? /1\/6층\s*·\s*1\s*\/\s*4/ : /01교전 · 진입로 · 정비 통로 · 18m/);
   assert.equal(await loc('[data-count]').count(), 0);
   assert.equal(await cards.first().locator('[data-ammo-stat="heat"] b').innerText(), '+10');
   for (let turn = 0; turn < 3; turn++) {
@@ -55,6 +58,16 @@ async function verifyDeck(page) {
   assert.match(await loc('.run-content').innerText(), /위험 교전/);
   assert.doesNotMatch(await loc('.entry-credits').innerText(), /체력/);
   assert.match(await loc('.entry-roster').innerText(), /체력/);
+  if (!historical) {
+    assert.match(await loc('.run-hud').innerText(), /02교전 · 진입로 · 배수조 · 42m/);
+    assert.match(await loc('.entry-roster').innerText(), /도약수[\s\S]*잔존자/);
+    assert.doesNotMatch(await loc('.run-content').innerText(), /돌연변이|고치체|심연/);
+    await click('[data-enter]');
+    await loc('.lab-targets [data-target]').first().waitFor();
+    assert.equal(await loc('.lab-targets [data-target]').count(), 2);
+    console.log('심부 탐사 · v004-6 · 3턴 10발 · 상점 · 02 위험 분기 재개 확인');
+    return;
+  }
   assert.match(await loc('.entry-roster').innerText(), /고치체/);
   await click('[data-enter]');
   await click('[data-form-picker]');
@@ -74,7 +87,7 @@ async function verifyDeck(page) {
 async function verifyMutationEntry(page) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
-  // d98caea에서 생성한 재고 모드 입구다. 새 작전은 v25 덱으로만 시작한다.
+  // d98caea에서 생성한 재고 모드 입구다. 새 작전은 v26 덱으로만 시작한다.
   const saved = await readFile(new URL('../src/run/fixtures/v19-stock-entry.json', import.meta.url), 'utf8');
   await page.evaluate(raw => localStorage.setItem('zombie-shot.extraction.linear.v19', raw), saved);
   await page.reload();
@@ -146,7 +159,7 @@ try {
     try {
       const url = new URL(address);
       url.searchParams.set('build', revision);
-      url.searchParams.set('seed', 'v004-1');
+      url.searchParams.set('seed', 'v004-6');
       url.searchParams.set('check', String(attempt));
       const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 20000 });
       assert.ok(response?.ok(), '게시 페이지 응답 ' + response?.status());
@@ -155,6 +168,14 @@ try {
       assert.equal(await marker.innerText(), expected);
       await verifyDeck(page);
       assert.equal(await marker.innerText(), expected);
+      // 동결된 구판의 입구를 독립 키에 복원하여 변태 기능도 계속 확인한다.
+      const saved = await readFile(new URL('../src/run/fixtures/v25-pages.json', import.meta.url), 'utf8');
+      await page.evaluate(raw => localStorage.setItem('zombie-shot.extraction.v25.six', raw), saved);
+      url.searchParams.set('rules', 'v25');
+      await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      await verifyDeck(page, true);
+      assert.equal(await marker.innerText(), expected);
+      url.searchParams.delete('rules');
       url.searchParams.set('ammoMode', 'legacy');
       url.searchParams.set('seed', '동굴-15');
       await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 20000 });

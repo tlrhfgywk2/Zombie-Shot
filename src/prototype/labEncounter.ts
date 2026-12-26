@@ -1,6 +1,8 @@
 import { alternateGrid } from '../run/gridSpawns';
 import { isAdult, isNewEnemy, validFormChoice, type FormChoice } from './metamorphosis';
-import { SIX, operationAt } from '../run/operation';
+import { dStage } from '../run/expedition';
+import { hearingPair, isDescentBoss } from './descentBoss';
+import { D, SIX, operationAt } from '../run/operation';
 import { finalStage, type Part } from './finalParts';
 import { afterCartridge, afterVolley, applyFixed, bossIntents, planBoss, startBoss, strikes, threatensPart,
   type BossState, type FixedHit, type Strike } from './finalBoss';
@@ -8,7 +10,7 @@ import { ELEVEN, FOUR_SIZE, matchesFloor } from '../run/eleven';
 import { playerDistance, tileBlastIndices } from './combatGrid';
 import { bossDead, reinforce } from './reinforcements';
 import { overheated, type Perk, type Zone } from './tactics';
-import { exchangeCard, retainUnused } from './ammoDeck';
+import { exchangeCard, retainUnused, validDArsenal } from './ammoDeck';
 import { isV19OrLater, isV17OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { EXPLOSION_BALANCE } from './combatBalance';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
@@ -31,6 +33,9 @@ export type { LabEnemy, LabEvent, EnemyAction } from './labMonsters';
 
 export interface LabStats {
   cartridges: number;
+  /** 작전 D의 실제 발사 공격탄 수와 양수 직접 타격 수. 지원탄과 후속 피해는 제외한다. */
+  attacks?: number;
+  impacts?: number;
   hits: number;
   damageTaken: number;
   usedAmmo: AmmoStock;
@@ -59,6 +64,7 @@ export interface LabEncounter extends WeaponShock {
   divisionQueue: DivisionSpawn[];
   playerHp?: number;
   deathCause?: DeathCause;
+  collapse?: true;
   targetId: string;
   arena: Arena;
   turns: number;
@@ -90,15 +96,35 @@ function applyPlanningEffects(state: LabEncounter, loadout: LoadoutSnapshot, era
   recordActivations(state.stats, effects.applyPlanningVulnerability(targets, state.turns, playerDistance));
 }
 
+// 편집기 대형의 허용 범위는 유지한다. 작전 D의 성체와 보스는 지정된 대형 전체가 일치해야 한다.
+export function matchesDStage(stage: StagePreset, key: DeckSeed) {
+  if (key.rules !== D || typeof key.seed !== 'string') return false;
+  try {
+    const plan = operationAt(D, key.depth, key.seed);
+    const route = plan.routes.find(r => r.id === key.encounterId);
+    return !!route && route.branch === key.branch && route.zone === key.zone && plan.finalBoss === key.finalBoss &&
+      key.stageId === stage.id && JSON.stringify(stage) === JSON.stringify(dStage(key.seed, key.depth, key.branch));
+  } catch { return false; }
+}
+
 export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, startingTargetId?: string, playerHp?: number,
   mutations: readonly MutationId[] = [], era: BalanceEra = 'current', loadout: LoadoutSnapshot = {}, deckSeed?: DeckSeed): LabEncounter {
-  if (stage.enemies.filter(e => e.archetype === 'cocoon').length > 1 ||
-      stage.enemies.some(e => isAdult(e.archetype) || (deckSeed?.hpGroup && (e.archetype === 'broodmother' || e.ownerId)))) {
+  if (deckSeed?.rules !== D && (stage.enemies.filter(e => e.archetype === 'cocoon').length > 1 ||
+      stage.enemies.some(e => isAdult(e.archetype) || isDescentBoss(e.archetype) ||
+        (deckSeed?.hpGroup && (e.archetype === 'broodmother' || e.ownerId))))) {
     throw new RangeError('시작 대형에 배치할 수 없는 감염체입니다.');
   }
   if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
   if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0 || playerHp > playerMaxHp(era))) throw new RangeError('진입 체력이 올바르지 않습니다.');
-  if (deckSeed?.rules === SIX) {
+  if (deckSeed?.rules === D) {
+    if (era !== 'current' || !matchesDStage(stage, deckSeed) || !validDArsenal(deckSeed) ||
+        playerHp === undefined || (deckSeed.finalBoss && playerHp !== playerMaxHp(era)) ||
+        mutations.length || !deckSeed.tileBlast || deckSeed.bossFloor !== undefined || deckSeed.hpGroup !== undefined ||
+        deckSeed.legacyDraw || deckSeed.legacyOpeningHand || deckSeed.legacyShockCharge || deckSeed.legacyFixedWounds ||
+        deckSeed.legacyEmptyWingbeat || (startingTargetId !== undefined && !stage.enemies.some(e => e.id === startingTargetId))) {
+      throw Error('동굴 탐사의 교전·지대·편성이 일치하지 않습니다.');
+    }
+  } else if (deckSeed?.rules === SIX) {
     const plan = operationAt(SIX, deckSeed.depth, deckSeed.seed);
     const route = plan.routes.find(r => r.id === deckSeed.encounterId);
     if (!route || !deckSeed.copies || playerHp === undefined || !deckSeed.tileBlast ||
@@ -138,6 +164,10 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
     stats: { cartridges: 0, hits: 0, damageTaken: 0, usedAmmo: {}, hpRemoved: 0, absorbed: 0, overkill: 0, kills: 0, summons: 0,
       damage: { direct: 0, echo: 0, wound: 0, impact: 0, explosion: 0, burst: 0, ...(isV17OrLater(era) && { shock: 0 }) }, activations: {} },
   };
+  if (deckSeed?.rules === D) {
+    state.stats.attacks = state.stats.impacts = 0;
+    for (const e of enemies) if (e.archetype === 'listener') e.hearing = hearingPair(1, loadout);
+  }
   if (deckSeed?.legacyShockCharge) state.legacyShockCharge = true;
   if (deckSeed?.legacyFixedWounds) state.legacyFixedWounds = true;
   if (deckSeed?.copies) {
@@ -171,6 +201,7 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
 }
 
 export function quickExchange(start: LabEncounter, id: number, reserved: readonly number[] = []) {
+  if (start.rules === D && overheated(start)) return start;
   if (start.phase !== 'planning' || !start.deck || !start.perks?.includes('quick') || reserved.includes(id)) return start;
   const deck = structuredClone(start.deck);
   const heat = exchangeCard(deck, id);
@@ -198,7 +229,10 @@ function damagePlayer(state: LabEncounter, cause: DeathCause, amount: number) {
   const lost = Math.min(state.playerHp, amount);
   state.playerHp -= lost;
   state.stats.damageTaken += lost;
-  if (lost && state.playerHp === 0) state.deathCause = cause;
+  if (lost && state.playerHp === 0) {
+    state.deathCause = cause;
+    if (cause === 'slam' && amount === 1) state.collapse = true;
+  }
   return lost;
 }
 
@@ -262,18 +296,25 @@ export function canChooseForm(state: LabEncounter, choice: unknown): choice is F
 }
 
 export function allowsPass(state: LabEncounter) {
-  return !state.boss && state.phase === 'planning' && !overheated(state) && state.enemies.some(e => isNewEnemy(e.archetype));
+  return !state.boss && state.phase === 'planning' && !overheated(state) && state.enemies.some(e => isNewEnemy(e.archetype) || !!e.hearing);
 }
 
-/** The generator owns a private working copy. Published frames never alias it or one another. */
+export function extraDraws(state: LabEncounter, count: number, capacity: number) {
+  return state.perks?.includes('reload') && count > 0 && count < capacity ? 2 : 0;
+}
+
+/** 원본과 각 프레임은 독립적이다. 검색 중 다음 단계 전에 소비하는 임시 프레임만 복사를 생략한다. */
 export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], loadout: LoadoutSnapshot = {},
-  era: BalanceEra = start.enemies[0]?.era ?? 'current', replayRules?: ReplayRules & { copyIds?: readonly number[]; cells?: readonly number[]; forceCool?: boolean; formChoice?: FormChoice; forecast?: boolean }): Generator<LabFrame, void> {
+  era: BalanceEra = start.enemies[0]?.era ?? 'current', replayRules?: ReplayRules & { copyIds?: readonly number[]; cells?: readonly number[]; forceCool?: boolean; formChoice?: FormChoice; forecast?: boolean },
+  transient = false): Generator<LabFrame, void> {
   if (start.phase !== 'planning') return;
   const capacity = getMagazineCapacity(loadout, undefined, 'p220', era, start.turns);
   const cells = replayRules?.cells;
   if (start.boss && capacity !== start.boss.capacity) return;
-  if (cells !== undefined && (!start.boss || !Array.isArray(cells) || cells.length !== slots.length ||
-    cells.some((cell, i) => !Number.isSafeInteger(cell) || cell < 0 || cell >= capacity || (i && cell <= cells[i - 1]!)))) return;
+  const hearing = start.enemies[0]?.hearing;
+  if (hearing && capacity !== (hearing.turn % 2 ? hearing.odd : hearing.even)) return;
+  if (cells !== undefined && ((!start.boss && start.rules !== D) || !Array.isArray(cells) || cells.length !== slots.length ||
+    Array.from(cells).some((cell, i) => !Number.isSafeInteger(cell) || cell < 0 || cell >= capacity || (i && cell <= cells[i - 1]!)))) return;
   const forceCool = replayRules?.forceCool === true;
   if (slots.length > capacity || forceCool !== overheated(start) ||
       (forceCool && (slots.length || replayRules?.dischargeIndex !== undefined))) return;
@@ -286,7 +327,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   const keep = new Set<number>();
   const fired = new Set<number>();
   const mods = start.deck?.physical ? copyIds!.map(id => start.deck!.hand.find(c => c.id === id)?.mod) : undefined;
-  const extraDraws = start.perks?.includes('reload') && locked.length && locked.length < capacity ? 2 : 0;
+  const bonus = extraDraws(start, locked.length, capacity);
   let confirmed = false;
   function confirmKill(index: number, events: LabEvent[]) {
     if (!confirmed && copyIds && start.perks?.includes('confirm') && events.some(e => e.type === 'death')) {
@@ -310,7 +351,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   if (!magazine.validSelection) return;
   const echoes: { shotIndex: number; targetId: string; power: number; heat: number }[] = [];
 
-  const frame = (step: LabStep, events: LabEvent[] = []): LabFrame => ({ ...step, state: structuredClone(state), events });
+  const frame = (step: LabStep, events: LabEvent[] = []): LabFrame => ({ ...step, state: transient ? state : structuredClone(state), events });
   function finish(outcome: 'victory' | 'defeat') {
     retarget(state);
     state.phase = outcome;
@@ -355,9 +396,15 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
       continue;
     }
     attacks++;
+    const listener = state.enemies[0]?.hearing;
+    if (listener) listener.shots++;
     const targetId = state.targetId;
     const before = state.boss && state.enemies.map(e => e.hp);
     const { shot, echoPower, events } = fireCartridge(state, magazine, index, era);
+    if (state.rules === D) {
+      state.stats.attacks!++;
+      state.stats.impacts! += shot.hits.length;
+    }
     if (record) afterCartridge(state, before!, { ...record, removed: shot.removed }, events, loadout, shot.activations);
     confirmKill(index, events);
     if (copyIds && shot.preserved) {
@@ -462,7 +509,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     if (enemy.hp <= 0) continue;
     if (replayRules?.forecast && enemy.cocoon?.remaining === 1 && !enemy.cocoon.forced) return;
     const before = enemy.grid && { ...enemy, ...(enemy.cocoon && { cocoon: { ...enemy.cocoon } }) };
-    const { action, events, threat } = act(state.arena, state.enemies, enemy, state.playerHp !== undefined, magazine.movementPercent);
+    const { action, events, threat } = act(state.arena, state.enemies, enemy, state.playerHp !== undefined, magazine.movementPercent, loadout);
     if (action === 'scales') scales = true;
     let damage = 0;
     let rawDamage = 0;
@@ -513,7 +560,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   state.phase = 'planning';
   magazine.beginNextTurn(state);
   if (state.deck) {
-    state.weaponHeat += dealHand(state.deck, extraDraws, scales);
+    state.weaponHeat += dealHand(state.deck, bonus, scales);
     state.remainingAmmo = countRounds(state.deck.hand);
   }
   yield frame({ kind: 'cleanup' }, events);
@@ -521,6 +568,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
 
 /** 화면 재생과 자동 측정이 같은 연출 대기 조건을 사용한다. */
 export function frameDelayMs(frame: LabFrame): number {
+  if ((frame.kind === 'shot' || frame.kind === 'echo') && frame.state.enemies.some(e => isDescentBoss(e.archetype) && !e.hp)) return 1200;
   if (frame.kind === 'fixed') return 480;
   if (frame.state.boss?.finish && (frame.kind === 'shot' || frame.kind === 'echo')) return 360;
   if (!frame.state.enemies.some(e => e.hp > 0)) {

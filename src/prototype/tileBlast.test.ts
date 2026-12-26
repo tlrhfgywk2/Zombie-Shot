@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createOperation, createV22Operation, currentEncounter, encounterDeckSeed } from '../run/campaign';
+import { createV25Operation, createV22Operation, currentEncounter, encounterDeckSeed } from '../run/campaign';
 import { positionAt, routeOptions } from '../run/content';
 import { floorMutations } from '../run/eleven';
 import { CombatController } from './CombatController';
@@ -10,7 +10,7 @@ import { resolveLabVolley, startLabEncounter, type LabEncounter, type LabFrame }
 import { act, beginPlanning } from './labMonsters';
 import { reinforce } from './reinforcements';
 
-function fixture(depth = 2, seed = 'v004-0', create = createOperation) {
+function fixture(depth = 2, seed = 'v004-0', create = createV25Operation) {
   const run = create(seed);
   run.depth = depth;
   run.schedule[positionAt(depth, run.version) - 1] = routeOptions(run.seed, depth, [], 'grid-v1', run.version).at(-1)!;

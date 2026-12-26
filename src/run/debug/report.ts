@@ -35,11 +35,11 @@ function snapshot(state: LabEncounter) {
   return { ...(state.boss && { boss: state.boss }), ...(state.rules && { waves: state.stats.waves ?? 0, pending: state.divisionQueue.map(e => e.id) }),
     hp: state.playerHp, targetId: state.targetId, heat: state.weaponHeat, charge: state.weaponCharge, ...(state.weaponChargeRate && { chargeRate: state.weaponChargeRate }), phase: state.phase,
     enemies: state.enemies.map(({ id, archetype, position, grid, hp, maxHp, shield, revivalSpent, splitSpent, wound, explosionStack, vulnerable, origin,
-      cocoon, drainsSpent, drainLoss, flight, spikes, aiStep, bossPhase, life, hiveStacks, revivalPending, awaitingPlanning, summonsRemaining }) => ({
+      flower, hearing, cocoon, drainsSpent, drainLoss, flight, spikes, aiStep, bossPhase, life, hiveStacks, revivalPending, awaitingPlanning, summonsRemaining }) => ({
       id, archetype, position, ...(grid && { grid }), ...(state.rules && { maxHp, revivalSpent, splitSpent }), hp, shield, wound, explosionStack, vulnerable, origin, aiStep, bossPhase, life, hiveStacks,
       revivalPending, awaitingPlanning, summonsRemaining,
       ...(cocoon && { remaining: cocoon.remaining, adultMaxHp: cocoon.adultMaxHp, forced: cocoon.forced }),
-      drainsSpent, drainLoss, flight, spikes,
+      ...(flower && { flower }), ...(hearing && { hearing }), drainsSpent, drainLoss, flight, spikes,
     })) };
 }
 
@@ -73,6 +73,7 @@ export function observedTurn(start: LabEncounter, choice: VolleyInput, frames: L
   const events = [];
   for (const [frame, f] of frames.entries()) {
     function damage(enemyId: string, action: string, raw: number, lost: number) {
+      if (action === 'slam' && raw === 1) action = 'collapse';
       if (!lost) return;
       const enemy = f.state.boss ? 'boss' : f.state.enemies.find(e => e.id === enemyId)!.archetype;
       incoming.push({ turn: number, phase: f.kind === 'approach' ? 'approach' : 'firing', frame, enemyId, enemy,
@@ -179,7 +180,7 @@ export function beginAttempt(report: Report, run: RunState) {
 }
 
 const actionName: Record<string, string> = { ...strikes, artillery: '포격', leap: '도약', charge: '돌진', move: '근접 접촉',
-  counter: '반격', dive: '급강하', drain: '흡혈', fireSpikes: '독침 발사', heavyAdvance: '강습', shockwave: '충격파', rupture: '사망 파열' };
+  root: '뿌리 관통', collapse: '지반 붕괴', slam: '지면 강타', counter: '반격', dive: '급강하', drain: '흡혈', fireSpikes: '독침 발사', heavyAdvance: '강습', shockwave: '충격파', rupture: '사망 파열' };
 const source = (hit: Incoming) => hit.enemy === 'boss' ? actionName[hit.action]! : hit.enemy === 'poison' ? '독성지대' : MONSTERS[hit.enemy].name + ' · ' + (actionName[hit.action] ?? hit.action);
 export function addTurn(attempt: Attempt, turn: Turn) {
   attempt.firstTarget ??= turn.input.targetId;

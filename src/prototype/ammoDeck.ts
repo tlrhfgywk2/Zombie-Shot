@@ -1,5 +1,5 @@
 import { FORM_TUNING as F } from './metamorphosis';
-import { MODS, type PhysicalRound, type Perk, type Zone } from './tactics';
+import { compatible, MODS, perkIds, type PhysicalRound, type Perk, type Zone } from './tactics';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { shuffle } from '../run/random';
 import type { BalanceEra } from '../data/previousAttachmentBalance';
@@ -11,6 +11,7 @@ export const HAND_SIZE = 6;
 export const OPENING_DRAW_BONUS = 2;
 export const PREVIOUS_STANDARDS = 8;
 export type DeckSeed = {
+  branch?: 1 | 2;
   legacyEmptyWingbeat?: boolean;
   legacyFixedWounds?: boolean;
   legacyShockCharge?: boolean;
@@ -24,6 +25,17 @@ export type DeckSeed = {
   bossFloor?: number;
   standardCount?: number; legacyDraw?: boolean; legacyOpeningHand?: boolean; seed: string; depth: number; encounterId: string; stageId: string };
 export type Cartridge = PhysicalRound;
+export function validDArsenal({ copies, perks = [] }: DeckSeed) {
+  if (!Array.isArray(copies) || !copies.length || !Array.isArray(perks)) return false;
+  const ids = new Set<number>();
+  for (const c of copies) {
+    if (!c || !Number.isSafeInteger(c.id) || c.id < 0 || ids.has(c.id) || !isRoundForEra(c.round, 'current') ||
+        (c.mod !== undefined && !compatible(c.mod, c.round))) return false;
+    ids.add(c.id);
+  }
+  return new Set(perks).size === perks.length && Array.from(perks).every(p => perkIds.includes(p));
+}
+
 export interface AmmoDeck {
   key: string;
   physical?: boolean;
@@ -63,11 +75,16 @@ export function startDeck(owned: AmmoStock, { seed, depth, encounterId, stageId,
   return deck;
 }
 
+export function drawSchedule(deck: Pick<AmmoDeck, 'drawPerTurn'>, bonus: number, scales: boolean) {
+  const scheduled = deck.drawPerTurn + bonus;
+  const reduction = scales ? Math.min(F.drawPenalty, Math.max(0, scheduled - F.drawFloor)) : 0;
+  return { scheduled, reduction };
+}
+
 export function dealHand(deck: AmmoDeck, bonus = 0, scales = false) {
   if (deck.hand.length !== deck.retained) return 0;
   delete deck.exchanged;
-  const scheduled = deck.drawPerTurn + bonus;
-  const reduction = scales ? Math.min(F.drawPenalty, Math.max(0, scheduled - F.drawFloor)) : 0;
+  const { scheduled, reduction } = drawSchedule(deck, bonus, scales);
   if (reduction) deck.scalesReduction = reduction;
   else delete deck.scalesReduction;
   return drawCards(deck, scheduled - reduction);

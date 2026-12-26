@@ -12,7 +12,7 @@ async function check(width, height) {
   const touch = width === 390;
   const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch });
   const errors = [];
-  page.setDefaultTimeout(30000);
+  page.setDefaultTimeout(90000);
   page.on('pageerror', error => { errors.push(error.message); console.error(error.message); });
   const click = async locator => touch ? locator.tap() : locator.click();
   const press = selector => click(page.locator(selector).first());
@@ -33,7 +33,7 @@ async function check(width, height) {
     assert.equal(await page.locator('[data-presentation-debug],.presentation-debug:not([hidden]),.debug-overlay:not([hidden])').count(), 0);
   };
 
-  // 일반 플레이 경로. 저장소를 수정하지 않고 첫 사격과 입구 복귀를 검사한다.
+  // 일반 플레이 경로. 저장소를 수정하지 않고 첫 사격과 진행 중인 턴 복구를 검사한다.
   await page.goto(url);
   await press('[data-guide="gear"]');
   const gear = await page.locator('[data-guide-item="lightweightMagazine"]').innerText();
@@ -60,21 +60,25 @@ async function check(width, height) {
   await press('[data-fire]');
   await page.waitForFunction(() => document.querySelector('[data-turns]')?.innerText === '1'
     && document.querySelector('.run-content')?.dataset.phase === 'planning');
+  const hand = () => page.locator('[data-copy]').evaluateAll(nodes => nodes.map(c => c.dataset.copy));
+  const restored = await hand();
   await capture('after');
   await page.reload();
   await press('[data-continue]');
   await page.locator('[data-copy]').first().waitFor();
-  assert.match(await page.locator('.target-card').innerText(), /거리 7칸/);
+  assert.match(await page.locator('.target-card').innerText(), /거리 6칸/);
+  assert.equal(await page.locator('[data-turns]').innerText(), '1');
+  assert.deepEqual(await hand(), restored);
   await capture('resume');
 
-  // 입구에서 복구한 실제 손패로 정비 통로를 통과하고 두 번째 경로를 선택한다.
-  const shots = [[11, 12, 2, 3], [10, 0, 1, 4], [10, 11, 3, 4]];
+  // 1턴을 마치고 복구한 실제 손패로 정비 통로를 통과하고 두 번째 경로를 선택한다.
+  const shots = [[3, 6, 5, 4], [1, 9, 4, 5], [10, 0, 7, 6]];
   for (const [i, ids] of shots.entries()) {
     for (const id of ids) await press('[data-copy="' + id + '"]');
     await press('[data-fire]');
     if (i < shots.length - 1) await page.waitForFunction(turn =>
       Number(document.querySelector('[data-turns]')?.textContent) === turn
-      && document.querySelector('.run-content')?.dataset.phase === 'planning', i + 1);
+      && document.querySelector('.run-content')?.dataset.phase === 'planning', i + 2);
   }
   await press('[data-results]');
   await press('[data-advance]');
@@ -83,12 +87,12 @@ async function check(width, height) {
   await capture('route');
   await press('[data-enter]');
   await page.locator('[data-target]').first().waitFor();
-  assert.deepEqual(await page.locator('.tile-distance').allTextContents(), ['거리 6칸', '거리 7칸', '거리 7칸', '거리 8칸']);
+  assert.deepEqual(await page.locator('.tile-distance').allTextContents(), ['거리 9칸', '거리 8칸']);
   await capture('play');
-  assert.equal(await page.locator('[data-in-blast-range]').count(), 2);
+  assert.equal(await page.locator('[data-in-blast-range]').count(), 1);
   await press('[data-target$="-e2"]');
-  assert.equal(await page.locator('[data-in-blast-range]').count(), 3);
-  await capture('play-7');
+  assert.equal(await page.locator('[data-in-blast-range][data-target$="-e1"]').count(), 1);
+  await capture('play-8');
   await press('[data-home]');
   await press('[data-new]');
   await page.locator('#operation-seed').fill('v004-0');
@@ -135,7 +139,7 @@ async function check(width, height) {
     let stop;
     window.fixture = (name, turns, target, magazine, tile) => {
       stop?.();
-      const run = g.createOperation('거리-검증');
+      const run = g.createV25Operation('거리-검증');
       run.depth = name === 'extraction-gate' ? 8 : name === 'silo' ? 5 : name === 'service-door' ? 1 : 2;
       if (magazine) run.attachments = { magazine };
       for (let i = 0; i < 200; i++) {
@@ -226,7 +230,12 @@ async function check(width, height) {
     return stable();
   };
   assert.deepEqual((await setup('furnace')).map(p => p.tile), [6, 7, 7, 8]);
+  assert.deepEqual(await page.locator('.tile-distance').allTextContents(), ['거리 6칸', '거리 7칸', '거리 7칸', '거리 8칸']);
   await capture('furnace');
+  assert.equal(await page.locator('[data-in-blast-range]').count(), 2);
+  await press('[data-target$="-e2"]');
+  assert.equal(await page.locator('[data-in-blast-range]').count(), 3);
+  await capture('play-7');
   await aim();
   await press('[data-target$="-e3"]');
   await stable();

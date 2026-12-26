@@ -1,3 +1,4 @@
+import { D } from '../run/operation';
 import type { FormChoice } from './metamorphosis';
 import type { VolleyInput } from '../run/campaign';
 import type { AttachmentSlot } from '../combat/types';
@@ -53,7 +54,7 @@ export class CombatController {
   constructor(setup: LabSetup, private readonly onChange: (kind?: LabFrame['kind'] | 'reset') => void,
     private readonly entryHp?: number, private readonly mutations: readonly MutationId[] = [], readonly era: BalanceEra = 'current',
     private readonly deckSeed?: DeckSeed) {
-    if (!validateSetup(setup, entryHp !== undefined, this.era, !deckSeed?.hpGroup) || !setup.stage.enemies.length) throw new Error('시작 배치를 확인하세요.');
+    if (!validateSetup(setup, entryHp !== undefined, this.era, !deckSeed?.hpGroup, deckSeed) || !setup.stage.enemies.length) throw new Error('시작 배치를 확인하세요.');
     this.starting = structuredClone(setup);
     this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mutations, this.era, setup.build.attachments, this.deckSeed);
     this.plan = new MagazinePlan(setup.build.attachments, setup.build.magazine, this.state.remainingAmmo, this.era);
@@ -61,7 +62,8 @@ export class CombatController {
   }
 
   resumeBoss(state: typeof this.state) {
-    if (!state.boss || state.boss.id !== this.state.boss?.id || state.phase !== 'planning') throw Error('보스전 재개 오류');
+    if (state.phase !== 'planning' || (!state.boss && state.rules !== D) || state.rules !== this.state.rules ||
+        state.boss?.id !== this.state.boss?.id || state.deck?.key !== this.state.deck?.key) throw Error('교전 재개 오류');
     this.state = state;
     this.plan.fit(state.remainingAmmo, state.turns);
     this.reservations = this.slots.map(() => null);
@@ -71,6 +73,7 @@ export class CombatController {
   get echoes() { return this.frames.flatMap(f => f.kind === 'echo' ? [f.echo] : []); }
   get canCool() { return this.state.phase === 'planning' && overheated(this.state); }
   get canExchange() {
+    if (this.state.rules === D && this.canCool) return false;
     const { deck, perks, phase } = this.state;
     return phase === 'planning' && !!deck && !!perks?.includes('quick') && canExchangeCard(deck)
       && deck.hand.some(c => this.reservedCell(c.id) < 0);
@@ -229,7 +232,7 @@ export class CombatController {
     const cell = this.armedCell;
     const armed = this.showDischarge && cell !== undefined && cell !== replaced && dischargeEligible(slots, cell);
     const cells = slots.flatMap((r, i) => r ? [i] : []);
-    const choice = { ...(this.state.boss && { cells }), ...(armed && { dischargeIndex: cells.indexOf(cell) }),
+    const choice = { ...((this.state.boss || this.state.rules === D) && { cells }), ...(armed && { dischargeIndex: cells.indexOf(cell) }),
       ...(this.pendingForm && { formChoice: this.pendingForm }) };
     const copyIds = this.state.deck && cells.map(i => i === replaced ? candidateId! : this.reservations[i]!);
     const volley = resolveLabVolley(this.state, magazine, { ...this.loadout }, this.era, { ...choice, copyIds, forecast });
@@ -249,7 +252,7 @@ export class CombatController {
 
   private lastPreview?: { state: CombatController['state']; key: string; frames: LabFrame[] };
   preview() {
-    if (!this.canFire && !this.canCool) return [];
+    if (!this.canFire && !this.canCool && !(this.state.rules === D && this.canPass)) return [];
     const key = JSON.stringify([this.slots, this.reservations, this.armedCell, this.loadout, this.pendingForm]);
     if (this.state.deck?.physical && this.lastPreview?.state === this.state && this.lastPreview.key === key) return this.lastPreview.frames;
     const frames = this.canCool
@@ -313,7 +316,7 @@ export class CombatController {
 
   reset(setup: LabSetup = this.starting) {
     if (this.deckSeed?.copies && setup !== this.starting) return false;
-    if (!validateSetup(setup, this.entryHp !== undefined, this.era, !this.deckSeed?.hpGroup) || !setup.stage.enemies.length) return false;
+    if (!validateSetup(setup, this.entryHp !== undefined, this.era, !this.deckSeed?.hpGroup, this.deckSeed) || !setup.stage.enemies.length) return false;
     this.cancel();
     this.starting = structuredClone(setup);
     this.state = startLabEncounter(setup.stage, setup.build.ownedAmmo, setup.targetId, this.entryHp, this.mutations, this.era, setup.build.attachments, this.deckSeed);
