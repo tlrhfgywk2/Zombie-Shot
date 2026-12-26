@@ -1,3 +1,4 @@
+import { SIX_VERSION } from './operation';
 import { hearingPair, newFlower } from '../prototype/descentBoss';
 import { debugD } from './debug/dFixture';
 import { combatLoadout, isD } from './campaign';
@@ -66,6 +67,8 @@ export function mountRun(root: HTMLElement) {
   const rules = mode === 'deck' && new URLSearchParams(location.search).get('rules');
   const version = PREVIOUS_DECK_VERSIONS.find(v => rules === 'v' + v) ?? RUN_VERSION;
   const historical = mode === 'legacy' || version !== RUN_VERSION;
+  // 6층은 새 작전 선택과 분리해도 기존 25종 도감 및 격자 장비 설명을 유지한다.
+  const historicalGuide = mode === 'legacy' || version < SIX_VERSION;
   const resumableDeck = () => DECK_VERSIONS.find(v => readPlayableRun(localStorage, false, 'deck', v));
   const saveKey = practice ? 'six.practice.' + location.search : storageKeys(mode, version).save;
   const currentSave = () => {
@@ -226,7 +229,7 @@ export function mountRun(root: HTMLElement) {
           if (old === version || !readPlayableRun(localStorage, false, mode, old)) continue;
           const button = document.createElement('button');
           button.dataset.resumeOld = 'v' + old;
-          button.textContent = old === 25 ? '이전 6층 작전 이어하기 · v25 →' : old >= 21 ? '이전 11층 작전 이어하기 · v' + old + ' →' : old === 20 ? '이전 4교전 무한 작전 이어하기 →' : '이전 8교전 작전 이어하기 →';
+          button.textContent = old === SIX_VERSION ? '이전 6층 작전 이어하기 · v25 →' : old >= 21 ? '이전 11층 작전 이어하기 · v' + old + ' →' : old === 20 ? '이전 4교전 무한 작전 이어하기 →' : '이전 8교전 작전 이어하기 →';
           el('.cover-actions').append(button);
         }
       }
@@ -413,7 +416,7 @@ export function mountRun(root: HTMLElement) {
       return;
     }
     if ((d.guide === 'ammo' || d.guide === 'gear') && menu && !configuring) {
-      showFieldGuide(main, d.guide, mode, mode === 'deck' && (!historical || !!save?.distanceRule), mode === 'deck' && usesTileBlast(version), historical);
+      showFieldGuide(main, d.guide, mode, mode === 'deck' && (!historicalGuide || !!save?.distanceRule), mode === 'deck' && usesTileBlast(version), historicalGuide);
     } else if (('resumeOld' in d && menu) || (historical && 'new' in d)) {
       const url = new URL(location.href);
       if (!d.resumeOld) { url.searchParams.delete('rules'); url.searchParams.delete('ammoMode'); }
