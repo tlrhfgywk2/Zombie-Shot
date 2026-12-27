@@ -95,3 +95,16 @@ node tools/validate-phase1-shop.mjs
 ```
 
 첫 화면 도구는 로컬 연습 전투에 한해 장비와 실탄을 고정한다. 두 번째는 정상 원정에서 상점에 진입해 실제 UI로 조작하고, 전량 보유 상태는 별도로 구성한다. 결과 이미지는 simulation/phase1.local 아래 screens와 shop에 저장한다. 측정 도구·원장·화면 자료는 배포 클라이언트에서 불러오지 않는다.
+
+## 특정 작전만 다시 실행하기
+
+개발군에서 고급 장비의 두 번째 구매 기회와 결전 결과가 달랐던 한 쌍을 골랐다. 저장한 [V27](D-chamber-100-scale-V27.json) · [A32](D-chamber-100-scale-A32.json) · [C32](D-chamber-100-scale-C32.json)는 다음과 같이 재생한다. 기존 원정 CLI로 새로 결정한 경우도 각 군의 전체 교전 기록이 작업별 원본과 일치했다.
+
+```sh
+for arm in V27 A32 C32; do
+  node tools/expedition.mjs --arm "$arm" --replay "simulation/expedition/phase1/D-chamber-100-scale-$arm.json"
+  node tools/expedition.mjs --arm "$arm" --route mixed --build scale --policy search --budget 10 --seed D-chamber-100 --workers 1 --trace --out "simulation/phase1.local/check-$arm"
+done
+```
+
+`--seed`에 다른 시드를 주거나 `--build`를 바꾸면 출력 폴더도 바꾼다. 다른 설정의 실행 결과를 이어 쓰지 않는다. [개발 변형 설정과 집계](variant.json)는 연사 그립 기본값만 메모리에서 2에서 3으로 바꿨다. `variant.mjs`는 개발군의 원본 작업 파일이 있어야 하며 독립 검증 시드를 읽지 않는다.

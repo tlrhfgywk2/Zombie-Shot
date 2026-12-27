@@ -1,0 +1,62 @@
+$ node tools/phase1/study.mjs dev 4
+시작 dev 6600 75a7dd9c8c30c1acbbc3c07402f9c51963d1824b226407dbedcfbb1d192f9265
+dev 처리 6600 오류 0
+$ node tools/phase1/study.mjs repeat 1
+시작 repeat 9 75a7dd9c8c30c1acbbc3c07402f9c51963d1824b226407dbedcfbb1d192f9265
+repeat 처리 9 오류 0
+$ node tools/phase1/study.mjs holdout 4
+시작 holdout 6600 75a7dd9c8c30c1acbbc3c07402f9c51963d1824b226407dbedcfbb1d192f9265
+holdout 처리 6600 오류 0
+$ node tools/phase1/report.mjs && node tools/phase1/tables.mjs && node tools/phase1/verify.mjs
+실행 원장 {
+  scheduled: 13200,
+  completed: 13200,
+  missing: 0,
+  timeouts: 0,
+  errors: 0
+}
+dev {
+  base: 501,
+  test: 510,
+  gained: 263,
+  lost: 254,
+  both: 247,
+  neither: 1436,
+  n: 2200,
+  delta: 0.41,
+  ci: [ -2.68, 3.59 ]
+}
+holdout {
+  base: 537,
+  test: 542,
+  gained: 287,
+  lost: 282,
+  both: 255,
+  neither: 1376,
+  n: 2200,
+  delta: 0.23,
+  ci: [ -3.23, 3.73 ]
+}
+두 번째 구매 기회 차이 274
+비교·품목·교전 표 생성 완료 simulation/expedition/phase1
+동결 설정 및 측정값 검증 d-3 75a7dd9c8c30c1acbbc3c07402f9c51963d1824b226407dbedcfbb1d192f9265 13200작전
+종료 원장 재생 및 7교전 상점부터 이어하기 18건 개발 혼합군 재실행 3건 일치
+$ npm test
+ Test Files  113 passed (113)
+      Tests  1910 passed (1910)
+   Start at  12:27:32
+   Duration  33.11s (transform 5.77s, setup 0ms, import 22.66s, tests 52.68s, environment 15ms)
+
+$ npm run check:ammo-spec
+탄약 명세 검증 통과: 47행, 49열, 모든 셀·고정·필터·시트 확인
+$ npm run verify:report -- src/run/fixtures/v21-furnace-report.json
+사망 교전 일치 · 1층 · 2-2 소각로 · 6턴 encounter-2-2-e3 · 체력 1 → 0 · 보급권 0장
+$ npm run lint && npm run build
+✓ 126 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.74 kB │ gzip:   0.44 kB
+dist/assets/index-CAfZsm0_.css  175.64 kB │ gzip:  33.55 kB
+dist/assets/three-BfrK9WnK.js   523.04 kB │ gzip: 133.87 kB │ map: 2,761.25 kB
+dist/assets/index-CPqFcTfs.js   557.90 kB │ gzip: 199.06 kB │ map: 1,865.69 kB
+✓ built in 3.06s
