@@ -1,0 +1,50 @@
+{
+  "revision": "12b58102a4fd5afae38f633d6568252554c98bf6",
+  "records": [
+    {
+      "path": "src/run/fixtures/v27-heavyGrip.json",
+      "seed": "D-chamber-16",
+      "revision": 9,
+      "sha256": "5d5e4e1037a8d4b7c81b222049030b29b921a833f29fbab52ac637072301ac70",
+      "action": "reroll",
+      "nextRevision": 10,
+      "nextSha256": "a88732d3c5090443c2d685cb9e1a1a1317dd80e6d4f56af7b8f01e2ea385f61b"
+    },
+    {
+      "path": "src/run/fixtures/v27-lightweightGrip.json",
+      "seed": "D-chamber-5",
+      "revision": 9,
+      "sha256": "14cb29928cee34b8e793f261a46d947207dd2780e10ec45f5edb69e977a64261",
+      "action": "reroll",
+      "nextRevision": 10,
+      "nextSha256": "95a2a09cc7f50d377e04bc48af6bcf350d1a26a5e295e3ae71d33f9d7a2900c0"
+    },
+    {
+      "path": "src/run/fixtures/v27-secondRoundGrip.json",
+      "seed": "D-chamber-4",
+      "revision": 9,
+      "sha256": "19e33444484bf62aa3613c92b3087d1f972211f8c9b9f97c0d44ad6349bb7ca0",
+      "action": "reroll",
+      "nextRevision": 10,
+      "nextSha256": "baecd06056c3b10ab553ed35d611ec65a963760df7b4264b516657453c7881b1"
+    },
+    {
+      "path": "src/run/fixtures/v27-postGrip.json",
+      "seed": "D-chamber-16",
+      "revision": 14,
+      "sha256": "a2681d270416c17a2ce4233f707cd4655245a7be279a8bed291649f84a0ed459",
+      "action": "acknowledgeResults",
+      "nextRevision": 15,
+      "nextSha256": "0a9e3421b7fea4c7475f60afe4fef641c6426e666bfa34dd4ee6a81eb1aac9d7"
+    },
+    {
+      "path": "src/run/fixtures/v27-chamber.json",
+      "seed": "D-chamber-2",
+      "revision": 26,
+      "sha256": "6e26fa8e952310d7fd3dcbd9e04956481c71c312f76b5c4072ba22a9332b5c43",
+      "action": "volley",
+      "nextRevision": 27,
+      "nextSha256": "e7e943cc49aa71ec3745fe664fad73bfcd83c1f810333784c1598ff51a0de68b"
+    }
+  ]
+}

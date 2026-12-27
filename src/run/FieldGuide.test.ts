@@ -4,6 +4,7 @@ import { ammo, deckPreserve } from '../prototype/ammoCatalog';
 import { createOperation, createV19Operation, setEquipment, takeOffer, upgradeAttachment } from './campaign';
 import { guideMarkup } from './FieldGuide';
 import { kit, offersScreen, titleScreen } from './RunScreens';
+import { upgradePanel } from './RunUpgrade';
 
 it('저장이 없어도 현행 탄종과 부착물을 중복 없이 모두 열람한다', () => {
   const title = titleScreen(null);
@@ -64,4 +65,16 @@ it('같은 자리에 보관·교체·강화해도 진열 카드는 현재 장착
   expect(screen).toContain('밀어낸 적은 추가 +4 · 장착 중');
   expect(screen).toContain('구매 완료');
   expect(screen).not.toContain(' · 보관');
+});
+
+it('강화 비교는 달라지는 수치와 고정 이동 보너스를 구분한다', () => {
+  const run = createOperation('강화 수치');
+  run.phase = 'shop';
+  run.credits = 20;
+  run.ownedAttachments = ['heavyBarrel','pistolScope','targetDesignator','standardBarrel'];
+  run.attachmentLevels = { heavyBarrel: 2, pistolScope: 1, targetDesignator: 1 };
+  expect(upgradePanel(run, 'heavyBarrel')).toContain('공격탄 1발 +120% → +130% · 2발 +35% → +40%');
+  expect(upgradePanel(run, 'pistolScope')).toContain('첫 직격 +3 → +4 · 이번 턴 밀어낸 적은 추가 +4 → +5');
+  expect(upgradePanel(run, 'targetDesignator')).toContain('폭발치 +4 → +5 · 그 발로 적 이동 시 추가 +2 유지');
+  expect(upgradePanel(run)).not.toContain('제식 총열');
 });

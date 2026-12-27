@@ -28,8 +28,19 @@ export function upgradePanel(run: RunState, choice?: string) {
   const chain = item.modifiers[0]!;
   const step = chain.kind === 'baseDamage' && chain.condition === 'afterKill'
     ? `<small>강화할 때마다 추가 피해 +${value - chain.value}</small>` : '';
-  const multi = run.version === 28 && (selected === 'heavyBarrel' || selected === 'pistolScope' || selected === 'targetDesignator');
-  const effect = remaining ? item.summary + ' → ' + (multi ? next.summary : nextValue) : item.summary;
+  let effect = item.summary;
+  if (remaining) {
+    if (run.version === 28 && selected === 'heavyBarrel') {
+      const percent = (n: number) => n / 2 - 25;
+      effect = `첫 직격 · 공격탄 1발 +${chain.value}% → +${value}% · 2발 +${percent(chain.value)}% → +${percent(value)}%`;
+    } else if (run.version === 28 && selected === 'pistolScope') {
+      effect = `6칸 이상 첫 직격 +${chain.value} → +${value} · 이번 턴 밀어낸 적은 추가 +${chain.value + 1} → +${value + 1}`;
+    } else if (selected === 'targetDesignator') {
+      effect = `저지탄·유인탄 주 표적 폭발치 +${chain.value} → +${value} · 그 발로 적 이동 시 추가 +2 유지`;
+    } else {
+      effect += ' → ' + nextValue;
+    }
+  }
   return `<section class="upgrade-panel">
     <div><span class="sector-label">이번 상점 · ${remaining}회 남음</span>
       <label>부착물 선택<select data-upgrade-choice>${group(true)}${group(false)}</select></label>
