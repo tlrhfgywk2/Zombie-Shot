@@ -40,11 +40,13 @@ export function earnedCredit(enemy: LabEnemy, action: EnemyAction, magazine: num
   if (!base) return 0;
   const product = base * (action === 'heavyAdvance' ? 100 : magazine) * (enemy.zone === 'cold' ? 90 : 100);
   const factor = 100 + (enemy.mutations.includes('acceleration') ? T.acceleration : 0) + T.hive * enemy.hiveStacks;
-  if (!enemy.mutations.includes('frenzy')) return Math.round(product * factor / 10_000);
+  // 떨어져 있던 잔량은 손대지 않고, 모든 기동력 보정 뒤 새로 벌 몫만 절반으로 한다.
+  const divisor = enemy.slow ? 20_000 : 10_000;
+  if (!enemy.mutations.includes('frenzy')) return Math.round(product * factor / divisor);
   const hpSquared = BigInt(enemy.maxHp) ** 2n;
   const lostSquared = BigInt(enemy.maxHp - enemy.hp) ** 2n;
   const numerator = BigInt(product) * (BigInt(factor) * hpSquared + BigInt(T.frenzy) * lostSquared);
-  const denominator = 10_000n * hpSquared;
+  const denominator = BigInt(divisor) * hpSquared;
   return Number((numerator + denominator / 2n) / denominator);
 }
 

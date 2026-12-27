@@ -23,7 +23,7 @@ it('독성 고정 진입에서는 원래의 판정값과 이미 선택한 실탄
   const initial = {...dTuning};
   try {
     Object.assign(dTuning,toxic.config);
-    const entry = atCheckpoint(toxic.seed,toxic.fixture as Fixture);
+    const entry = atCheckpoint(toxic.seed,{...toxic.fixture as Fixture,edition:26});
     const id = currentEncounter(entry).id;
     const active = enterEncounter(entry,id,0,entry.revision);
     const raw = JSON.stringify(toxic.save);

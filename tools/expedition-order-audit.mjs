@@ -51,7 +51,7 @@ const report = {};
 for (const name of ['direct-adaptive','mixed-adaptive','direct-light','mixed-light']) {
   if (!results[name]) throw Error('필수 조건 누락 · '+name);
   const [build,mode] = name.split('-');
-  const plan = { build, policy:meta.policy, route:meta.route, budget:meta.budget };
+  const plan = { build, policy:meta.policy, route:meta.route, budget:meta.budget, edition:26 };
   const rows = readFileSync(join(root,name,'runs.ndjson'),'utf8').trim().split('\n').map(line=>JSON.parse(line));
   const groups = report[name] = {};
   for (const r of rows.sort((a,b)=>a.n-b.n)) {

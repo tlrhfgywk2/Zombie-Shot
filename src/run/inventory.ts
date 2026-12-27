@@ -6,6 +6,7 @@ import type { AmmoStock } from '../prototype/labStock';
 import { expandedRounds, roundsForEra } from './ammoGeneration';
 
 export interface CarriedGear {
+  version?: number;
   ownedAmmo: AmmoStock;
   /** 특수탄 재고와 독립적이다. 재고 방식에서는 표준탄이 무제한이다. */
   standardCount?: number;

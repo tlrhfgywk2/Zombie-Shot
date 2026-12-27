@@ -25,6 +25,7 @@ export const boundaries = (run: Partial<RunState>) => {
 function entry(run: RunState) {
   const { depth, revision, hp, maxHp, credits, ownedAmmo, ownedAttachments, attachments, attachmentLevels, capacity, catalysts } = run;
   return { depth, floor: floorAt(depth, run.version), slot: positionAt(depth, run.version),
+    ...(run.throwables && { throwables: run.entryItems ?? run.throwables }),
     ...(run.inFlight && { resumedTurns: run.inFlight.length }),
     ...(run.copies && { copies: run.copies, perks: run.perks, branches: run.schedule.map(e => e.branch ?? 0) }), revision, encounter: currentEncounter(run),
     hp, maxHp, credits, capacity, catalysts, ownedAmmo, standard: run.ammoMode ? run.standardCount ?? PREVIOUS_STANDARDS : null,
@@ -32,12 +33,13 @@ function entry(run: RunState) {
 }
 
 function snapshot(state: LabEncounter) {
-  return { ...(state.boss && { boss: state.boss }), ...(state.rules && { waves: state.stats.waves ?? 0, pending: state.divisionQueue.map(e => e.id) }),
+  return { ...(state.throwables && { throwables: state.throwables, decoys: state.decoys, chamber: state.deck?.chamber,
+    exhausted: state.deck?.exhausted, corroded: state.deck?.corroded }), ...(state.boss && { boss: state.boss }), ...(state.rules && { waves: state.stats.waves ?? 0, pending: state.divisionQueue.map(e => e.id) }),
     hp: state.playerHp, targetId: state.targetId, heat: state.weaponHeat, charge: state.weaponCharge, ...(state.weaponChargeRate && { chargeRate: state.weaponChargeRate }), phase: state.phase,
     enemies: state.enemies.map(({ id, archetype, position, grid, hp, maxHp, shield, revivalSpent, splitSpent, wound, explosionStack, vulnerable, origin,
-      flower, hearing, cocoon, drainsSpent, drainLoss, flight, spikes, aiStep, bossPhase, life, hiveStacks, revivalPending, awaitingPlanning, summonsRemaining }) => ({
+      flash, slow, flower, hearing, cocoon, drainsSpent, drainLoss, flight, spikes, aiStep, bossPhase, life, hiveStacks, revivalPending, awaitingPlanning, summonsRemaining }) => ({
       id, archetype, position, ...(grid && { grid }), ...(state.rules && { maxHp, revivalSpent, splitSpent }), hp, shield, wound, explosionStack, vulnerable, origin, aiStep, bossPhase, life, hiveStacks,
-      revivalPending, awaitingPlanning, summonsRemaining,
+      flash, slow, revivalPending, awaitingPlanning, summonsRemaining,
       ...(cocoon && { remaining: cocoon.remaining, adultMaxHp: cocoon.adultMaxHp, forced: cocoon.forced }),
       ...(flower && { flower }), ...(hearing && { hearing }), drainsSpent, drainLoss, flight, spikes,
     })) };
@@ -60,7 +62,7 @@ export interface Incoming {
 // 실제 제어기가 발행한 프레임만 읽는다. 재생 검사도 동일한 형식으로 투영한다.
 export function observedTurn(start: LabEncounter, choice: VolleyInput, frames: LabFrame[], cells: number[]) {
   const { magazine, copyIds, turn, targetId, dischargeIndex } = choice;
-  const input: VolleyInput = { ...(choice.cells && { cells: choice.cells }), ...(choice.formChoice && { formChoice: choice.formChoice }), ...(choice.forceCool && { forceCool: true }),
+  const input: VolleyInput = start.throwables ? structuredClone(choice) : { ...(choice.cells && { cells: choice.cells }), ...(choice.formChoice && { formChoice: choice.formChoice }), ...(choice.forceCool && { forceCool: true }),
     ...(choice.exchangeId !== undefined && { exchangeId: choice.exchangeId }), targetId, magazine, copyIds, turn, ...(dischargeIndex !== undefined && { dischargeIndex }) };
   const number = start.turns + 1;
   const end = frames.at(-1)!;
@@ -89,7 +91,7 @@ export function observedTurn(start: LabEncounter, choice: VolleyInput, frames: L
     if (f.kind === 'fixed') events.push({ frame, ...f.hit });
     if (f.kind === 'shot' || f.kind === 'support') {
       const shot = f.kind === 'shot' ? f.shot : f.support;
-      fired.push({ frame, cell: cells[shot.index], round: shot.round, copyId: copyIds?.[shot.index],
+      fired.push({ frame, cell: f.entry ? f.entry.cell : cells[shot.index], round: shot.round, copyId: f.entry?.copy.id ?? copyIds?.[shot.index],
         targetId: f.kind === 'shot' ? f.targetId : null, damage: f.kind === 'shot' ? f.shot.damage : 0,
         heat: f.state.weaponHeat, charge: f.state.weaponCharge,
         ...(f.state.weaponChargeRate && { chargeRate: f.state.weaponChargeRate }),
@@ -111,7 +113,7 @@ export function observedTurn(start: LabEncounter, choice: VolleyInput, frames: L
     }
   }
   return { number, hand: start.deck?.hand ?? null, available: start.remainingAmmo, input, cells, fired,
-    unfired: cells.slice(fired.length), switches, actions, events, incoming, before: snapshot(start), after: snapshot(end.state),
+    unfired: start.throwables ? cells.filter(cell => !frames.some(f => f.entry?.cell === cell)) : cells.slice(fired.length), switches, actions, events, incoming, before: snapshot(start), after: snapshot(end.state),
     complete: end.kind === 'cleanup' || end.kind === 'defeat' || end.kind === 'victory' };
 }
 export type Turn = ReturnType<typeof observedTurn>;
@@ -184,7 +186,7 @@ const actionName: Record<string, string> = { ...strikes, artillery: '포격', le
 const source = (hit: Incoming) => hit.enemy === 'boss' ? actionName[hit.action]! : hit.enemy === 'poison' ? '독성지대' : MONSTERS[hit.enemy].name + ' · ' + (actionName[hit.action] ?? hit.action);
 export function addTurn(attempt: Attempt, turn: Turn) {
   attempt.firstTarget ??= turn.input.targetId;
-  if (attempt.turns.at(-1)?.number === turn.number) attempt.turns.pop();
+  if (!turn.before.throwables && attempt.turns.at(-1)?.number === turn.number) attempt.turns.pop();
   attempt.turns.push(turn);
   if (!turn.complete) return;
   for (const hit of turn.incoming) {
@@ -213,7 +215,7 @@ export function committed(report: Report, run: RunState) {
       report.totals.sources[key] = (report.totals.sources[key] ?? 0) + amount;
     }
     const { volleys, ...summary } = action;
-    if (attempt.loss !== loss || attempt.turns.at(-1)?.number !== volleys.length) report.partial = true;
+    if (attempt.loss !== loss || attempt.turns.length !== volleys.length) report.partial = true;
     logged = summary;
   }
   const last = report.attempts.at(-1);

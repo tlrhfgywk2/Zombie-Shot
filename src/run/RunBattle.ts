@@ -7,11 +7,12 @@ import type { GamePresentation } from '../presentation/GamePresentation';
 import { CombatController } from '../prototype/CombatController';
 import { combatField, renderCombatField } from '../prototype/CombatField';
 import { mountCombatPlanner } from '../prototype/CombatPlanner';
+import { mountThrowablePanel } from '../prototype/ThrowablePanel';
 import type { LabFrame } from '../prototype/labEncounter';
 import type { LabSetup } from '../prototype/labPresets';
 import { mutationDescription } from '../prototype/mutations';
 import { combatIcon } from '../prototype/CombatIcons';
-import { isD, replayFight, isFiniteRun, combatLoadout, encounterDeckSeed, runEra, currentEncounter, type VolleyInput, type RunState } from './campaign';
+import { isD, replayFight, isFiniteRun, combatLoadout, encounterDeckSeed, runEra, currentEncounter, type VolleyInput, type RunState, type CombatDraft } from './campaign';
 import { html } from '../prototype/labDom';
 
 function entrySetup(run: RunState): LabSetup {
@@ -21,7 +22,8 @@ function entrySetup(run: RunState): LabSetup {
 }
 
 export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: GamePresentation, run: RunState,
-  onHealth: (hp: number, capacity: number) => void, onEnd: (volleys: VolleyInput[]) => void, recorder?: Recorder, onVolley?: (input: VolleyInput) => void) {
+  onHealth: (hp: number, capacity: number) => void, onEnd: (volleys: VolleyInput[]) => void, recorder?: Recorder,
+  onVolley?: (input: VolleyInput) => boolean | void, onDraft?: (draft: CombatDraft) => void) {
   const setup = entrySetup(run);
   const deckSeed = encounterDeckSeed(run);
   const ids = currentEncounter(run).appliedMutationIds!;
@@ -39,21 +41,28 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
     ${strip}${combatField}</section><section class="lab-planner" aria-label="탄창 편집"></section></div>`;
   root.querySelector('.run-scene-dock')!.append(canvas);
   let active = true;
-  const game = new CombatController(setup, render, run.hp, ids, runEra(run), deckSeed);
+  let throwFinish: ReturnType<typeof setTimeout> | undefined;
+  const game = new CombatController(setup, render, run.hp, ids, runEra(run), deckSeed, input => {
+    if (!active || onVolley?.(input) === false) return false;
+    const aim = input.throwAim;
+    if (aim) scene.showThrow(game.aimingItem!.kind, aim.center, aim.targetId);
+  });
   recorder?.attempt(run);
   if (run.inFlight) {
     const replay = replayFight(run, currentEncounter(run).id, run.inFlight, run.revision, runEra(run),
-      (before, input, frames) => recorder?.turn(run, observedTurn(before, input, frames, input.cells ?? input.magazine.map((_, i) => i))));
+      game.tactical ? undefined : (before, input, frames) => recorder?.turn(run, observedTurn(before, input, frames, input.cells ?? input.magazine.map((_, i) => i))));
     game.resumeBoss(replay!.state);
   }
   let start = game.state;
-  const planner = mountCombatPlanner(root.querySelector('.lab-planner')!, game, () => active, 'extraction');
+  const selected = game.restoreDraft(run.draft);
+  const tactics = game.tactical && mountThrowablePanel(root, game);
+  const planner = mountCombatPlanner(root.querySelector('.lab-planner')!, game, () => active, 'extraction', selected, onDraft);
 
   function render(kind?: LabFrame['kind'] | 'reset') {
     if (!active) return;
     const state = game.state;
-    if ((isD(run) || state.boss) && kind && game.frames.length === 1) onVolley?.(game.history.at(-1)!);
-    if (recorder) {
+    if (!game.tactical && (isD(run) || state.boss) && kind && game.frames.length === 1) onVolley?.(game.history.at(-1)!);
+    if (recorder && !game.tactical) {
       if (kind && kind !== 'reset' && game.frames.length) {
         // 미리보기는 game.frames를 쓰지 않는다. 연출 중 이탈한 경우에도 실제 발사까지만 남긴다.
         try { recorder.turn(run, observedTurn(start, game.history.at(-1)!, game.frames, game.committedCells)); }
@@ -68,9 +77,13 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
     root.dataset.phase = state.phase;
     const preview = game.preview();
     renderCombatField(root, scene, game, kind, preview);
+    if (tactics) tactics.render(preview);
     onHealth(state.playerHp ?? run.hp, game.slots.length);
     if (state.phase === 'defeat' || state.phase === 'victory') {
-      onEnd(game.history);
+      // 투척으로 즉시 교전이 끝나도 투사체가 닿은 뒤 화면만 전환한다. 정산과 저장은 이미 끝났다.
+      if (game.history.at(-1)?.throwAim) {
+        throwFinish ??= setTimeout(() => { if (active) onEnd(game.history); }, 520);
+      } else onEnd(game.history);
       return;
     }
     planner.render(preview);
@@ -82,11 +95,15 @@ export function mountRunBattle(root: HTMLElement, canvas: HTMLElement, scene: Ga
   }
   root.addEventListener('click', target);
   scene.onSelectTarget = id => { if (active) game.selectTarget(id); };
+  if (tactics) scene.onSelectTile = tile => { if (active) game.aimTile(tile); };
   render('reset');
   return () => {
     active = false;
+    clearTimeout(throwFinish);
     game.cancel();
     planner.destroy();
+    if (tactics) tactics.destroy();
+    scene.onSelectTile = undefined;
     scene.onSelectTarget = undefined;
     scene.resetLabScene();
     root.removeEventListener('click', target);

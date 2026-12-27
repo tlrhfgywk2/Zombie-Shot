@@ -73,6 +73,11 @@ export class AudioManager {
     this.tone(70, 0.24, 0.12, 'sine');
   }
 
+  decoy(): void {
+    this.tone(1250, 0.11, 0.065, 'sine');
+    this.tone(1250, 0.14, 0.05, 'sine', 0.12);
+  }
+
   impact(ammoType: AmmoType): void {
     if (AMMO_DEFINITIONS[ammoType].recoil >= 3) {
       this.noise(0.09, 0.065, 2100);

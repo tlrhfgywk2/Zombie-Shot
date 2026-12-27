@@ -1,6 +1,6 @@
-import type { RunState } from '../campaign';
+import { replayFight, type RunState } from '../campaign';
 import type { AmmoMode } from '../content';
-import { boundaries, addTurn, beginAttempt, boundReport, committed, describeReport, LIMIT_BYTES, newReport, SCHEMA, type Report, type Turn } from './report';
+import { observedTurn, boundaries, addTurn, beginAttempt, boundReport, committed, describeReport, LIMIT_BYTES, newReport, SCHEMA, type Report, type Turn } from './report';
 
 export interface Archive {
   read(): Promise<unknown>;
@@ -121,6 +121,12 @@ export class Recorder {
       if (this.current?.runId !== previous.instanceId || this.current.revision !== previous.revision) {
         this.current = newReport(previous, this.build, true);
         if (previous.phase === 'combat') beginAttempt(this.current, previous);
+      }
+      const action = next.log.at(-1);
+      if (previous.throwables && action?.type === 'fight') {
+        const attempt = this.current.attempts.at(-1)!;
+        replayFight(previous, action.encounterId, action.volleys, previous.revision, 'current', (start, input, frames) =>
+          addTurn(attempt, observedTurn(start, input, frames, input.cells ?? input.magazine.map((_, i) => i))));
       }
       committed(this.current, next);
       if (next.phase === 'death') this.failed = this.current;

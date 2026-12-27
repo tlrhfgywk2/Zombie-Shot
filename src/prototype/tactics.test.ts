@@ -303,7 +303,8 @@ describe('개조는 원본 탄의 판정과 독립된 실탄 속성', () => {
     expect(compatible('rapid', 'copy')).toBe(true);
     expect(compatible('sustain', 'vulnerability')).toBe(true);
     expect(compatible('sustain', 'amplify_round')).toBe(false);
-    expect(Object.keys(MODS)).toHaveLength(6);
+    expect(Object.keys(MODS).filter(m => m !== 'overcharge')).toHaveLength(6);
+    expect(MODS.overcharge.value).toBe(10);
     s.enemies[0]!.hp = 1;
     s.enemies.push({ ...s.enemies[0]!, id: 'second', hp: 100, order: 2 });
     expect(fire(s, [0]).end.enemies[1]!.hp).toBe(100);

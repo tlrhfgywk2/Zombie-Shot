@@ -20,6 +20,7 @@ import { BURST_SAC } from './runEnemyTuning';
 import { heatMultiplierLabel, html } from './labDom';
 import { knownAmmo as ammo } from './rules';
 import { hasHeavyKick } from './visualRecoil';
+import { controlImmune, throwBand, throwTargets } from './throwables';
 
 const format = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
 const stepFormat = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
@@ -36,11 +37,16 @@ export const combatField = `<div class="run-scene-dock"></div><div class="grid-f
 export function renderCombatField(root: HTMLElement, scene: GamePresentation, game: CombatController, kind?: LabFrame['kind'] | 'reset', frames: LabFrame[] = []) {
   const el = (selector: string) => root.querySelector<HTMLElement>(selector)!;
   const { state } = game;
+  const projectedThrow = game.forecastState;
+  const aim = game.aim;
+  const item = game.aimingItem;
+  const affected = aim && throwTargets(state, aim).targets;
+  const range = item && aim?.center !== undefined ? throwBand(item.kind, aim.center) : undefined;
   // 재고 시험장은 적의 현재 행동을 표시하면서 상처만 턴 종료까지 예측한다.
   const preview = state.deck || state.playerHp !== undefined ? frames : [];
   const last = game.frames.at(-1);
   const expedition = state.rules === D;
-  el('[data-phase-label]').textContent = game.canCool ? '강제 냉각 예정' : expedition && game.canPass ? '대기 시 예상' :
+  el('[data-phase-label]').textContent = aim ? '투척 후 예상' : game.canAdvance ? '후속 개체 대기' : game.canCool ? '강제 냉각 예정' : expedition && game.canPass && !game.canFire ? '대기 시 예상' :
     preview.length ? '사격 후 행동 예상' : phaseNames[state.phase];
   const conditions = root.querySelector<HTMLElement>('[data-conditions]');
   if (conditions) {
@@ -50,9 +56,17 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       wave ? '증원 2기 · ' + nextWave(state.turns) + '턴 후' : '',
     ].filter(Boolean).join(' · ');
   }
-  const expended = state.phase === 'planning' ? 0 : game.frames.filter(f => f.kind === 'shot' || f.kind === 'support').length;
+  const expended = state.phase === 'planning' ? 0 : game.frames.filter(f => (f.kind === 'shot' || f.kind === 'support') && f.entry?.cell !== null).length;
   scene.setAttachments(game.loadout, game.slots.length);
   scene.setLabRounds(Math.max(0, game.slots.filter(Boolean).length - expended));
+  if (game.tactical) {
+    scene.setThrowMarkers(range, aim?.targetId, state.decoys ?? []);
+    if (kind === 'turn' && !game.skipping && state.decoys?.length && state.playerHp && state.enemies.some(e => e.hp > 0))
+      scene.activateDecoys(state.decoys);
+    if (state.phase === 'planning' && (game.chamber || game.slots.some(Boolean))) scene.releaseLabSlide();
+    if (kind === 'turn' && expended + Number(game.committedCells.includes(-1)) > 0)
+      scene.holdLabSlide(!state.deck?.chamber);
+  }
   if (kind === 'shot' && last?.kind === 'shot')
     scene.showLabShot(
       last.targetId,
@@ -67,7 +81,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   if (kind && last?.kind === kind)
     for (const event of last.events) if (event.type === 'burst' || event.type === 'rupture') scene.showLabBurst(event.enemyId);
   const turn = frames.find(f => f.kind === 'turn')?.state;
-  const projected = preview.length ? turn : undefined;
+  const projected = preview.length ? turn : aim ? projectedThrow : undefined;
   const beforeTurn = preview.filter(f => f.kind === 'shot').at(-1)?.state;
   const projectedById = new Map(projected?.enemies.map(e => [e.id, e]));
   const movementPercent = magazineMovementPercent(game.loadout, game.era);
@@ -78,18 +92,18 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   const forecastHp = counters.at(-1)?.state.playerHp ?? projected?.playerHp ?? state.playerHp ?? 0;
   const formation = projected?.enemies ?? state.enemies.map(e => e.cocoon && game.formChoice
     ? { ...e, cocoon: { ...e.cocoon, forced: game.formChoice.form ?? undefined } } : e);
-  const victory = preview.at(-1)?.state.phase === 'victory';
-  const boss = state.boss && bossForecast(state, preview);
-  const descent = descentForecast(state, preview);
+  const victory = (preview.at(-1)?.state ?? projectedThrow).phase === 'victory';
+  const boss = state.boss && bossForecast(projectedThrow, preview);
+  const descent = descentForecast(projectedThrow, preview);
   const forecast = !boss && !descent && !victory && state.phase === 'planning' && forecastHp > 0
     ? forecastActions(state.arena, formation, movementPercent, grid ? forecastHp : Infinity,
-      state.zone === 'toxic' && (state.turns + 1) % 5 === 0, projected?.divisionQueue ?? state.divisionQueue) : undefined;
+      state.zone === 'toxic' && (state.turns + 1) % 5 === 0, projected?.divisionQueue ?? state.divisionQueue, projectedThrow.decoys) : undefined;
   const selectedSteps = forecast?.steps.get(state.targetId);
   const detail = el('.grid-forecast');
   detail.hidden = !selectedSteps && !boss && !descent;
   detail.innerHTML = selectedSteps?.map(({ intent, tile, unknown, pulledTo }, i) =>
     `<span><b>${i ? '다음' : '이번'}</b> ${intent.replace('이번 턴 종료 시 변태', '턴 종료 시 변태')} <strong>${unknown ? '· 성체 미정' : (pulledTo !== undefined ? '견인 ' + pulledTo + ' → ' : '→ ') + tile + '칸'}</strong></span>`).join('') ?? '';
-  const special = descent || boss?.detail || (expedition && destinationForecast(state, forecast));
+  const special = descent || boss?.detail || (expedition && destinationForecast(projectedThrow, forecast));
   if (special) detail.innerHTML = special;
   el('.lab-field').toggleAttribute('data-descent', !!descent);
   el('.lab-field').toggleAttribute('data-expedition', expedition);
@@ -163,7 +177,10 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
         warning = `<span class="threat-forecast" data-threat-turn="${inTurns}"><span>${inTurns === 1 ? '이번 턴' : '다음 턴'}${grid ? '' : ' 예상'}</span> <strong${fatal && inTurns === 1 ? ' class="fatal-intent"' : ''}>${attack}</strong></span>`;
       }
       const currentSac = e.archetype === 'burstSac' && isV16OrLater(game.era);
-      const distance = e.grid ? `거리 ${e.grid.tile}칸` : currentSac ? stepFormat.format(Math.hypot(e.position.x, e.position.z)) + '\u00a0m' : distanceLabel(e.position).replace(' m', '\u00a0m');
+      const afterThrow = projectedThrow.enemies.find(enemy => enemy.id === e.id);
+      const path = [e.grid?.tile, afterThrow?.grid?.tile, afterShot?.grid?.tile].filter(n => n !== undefined);
+      const route = path.filter((n, i) => i === 0 || n !== path[i - 1]).join('→');
+      const distance = e.grid ? `거리 ${route}칸` : currentSac ? stepFormat.format(Math.hypot(e.position.x, e.position.z)) + '\u00a0m' : distanceLabel(e.position).replace(' m', '\u00a0m');
       if (e.grid && burstSacDanger(e)) warning += `<span class="threat-forecast" data-rupture-warning><strong class="fatal-intent">처치 시 피해 ${BURST_SAC.damage}${state.playerHp === 1 ? ' · 치명' : ''}</strong></span>`;
       else if (next?.danger) warning += '<span class="threat-forecast" data-rupture-warning>이동 후 파열 위험</span>';
       else if (burstSacDanger(e)) warning += `<span class="threat-forecast" data-rupture-warning><strong class="fatal-intent">사망 파열 · ${state.playerHp === undefined ? '작전 ' : ''}${BURST_SAC.damage} 피해${state.playerHp === 1 ? ' · 치명' : ''}</strong></span>`;
@@ -175,6 +192,9 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       const woundTip = game.era === 'current' && !state.legacyFixedWounds
         ? `data-ammo-stat="wound" data-ammo-description="${woundHelp}${predictWound ? ' · 턴 종료 예상 ' + survivor.wound : ''}"` : '';
       const statuses = [
+        game.tactical && controlImmune(e) ? '<span class="immune">⬡ 제어 면역</span>' : '',
+        afterThrow?.flash && !next ? '<span>✴ 섬광</span>' : '',
+        afterThrow?.slow ? `<span>◴ 둔화 ${afterThrow.slow}턴</span>` : '',
         status,
         e.flight === 'airborne' && next ? `<span>다음 턴 착지 ×1.5 · ${next.tile}칸</span>` : '',
         next?.pulledTo !== undefined ? `<span>견인 ${next.pulledTo} → ${next.tile}칸</span>` : '',
@@ -190,11 +210,14 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       const shield = e.maxShield ? `<span class="enemy-shield">${combatIcon('shield')} 보호막 ${e.shield} / ${e.maxShield}</span>
         <i class="shield-bar" aria-hidden="true"><i style="width:${100 * e.shield / e.maxShield}%"></i></i>
         ${recovered ? `<span class="enemy-shield">↻ 보호막 +${recovered} 회복</span>` : ''}` : '';
-      const projectedLoss = expedition && afterShot && !part ? e.hp - afterShot.hp : 0;
-      const card = `<button class="target-card" ${status ? 'data-form-info' : ''} data-target="${html(e.id)}" aria-pressed="${selectedId === e.id}" ${secondary.has(e.id) ? 'data-in-blast-range aria-description="폭발·확산탄 범위 안"' : ''} ${state.phase === 'planning' ? '' : 'disabled'}>
-        <strong>${e.order} · ${name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} ${part?.lost ? '−' + part.lost : projectedLoss ? '−' + projectedLoss : '체력'}</b>
+      const projectedLoss = expedition && afterShot ? e.hp - afterShot.hp : 0;
+      const aimed = aim?.targetId === e.id || (range && e.grid && e.grid.tile >= range.min && e.grid.tile <= range.max);
+      const throwing = aimed ? (affected?.includes(e) ? '◇ ' : '× ') : '';
+      const predictedLoss = part ? (afterThrow ? e.hp - afterThrow.hp : 0) + part.lost : projectedLoss;
+      const card = `<button class="target-card" ${status ? 'data-form-info' : ''} ${aimed ? 'data-aimed' : ''} data-target="${html(e.id)}" aria-pressed="${selectedId === e.id}" ${secondary.has(e.id) ? 'data-in-blast-range aria-description="폭발·확산탄 범위 안"' : ''} ${state.phase === 'planning' ? '' : 'disabled'}>
+        <strong>${throwing}${game.tactical && selectedId === e.id ? '◎ ' : ''}${e.order} · ${name}</strong><b>${format.format(e.hp)} / ${format.format(e.maxHp)} ${predictedLoss ? '−' + predictedLoss : '체력'}</b>
         <i><i style="width:${(100 * e.hp) / e.maxHp}%"></i></i>
-        ${shield}<span>${grid ? `<b class="tile-distance">${distance}</b>` : distance}${intent ? ' · ' + intent : ''}</span>${warning}
+        ${shield}<span>${grid ? `<b class="tile-distance">${distance}</b>` : distance}${intent ? ' · ' + intent : ''}${game.tactical && next && !next.unknown ? ' → ' + next.tile + '칸' : ''}</span>${warning}
         ${statuses.length ? `<em class="lab-target-statuses">${statuses.join('')}</em>` : ''}</button>`;
       return planning && e.cocoon ? `<div class="cocoon-slot">${card}${formButton(e, game)}</div>` : card;
     })
@@ -202,7 +225,11 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   bindFormPicker(strip, game);
   strip.scrollLeft = scroll;
   const selected = strip.querySelector<HTMLElement>('[aria-pressed=true]');
-  if (planning && keepFocus) selected?.focus({ preventScroll: true });
+  if (planning && keepFocus) {
+    const key = keepFocus.getAttribute('data-target');
+    const focus = aim ? [...strip.querySelectorAll<HTMLButtonElement>('[data-target]')].find(b => b.dataset.target === key) : selected;
+    focus?.focus({ preventScroll: true });
+  }
   if (selected && previous !== selectedId && strip.scrollWidth > strip.clientWidth) {
     strip.scrollLeft += selected.getBoundingClientRect().left - strip.getBoundingClientRect().left
       - (strip.clientWidth - selected.offsetWidth) / 2;

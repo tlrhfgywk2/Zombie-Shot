@@ -39,5 +39,5 @@ export function leanShop(r: RunState) {
   return advanceRun(r,rev);
 }
 export function supplyDiagnostic(seed:string,plan:Plan,_fixture:undefined,verify:boolean) {
-  return simulate(seed,plan,undefined,verify,undefined,(r,p)=>r.phase==='shop' ? leanShop(r) : decideCamp(r,p));
+  return simulate(seed,{...plan,edition:26},undefined,verify,undefined,(r,p)=>r.phase==='shop' ? leanShop(r) : decideCamp(r,p));
 }

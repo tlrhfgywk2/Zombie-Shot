@@ -1,11 +1,11 @@
 import { isV17OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
 import type { AttachmentId } from '../data/attachmentDefinitions';
-import { v11Ammo, shockAmmo, isRoundForEra, isSupport, type Round } from '../prototype/ammoCatalog';
+import { controlAmmo, v11Ammo, shockAmmo, isRoundForEra, isSupport, type Round } from '../prototype/ammoCatalog';
 import { expandedRounds, roundsForEra } from './ammoGeneration';
 import type { CarriedGear } from './inventory';
 
-const ammo = { ...v11Ammo, ...shockAmmo };
+const ammo = { ...v11Ammo, ...shockAmmo, ...controlAmmo };
 type Group = readonly Round[];
 const wound = expandedRounds.filter(r => 'wound' in ammo[r]);
 const charge = expandedRounds.filter(r => {

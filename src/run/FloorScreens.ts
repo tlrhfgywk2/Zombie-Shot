@@ -4,9 +4,9 @@ import { knownAmmo } from '../prototype/ammoCatalog';
 import { mutationPanel, rosterLine } from './FloorMutations';
 import { FINAL_DEPTH } from './eleven';
 import { html } from '../prototype/labDom';
-import { MODS, PERKS, ZONES, zoneDetail, canModify, modBadge } from '../prototype/tactics';
+import { MODS, PERKS, ZONES, zoneDetail, modBadge } from '../prototype/tactics';
 import { operationPosition, SIX } from './operation';
-import { isD, runEra, isSix, isFiniteRun, isEleven, currentEncounter, remainingPerks, type RunState } from './campaign';
+import { canModifyCopy, isD, isSix, isFiniteRun, isEleven, currentEncounter, remainingPerks, type RunState } from './campaign';
 import { floorSize, floorAt, positionAt, type RunEncounter } from './content';
 
 export const encounterLabel = { elite: '정예 교전', anomaly: '이상 구역', normal: '일반 교전', danger: '위험 교전', boss: '보스 교전' };
@@ -78,7 +78,7 @@ export function perkScreen(run: RunState) {
   return `<section class="run-panel floor-choice" data-inventory-revision="${run.revision}">
     <span class="sector-label">전술 교범 · 장전</span><h1>전술 특성 선택</h1>${nextBrief(run)}
     <div class="floor-offers">${run.perkOffers!.map(p => `<button data-perk="${p}">
-      <strong>${PERKS[p].name}</strong><span>${PERKS[p].detail}</span></button>`).join('')}</div></section>`;
+      <strong>${PERKS[p].name}${run.version >= 27 && p === 'reserve' ? ' · ▤ 손패 보존' : ''}</strong><span>${PERKS[p].detail}</span></button>`).join('')}</div></section>`;
 }
 
 export function modScreen(run: RunState) {
@@ -89,11 +89,11 @@ export function modScreen(run: RunState) {
   const perk = run.log.at(-1);
   const choice = !mod ? `<div class="floor-offers">${run.modOffers!.map(m =>
     `<button data-mod="${m}"><strong>${modBadge(m)}</strong><span>${MODS[m].detail}</span></button>`).join('')}</div>`
-    : !target ? `<div class="copy-picker">${run.copies!.filter(c => canModify(mod, c, runEra(run))).map(c =>
+    : !target ? `<div class="copy-picker">${run.copies!.filter(c => canModifyCopy(run, mod, c)).map(c =>
       `<button data-mod-copy="${c.id}"><b>${knownAmmo[c.round].name} #${c.id + 1}</b>${modBadge(c.mod)}</button>`).join('')}</div>`
     : `<div class="mod-confirm"><h2>${knownAmmo[target.round].name} #${target.id + 1}</h2>
        <p>${modBadge(target.mod) || '개조 없음'} → ${modBadge(mod)}</p>
-       ${target.mod ? '<p class="overwrite">기존 개조 효과가 사라집니다.</p>' : ''}
+       ${target.mod ? `<p class="overwrite">사라지는 효과 · ${MODS[target.mod].detail}</p>` : ''}
        <button class="primary" data-mod-confirm>개조 확정 · ${next} →</button></div>`;
   return `<section class="run-panel floor-choice" data-inventory-revision="${run.revision}">
     <span class="sector-label">${isD(run) ? dLabel(run.depth) : floorAt(run.depth, run.version) + '층 클리어'} · 무료 1회</span>

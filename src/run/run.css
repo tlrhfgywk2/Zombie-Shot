@@ -417,3 +417,19 @@
   .guide-body { padding: 0 10px 10px; }
   .guide-body .offer-card { padding: 13px; }
 }
+
+.throw-supply {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 12px;
+  padding: 12px 16px; border: 1px solid #586445; border-radius: 8px; background: #212c21;
+}
+.throw-supply > div, .throw-supply > b { margin-right: auto; }
+.throw-supply b { display: inline-block; margin-right: 14px; font-size: var(--combat-value-prominent); color: var(--acid); }
+.throw-supply span { color: #d0decb; font-size: var(--combat-value-size); }
+.throw-supply button, .throw-supply select { min-height: 44px; }
+.throw-supply p { flex-basis: 100%; color: #ffd89b; margin: 0; word-break: keep-all; }
+@media (max-width: 600px) {
+  .throw-supply { gap: 8px; padding: 10px; }
+  .throw-supply > div, .throw-supply [data-buy-throwable] { width: 100%; }
+  .throw-supply b { display: block; margin-bottom: 3px; }
+  .throw-supply select { flex: 1; min-width: 0; }
+}

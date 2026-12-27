@@ -10,7 +10,7 @@ import { verifyDeckLog } from './save';
 import { parseRun } from './saveLog';
 import { previewVitals } from './FloorMutations';
 import { modScreen, perkScreen, routeScreen } from './FloorScreens';
-import { commitVolley, isFiniteRun, mutationLimit, selectCopy, selectMod, resolveModification, choosePerk, chooseRoute } from './campaign';
+import { buyThrowable, commitVolley, isFiniteRun, mutationLimit, selectCopy, selectMod, resolveModification, choosePerk, chooseRoute } from './campaign';
 import type { Perk, Mod } from '../prototype/tactics';
 import { DECK_VERSIONS, PREVIOUS_DECK_VERSIONS, RUN_VERSION, usesTileBlast } from './content';
 import { mountAmmoTooltips } from '../prototype/AmmoTooltips';
@@ -149,6 +149,10 @@ export function mountRun(root: HTMLElement) {
     else if (mode === 'legacy' && !save && (hasLegacyRun(localStorage, PREVIOUS_LINEAR_SAVE_KEY) || hasLegacyRun(localStorage, V7_SAVE_KEY))) notice.textContent = '이전 작전은 보급 규칙이 달라 이어할 수 없습니다. 기존 기록은 보관됩니다. 새 작전을 시작하세요.';
     else if (mode === 'legacy' && !save && hasLegacyRun(localStorage)) notice.textContent = '이전 갈래길 작전 기록은 보관되어 있습니다. 새 작전으로 동굴 탈출을 시작하세요.';
   } catch { storageError(); }
+  function checkpointUnchanged() {
+    try { return stored === checkpointBytes(); }
+    catch { storageError(); return false; }
+  }
   function store(next: RunState) {
     try {
       if (persistRun(next)) {
@@ -176,7 +180,7 @@ export function mountRun(root: HTMLElement) {
         if (current?.instanceId !== snapshot.instanceId || current.revision !== snapshot.revision || current.activeMs >= snapshot.activeMs) return;
         if (!persistRun({ ...current, activeMs: snapshot.activeMs })) storageError();
         else {
-          stored = checkpointBytes();
+          if (JSON.stringify(save?.draft) === JSON.stringify(current.draft)) stored = checkpointBytes();
           persistedMs = snapshot.activeMs;
         }
       } catch { storageError(); }
@@ -229,7 +233,7 @@ export function mountRun(root: HTMLElement) {
           if (old === version || !readPlayableRun(localStorage, false, mode, old)) continue;
           const button = document.createElement('button');
           button.dataset.resumeOld = 'v' + old;
-          button.textContent = old === SIX_VERSION ? '이전 6층 작전 이어하기 · v25 →' : old >= 21 ? '이전 11층 작전 이어하기 · v' + old + ' →' : old === 20 ? '이전 4교전 무한 작전 이어하기 →' : '이전 8교전 작전 이어하기 →';
+          button.textContent = old === 26 ? '이전 심부 탐사 이어하기 · v26 →' : old === SIX_VERSION ? '이전 6층 작전 이어하기 · v25 →' : old >= 21 ? '이전 11층 작전 이어하기 · v' + old + ' →' : old === 20 ? '이전 4교전 무한 작전 이어하기 →' : '이전 8교전 작전 이어하기 →';
           el('.cover-actions').append(button);
         }
       }
@@ -261,6 +265,7 @@ export function mountRun(root: HTMLElement) {
         break;
       }
       case 'combat': {
+        let expected = run.revision;
         const { id, finalBoss } = currentEncounter(run);
         endBattle = mountRunBattle(content, canvas, getScene(), run, (hp, capacity) => {
           el('[data-mag-capacity]').textContent = String(capacity);
@@ -280,9 +285,27 @@ export function mountRun(root: HTMLElement) {
             });
           } else if (!menu && save) commit(finishFight(save, id, volleys, run.revision));
         }, recorder, input => {
-          if (!menu && save?.instanceId === run.instanceId && save.depth === run.depth && save.phase === 'combat') {
+          if (menu || save?.instanceId !== run.instanceId || save.depth !== run.depth || save.phase !== 'combat') return false;
+          if (run.version !== RUN_VERSION) {
             commit(commitVolley(save, id, input, save.revision), true);
+            return;
           }
+          if (!persist || expected !== save.revision || !checkpointUnchanged()) return false;
+          const previous = save;
+          const next = commitVolley(previous, id, input, expected);
+          if (next === previous) return false;
+          // 한 저장 키에 소비·상태·원장을 함께 교체한 뒤에만 제어기가 다음 입력과 연출을 허용한다.
+          syncClock();
+          if (!store({ ...next, activeMs: save.activeMs })) return false;
+          expected = next.revision;
+          if (next.phase !== 'combat') previousBattle = previous;
+          else recorder?.commit(previous, next);
+          return true;
+        }, draft => {
+          if (!persist || menu || run.version !== RUN_VERSION || save?.instanceId !== run.instanceId ||
+              save.phase !== 'combat' || expected !== save.revision || !checkpointUnchanged() ||
+              JSON.stringify(save.draft) === JSON.stringify(draft)) return;
+          store({ ...save, draft });
         });
         break;
       }
@@ -416,7 +439,7 @@ export function mountRun(root: HTMLElement) {
       return;
     }
     if ((d.guide === 'ammo' || d.guide === 'gear') && menu && !configuring) {
-      showFieldGuide(main, d.guide, mode, mode === 'deck' && (!historicalGuide || !!save?.distanceRule), mode === 'deck' && usesTileBlast(version), historicalGuide);
+      showFieldGuide(main, d.guide, mode, mode === 'deck' && (!historicalGuide || !!save?.distanceRule), mode === 'deck' && usesTileBlast(version), historicalGuide, version);
     } else if (('resumeOld' in d && menu) || (historical && 'new' in d)) {
       const url = new URL(location.href);
       if (!d.resumeOld) { url.searchParams.delete('rules'); url.searchParams.delete('ammoMode'); }
@@ -477,7 +500,19 @@ export function mountRun(root: HTMLElement) {
       else if (isRoundForEra(d.openDiscard, runEra(save))) transaction.open('discard', d.openDiscard);
       else if (isRoundForEra(d.openSell, runEra(save))) transaction.open('sell', d.openSell);
       else if ('manage' in d) equipment.show(save);
-      else if (d.offer) {
+      else if (d.buyThrowable && save.phase === 'shop') {
+        const supply = b.closest<HTMLElement>('.throw-supply')!;
+        if (save.throwables?.every(Boolean) && !supply.querySelector('select')) return;
+        const replacement = supply.querySelector<HTMLSelectElement>('select')?.value;
+        if (replacement === '') return;
+        commit(buyThrowable(save, d.buyThrowable, Number(shown), replacement));
+      } else if ('cancelReplacement' in d) {
+        const supply = b.closest<HTMLElement>('.throw-supply')!;
+        const select = supply.querySelector('select')!;
+        select.value = '';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        select.focus();
+      } else if (d.offer) {
         const round = content.querySelector<HTMLSelectElement>('[data-exchange]')?.value;
         commit(takeOffer(save, d.offer, Number(shown), isRoundForEra(round, runEra(save)) ? [round] : []));
       } else if ('cancelExchange' in d && save.pending) commit(cancelExchange(save, save.pending.offerId, Number(shown)));
@@ -494,6 +529,12 @@ export function mountRun(root: HTMLElement) {
   function change(event: Event) {
     const select = event.target;
     if (!(select instanceof HTMLSelectElement)) return;
+    if (select.matches('[data-replacement]') && save?.phase === 'shop') {
+      const supply = select.closest<HTMLElement>('.throw-supply')!;
+      supply.querySelector<HTMLButtonElement>('[data-buy-throwable]')!.disabled = !select.value || save.credits < (save.experiments?.price ?? 2);
+      supply.querySelector<HTMLButtonElement>('[data-cancel-replacement]')!.hidden = !select.value;
+      return;
+    }
     if (select.matches('[data-count]') && save?.phase === 'entry') {
       el('[data-bonus]').textContent = entryCredits(save, Number(select.value));
       return;
@@ -532,8 +573,13 @@ export function mountRun(root: HTMLElement) {
     }
     const next = currentSave();
     best = practice ? 0 : bestPosition(localStorage, mode, version);
-    stored = null;
-    if (next?.instanceId === save?.instanceId && next?.revision === save?.revision) return;
+    stored = checkpointBytes();
+    persistedMs = next?.activeMs ?? 0;
+    if (next?.instanceId === save?.instanceId && next?.revision === save?.revision &&
+        JSON.stringify(next?.draft) === JSON.stringify(save?.draft)) {
+      if (save) save.activeMs = Math.max(save.activeMs, persistedMs);
+      return;
+    }
     save = next;
     menu = true;
     configuring = false;

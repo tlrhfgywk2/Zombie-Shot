@@ -106,10 +106,12 @@ function expose(state: LabEncounter) {
   state.targetId = core.id;
 }
 
-export function afterCartridge(state: LabEncounter, before: readonly number[], record: CartridgeResult,
+// 약실(칸 없음)과 파편(실탄 없음)도 실제 부위 손실·파괴를 처리한다. 정규탄만 박동과 메아리에 기록한다.
+export type BossImpact = CartridgeResult | Omit<CartridgeResult, 'cell'>;
+export function afterCartridge(state: LabEncounter, before: readonly number[], record: BossImpact | undefined,
   events: LabEvent[], loadout: LoadoutSnapshot, activations: Activation[], echo = false) {
   const b = state.boss!;
-  if (!echo) b.records.push(record);
+  if (!echo && record && 'cell' in record) b.records.push(record);
   if (b.id === 'warden') {
     const body = alive(state, 'body');
     for (const arm of arms) {
@@ -125,8 +127,10 @@ export function afterCartridge(state: LabEncounter, before: readonly number[], r
   expose(state);
   const objective = b.id === 'warden' ? 'body' : b.id === 'origin' ? 'hearts' : 'core';
   if (events.some(e => e.type === 'death' && e.enemyId === objective)) {
-    b.finish = { round: record.round, copyId: record.copyId, method: 'shot' };
+    if (record) b.finish = { round: record.round, copyId: record.copyId, method: 'shot' };
+    return true;
   }
+  return false;
 }
 
 export function resonance(state: LabEncounter, committed: number): Wave | undefined {

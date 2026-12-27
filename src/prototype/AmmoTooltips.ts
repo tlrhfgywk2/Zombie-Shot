@@ -100,6 +100,12 @@ export function mountAmmoTooltips(root: HTMLElement) {
       lines.push(line);
     }
     const mod = target.querySelector<HTMLElement>('.mod-badge');
+    const exhaust = target.querySelector<HTMLElement>('.exhaust-mark');
+    if (exhaust) {
+      const line = document.createElement('span');
+      line.textContent = exhaust.textContent + ' · ' + exhaust.title;
+      lines.unshift(line);
+    }
     if (mod) {
       const line = document.createElement('span');
       line.textContent = mod.textContent + ' · ' + mod.title;
@@ -246,10 +252,11 @@ export function mountAmmoTooltips(root: HTMLElement) {
   // 장전 칸은 선택할 때 교체되므로 새 칸에서 최신 배치와 피해 내역을 읽는다.
   root.addEventListener('click', event => {
     if (performance.now() - lastTouch > 700 || !(event.target instanceof Element)) return;
-    const target = event.target.closest<HTMLElement>('[data-slot], [data-grip-name]');
+    const target = event.target.closest<HTMLElement>('[data-slot], [data-grip-name], [data-chamber]');
     const planner = target?.closest('.planner-head, .lab-slots');
     if (!target || !planner) return;
-    const selector = target.hasAttribute('data-slot') ? `[data-slot="${target.dataset.slot}"]` : '[data-grip-name]';
+    const selector = target.hasAttribute('data-slot') ? `[data-slot="${target.dataset.slot}"]` :
+      target.hasAttribute('data-chamber') ? '[data-chamber]' : '[data-grip-name]';
     requestAnimationFrame(() => {
       const updated = planner.querySelector<HTMLElement>(selector);
       if (updated && !signal.aborted && !updated.matches(':disabled')) show(updated, 'touch');

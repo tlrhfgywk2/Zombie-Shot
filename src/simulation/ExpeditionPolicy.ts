@@ -3,15 +3,18 @@ import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { attachmentDefinition, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { dischargeEligible, isSupport, knownAmmo, type Round } from '../prototype/ammoCatalog';
 import { ARMS, activeWindow, heartbeat } from '../prototype/finalBoss';
-import { allowsPass, resolveLabVolley, selectStartingTarget, type LabEncounter, type LabEnemy } from '../prototype/labEncounter';
-import { canModify, overheated, type Mod, type Perk, type PhysicalRound } from '../prototype/tactics';
-import { acknowledgeResults, advanceRun, choosePerk, chooseRoute, currentEncounter, enterEncounter, firstAid, firstAidPreview,
+import { allowsPass, canAdvance, resolveLabVolley, selectStartingTarget, type LabEncounter, type LabEnemy } from '../prototype/labEncounter';
+import { firingPlan } from '../prototype/firingPlan';
+import { canExchangeCard } from '../prototype/ammoDeck';
+import { overheated, type Mod, type Perk, type PhysicalRound } from '../prototype/tactics';
+import { acknowledgeResults, advanceRun, buyThrowable, canModifyCopy, choosePerk, chooseRoute, currentEncounter, enterEncounter, firstAid, firstAidPreview,
   removeOwnedAmmo, rerollShop, resolveModification, selectCopy, selectMod, setEquipment, takeOffer, upgradeAttachment,
   upgradePreview, type RunState, type VolleyInput } from '../run/campaign';
 import { ammoOptions, ammoRemovalPreview, offerPreview, type RunOffer } from '../run/economy';
 import { physicalVolley } from './FourEncounterPolicy';
 
 export const POLICY = 'd-1';
+export const CURRENT_POLICY = 'd-2';
 export const BUDGET = 10;
 export const forks = [2, 3, 6, 7, 10, 13, 14];
 export const routes = {
@@ -19,7 +22,10 @@ export const routes = {
 };
 export const styles = ['mixed', 'direct', 'wound', 'blast', 'shock', 'standard'] as const;
 export type BuildStyle = typeof styles[number];
-export type Plan = { policy: 'search' | 'simple'; route: keyof typeof routes; build: BuildStyle; budget: number };
+export type Plan = {
+  policy: 'search' | 'simple'; route: keyof typeof routes; build: BuildStyle; budget: number;
+  edition?: 26 | 27; experiments?: RunState['experiments']; noBuy?: boolean;
+};
 
 const wanted: Record<BuildStyle, Round[]> = {
   mixed: [], standard: [],
@@ -29,6 +35,7 @@ const wanted: Record<BuildStyle, Round[]> = {
   direct: ['mixed','reinforced','follow_up','finisher','resonance','pain','vent_round','execution'],
 };
 const buy: Partial<Record<Round, number>> = {
+  stop: 14, lure: 15,
   vulnerability: 17, wounding_round: 23, serrated_round: 24, split_round: 15, pain: 14, mixed: 19,
   lead_round: 17, preserve_round: 13, overheat_round: 12, insulate_round: 17, finisher: 17,
   highExplosive: 14, dispersal: 8, explosive: 14, copy: 19, vent_round: 20, reinforced: 15,
@@ -78,6 +85,16 @@ export function shop(r: RunState, plan: Plan, allowAmmo = true) {
   const best = r.offers.filter(o => (allowAmmo || o.effect.kind !== 'ammo') && !offerPreview(r, o).disabled).sort((a, b) => score(b) - score(a))[0];
   const last = r.depth === 18;
   if (best && score(best) >= (last ? 14 : 20)) return takeOffer(r, best.id, rev);
+  // 일반 진열의 고가치 장비·탄약이 먼저다. 결전 직전에는 파편만 추가한다.
+  const item = r.throwableOffer;
+  if (item && !plan.noBuy && (r.depth < 17 || item.kind === 'frag') && r.throwables?.some(slot => !slot)) {
+    const cost = r.experiments?.price ?? 2;
+    const reserve = item.kind === 'frag' || item.kind === 'flash' ? 0 : 2;
+    if (r.credits >= cost + reserve) {
+      const purchased = buyThrowable(r,item.id,rev);
+      if (purchased !== r) return purchased;
+    }
+  }
   if (r.rerolls === 0 && r.credits >= 2) return rerollShop(r, rev);
   const upgrade = r.ownedAttachments.filter(id => !upgradePreview(r, id).reason)
     .sort((a, b) => gearValue(b, r) - gearValue(a, r))[0];
@@ -112,18 +129,18 @@ export function decideCamp(r: RunState, plan: Plan): RunState {
     }
     case 'shop': return shop(r, plan);
     case 'perk': {
-      const priority: Perk[] = ['quick','reserve','reload','confirm'];
+      const priority: Perk[] = ['quick','chamber','reserve','reload','confirm'];
       return choosePerk(r, priority.find(p => r.perkOffers!.includes(p))!, rev);
     }
     case 'mod': {
       if (!r.selectedMod) {
-        const priority: Mod[] = ['rapid','light','preheat','incendiary','retain','sustain'];
+        const priority: Mod[] = ['overcharge','rapid','light','preheat','incendiary','retain','sustain'];
         const m = priority.find(m => r.modOffers!.includes(m));
         return m ? selectMod(r, m, rev) : resolveModification(r, rev, true);
       }
       if (r.selectedCopy == null) {
         const score = (c: PhysicalRound) => (buy[c.round] ?? 0) + (c.round === 'pulse_shock_round' && r.selectedMod === 'rapid' ? 14 : 0);
-        const copy = r.copies!.filter(c => !c.mod && canModify(r.selectedMod!, c)).sort((a, b) => score(b) - score(a))[0];
+        const copy = r.copies!.filter(c => !c.mod && canModifyCopy(r,r.selectedMod!, c)).sort((a, b) => score(b) - score(a))[0];
         return copy ? selectCopy(r, copy.id, rev) : resolveModification(r, rev, true);
       }
       return resolveModification(r, rev);
@@ -134,12 +151,14 @@ export function decideCamp(r: RunState, plan: Plan): RunState {
 
 // 교환 결정과 새 손패 판단을 분리한다. 교환이 확정되기 전에는 새 카드를 모른다.
 export function exchangeChoice(s: LabEncounter) {
-  if (!s.perks?.includes('quick') || overheated(s)) return;
+  if (!s.perks?.includes('quick') || overheated(s) || !canExchangeCard(s.deck!) || canAdvance(s)) return;
   return s.deck!.hand.find(c => c.round === 'standard' && !c.mod)?.id;
 }
 function cardValue(c: PhysicalRound, target: LabEnemy, s: LabEncounter) {
   const round = c.round;
-  const bonus = (c.mod === 'rapid' ? 6 : 0) + (c.mod === 'incendiary' ? 3 : 0);
+  const bonus = (c.mod === 'rapid' ? 6 : 0) + (c.mod === 'incendiary' ? 3 : 0) + (c.mod === 'overcharge' ? 10 : 0);
+  if (round === 'stop') return target.grid!.tile <= 3 ? 26 : 7;
+  if (round === 'lure') return s.enemies.some(e => e.hp && e.grid!.tile > target.grid!.tile) ? 17 : 6;
   if (round === 'vulnerability') return target.vulnerable && target.vulnerable.remaining > 1 ? 8 : 18;
   if (round === 'execution') return target.hp / target.maxHp < 0.48 ? 22 : 6;
   if (round === 'split_round') return (target.wound || target.bloom || target.flower || target.spikes ? 25 : 11) + bonus;
@@ -154,6 +173,7 @@ function order(c: PhysicalRound, mode: number) {
   if (r === 'lead_round') return -9;
   if (isSupport(r)) return -7;
   if (r === 'vulnerability') return -6;
+  if (r === 'lure' || r === 'stop') return -5;
   if (r === 'serrated_round' || r === 'wounding_round') return -5;
   if (r === 'highExplosive' || r === 'explosive' || r === 'dispersal') return -4;
   if (r === 'split_round' || r === 'pulse_shock_round') return -2;
@@ -176,15 +196,29 @@ function beatOrder(cards: PhysicalRound[], s: LabEncounter, variant: number) {
   const rest = cards.filter(c => c !== weak && c !== strong);
   return { cells, placed: cells.map(i => i === beat.weak - 1 ? weak : i === beat.strong - 1 ? strong : rest.shift()!) };
 }
-function* candidates(s: LabEncounter, target: LabEnemy, capacity: number): Generator<VolleyInput> {
+// 일반 탄창과 약실을 한 번만 합친 뒤 최종 발사 순서에서 방출을 고른다.
+function release(s:LabEncounter, input:VolleyInput, capacity:number, variant:number) {
+  const locked = firingPlan(s,capacity,input.magazine,input);
+  if (!locked) throw Error('시뮬레이션 장전 실패');
+  if (!s.weaponCharge || variant===4) return input;
+  const sequence = locked.entries.map(entry=>entry.copy.round);
+  const eligible = locked.entries.filter((_,i)=>dischargeEligible(sequence,i));
+  const origin = s.boss?.id==='origin' && heartbeat(s.boss.turn,capacity).strong;
+  const selected = (origin && eligible.find(e=>e.cell===origin-1)) || (variant%2 ? eligible[0] : eligible.at(-1));
+  return selected ? {...input,dischargeId:selected.copy.id} : input;
+}
+
+function* candidates(s: LabEncounter, target: LabEnemy, capacity: number): Generator<VolleyInput[]> {
   const scores = new Map(s.deck!.hand.map(c => [c,cardValue(c,target,s)]));
   const hand = [...s.deck!.hand].sort((a,b) => scores.get(b)! - scores.get(a)!);
   const n = Math.min(capacity, hand.length);
   const hearing = target.hearing;
-  const cap = hearing ? Math.max(0, hearing.limit - hearing.shots) : capacity;
+  const chamber = s.deck!.chamber;
+  const cap = hearing ? Math.max(0, hearing.limit - hearing.shots - Number(!!chamber && !isSupport(chamber.round))) : capacity;
   const danger = s.enemies.some(e => e.hp > 0 && e.archetype === 'resonator');
   const partial = s.boss?.id === 'abyss' || danger || s.zone === 'hot' || s.perks?.includes('reload');
   const lengths = [n];
+  if (chamber && !n) yield [release(s,{targetId:target.id,turn:s.turns,magazine:[],copyIds:[]},capacity,0)];
   if (hearing) {
     const supports = hand.filter(c => isSupport(c.round)).length;
     const safe = Math.min(n,cap + supports);
@@ -210,8 +244,26 @@ function* candidates(s: LabEncounter, target: LabEnemy, capacity: number): Gener
     const key = placed.map(c => c.round + (c.mod ?? '')).join('/') + ':' + discharge;
     if (seen.has(key)) continue;
     seen.add(key);
-    yield { targetId:target.id, turn:s.turns, magazine, cells, copyIds:placed.map(c => c.id),
-      ...(discharge !== undefined && {dischargeIndex:discharge}) };
+    if (s.throwables) {
+      const input = {targetId:target.id,turn:s.turns,magazine,cells,copyIds:placed.map(c=>c.id)};
+      if (!size) {
+        yield [{...input,pass:true},...(chamber && n ? [release(s,input,capacity,variant)] : [])];
+        continue;
+      }
+      const group = [release(s,input,capacity,variant)];
+      if (s.perks?.includes('chamber') && (size>1 || chamber)) {
+        // 첫 발과 잘 맞는 실탄을 뒤로 옮긴 이월도 비교한다. 기원체의 칸은 움직이지 않는다.
+        const reserve = s.boss?.id==='origin' ? -1 :
+          placed.findIndex(c=>['lead_round','preserve_round','vulnerability','wounding_round','serrated_round'].includes(c.round));
+        const moved = reserve<0 || variant%2 ? placed : [...placed.filter((_,i)=>i!==reserve),placed[reserve]!];
+        group.push(release(s,{...input,magazine:moved.map(c=>c.round),copyIds:moved.map(c=>c.id),
+          reserveId:moved.at(-1)!.id},capacity,variant));
+      }
+      yield group;
+      continue;
+    }
+    yield [{ targetId:target.id, turn:s.turns, magazine, cells, copyIds:placed.map(c => c.id),
+      ...(discharge !== undefined && {dischargeIndex:discharge}) }];
   }
 }
 
@@ -222,7 +274,7 @@ function rank(start: LabEncounter, input: VolleyInput, kit: LoadoutSnapshot) {
   let heat = start.weaponHeat;
   let attacks = 0;
   // 즉시 읽고 버리는 탐색 프레임이다. 추후 실제 사격과 전투 정산은 전체 프레임으로 검증한다.
-  for (const frame of resolveLabVolley(focus,input.magazine,kit,'current',input,true)) {
+  for (const frame of resolveLabVolley(focus,input.magazine,kit,'current',{...input,forecast:!!start.throwables},true)) {
     end = frame.state;
     if (frame.kind === 'shot') attacks++;
     if (frame.kind === 'turn') heat = end.weaponHeat;
@@ -235,6 +287,10 @@ function rank(start: LabEncounter, input: VolleyInput, kit: LoadoutSnapshot) {
   const hp = end.playerHp!;
   const loss = start.playerHp! - hp;
   let value = end.stats.hpRemoved - start.stats.hpRemoved + bonus - loss * (start.boss ? 83 : 95);
+  if (input.reserveId!==undefined && end.deck!.chamber?.id===input.reserveId) {
+    const round = end.deck!.chamber.round;
+    if (round!=='copy' && round!=='follow_up') value += Math.min(17,(buy[round] ?? 6)*.8);
+  }
   for (const e of end.enemies) {
     if (!e.hp) continue;
     const prev = start.enemies.find(before => before.id === e.id);
@@ -272,13 +328,21 @@ function rank(start: LabEncounter, input: VolleyInput, kit: LoadoutSnapshot) {
   value += Number(end.weaponCharge ?? 0) * .68 + Number(end.weaponChargeRate ?? 0) * 3;
   return value;
 }
+export function publicBattle(state:LabEncounter):LabEncounter {
+  const deck = state.deck!;
+  const draw = [...deck.draw,...deck.discard].sort((a,b)=>a.id-b.id);
+  return { ...state, enemies:state.enemies.map(e=>e.cocoon ? {...e,cocoon:{...e.cocoon,key:'',forced:undefined}} : e),
+    deck:{...deck,key:'',draw,discard:[],shuffleIndex:0} };
+}
+
 export function decideVolley(state: LabEncounter, kit: LoadoutSnapshot, plan: Plan): VolleyInput {
+  if (canAdvance(state)) return {targetId:state.targetId,turn:state.turns,magazine:[],copyIds:[],advance:true};
   const targetId = state.enemies.find(e => e.hp)!.id;
   if (overheated(state)) return {targetId, turn:state.turns, magazine:[], copyIds:[], forceCool:true};
   // 교환 후 공개된 손패만 전달. 시드와 뽑기 순서, 보존 추첨값, 다음 손의 열은 보지 않는다.
-  const visible: LabEncounter = { ...state, deck:{ ...state.deck!, key:'', draw:[], discard:[], shuffleIndex:0 } };
-  if (plan.policy === 'simple') return physicalVolley(visible, kit);
+  const visible = publicBattle(state);
   const capacity = getMagazineCapacity(kit,undefined,'p220','current',state.turns);
+  if (plan.policy === 'simple') return physicalVolley(visible, kit);
   const choices = visible.enemies.filter(e => e.hp > 0).map(e => candidates(visible,e,capacity));
   let best: VolleyInput | undefined;
   let top = -Infinity;
@@ -287,8 +351,11 @@ export function decideVolley(state: LabEncounter, kit: LoadoutSnapshot, plan: Pl
     for (const stream of [...choices]) {
       const sample = stream.next();
       if (sample.done) { choices.splice(choices.indexOf(stream),1); continue; }
-      const score = rank(visible,sample.value,kit);
-      if (score > top) { top = score; best = sample.value; }
+      // 기본 장전 후보 수를 고정한다. 이월 특성을 얻어도 기존 후보가 예산 밖으로 밀리지 않는다.
+      for (const choice of sample.value) {
+        const score = rank(visible,choice,kit);
+        if (score > top) { top = score; best = choice; }
+      }
       if (++evaluated >= plan.budget) break;
     }
   }

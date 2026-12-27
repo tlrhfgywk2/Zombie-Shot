@@ -11,8 +11,8 @@ import { formatCharge, formatGrant } from './weaponCharge';
 import { knownAmmo as ammo, isRoundForEra, isSupport } from './ammoCatalog';
 import { duplicateCells, gripRule, placementBonuses, placementMatches, placementReasons } from './placement';
 
-const ordinal = (index: number) => ['첫', '두 번째', '세 번째', '네 번째', '다섯 번째', '여섯 번째'][index] + ' 발';
-const cellName = (cell: number) => (cell + 1) + '번 칸';
+const ordinal = (index: number) => ['첫', '두 번째', '세 번째', '네 번째', '다섯 번째', '여섯 번째', '일곱 번째'][index] + ' 발';
+const cellName = (cell: number) => cell === -1 ? '약실' : (cell + 1) + '번 칸';
 const position = (cell: number, index: number) => cellName(cell) + ' · ' + ordinal(index);
 
 export function chainBonus(shot?: Shot) {
@@ -48,17 +48,20 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
   const bonuses = placementBonuses(frames, cells, rule?.id);
   const planning = game.state.phase === 'planning';
   const header = root.querySelector<HTMLElement>('[data-grip-name]')!;
-  const compact = game.slots.filter(r => isRoundForEra(r, game.era));
+  const at = (cell: number, slots = game.slots) => cell === -1 ? game.chamber?.round : slots[cell];
+  const compact = cells.map(cell => at(cell));
   const count = frames.filter(f => f.kind === 'shot' || f.kind === 'support').length;
   const reason = rule && placementReasons[rule.condition];
   header.hidden = !rule;
   header.innerHTML = rule ? combatIcon('grip') + rule.name : '';
 
   function possible(cell: number) {
-    if (!rule || !planning || game.slots[cell] || (game.state.deck && cells.length >= game.state.deck.hand.length)) return false;
+    if (cell < 0 || !rule || !planning || game.slots[cell] || (game.state.deck && game.slots.filter(Boolean).length >= game.state.deck.hand.length)) return false;
     const index = cells.filter(i => i < cell).length;
     if (index >= count && (count < cells.length || frames.some(f => f.kind === 'shot' && !f.state.enemies.some(e => e.hp)))) return false;
-    return placementMatches(rule.condition, index, cells.length + 1, compact[index - 1]);
+    const released = game.heldCell !== undefined && cell > game.heldCell;
+    return placementMatches(rule.condition, index + Number(released), cells.length + 1 + Number(released),
+      (released ? game.slots[game.heldCell!] : compact[index - 1]) ?? undefined);
   }
 
   function badge(cell: number) {
@@ -69,10 +72,12 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
 
   function bind(cards: HTMLElement[]) {
     const buttons = [...root.querySelectorAll<HTMLElement>('[data-slot]')];
-    const controls = [...buttons, ...cards, header];
+    const chamber = root.querySelector<HTMLElement>('[data-chamber]');
+    const magazine = chamber ? [...buttons, chamber] : buttons;
+    const controls = [...magazine, ...cards, header];
     const editing = root.querySelector<HTMLElement>('[data-selected]')!;
     const mark = (index: number, value: string) => {
-      const button = buttons[index];
+      const button = index === -1 ? chamber : buttons[index];
       if (button) button.dataset.link = value;
     };
 
@@ -82,12 +87,12 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
       if (round && !candidate) return;
       const charge = candidate && isV19OrLater(game.era) ? chargeForecast(candidate.frames) : '';
       if (!rule) return charge ? { lines: [], charge } : undefined;
-      const cell = candidate ? selected : Number(button.dataset.slot);
+      const cell = candidate ? selected : button === chamber ? -1 : Number(button.dataset.slot);
       const slots = candidate?.slots ?? game.slots;
-      const order = candidate ? slots.flatMap((r, i) => r ? [i] : []) : cells;
+      const order = candidate?.order ?? cells;
       const index = order.indexOf(cell);
       const shown = candidate ? placementBonuses(candidate.frames, order, rule.id) : bonuses;
-      const conflicts = rule.condition === 'distinct' ? duplicateCells(slots) : [];
+      const conflicts = rule.condition === 'distinct' ? duplicateCells(order.map(i => at(i, slots) ?? null)).map(i => order[i]!) : [];
       const linked = rule.condition === 'afterSupport' || rule.condition === 'consecutive';
       const lines: string[] = [];
       const restore: (() => void)[] = [];
@@ -98,7 +103,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
 
       if (index >= 0) lines.push(label + position(cell, index));
       if (conflicts.length) {
-        const names = [...new Set(conflicts.map(i => ammo[slots[i]!].name))];
+        const names = [...new Set(conflicts.map(i => ammo[at(i, slots)!].name))];
         lines.push(rule.name + ' · ' + names.join('·') + ' 중복');
         conflicts.forEach(i => mark(i, 'duplicate'));
       } else if (button === header) {
@@ -115,7 +120,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
         mark(cell, 'receiver');
         if (linked) mark(order[index - 1]!, 'source');
         if (rule.condition === 'distinct') shown.forEach((_, i) => mark(i, 'receiver'));
-      } else if (!skipped && !isSupport(slots[cell]!)) {
+      } else if (!skipped && !isSupport(at(cell, slots)!)) {
         const shot = (candidate?.frames ?? frames).find(f => f.kind === 'shot' && f.shot.index === index);
         lines.push(rule.name + ' · ' + (shot?.kind === 'shot' && !shot.shot.hits.length ? '직접 타격 없음' : reason + ' 조건 불충족'));
       }
@@ -128,10 +133,12 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
       if (candidate) {
         editing.textContent = cellName(cell) + ' 미리보기';
         const changes: string[] = [];
-        buttons.forEach((slot, i) => {
-          const id = slots[i];
+        magazine.forEach((slot, n) => {
+          const i = slot === chamber ? -1 : n;
+          const id = at(i, slots);
           if (!id) return;
           const ordinal = order.indexOf(i);
+          if (ordinal === -1) return;
           const frame = candidate.frames.find(f => (f.kind === 'shot' && f.shot.index === ordinal)
             || (f.kind === 'support' && f.support.index === ordinal));
           const value = slot.querySelector<HTMLElement>('.slot-value')!;
@@ -178,7 +185,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
         header.classList.remove('inspecting');
         if (candidate) editing.textContent = cellName(selected) + ' 편집';
         for (const undo of restore) undo();
-        for (const slot of buttons) {
+        for (const slot of controls) {
           delete slot.dataset.link;
           delete slot.dataset.change;
         }

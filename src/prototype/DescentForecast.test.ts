@@ -12,10 +12,13 @@ function practice(depth: number, seed = '훈련-1') {
   const state = startLabEncounter(currentEncounter(run).stage, run.ownedAmmo, undefined, run.hp, [], 'current', kit, encounterDeckSeed(run));
   function preview(before: LabEncounter, n = 0, dischargeIndex?: number) {
     const copies = before.deck!.hand.slice(0, n);
-    const frames = [...resolveLabVolley(before, copies.map(c => c.round), kit, 'current',
-      { copyIds: copies.map(c => c.id), dischargeIndex, forecast: true })];
+    const resolve = (forecast: boolean) => [...resolveLabVolley(before, copies.map(c => c.round), kit, 'current',
+      { copyIds: copies.map(c => c.id), dischargeId: dischargeIndex === undefined ? undefined : copies[dischargeIndex]!.id, forecast })];
+    const frames = resolve(true);
     expect(frames.length).toBeGreaterThan(0);
-    return { text: descentForecast(before, frames), frames, next: frames.at(-1)!.state };
+    const next = resolve(false).at(-1)!.state;
+    expect(frames.at(-1)!.state.playerHp).toBe(next.playerHp);
+    return { text: descentForecast(before, frames), frames, next };
   }
   return { state, preview, movement: magazineMovementPercent(kit) };
 }
