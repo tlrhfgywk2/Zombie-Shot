@@ -24,12 +24,12 @@ import v25 from './fixtures/v25-before-d.json';
 
 const options = (d: number, seed = '선택') => routeOptions(seed, d, [], 'grid-v1', RUN_VERSION);
 const enter = (r: RunState) => enterEncounter(r, currentEncounter(r).id, 0, r.revision);
-const restore = (r: RunState) => readRun({getItem: () => JSON.stringify(r)}, true, 'deck', 26);
+const restore = (r: RunState) => readRun({getItem: () => JSON.stringify(r)}, true, 'deck', r.version);
 const plan = { policy:'search', build:'mixed', route:'mixed', budget:BUDGET } as const;
 
 it('68be88a에서 캡처한 24·25판의 전투, 경로와 상점 원장을 그대로 재생한다', () => {
-  expect(createOperation('탐사')).toMatchObject({version:26,generation:D});
-  expect(new Set([24,25,26].map(v=>storageKeys('deck',v).save)).size).toBe(3);
+  expect(createOperation('탐사')).toMatchObject({version:27,generation:D});
+  expect(new Set([24,25,26,27].map(v=>storageKeys('deck',v).save)).size).toBe(4);
   for (const fixture of [v24,v25]) {
     const raw = JSON.stringify(fixture);
     const run = readRun({ getItem:key=>key === storageKeys('deck',fixture.version).save ? raw : null },true,'deck')!;
@@ -235,7 +235,7 @@ it('청음수 사망 보고서 재생과 대기 중 패배는 보상·회복을 
 });
 
 it('실제 작전에서 결전 세 번을 거쳐 살아서 핵 파괴 후에만 종료한다',()=>{
-  const {run,record}=simulate('예비-2',plan,undefined,true);
+  const {run,record}=simulate('예비-2',{...plan,edition:26},undefined,true);
   expect(run.phase).toBe('victory');
   expect(run.encounters).toBe(21);
   expect(record.fights.slice(-3).map(f=>[f.in,f.paid,f.zone])).toEqual(Array(3).fill([5,0,undefined]));

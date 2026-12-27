@@ -2,6 +2,22 @@
 
 Node 24에서 저장소 루트의 `npm ci` 후 실행한다. 전투·경로·경제는 배포 코드와 공유한다. 정책, 탐색, 덱 표본, 통계와 재생 파일은 개발 도구에서만 불러온다. 결전 정보가 포함돼 있다.
 
+## 약실·투척 비교
+
+새 기본값은 27판 정책 `d-2`다. [비교 결과와 집계 기준](../../docs/expedition-chamber-balance.md)에 26판 재현과 고정 교전·자연 진행을 분리했다. 26판의 기본 설정을 재현할 때는 `--edition 26 --config default`를 쓴다. `--config baseline`은 장전 개편 전의 배포 설정과도 다른 초기 설계값이다.
+
+```sh
+npm run simulate:expedition -- --edition 27 --seed D-chamber-1 --trace --out simulation/turn.local
+npm run simulate:expedition -- --replay simulation/turn.local/mixed-mixed-search-1.json
+npm run simulate:expedition -- --depth 15 --build blast --kit lure --prefix D-fixed- --count 100 --out simulation/lure.local
+node tools/expedition-chamber-report.mjs --run --workers 6 --out simulation/chamber.local > simulation/chamber-summary.local
+```
+
+- 마지막 명령은 조건별 100개 시드, 총 3,300개 기록을 생성하고 짝비교한다. 동일 경로에서 `--run`을 빼면 기존 원장을 다시 집계한다. 판정기 번들, 시드, 덱 표본, 조건, 오류·미완료 여부를 검사한다.
+- 자연 진행은 `--no-flash`로 시작 섬광탄을 빼거나 `--price 1|2|3`으로 보급권 단가를 바꿀 수 있다. `--no-buy`는 투척 구매만 금지한다. `--overcharge`는 개조 후보를 추가하고 `--corrosion`은 각 교전의 두 번째 손에 한 차례 부식을 부여한다. 둘 다 기본값은 꺼짐이다.
+- 단일 교전 `--depth`의 `--kit plain`은 고정 표본에 투척물이 없는 조건이다. `chamber`는 이월 교범, `flash|sticky|pressure|frag|decoy`는 해당 품목 하나만 추가한다. `stop|lure`는 첫 무개조 표준탄 한 발을 같은 ID의 시험탄으로 대체한다. `overcharge`는 첫 무개조 강화탄에 과충전, `corrosion`은 부식 1회를 적용한다. 이 설정은 고정 교전 측정에만 쓴다.
+- `--supply`, `--lean`, `--flight`는 과거 실험 재현용 26판 진단이다. 아래의 과거 행렬과 고정 시나리오 결과를 재현할 때도 `--edition 26`을 지정한다. 과거 재생 파일은 저장된 판본으로 자동 실행된다.
+
 ## 자연 진행
 
 ```sh

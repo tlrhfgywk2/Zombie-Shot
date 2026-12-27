@@ -2,13 +2,13 @@ import { expect, it } from 'vitest';
 import direct from '../../simulation/expedition/loadout/replays/direct-adaptive.json';
 import { serializeRun } from '../run/saveLog';
 import { attachmentDefinition } from '../data/attachmentDefinitions';
-import { createOperation, currentEncounter, enterEncounter, finishFight, setEquipment } from '../run/campaign';
+import { createV26Operation, currentEncounter, enterEncounter, finishFight, setEquipment } from '../run/campaign';
 import { simulateLoadout, supplyAction } from './ExpeditionLoadout';
 import { BUDGET, type Plan } from './ExpeditionPolicy';
 import { fight, simulate } from './ExpeditionRunner';
 import { supplyDiagnostic } from './ExpeditionSupply';
 
-const plan: Plan = { route: 'mixed', build: 'mixed', budget: BUDGET, policy: 'search' };
+const plan: Plan = { edition:26,route: 'mixed', build: 'mixed', budget: BUDGET, policy: 'search' };
 const light = 'lightweightMagazine';
 const comparisons = [11, 15, 16, 17, 18, 19, 20, 21];
 
@@ -29,7 +29,7 @@ function checkStore({ run, record }: ReturnType<typeof simulateLoadout>) {
   const prices = { ammo: 0, gear: 0, upgrade: 0, remove: 0, reroll: 0, heal: 0 };
   const displays = [];
   const paired: number[] = [];
-  let state = createOperation(run.seed, run.buildId, run.instanceId);
+  let state = createV26Operation(run.seed, run.buildId, run.instanceId);
   for (const action of run.log) {
     if (action.type === 'fight') {
       state = finishFight(state, action.encounterId, action.volleys, action.atRevision);

@@ -6,6 +6,7 @@ import { PREVIOUS_STANDARDS } from '../../prototype/ammoDeck';
 import { BURST_SAC } from '../../prototype/runEnemyTuning';
 import { combatLoadout, currentEncounter, runEra, type RunState, type VolleyInput } from '../campaign';
 import { MODS } from '../../prototype/tactics';
+import { THROWABLES } from '../../prototype/throwables';
 import { floorAt, positionAt, branchLabel } from '../content';
 import { ammoOptions } from '../economy';
 
@@ -25,6 +26,8 @@ export const boundaries = (run: Partial<RunState>) => {
 function entry(run: RunState) {
   const { depth, revision, hp, maxHp, credits, ownedAmmo, ownedAttachments, attachments, attachmentLevels, capacity, catalysts } = run;
   return { depth, floor: floorAt(depth, run.version), slot: positionAt(depth, run.version),
+    ...(run.throwables && { throwables: run.entryItems ?? run.throwables }),
+    ...(run.experiments && { experiments: run.experiments }),
     ...(run.inFlight && { resumedTurns: run.inFlight.length }),
     ...(run.copies && { copies: run.copies, perks: run.perks, branches: run.schedule.map(e => e.branch ?? 0) }), revision, encounter: currentEncounter(run),
     hp, maxHp, credits, capacity, catalysts, ownedAmmo, standard: run.ammoMode ? run.standardCount ?? PREVIOUS_STANDARDS : null,
@@ -32,12 +35,13 @@ function entry(run: RunState) {
 }
 
 function snapshot(state: LabEncounter) {
-  return { ...(state.boss && { boss: state.boss }), ...(state.rules && { waves: state.stats.waves ?? 0, pending: state.divisionQueue.map(e => e.id) }),
+  return { ...(state.throwables && { throwables: state.throwables, decoys: state.decoys, chamber: state.deck?.chamber,
+    exhausted: state.deck?.exhausted, corroded: state.deck?.corroded }), ...(state.boss && { boss: state.boss }), ...(state.rules && { waves: state.stats.waves ?? 0, pending: state.divisionQueue.map(e => e.id) }),
     hp: state.playerHp, targetId: state.targetId, heat: state.weaponHeat, charge: state.weaponCharge, ...(state.weaponChargeRate && { chargeRate: state.weaponChargeRate }), phase: state.phase,
     enemies: state.enemies.map(({ id, archetype, position, grid, hp, maxHp, shield, revivalSpent, splitSpent, wound, explosionStack, vulnerable, origin,
-      flower, hearing, cocoon, drainsSpent, drainLoss, flight, spikes, aiStep, bossPhase, life, hiveStacks, revivalPending, awaitingPlanning, summonsRemaining }) => ({
+      flash, slow, flower, hearing, cocoon, drainsSpent, drainLoss, flight, spikes, aiStep, bossPhase, life, hiveStacks, revivalPending, awaitingPlanning, summonsRemaining }) => ({
       id, archetype, position, ...(grid && { grid }), ...(state.rules && { maxHp, revivalSpent, splitSpent }), hp, shield, wound, explosionStack, vulnerable, origin, aiStep, bossPhase, life, hiveStacks,
-      revivalPending, awaitingPlanning, summonsRemaining,
+      flash, slow, revivalPending, awaitingPlanning, summonsRemaining,
       ...(cocoon && { remaining: cocoon.remaining, adultMaxHp: cocoon.adultMaxHp, forced: cocoon.forced }),
       ...(flower && { flower }), ...(hearing && { hearing }), drainsSpent, drainLoss, flight, spikes,
     })) };
@@ -60,7 +64,7 @@ export interface Incoming {
 // 실제 제어기가 발행한 프레임만 읽는다. 재생 검사도 동일한 형식으로 투영한다.
 export function observedTurn(start: LabEncounter, choice: VolleyInput, frames: LabFrame[], cells: number[]) {
   const { magazine, copyIds, turn, targetId, dischargeIndex } = choice;
-  const input: VolleyInput = { ...(choice.cells && { cells: choice.cells }), ...(choice.formChoice && { formChoice: choice.formChoice }), ...(choice.forceCool && { forceCool: true }),
+  const input: VolleyInput = start.throwables ? structuredClone(choice) : { ...(choice.cells && { cells: choice.cells }), ...(choice.formChoice && { formChoice: choice.formChoice }), ...(choice.forceCool && { forceCool: true }),
     ...(choice.exchangeId !== undefined && { exchangeId: choice.exchangeId }), targetId, magazine, copyIds, turn, ...(dischargeIndex !== undefined && { dischargeIndex }) };
   const number = start.turns + 1;
   const end = frames.at(-1)!;
@@ -89,7 +93,7 @@ export function observedTurn(start: LabEncounter, choice: VolleyInput, frames: L
     if (f.kind === 'fixed') events.push({ frame, ...f.hit });
     if (f.kind === 'shot' || f.kind === 'support') {
       const shot = f.kind === 'shot' ? f.shot : f.support;
-      fired.push({ frame, cell: cells[shot.index], round: shot.round, copyId: copyIds?.[shot.index],
+      fired.push({ frame, cell: f.entry ? f.entry.cell : cells[shot.index], round: shot.round, copyId: f.entry?.copy.id ?? copyIds?.[shot.index],
         targetId: f.kind === 'shot' ? f.targetId : null, damage: f.kind === 'shot' ? f.shot.damage : 0,
         heat: f.state.weaponHeat, charge: f.state.weaponCharge,
         ...(f.state.weaponChargeRate && { chargeRate: f.state.weaponChargeRate }),
@@ -111,7 +115,7 @@ export function observedTurn(start: LabEncounter, choice: VolleyInput, frames: L
     }
   }
   return { number, hand: start.deck?.hand ?? null, available: start.remainingAmmo, input, cells, fired,
-    unfired: cells.slice(fired.length), switches, actions, events, incoming, before: snapshot(start), after: snapshot(end.state),
+    unfired: start.throwables ? cells.filter(cell => !frames.some(f => f.entry?.cell === cell)) : cells.slice(fired.length), switches, actions, events, incoming, before: snapshot(start), after: snapshot(end.state),
     complete: end.kind === 'cleanup' || end.kind === 'defeat' || end.kind === 'victory' };
 }
 export type Turn = ReturnType<typeof observedTurn>;
@@ -184,7 +188,7 @@ const actionName: Record<string, string> = { ...strikes, artillery: '포격', le
 const source = (hit: Incoming) => hit.enemy === 'boss' ? actionName[hit.action]! : hit.enemy === 'poison' ? '독성지대' : MONSTERS[hit.enemy].name + ' · ' + (actionName[hit.action] ?? hit.action);
 export function addTurn(attempt: Attempt, turn: Turn) {
   attempt.firstTarget ??= turn.input.targetId;
-  if (attempt.turns.at(-1)?.number === turn.number) attempt.turns.pop();
+  if (!turn.before.throwables && attempt.turns.at(-1)?.number === turn.number) attempt.turns.pop();
   attempt.turns.push(turn);
   if (!turn.complete) return;
   for (const hit of turn.incoming) {
@@ -213,7 +217,7 @@ export function committed(report: Report, run: RunState) {
       report.totals.sources[key] = (report.totals.sources[key] ?? 0) + amount;
     }
     const { volleys, ...summary } = action;
-    if (attempt.loss !== loss || attempt.turns.at(-1)?.number !== volleys.length) report.partial = true;
+    if (attempt.loss !== loss || attempt.turns.length !== volleys.length) report.partial = true;
     logged = summary;
   }
   const last = report.attempts.at(-1);
@@ -245,10 +249,25 @@ export function boundReport(report: Report, limit = LIMIT_BYTES) {
 }
 
 function turnText(t: Turn) {
-  const { magazine, targetId, dischargeIndex } = t.input;
+  const { magazine, targetId, dischargeIndex, dischargeId, reserveId, throwAim, swapId } = t.input;
   const hand = t.hand?.map(c => knownAmmo[c.round].name + '#' + c.id + (c.mod ? '·' + MODS[c.mod].name : '')).join(' · ') ?? '재고 방식';
-  const order = magazine.map((r, i) => knownAmmo[r].name + (t.input.copyIds ? '#' + t.input.copyIds[i] : '')
-    + (i >= t.fired.length ? '(미발사)' : '')).join(' → ');
+  const chamber = t.before.chamber;
+  const order = magazine.map((r, i) => {
+    const id = t.input.copyIds?.[i];
+    const fired = t.before.throwables ? t.fired.some(c => c.copyId === id) : i < t.fired.length;
+    const status = id !== undefined && id === reserveId ? t.after.chamber?.id === id ? '(이월)' : '(이월 취소)'
+      : fired ? '' : '(미발사)';
+    return knownAmmo[r].name + (id === undefined ? '' : '#' + id) + status;
+  });
+  const tactical = !!throwAim || swapId !== undefined;
+  if (!tactical && !t.input.forceCool && !t.input.pass && !t.input.advance && chamber) {
+    order.unshift('약실 ' + knownAmmo[chamber.round].name + '#' + chamber.id);
+  }
+  const planned = order.length - Number(reserveId !== undefined);
+  const item = throwAim && t.before.throwables?.find(v => v?.id === throwAim.itemId);
+  const action = throwAim ? (item ? THROWABLES[item.kind].name : throwAim.itemId) + ' 투척 → ' + (throwAim.targetId ?? throwAim.center + '칸')
+    : swapId !== undefined ? '빠른 손 #' + swapId : t.input.forceCool ? '강제 냉각' : order.join(' → ') || '턴 넘기기';
+  const discharge = dischargeId !== undefined ? '#' + dischargeId : dischargeIndex === undefined ? '없음' : dischargeIndex + 1 + '번째';
   const form = t.input.formChoice;
   const override = form ? ' · 변태 지정 ' + (form.form ? MONSTERS[form.form].name : '무작위') : '';
   const changes = t.events.flatMap(event => event.type === 'transform' ? ['변태 · ' + MONSTERS[event.form].name]
@@ -257,10 +276,10 @@ function turnText(t: Turn) {
     : event.type === 'pull' && event.targets.length ? ['날갯짓 · ' + event.targets.length + '기 → ' + event.tile + '칸'] : []);
   const damage = t.incoming.map(hit => `
 ${source(hit)} · ${hit.before} → ${hit.after} (원피해 ${hit.raw})`).join('');
-  return `${t.number}턴 · 표적 ${targetId} · 방출 ${dischargeIndex === undefined ? '없음' : dischargeIndex + 1 + '번째'}
+  return `${t.number}턴 · 표적 ${targetId}${tactical ? '' : ' · 방출 ' + discharge}
 손패  ${hand}
-순서  ${t.input.exchangeId === undefined ? '' : '빠른 손 #' + t.input.exchangeId + ' · '}${t.input.forceCool ? '강제 냉각' : order || '턴 넘기기'}${override}${changes.length ? '\n' + changes.join(' · ') : ''}
-체력 ${t.before.hp} → ${t.after.hp} · 발사 ${t.fired.length}/${magazine.length}${t.complete ? '' : ' · 진행 중'}${damage}`;
+순서  ${t.input.exchangeId === undefined ? '' : '빠른 손 #' + t.input.exchangeId + ' · '}${action}${override}${changes.length ? '\n' + changes.join(' · ') : ''}
+체력 ${t.before.hp} → ${t.after.hp}${tactical ? '' : ' · 발사 ' + t.fired.length + '/' + planned}${t.complete ? '' : ' · 진행 중'}${damage}`;
 }
 
 const groups = (values: Record<string, number>) => Object.entries(values).map(([k, v]) => k + ' ' + v).join(', ') || '없음';

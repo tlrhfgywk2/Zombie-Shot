@@ -13,6 +13,8 @@ import { upgradePanel } from './RunUpgrade';
 import { MUTATIONS } from '../prototype/mutations';
 import { equipmentName, resolvedAttachment, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import { MONSTERS } from '../prototype/labArena';
+import { THROWABLES } from '../prototype/throwables';
+import { dVersion } from './dPlan';
 import { elevenVersion, usesTileBlast, mutationOrder, floorSize, RUN_VERSION, positionAt, floorAt, positionLabel, branchLabel, RUN_TUNING, type AmmoMode } from './content';
 import { combatCredits, paidRemoval, ammoOptions, isCurrentOffer, rerollCost, type RunOffer } from './economy';
 import { combatIcon } from '../prototype/CombatIcons';
@@ -45,7 +47,7 @@ const floorClear = (run: RunState) => !isD(run) && isFloorRun(run) && !currentEn
 const modeLabel = (mode: AmmoMode) => mode === 'deck' ? `${HAND_SIZE}발 뽑기` : '기존 재고 방식';
 
 export function titleScreen(save: RunState | null, best = 0, mode: AmmoMode = 'deck', otherSave = false, version = save?.version ?? RUN_VERSION) {
-  const d = mode === 'deck' && version === RUN_VERSION;
+  const d = mode === 'deck' && dVersion(version);
   const six = mode === 'deck' && version === SIX_VERSION;
   const eleven = mode === 'deck' && elevenVersion(version);
   return `<section class="operation-cover">
@@ -55,7 +57,7 @@ export function titleScreen(save: RunState | null, best = 0, mode: AmmoMode = 'd
       <p>${d ? '동굴을 따라 진원지로 내려가 감염원을 제거하세요.' : six ? '5층의 수문을 돌파하고 동굴 깊은 곳의 감염원을 제거하세요.' : eleven ? '층마다 돌연변이가 하나씩 늘어납니다. 11층 성채수를 쓰러뜨리고 살아남으세요.' : '층마다 성채수를 쓰러뜨리고 더 깊이 내려가세요.'}</p>
       ${best && (!d || best < D_DEPTH || save?.depth === D_DEPTH) ? `<p class="sector-label">최고 도달 ${positionLabel(best, mode === 'deck' ? version : undefined)}</p>` : ''}
       <div class="cover-actions">${save ? `<button class="primary" data-continue>이어하기 <span>→</span></button>
-        <small>${progressLabel(save)} · 체력 ${save.hp}/${save.maxHp}${save.phase === 'combat' ? save.inFlight ? ' · 다음 턴부터 재개' : ' · 조우 진입부터 재개' : ''}</small>` : ''}
+        <small>${progressLabel(save)} · 체력 ${save.hp}/${save.maxHp}${save.phase === 'combat' ? save.version === RUN_VERSION ? ' · 전투 계획부터 재개' : save.inFlight ? ' · 다음 턴부터 재개' : ' · 조우 진입부터 재개' : ''}</small>` : ''}
         <button class="${save ? '' : 'primary'}" data-new>새 작전${d ? ' · 심부 탐사' : six ? ' · 6층 돌파' : eleven ? ' · 11층 돌파' : ''} <span>↗</span></button>
         ${otherSave ? `<button data-resume-other>${mode === 'deck' ? '기존 재고 방식' : `${HAND_SIZE}발 뽑기`} 이어하기 <span>→</span></button>` : ''}
         <div class="guide-buttons"><button data-guide="ammo">탄약</button><button data-guide="gear">부착물</button></div>
@@ -145,7 +147,7 @@ export function kit(run: RunState) {
     ${stock.map(r => `<li data-ammo-info><span class="kit-ammo">${ammo[r].name}${ammoStats(r, false, effects, { deckMode: !!run.ammoMode, ...encounterBalance(run), tileBlast: usesTileBlast(run.version) })}</span><span class="kit-quantity">${ammoStock(run.ownedAmmo[r] ?? 0, { unit: '발' })}
       ${ammoRemovalPreview(run, 'discard', r, 1, runEra(run)).valid ? `<button data-open-discard="${r}" aria-label="${ammo[r].name} 폐기">폐기</button>` : ''}</span></li>`).join('')}</ul></section>
     <section>${isFour(run) ? `${run.perks?.length ? '<h3>전술 특성</h3>' : ''}
-      ${run.perks?.map(p => `<details><summary>${PERKS[p].name}</summary>${PERKS[p].detail}</details>`).join('')}
+      ${run.perks?.map(p => `<details><summary>${PERKS[p].name}${run.version >= 27 && p === 'reserve' ? ' · ▤ 손패 보존' : ''}</summary>${PERKS[p].detail}</details>`).join('')}
       ${run.copies?.filter(c => c.mod).map(c => `<p>${ammo[c.round].name} #${c.id + 1} ${modBadge(c.mod)}</p>`).join('')}`
       : `<h3>변이 촉진제 ${run.catalysts}개</h3>`}<h3>부착물</h3><ul>${ATTACHMENT_SLOT_ORDER.map(slot => {
       const item = run.attachments[slot];
@@ -160,7 +162,7 @@ function removalList(run: RunState) {
     const p = ammoRemovalPreview(run, 'remove', 'standard', 1, runEra(run));
     const standards = run.copies.filter(c => c.round === 'standard');
     return `<p>표준탄 1발 · 보급권 ${p.cost}장 ${p.reason}</p>
-      <div class="copy-picker">${standards.map(c => `<button data-open-remove="standard" data-physical="${c.id}" ${p.valid ? '' : 'disabled'}>
+      <div class="copy-picker">${standards.map(c => `<button data-open-remove="standard" data-physical="${c.id}" ${ammoRemovalPreview(run, 'remove', 'standard', 1, runEra(run), c.id).valid ? '' : 'disabled'}>
         <b>표준탄 #${c.id + 1}</b>${modBadge(c.mod)}</button>`).join('')}</div>`;
   }
   const rounds = ['standard' as const, ...carriedRounds(run)];
@@ -292,6 +294,25 @@ function aidService(run: RunState) {
     <button data-first-aid="${visit}" ${reason ? 'disabled' : ''}>${reason || '치료'}</button></section>`;
 }
 
+function throwableShelf(run: RunState) {
+  if (!run.throwables) return '';
+  const offer = run.throwableOffer;
+  const full = run.throwables.every(Boolean);
+  const price = run.experiments?.price ?? 2;
+  const bag = run.throwables.map(t => t ? THROWABLES[t.kind].name : '빈칸');
+  const note = run.depth === 18 ? '<p>결전의 보스와 부위는 제어 면역입니다. 파편 수류탄만 피해를 줍니다.</p>' : '';
+  if (!offer) return `<div class="throw-supply"><b>투척물</b><span>${bag.join(' · ')}</span>${note}</div>`;
+  const { name, summary } = THROWABLES[offer.kind];
+  const replacement = full ? `<select aria-label="교체할 투척물" data-replacement>
+    <option value="">교체할 투척물 선택</option>
+    ${run.throwables.map((item, i) => `<option value="${html(item!.id)}">${i+1}번 · ${bag[i]} 폐기</option>`).join('')}
+    </select><button data-cancel-replacement hidden>취소</button>` : `<span>소지 · ${bag.join(' / ')}</span>`;
+  return `<div class="throw-supply">
+    <div><b>${name}</b><span>${summary}</span></div>
+    ${replacement}<button data-buy-throwable="${html(offer.id)}" ${full || run.credits < price || run.pending ? 'disabled' : ''}>
+      ${full ? '교체 확정' : '구매'} · 보급권 ${price}장</button>${note}</div>`;
+}
+
 export function offersScreen(run: RunState, shopTab: ShopTab = 'buy', selection?: string) {
   if (isFour(run) && (shopTab === 'duplicate' || shopTab === 'sell')) shopTab = 'buy';
   const price = rerollCost(run.rerolls);
@@ -306,6 +327,7 @@ export function offersScreen(run: RunState, shopTab: ShopTab = 'buy', selection?
       <span>${deckCount(run)}특수탄 <b data-carry-count>${capacityCount(run)}</b></span></div>
     <div class="shop-services">${aidService(run)}${capacityService(run)}</div>
     ${shopTab === 'upgrade' ? upgradePanel(run, selection) : shopTab === 'duplicate' ? duplicationPanel(run, selection) : shopTab === 'remove' && paidRemoval(run) ? removalList(run) : shopTab === 'sell' && !run.ammoMode ? saleList(run) : `<div class="offer-grid shop-offers">${run.offers.filter(o => isCurrentOffer(o, runEra(run))).map(o => offerCard(run, o)).join('')}</div>`}
+    ${shopTab === 'buy' ? throwableShelf(run) : ''}
     <div class="trade-navigation">
       ${shopTab === 'buy' ? `<button data-reroll ${run.credits < price || run.pending ? 'disabled' : ''}>진열 교체 · ${price ? `보급권 ${price}장` : '무료'}</button>` : ''}
       ${shopTab === 'duplicate' && !run.pending ? `<button data-close-duplicate>${duplicationUsed(run) ? '구매로 돌아가기' : '취소'}</button>` : ''}
@@ -368,6 +390,7 @@ export function summaryScreen(run: RunState, compact = false, best = 0) {
       <h1>${terminal ? victory ? isFiniteRun(run) ? '작전 성공' : '탈출 성공' : '작전 중 사망' : floorClear(run) ? floorAt(run.depth, run.version) + '층 클리어' : status}</h1>
       ${!isD(run) || currentEncounter(run).finalBoss ? `<h2>${html(stage.name)}</h2>` : ''}
       ${terminal && isFiniteRun(run) ? `<p class="cleared-count">${victory && !isD(run) ? isSix(run) ? '6층 클리어 · ' : '11층 클리어 · ' : ''}교전 ${run.encounters}회 완료</p>` : ''}
+      ${result.throwableKill ? '<div class="floor-payout">파편 수류탄으로 처치</div>' : ''}
       ${victory && result.finish ? `<div class="floor-payout">P220 · ${ammo[result.finish.round].name} #${result.finish.copyId + 1} · ${{ shot: '사격', instant: '즉시 메아리', delayed: '지연 메아리' }[result.finish.method]}</div>` : ''}
       ${victory && isEleven(run) ? `<div class="floor-payout">전투 종료 체력 ${result.combatHp} → 정산 ${result.hp}/${run.maxHp} · 보급권 +${encounterFight(run)!.settlement.totalCredits}장</div>` : ''}
       ${!terminal && kind === 'boss' ? nextMutation(run) : ''}

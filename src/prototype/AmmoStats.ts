@@ -44,11 +44,12 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
   if (round === 'copy') return copy(effects);
   if (d.role === 'support') return ammoStat('support', d.scope, deckMode && round === 'preserve_round' ? deckPreserve.detail : d.detail);
   const bases = 'secondHit' in d ? [d.base, d.secondHit] : Array<number>('hits' in d ? d.hits : 1).fill(d.base);
+  if (mod === 'overcharge' && bases[0]) bases[0] += MODS.overcharge.value;
   if (d.base && mod === 'rapid') bases.push(MODS.rapid.value);
   if (d.base) {
     const highestHit = highestDirectHit(bases);
     const adjusted = bases.map((base, hit) => effects.direct(base, { hit, hits: bases.length, originalBase: base, highestHit }));
-    if (mod === 'rapid' || adjusted.some((base, i) => base !== bases[i])) return damageHits(adjusted, '장착 효과 반영 기본 피해', detail);
+    if (mod === 'rapid' || mod === 'overcharge' || adjusted.some((base, i) => base !== bases[i])) return damageHits(adjusted, '장착 효과 반영 기본 피해', detail);
   }
   if ('secondHit' in d) return ammoStat('damage', `${d.base}→${d.secondHit}`, `기본 피해 · 첫 타격 ${d.base}, 두 번째 타격 ${d.secondHit}`);
   if ('hits' in d) return ammoStat('damage', `${d.base}×${d.hits}`, `기본 피해 ${d.base}씩 ${d.hits}회 타격`);

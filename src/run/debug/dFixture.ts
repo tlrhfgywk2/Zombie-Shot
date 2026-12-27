@@ -1,4 +1,6 @@
 import { compatible } from '../../prototype/tactics';
+import { countRounds } from '../../prototype/ammoDeck';
+import { THROWABLES, type ThrowableKind } from '../../prototype/throwables';
 import { createOperation } from '../campaign';
 import { routeOptions, positionAt } from '../content';
 import { D_DEPTH } from '../operation';
@@ -24,6 +26,23 @@ export function debugD(params: URLSearchParams) {
   if (params.get('runDebug') !== '1' || params.get('operation') !== 'd' ||
       !Number.isInteger(depth) || depth < 1 || depth > D_DEPTH) return;
   const build = params.get('build') ?? '';
-  return dFixture(depth, params.get('seed')?.slice(0,96) || '훈련-1',
+  const run = dFixture(depth, params.get('seed')?.slice(0,96) || '훈련-1',
     Object.hasOwn(builds, build) ? build as Build : 'direct', Number(params.get('capacity')), params.get('branch') === '2' ? 2 : 1);
+  if (params.get('chamber') === '1' || build === 'control') run.perks = [...run.perks!, 'chamber'];
+  if (build === 'control') {
+    const rounds = ['stop', 'lure', 'preserve_round', 'copy', 'pulse_shock_round', 'pulse_shock_round', 'lead_round', 'highExplosive'] as const;
+    run.copies = run.copies!.map((copy, id) => {
+      const round = rounds[id];
+      return round ? { id, round, ...(id < 2 && { mod: 'rapid' as const }) } : copy;
+    });
+    const { standard, ...owned } = countRounds(run.copies);
+    run.standardCount = standard;
+    run.ownedAmmo = owned;
+  }
+  const items = params.get('items')?.split(',') ?? [];
+  if (items.length) run.throwables = [0, 1].map(index => {
+    const kind = items[index] as ThrowableKind;
+    return Object.hasOwn(THROWABLES, kind) ? { id: 'practice-' + index, kind } : null;
+  });
+  return run;
 }

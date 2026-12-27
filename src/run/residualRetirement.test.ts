@@ -20,7 +20,7 @@ const memory = () => {
 
 describe('v18 잔류탄 퇴역', () => {
   it('현행 탄약·보상·상점·복제·장전 및 시험장에서 제외한다', () => {
-    expect(Object.keys(ammo)).toHaveLength(25);
+    expect(Object.keys(ammo)).toHaveLength(27);
     expect(isRound('residual')).toBe(false);
     expect(isKnownRound('residual')).toBe(true);
     expect(isRoundForEra('residual', 'v17')).toBe(true);

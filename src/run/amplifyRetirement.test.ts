@@ -20,14 +20,15 @@ import fixture from './fixtures/v23-amplify.json';
 const retired = 'amplify_round';
 it('v24는 21종의 공격탄과 4종의 지원탄만 허용하며 모든 장전·거래 입력을 검사한다', () => {
   const run = createV24Operation('탄종');
-  const entries = Object.keys(ammo);
+  const entries = ['standard', ...roundsForEra('current', run.version)];
+  expect(Object.keys(ammo)).toHaveLength(27);
   expect(entries).toHaveLength(25);
   expect(entries.filter(isRound).filter(isSupport)).toEqual(['lead_round', 'overheat_round', 'insulate_round', 'preserve_round']);
-  expect(currentRounds).toEqual(roundsForEra('v23').filter(r => r !== retired));
-  expect(new Set(entries)).toEqual(new Set(['standard', ...currentRounds]));
+  expect(roundsForEra('current', run.version)).toEqual(roundsForEra('v23').filter(r => r !== retired));
+  expect(new Set(entries)).toEqual(new Set(['standard', ...currentRounds.filter(r => !['stop', 'lure'].includes(r))]));
   for (const id of Object.keys(knownAmmo)) {
-    expect(isRound(id)).toBe(entries.includes(id));
-    expect(isRoundForEra(id, runEra(run))).toBe(entries.includes(id));
+    expect(isRound(id)).toBe(Object.hasOwn(ammo, id));
+    expect(isRoundForEra(id, runEra(run))).toBe(Object.hasOwn(ammo, id));
   }
   const ownedAmmo = { amplify_round: 1 };
   expect(usableSupport(retired, { serrated_round: 1 })).toBe(false);
@@ -54,7 +55,7 @@ it('v24는 21종의 공격탄과 4종의 지원탄만 허용하며 모든 장전
 
 it('남은 탄종의 가중치와 순서를 보존하고 상점·재추첨·위험 보상은 세 종류씩 채운다', () => {
   const bag = createV24Operation('검증');
-  for (const id of currentRounds) {
+  for (const id of roundsForEra('current', bag.version)) {
     const owned = { ...bag, ownedAmmo: { [id]: 1 } };
     const old = rewardPool(owned, 'v23').filter(o => o.round !== retired);
     expect(rewardPool(owned)).toEqual(old);
@@ -71,7 +72,7 @@ it('남은 탄종의 가중치와 순서를 보존하고 상점·재추첨·위�
       rounds.forEach(r => seen[n]!.add(r));
     });
   }
-  for (const pool of seen) expect(pool).toEqual(new Set(currentRounds));
+  for (const pool of seen) expect(pool).toEqual(new Set(roundsForEra('current', bag.version)));
 });
 
 it('75dd238에서 구매한 실탄과 진열을 그대로 복구하고 재추첨 뒤에도 v24와 별도 키로 이어간다', () => {

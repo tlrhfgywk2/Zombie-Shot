@@ -2,7 +2,7 @@ import { bossVolley } from './BossPolicy';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { ammo, dischargeEligible, isRound, type Round } from '../prototype/ammoCatalog';
-import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from '../prototype/labEncounter';
+import { canAdvance, quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter } from '../prototype/labEncounter';
 import { canModify, overheated, type Mod, type PhysicalRound } from '../prototype/tactics';
 import { runEra, acknowledgeResults, advanceRun, choosePerk, chooseRoute, combatLoadout, currentEncounter,
   encounterDeckSeed, enterEncounter, mutationLimit, finishFight, firstAid, rerollShop, resolveModification, selectCopy,
@@ -19,6 +19,15 @@ const priority: Partial<Record<Round, number>> = {
 };
 const value = (c: PhysicalRound) => (priority[c.round] ?? 4) + (c.mod === 'rapid' ? 5 : 0);
 export function physicalVolley(state: LabEncounter, kit: LoadoutSnapshot): VolleyInput {
+  if (canAdvance(state)) return { targetId:state.targetId, turn:state.turns, magazine:[], copyIds:[], advance:true };
+  const input = regularVolley(state,kit);
+  if (state.throwables && input.dischargeIndex!==undefined) {
+    input.dischargeId = input.copyIds![input.dischargeIndex];
+    delete input.dischargeIndex;
+  }
+  return input;
+}
+function regularVolley(state: LabEncounter, kit: LoadoutSnapshot): VolleyInput {
   const hand = [...state.deck!.hand];
   const turn = state.turns;
   if (state.boss) return bossVolley(state, state.boss.id === 'warden' ? 'interrupt' : state.boss.id === 'origin' ? 'order' : 'adaptive');
@@ -55,9 +64,12 @@ export function playFourFight(run: RunState, observe?: (state: LabEncounter, bef
   while (state.phase === 'planning') {
     observe?.(state, beforePlanning);
     const weak = state.deck!.hand.find(c => c.round === 'standard' && !c.mod);
-    if (weak && !overheated(state)) state = quickExchange(state, weak.id);
+    if (weak && !overheated(state) && !canAdvance(state)) state = quickExchange(state, weak.id);
     const input = physicalVolley(state, kit);
-    if (state.deck!.exchanged !== undefined) input.exchangeId = state.deck!.exchanged;
+    if (state.deck!.exchanged !== undefined) {
+      if (state.throwables) volleys.push({targetId:state.targetId,turn:state.turns,magazine:[],copyIds:[],swapId:state.deck!.exchanged});
+      else input.exchangeId = state.deck!.exchanged;
+    }
     const targeted = selectStartingTarget(state, input.targetId);
     const frames = [...resolveLabVolley(targeted, input.magazine, kit, runEra(run), input)];
     const end = frames.at(-1);

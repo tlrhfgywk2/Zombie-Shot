@@ -1,15 +1,18 @@
 import { ARMS } from '../prototype/finalBoss';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { countRounds } from '../prototype/ammoDeck';
-import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabEncounter, type LabFrame } from '../prototype/labEncounter';
+import { quickExchange, resolveLabVolley, resolveThrow, selectStartingTarget, startLabEncounter, type LabEncounter, type LabFrame } from '../prototype/labEncounter';
 import type { Zone } from '../prototype/tactics';
-import { combatLoadout, createOperation, currentEncounter, encounterDeckSeed, enterEncounter, finishFight, replayFight,
+import { combatLoadout, createOperation, createV26Operation, currentEncounter, encounterDeckSeed, enterEncounter, finishFight, replayFight,
   type RunState, type VolleyInput } from '../run/campaign';
 import { positionAt, routeOptions } from '../run/content';
 import { D, operationAt } from '../run/operation';
 import { readRun } from '../run/save';
 import { serializeRun } from '../run/saveLog';
-import { decideCamp, decideVolley, exchangeChoice, POLICY, type Plan } from './ExpeditionPolicy';
+import { CURRENT_POLICY, decideCamp, decideVolley, exchangeChoice, POLICY, type Plan } from './ExpeditionPolicy';
+import { decideThrow } from './ExpeditionThrows';
+import { expeditionAudit } from './ExpeditionAudit';
+import { THROWABLES } from '../prototype/throwables';
 
 type Counts = Record<string,number>;
 function add(data: Counts, key: string, count=1) { data[key] = (data[key] ?? 0) + count; }
@@ -19,7 +22,17 @@ export function inventory(r: RunState) {
     ownedAttachments:r.ownedAttachments, nextId:r.nextId!, hp:r.hp, credits:r.credits };
 }
 export type Snapshot = ReturnType<typeof inventory>;
-export interface Fixture { depth:number; capacity?:number; zone?:Zone; hp?:number; snapshot:Snapshot }
+export const kits = ['plain','chamber','stop','lure','overcharge','corrosion',...Object.keys(THROWABLES)];
+export interface Fixture {
+  depth:number; capacity?:number; zone?:Zone; hp?:number; snapshot:Snapshot;
+  edition?:26|27; kit?:string; experiments?:RunState['experiments'];
+}
+
+function operation(seed:string,params:Pick<Plan,'edition'|'experiments'>) {
+  return params.edition===26 ? createV26Operation(seed,POLICY)
+    : createOperation(seed,CURRENT_POLICY,seed,'deck',params.experiments);
+}
+
 export function atCheckpoint(seed: string, f: Fixture) {
   // 지정 지대가 실제로 나오는 시드를 찾는다. 손패와 피해, 판정 결과는 고르지 않는다.
   let attempt = 0;
@@ -28,8 +41,21 @@ export function atCheckpoint(seed: string, f: Fixture) {
     if (++attempt > 100) throw Error('지대 시드 없음');
     key = seed + '-' + attempt;
   }
-  const r = createOperation(key,POLICY);
+  const r = operation(key,f);
   Object.assign(r, structuredClone(f.snapshot));
+  if (f.kit) {
+    if (r.version!==27 || !kits.includes(f.kit)) throw Error('고정 실험 조건 오류');
+    const kind = Object.keys(THROWABLES).find(k=>k===f.kit) as keyof typeof THROWABLES|undefined;
+    r.throwables = [kind ? {id:'fixed-1',kind} : null,null];
+    if (f.kit==='chamber' && !r.perks!.includes('chamber')) r.perks!.push('chamber');
+    if (f.kit==='stop' || f.kit==='lure' || f.kit==='overcharge') {
+      const round = f.kit==='overcharge' ? 'reinforced' : 'standard';
+      const i = r.copies!.findIndex(c=>c.round===round && !c.mod);
+      if (i<0) throw Error('실험용 실탄 없음');
+      const copy = r.copies![i]!;
+      r.copies![i] = f.kit==='overcharge' ? {...copy,mod:'overcharge'} : {...copy,round:f.kit};
+    }
+  }
   const {standard,...owned} = countRounds(r.copies!);
   r.standardCount = standard;
   r.ownedAmmo = owned;
@@ -61,6 +87,8 @@ export function fight(run: RunState, plan: Plan, verify = false) {
   const commands: VolleyInput[] = [];
   const received: Counts = {};
   const metrics: Counts = {};
+  const audit = expeditionAudit(metrics,kit);
+  audit.check(state);
   const openings: number[] = [];
   const pairs: {shots:number; limit:number; turn:number; resolved:boolean}[] = [];
   const enemyName = (id: string) => state.boss ? id : state.enemies.find(e => e.id === id)?.archetype ?? id;
@@ -71,17 +99,50 @@ export function fight(run: RunState, plan: Plan, verify = false) {
   while (state.phase === 'planning') {
     if (state.turns >= 60) throw new SimulationError('timeout','전투 60턴 초과');
     const exchange = exchangeChoice(state);
-    if (exchange !== undefined) state = quickExchange(state,exchange);
-    const input = decideVolley(state,kit,plan);
+    if (exchange !== undefined) {
+      const swapped = quickExchange(state,exchange);
+      if (swapped===state) throw new SimulationError('invalid','교환 거부');
+      if (state.throwables) commands.push({targetId:state.targetId,turn:state.turns,magazine:[],copyIds:[],swapId:exchange});
+      state = swapped;
+      audit.check(state);
+    }
+    let rng = state.throwables ? audit.randomness(state) : '';
+    let input = decideVolley(state,kit,plan);
+    let throws = 0;
+    while (state.throwables) {
+      const aim = decideThrow(state,kit,input);
+      audit.unchanged(state,rng);
+      if (!aim) break;
+      if (++throws>2) throw new SimulationError('stall','투척 슬롯 수 초과');
+      const targeted = selectStartingTarget(state,input.targetId);
+      const next = resolveThrow(targeted,aim,kit);
+      if (next===targeted) throw new SimulationError('invalid','투척 거부');
+      audit.thrown(targeted,aim,next);
+      if (next.phase!=='planning' && state.decoys?.length) add(metrics,'decoyMisses',state.decoys.length);
+      commands.push({targetId:input.targetId,turn:state.turns,magazine:[],copyIds:[],throwAim:aim});
+      if (next.stats.kills>state.stats.kills) firstKill ??= 'frag';
+      if (hp!==next.playerHp) {
+        add(received,'rupture',hp-next.playerHp!);
+        hp=next.playerHp!;
+      }
+      state = next;
+      audit.check(state);
+      if (state.phase!=='planning') break;
+      rng = audit.randomness(state);
+      input = decideVolley(state,kit,plan);
+    }
+    if (throws===2) add(metrics,'doubleThrow');
+    if (state.phase!=='planning') break;
     if (state.deck!.exchanged !== undefined) {
-      input.exchangeId = state.deck!.exchanged;
+      if (!state.throwables) input.exchangeId = state.deck!.exchanged;
       add(metrics,'exchange');
     }
     commands.push(input);
     firstAim ??= enemyName(input.targetId);
     const capacity = getMagazineCapacity(kit,undefined,'p220','current',state.turns);
-    add(metrics,input.forceCool ? 'cool' : !input.magazine.length ? 'pass' : input.magazine.length < capacity ? 'partial' : 'full');
-    if (input.dischargeIndex !== undefined) add(metrics,'release');
+    add(metrics,input.forceCool ? 'cool' : input.advance ? 'advance' : !input.magazine.length ?
+      state.deck!.chamber && !input.pass ? 'chamberOnly' : 'pass' : input.magazine.length < capacity ? 'partial' : 'full');
+    if (input.dischargeIndex !== undefined || input.dischargeId !== undefined) add(metrics,'release');
     const turn = state.turns + 1;
     const before = state.enemies[0]!;
     let heard = before.hearing?.shots ?? 0;
@@ -144,11 +205,14 @@ export function fight(run: RunState, plan: Plan, verify = false) {
       }
     }
     last = undefined;
+    const parity = state.throwables && audit.volley(state,input,capacity);
     for (const frame of resolveLabVolley(selectStartingTarget(state,input.targetId),input.magazine,kit,'current',input,true)) {
+      parity?.observe(frame);
       observe(frame);
       last = frame.state;
     }
     if (!last) throw new SimulationError('invalid','탄창 거부 ' + JSON.stringify(input));
+    parity?.finish(last);
     if (before.hearing && (turn % 2 === 0 || last.phase !== 'planning'))
       pairs.push({turn,shots:heard,limit:before.hearing.limit,resolved});
     state = last;
@@ -169,12 +233,13 @@ export function fight(run: RunState, plan: Plan, verify = false) {
     win:state.phase === 'victory',turns:state.turns,cause:state.deathCause,received,firstKill,firstAim,metrics,openings,pairs,
     ammo:stats.usedAmmo,damage:stats.damage,removed:stats.hpRemoved,deck:countRounds(run.copies!),gear:run.attachments,
     levels:run.attachmentLevels,perks:run.perks,mods:run.copies!.filter(c=>c.mod).map(c=>c.round + '/' + c.mod),
+    ...(run.throwables && { direct:audit.direct,exhausted:audit.exhausted,items:run.throwables.map(i=>i?.kind) }),
     tickets:run.credits,paid:action.settlement.totalCredits,actions:{} as Counts,spent:0}};
 }
 
 export function simulate(seed:string, plan:Plan, fixture?:Fixture, verify=false, capture?:(run:RunState)=>void,
   camp = decideCamp) {
-  let run = fixture ? atCheckpoint(seed,fixture) : createOperation(seed,POLICY);
+  let run = fixture ? atCheckpoint(seed,{...fixture,edition:fixture.edition??plan.edition}) : operation(seed,plan);
   const fights: ReturnType<typeof fight>['row'][] = [];
   while (run.phase !== 'victory' && run.phase !== 'death') {
     if (run.revision >= 500) throw new SimulationError('stall','명령 500개 초과');
@@ -190,6 +255,12 @@ export function simulate(seed:string, plan:Plan, fixture?:Fixture, verify=false,
       const action = next.log.at(-1)!;
       const row = fights.at(-1);
       if (row && action.type !== 'enter' && action.type !== 'route') {
+        if (action.type==='buyThrowable') {
+          add(row.metrics,'purchases');
+          add(row.metrics,'buy.'+run.throwableOffer!.kind);
+          add(row.metrics,'itemCost',action.cost);
+        }
+        if (run.phase==='perk' && run.perkOffers?.includes('chamber')) add(row.metrics,'chamberOffered');
         add(row.actions,action.type);
         row.spent += run.credits - next.credits;
       }

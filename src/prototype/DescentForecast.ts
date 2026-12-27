@@ -55,7 +55,7 @@ export function drawForecast(state: LabEncounter, preview: LabFrame[], loaded: n
 
 export function destinationForecast(state: LabEncounter, forecast?: Forecast) {
   const selected = state.enemies.find(e => e.id === state.targetId);
-  if (!selected || !forecast) return '';
+  if (!selected || !forecast || selected.flash) return '';
   if (selected.archetype === 'galeWing') {
     for (const i of [0, 1]) {
       const steps = state.enemies.flatMap(e => {

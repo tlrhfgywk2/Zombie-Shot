@@ -17,7 +17,7 @@ function recoverBattle(run: RunState) {
 
 // 시뮬레이터의 일괄 정산과 실제 화면의 탄창 단위 저장은 저장 리비전 수 외에 모든 판정이 같아야 한다.
 it('실제 획득한 덱으로 21전 진행 중 만개·청음 쌍을 복구하고 마지막 신경핵까지 탄창 단위로 재생한다', () => {
-  const plan: Plan = { policy:'search', route:'danger', build:'mixed', budget:BUDGET };
+  const plan: Plan = { edition:26, policy:'search', route:'danger', build:'mixed', budget:BUDGET };
   const active: RunState[] = [];
   const { run } = simulate('D-cal-1', plan, undefined, true, r => active.push(r));
   expect(run.phase).toBe('victory');

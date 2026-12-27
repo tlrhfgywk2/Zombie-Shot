@@ -65,6 +65,7 @@ interface ShotEffect {
   chargeEvents?: readonly number[];
 }
 export interface Shot extends ShotEffect {
+  movement?: { id: string; from: number; to: number };
   index: number;
   round: Round;
   baseDamage: number;
@@ -263,7 +264,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       ? (source === 'finisher' && !bonus ? base : 0) + (historical ? 0 : (locked.length - index - 1) * 5) : 0;
     const preserved = pending.has('preserve_round') && round !== 'standard' && (historical || !!source);
     const flat = vent + terminal + (preserved && !historical ? 10 : 0) + support.bank + (pending.get('heat_charge_round')?.value ?? 0)
-      + (pending.has('lead_round') ? 6 : 0);
+      + (pending.has('lead_round') ? 6 : 0) + (mod === 'overcharge' ? MODS.overcharge.value : 0);
     const amplified = era !== 'current' && pending.has('amplify_round') ? 2 : 1;
     const intrinsicTransfer = definition && 'transferBps' in definition ? definition.transferBps : 0;
     const conduct = pending.has('conduct_round');

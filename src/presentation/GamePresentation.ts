@@ -14,6 +14,7 @@ import { WeaponHeatVisual } from './WeaponHeatVisual';
 import type { BossState, FixedHit } from '../prototype/finalBoss';
 import { LabArenaPresentation, type LabEnemyVisual } from './LabArenaPresentation';
 import type { Arena } from '../prototype/labArena';
+import type { Decoy, ThrowableKind } from '../prototype/throwables';
 
 interface MuzzleSmokeEffect {
   root: THREE.Group;
@@ -56,6 +57,7 @@ export class GamePresentation {
   private get specialThreat() { return this.actor.special; }
   private set specialThreat(value: boolean) { this.actor.special = value; }
   onSelectTarget?: (id: string) => void;
+  onSelectTile?: (tile: number) => void;
   private readonly pistolModel = createPistolModel();
   private readonly weaponHeatVisual = new WeaponHeatVisual(this.pistolModel.materials);
   private readonly magazineModel = createMagazineModel();
@@ -90,6 +92,7 @@ export class GamePresentation {
   private resizeObserver?: ResizeObserver;
   private animationFrame = 0;
   private prototypeFlash = 0;
+  private slideHeld = false;
   private prototypeHeavyKick = false;
   private shotEffectSequence = 0;
   private playbackSpeed = 1;
@@ -175,6 +178,30 @@ export class GamePresentation {
     this.magazineModel.witnessRounds.forEach((round, i) => { round.visible = i < count; });
   }
 
+  holdLabSlide(held: boolean) {
+    this.slideHeld = held;
+    this.pistolModel.slide.position.x = held ? -PRESENTATION_MOTION.slideTravel : 0;
+  }
+
+  releaseLabSlide() {
+    if (this.slideHeld) this.slideHeld = false;
+  }
+
+  setThrowMarkers(range: { min: number; max: number } | undefined, target: string | undefined, decoys: readonly Decoy[]) {
+    this.getLabArena().markThrows(range, target, decoys);
+  }
+
+  showThrow(kind: ThrowableKind, tile?: number, id?: string) {
+    this.audio.prepare();
+    this.getLabArena().toss(kind, this.camera.position, tile, id);
+    if (kind === 'pressure' || kind === 'frag') this.audio.explosion();
+  }
+
+  activateDecoys(markers: readonly Decoy[]) {
+    this.audio.decoy();
+    for (const marker of markers) this.getLabArena().pulse(marker.center);
+  }
+
   setAttachments(loadout: LoadoutSnapshot, capacity?: number): void {
     for (const slot of Object.keys(this.pistolModel.attachmentSockets) as AttachmentSlot[]) {
       const id = slot === 'magazine' && loadout.magazine === 'openingExtendedMagazine' && capacity === 4
@@ -223,6 +250,7 @@ export class GamePresentation {
 
   private resetTestEffects(): void {
     this.prototypeFlash = 0;
+    this.slideHeld = false;
     this.pistolModel.slide.position.x = 0;
     this.muzzleFlash.intensity = 0;
     for (const effect of [...this.muzzleSmokePool, ...this.casingPool]) {
@@ -374,6 +402,10 @@ export class GamePresentation {
     if (this.labArena) {
       const id = this.labArena.pick(ray);
       if (id) this.onSelectTarget?.(id);
+      else if (this.onSelectTile) {
+        const tile = this.labArena.pickTile(ray);
+        if (tile !== undefined) this.onSelectTile(tile);
+      }
       return;
     }
     const hits = this.enemyActors.filter(actor => actor.model.root.visible).map(actor => ({ actor, hit: ray.intersectObject(actor.model.root, true)[0] }))
@@ -1558,7 +1590,9 @@ export class GamePresentation {
       this.prototypeFlash = Math.max(0, this.prototypeFlash - delta);
       const fraction = this.prototypeFlash / 0.14;
       this.muzzleFlash.intensity = 8 * fraction;
-      this.pistolModel.slide.position.x = -PRESENTATION_MOTION.slideTravel * fraction * (this.prototypeHeavyKick ? 1.12 : 1);
+      this.pistolModel.slide.position.x = -PRESENTATION_MOTION.slideTravel * (this.slideHeld ? 1 : fraction * (this.prototypeHeavyKick ? 1.12 : 1));
+    } else if (this.labArena && !this.animationInProgress && !this.slideHeld && this.pistolModel.slide.position.x < 0) {
+      this.pistolModel.slide.position.x = Math.min(0, this.pistolModel.slide.position.x + delta * 2);
     }
     this.updatePresentationDebug();
     for (const actor of this.enemyActors) {

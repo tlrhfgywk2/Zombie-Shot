@@ -19,7 +19,7 @@ const { BUDGET } = await load('simulation/ExpeditionPolicy');
 const { run, record } = sample();
 function sample(){
   const battles=[];
-  const result=simulate('D-cal-1',{build:'mixed',policy:'search',budget:BUDGET,route:'danger'},undefined,true,r=>battles.push(r));
+  const result=simulate('D-cal-7',{build:'mixed',policy:'search',budget:BUDGET,route:'danger'},undefined,true,r=>battles.push(r));
   assert.equal(result.run.phase,'victory');
   return {run:battles,record:result.run.log.filter(a=>a.type==='fight')};
 }
@@ -81,17 +81,24 @@ async function check(width,height){
     await loc('[data-enter]').waitFor();
     await capture('start');
     await click('[data-enter]');
+    await click('button[data-kind=flash]');
+    assert.equal(await loc('[data-fire]').isDisabled(),true);
+    if (touch) await click('button[data-cancel]');
+    else await page.keyboard.press('Escape');
+    assert.equal((await stored()).throwables[0].kind,'flash');
+    assert.equal((await stored()).inFlight,undefined);
+    if (touch) await click('button[data-view=load]');
     await loc('[data-copy]').waitFor();
     if (!touch) await page.keyboard.press('2');
     await click('[data-copy][data-round=standard]');
     if (!touch) await page.keyboard.press('r');
     else await click('[data-fire]');
-    await page.waitForFunction(()=>document.querySelector('[data-turns]')?.innerText==='1' && document.querySelector('.run-content')?.dataset.phase==='planning');
+    await page.waitForFunction(()=>document.querySelector('[data-turns]')?.textContent==='1' && document.querySelector('.run-content')?.dataset.phase==='planning');
     const one=await stored();
     assert.deepEqual(one.inFlight[0].cells,[touch?0:1]);
     await page.reload();
     await click('[data-continue]');
-    await loc('[data-copy]').waitFor();
+    await loc('.target-card').waitFor();
     assert.match(await loc('.target-card').innerText(),/거리 6칸/);
     assert.deepEqual((await stored()).inFlight,one.inFlight);
     await capture('restore');
@@ -129,6 +136,7 @@ async function check(width,height){
     assert.match(await text(),/마지막 상점 1회/);
     await capture('17-shop');
     await resume(run[19]);
+    if (touch) await click('button[data-view=load]');
     await loc('[data-copy]').waitFor();
     await capture('20-hearts');
     await resume(settlement(20),true);
@@ -143,7 +151,7 @@ async function check(width,height){
     assert.doesNotMatch(await text(),/신경핵/);
     await capture('21-reveal',true);
     await click('[data-enter]');
-    await loc('[data-copy]').waitFor();
+    await loc('.target-card').waitFor();
     assert.equal(await page.locator('[data-target=core]').count(),0);
     await capture('21-gated',true);
   } catch (e) {

@@ -1,13 +1,17 @@
+import { getMagazineCapacity } from '../combat/AttachmentLoadout';
+import { firingPlan } from '../prototype/firingPlan';
+import { THROWABLES, validInventory, type Throwable, type ThrowAim, type ThrowableKind } from '../prototype/throwables';
+import { dVersion, dShops } from './dPlan';
 import { validFormChoice, type FormChoice } from '../prototype/metamorphosis';
 import { seededRandom } from '../exploration/ExplorationRun';
-import { canModify, modIds, perkIds, type Perk, type Mod } from '../prototype/tactics';
+import { reusable, canModify, modIds, perkIds, type Perk, type Mod } from '../prototype/tactics';
 import { D, D_DEPTH, SIX, SIX_VERSION, operationAt, operationPosition } from './operation';
 import { ELEVEN, FINAL_DEPTH, floorMutations, matchesFloor } from './eleven';
 import { shuffle } from './random';
 import { isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AttachmentSlot } from '../combat/types';
 import { canUpgrade, type LoadoutSnapshot, type AttachmentLevels, attachmentDefinition, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
-import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabStats } from '../prototype/labEncounter';
+import { resolveThrow, type LabEncounter, quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter, type LabStats } from '../prototype/labEncounter';
 import { BASE_STANDARDS, PREVIOUS_STANDARDS, matchesHand, type DeckSeed } from '../prototype/ammoDeck';
 import type { MutationId } from '../prototype/mutations';
 import type { DeathCause } from '../prototype/labMonsters';
@@ -24,6 +28,7 @@ export { ammoRemovalPreview, offerPreview, type AmmoRemovalMode } from './econom
 export const canManageAttachments = (phase: RunState['phase']) => phase !== 'combat';
 
 export interface FightResult {
+  throwableKill?: 'frag';
   healing?: number;
   combatHp?: number;
   capacityGrowth?: { before: number; after: number; amount: number };
@@ -39,7 +44,28 @@ export interface FightResult {
   finish?: import('../prototype/finalBoss').Finisher;
   details?: Pick<LabStats, 'damage' | 'hpRemoved' | 'absorbed' | 'overkill' | 'kills' | 'usedAmmo'> & { consumedSpecial: number; waves?: number };
 }
+export type CombatDraft = {
+  targetId: string;
+  slots: (number | null)[];
+  reserveId?: number;
+  dischargeId?: number;
+  selected?: number;
+};
+export type ExperimentOptions = {
+  price?: 1 | 2 | 3;
+  startingFlash?: boolean;
+  overcharge?: boolean;
+  corrosion?: boolean;
+};
+
 export interface VolleyInput {
+  reserveId?: number;
+  dischargeId?: number;
+  pass?: true;
+  advance?: true;
+  throwAim?: ThrowAim;
+  swapId?: number;
+  loadedIds?: number[];
   formChoice?: FormChoice;
   targetId: string;
   magazine: Round[];
@@ -52,6 +78,7 @@ export interface VolleyInput {
   forceCool?: true;
 }
 type Action = { type: 'route'; encounterId: string }
+  | { type: 'buyThrowable'; offerId: string; replaceId?: string; cost: number }
   | { type: 'perk'; perk: Perk }
   | { type: 'selectMod'; mod: Mod | null }
   | { type: 'selectCopy'; copyId: number | null }
@@ -74,6 +101,11 @@ type Action = { type: 'route'; encounterId: string }
   | { type: 'remove'; copyId?: number; round: Round; quantity: number; cost: number };
 
 export interface RunState extends Inventory {
+  experiments?: ExperimentOptions;
+  throwables?: (Throwable | null)[];
+  entryItems?: (Throwable | null)[];
+  throwableOffer?: Throwable;
+  draft?: CombatDraft;
   ammoMode?: 'deck';
   openingDrawSince?: number;
   retentionSince?: number;
@@ -88,7 +120,7 @@ export interface RunState extends Inventory {
   selectedCopy?: number | null;
   nextId?: number;
   inFlight?: VolleyInput[];
-  version: typeof RUN_VERSION | 25 | 24 | 23 | 22 | 21 | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13;
+  version: typeof RUN_VERSION | 26 | 25 | 24 | 23 | 22 | 21 | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13;
   generation: typeof SIX | typeof D | typeof ELEVEN | typeof FOUR_GENERATION | typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
   upgradesUsed?: number;
@@ -159,8 +191,21 @@ export function createV19Operation(seed: string, buildId = 'LOCAL', instanceId =
   return mode === 'deck' ? { ...run, ammoMode: mode, openingDrawSince: 0, retentionSince: 0, startingStandards: BASE_STANDARDS, standardCount: BASE_STANDARDS, ownedAmmo: { ...T.deckStartingAmmo } } : run;
 }
 
-export function createOperation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck'): RunState {
-  return createDeckOperation(seed, buildId, instanceId, mode, 'grid-v1', RUN_VERSION);
+export function createOperation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck',
+  experiments?: ExperimentOptions): RunState {
+  const run = createDeckOperation(seed, buildId, instanceId, mode, 'grid-v1', RUN_VERSION);
+  if (mode !== 'deck') return run;
+  if (experiments) {
+    if (Object.entries(experiments).some(([key, value]) => key === 'price' ? (typeof value !== 'number' || ![1,2,3].includes(value))
+      : !['startingFlash', 'overcharge', 'corrosion'].includes(key) || typeof value !== 'boolean')) throw Error('원정 실험 설정 오류');
+    run.experiments = { ...experiments };
+  }
+  run.throwables = [experiments?.startingFlash === false ? null : { id: 'start', kind: 'flash' }, null];
+  return run;
+}
+
+export function createV26Operation(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
+  return createDeckOperation(seed, buildId, instanceId, 'deck', 'grid-v1', 26);
 }
 
 export function createV25Operation(seed: string, buildId = 'LOCAL', instanceId = seed): RunState {
@@ -189,7 +234,7 @@ export function createV20Operation(seed: string, buildId = 'LOCAL', instanceId =
 }
 
 function createDeckOperation(seed: string, buildId: string, instanceId: string, mode: AmmoMode,
-  distanceRule: DistanceRule, version: 20 | 21 | 22 | 23 | 24 | 25 | typeof RUN_VERSION): RunState {
+  distanceRule: DistanceRule, version: 20 | 21 | 22 | 23 | 24 | 25 | 26 | typeof RUN_VERSION): RunState {
   const run = createV19Operation(seed, buildId, instanceId, mode);
   if (mode === 'legacy') return run;
   delete run.capacity;
@@ -197,7 +242,7 @@ function createDeckOperation(seed: string, buildId: string, instanceId: string, 
   delete run.catalystVisit;
   const specials = Object.entries(T.deckStartingAmmo).flatMap(([round, count]) => Array<Round>(count).fill(round as Round));
   const copies = [...Array<Round>(BASE_STANDARDS).fill('standard'), ...specials].map((round, id) => ({ id, round }));
-  const generation = version === RUN_VERSION ? D : version === SIX_VERSION ? SIX : elevenVersion(version) ? ELEVEN : FOUR_GENERATION;
+  const generation = dVersion(version) ? D : version === SIX_VERSION ? SIX : elevenVersion(version) ? ELEVEN : FOUR_GENERATION;
   return { ...run, version, generation, scheduleGeneration: generation,
     ...(distanceRule === 'grid-v1' && { distanceRule }),
     ...(version >= 23 && { wingbeatSince: 0 }),
@@ -221,6 +266,8 @@ export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
   return { seed: run.seed, depth: run.depth, encounterId: encounter.id, stageId: encounter.stage.id,
     ...(isEleven(run) && { rules: ELEVEN }),
     ...encounterBalance(run),
+    ...(run.version === RUN_VERSION && { throwables: run.entryItems ?? run.throwables,
+      overcharge: run.experiments?.overcharge, corrosion: run.experiments?.corrosion }),
     ...(isD(run) && { rules: D, branch: encounter.branch, finalBoss: encounter.finalBoss }),
     ...(isSix(run) && { rules: SIX, finalBoss: encounter.finalBoss }),
     ...(usesTileBlast(run.version) && { tileBlast: true }),
@@ -266,13 +313,13 @@ export function runPlan(run: RunState) {
 }
 
 function validDescent(run: RunState) {
-  return isD(run) && run.version === RUN_VERSION && run.generation === D && run.distanceRule === 'grid-v1' &&
+  return isD(run) && dVersion(run.version) && (run.version === 26 || (!!run.throwables && validInventory(run.throwables))) && run.generation === D && run.distanceRule === 'grid-v1' &&
     Number.isSafeInteger(run.depth) && run.depth >= 1 && run.depth <= D_DEPTH && run.depth === run.encounters + 1 &&
     run.ammoMode === 'deck' && Number.isSafeInteger(run.hp) && run.hp > 0 && run.hp <= run.maxHp;
 }
 
 function validRoute(run: RunState) {
-  if (run.version === RUN_VERSION || isD(run)) {
+  if (dVersion(run.version) || isD(run)) {
     if (!validDescent(run) || !currentEncounter(run)) return false;
   } else if (!isSix(run)) return true;
   else if (run.version !== SIX_VERSION || run.generation !== SIX || run.hp <= 0) return false;
@@ -296,6 +343,7 @@ export function enterEncounter(run: RunState, encounterId: string, count: number
   const appliedMutationIds = mutationOrder(run.seed, encounter).slice(0, count);
   if (appliedMutationIds.length !== count || (isEleven(run) && !matchesFloor(run.seed, run.depth, appliedMutationIds))) return run;
   return record(run, { type: 'enter', encounterId, count, appliedMutationIds }, {
+    ...(run.throwables && { entryItems: run.throwables }),
     phase: 'combat', schedule: run.schedule.map(e => e === encounter ? { ...e, appliedMutationIds } : e),
   });
 }
@@ -331,6 +379,36 @@ export function replayFight(run: RunState, encounterId: string, inputs: readonly
   for (const input of inputs) {
     if (!input || typeof input !== 'object') return;
     const { targetId, magazine, dischargeIndex } = input;
+    if (state.phase !== 'planning' || !Array.isArray(magazine)) return;
+    const tactical = run.version === RUN_VERSION;
+    const { throwAim, swapId, loadedIds, pass, advance, reserveId, dischargeId } = input;
+    if (tactical) {
+      if (['chamberId', 'exchangeId', 'dischargeIndex', 'formChoice'].some(k => Object.hasOwn(input, k)) ||
+          [pass, advance].some(flag => flag !== undefined && flag !== true) ||
+          [reserveId, dischargeId, swapId].some(id => id !== undefined && !Number.isSafeInteger(id))) return;
+      if (throwAim !== undefined || swapId !== undefined) {
+        if (magazine.length || input.turn !== state.turns || !Array.isArray(input.copyIds) || input.copyIds.length ||
+            (input.cells !== undefined && (!Array.isArray(input.cells) || input.cells.length)) ||
+            pass || advance || input.forceCool || reserveId !== undefined || dischargeId !== undefined ||
+            (throwAim !== undefined && (swapId !== undefined || !throwAim || loadedIds !== undefined))) return;
+        const targeted = selectStartingTarget(state, targetId);
+        if (targeted === state) return;
+        const loaded = loadedIds ?? [];
+        if (!Array.isArray(loaded) || loaded.length > getMagazineCapacity(loadout, undefined, 'p220', era, state.turns) ||
+            new Set(loaded).size !== loaded.length || loaded.some(id => !state.deck?.hand.some(c => c.id === id))) return;
+        const events: import('../prototype/labEncounter').LabEvent[] = [];
+        const next = throwAim ? resolveThrow(targeted, throwAim, loadout, list => events.push(...list)) : quickExchange(targeted, swapId!, loaded);
+        if (next === targeted) return;
+        const action = throwAim
+          ? { throwAim: { itemId: throwAim.itemId, ...(throwAim.targetId !== undefined ? { targetId: throwAim.targetId } : { center: throwAim.center }) } }
+          : { swapId, loadedIds: [...loaded] };
+        volleys.push({ targetId, magazine: [], ...action, turn: state.turns, copyIds: [] });
+        observe?.(targeted, input, [{ kind: next.phase === 'victory' || next.phase === 'defeat' ? next.phase : 'cleanup', state: next, events }]);
+        state = next;
+        continue;
+      }
+      if (loadedIds !== undefined) return;
+    } else if ([pass, advance, reserveId, dischargeId, swapId, loadedIds, throwAim].some(v => v !== undefined)) return;
     if (Object.hasOwn(input, 'exchangeId')) {
       if (!Number.isSafeInteger(input.exchangeId)) return;
       const exchanged = quickExchange(state, input.exchangeId!);
@@ -338,14 +416,16 @@ export function replayFight(run: RunState, encounterId: string, inputs: readonly
       state = exchanged;
     }
     if (Object.hasOwn(input, 'forceCool') && (input.forceCool !== true || !isFour(run))) return;
-    const targeted = selectStartingTarget(state, targetId);
-    if (targeted === state || !Array.isArray(magazine)) return;
+    const targeted = advance && !targetId && !state.targetId ? { ...state } : selectStartingTarget(state, targetId);
+    if (targeted === state) return;
     if (Object.hasOwn(input, 'dischargeIndex') && !Number.isSafeInteger(dischargeIndex)) return;
     if (state.deck && (input.turn !== state.turns || !matchesHand(state.deck, magazine, input.copyIds))) return;
     const copies = state.deck ? { turn: state.turns, copyIds: [...input.copyIds!] } : {};
     if (Object.hasOwn(input, 'formChoice') && (isD(run) || run.version < 23 || !validFormChoice(input.formChoice))) return;
     if (Object.hasOwn(input, 'cells') && ((!encounter.finalBoss && !isD(run)) || !Array.isArray(input.cells))) return;
     const choice = { ...(input.cells && { cells: [...input.cells] }), ...(input.formChoice && { formChoice: { ...input.formChoice } }), ...(dischargeIndex !== undefined && { dischargeIndex }),
+      ...(reserveId !== undefined && { reserveId }), ...(dischargeId !== undefined && { dischargeId }),
+      ...(pass && { pass }), ...(advance && { advance }),
       ...(input.forceCool && { forceCool: input.forceCool }),
       ...(input.exchangeId !== undefined && { exchangeId: input.exchangeId }) };
     const frames = [...resolveLabVolley(targeted, magazine, loadout, era, { ...replayRules, ...choice, copyIds: copies.copyIds })];
@@ -359,14 +439,44 @@ export function replayFight(run: RunState, encounterId: string, inputs: readonly
   return { state, volleys };
 }
 
-// 심부 탐사와 과거 결전의 저장 단위는 입력이 확정된 탄창 한 개다. 연출 프레임이나 파생 수치는 저장하지 않는다.
+// 미확정 참조만 걸러낸다. 편집 오류 때문에 이미 소비한 아이템을 복구하지 않는다.
+export function restoreDraft(run: RunState, draft: CombatDraft | undefined, state?: LabEncounter): CombatDraft | undefined {
+  if (run.version !== RUN_VERSION || run.phase !== 'combat' || !Array.isArray(draft?.slots)) return;
+  const start = state ?? replayFight(run, currentEncounter(run).id, run.inFlight ?? [], run.revision)?.state;
+  if (!start?.deck || start.phase !== 'planning') return;
+  const capacity = getMagazineCapacity(combatLoadout(run), undefined, 'p220', 'current', start.turns);
+  const copyIds: number[] = [];
+  const cells: number[] = [];
+  const magazine: Round[] = [];
+  const slots = Array.from({ length: capacity }, (_, cell) => {
+    const c = start.deck!.hand.find(c => c.id === draft.slots[cell]);
+    if (!c || copyIds.includes(c.id)) return null;
+    copyIds.push(c.id);
+    cells.push(cell);
+    magazine.push(c.round);
+    return c.id;
+  });
+  const next: CombatDraft = { targetId: selectStartingTarget(start, draft.targetId).targetId, slots };
+  if (Number.isSafeInteger(draft.selected) && slots[draft.selected!] !== undefined) next.selected = draft.selected;
+  const { reserveId, dischargeId } = draft;
+  if (reserveId !== undefined && firingPlan(start, capacity, magazine, { cells, copyIds, reserveId })) next.reserveId = reserveId;
+  if (dischargeId !== undefined && firingPlan(start, capacity, magazine, { cells, copyIds, reserveId: next.reserveId, dischargeId })) next.dischargeId = dischargeId;
+  return next;
+}
+
+// 교전 입구와 순서가 고정된 입력만으로 더미·약실·부식·적 상태를 재구성한다.
 export function commitVolley(run: RunState, encounterId: string, input: VolleyInput, revision: number): RunState {
   if (run.phase !== 'combat' || (!isD(run) && (!currentEncounter(run)?.finalBoss || !isSix(run)))) return run;
+  if (input?.swapId !== undefined && run.draft?.slots.includes(input.swapId)) return run;
   const inputs = [...run.inFlight ?? [], input];
   const replay = replayFight(run, encounterId, inputs, revision);
   if (!replay) return run;
   if (replay.state.phase !== 'planning') return finishFight(run, encounterId, inputs, revision);
-  return record(run, { type: 'volley', encounterId, input: replay.volleys.at(-1)! }, { inFlight: replay.volleys });
+  const { state } = replay;
+  const draft = input.throwAim || input.swapId !== undefined ? restoreDraft(run, run.draft, state) : undefined;
+  return record(run, { type: 'volley', encounterId, input: replay.volleys.at(-1)! }, {
+    inFlight: replay.volleys, ...(state.throwables && { throwables: state.throwables, draft }),
+  });
 }
 
 export function finishFight(run: RunState, encounterId: string, inputs: readonly VolleyInput[], revision: number,
@@ -382,6 +492,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   const showResults = run.revision >= run.resultsSince;
   const { damage, hpRemoved, absorbed, overkill, kills, usedAmmo } = state.stats;
   const result: FightResult = { hp: state.playerHp!, damageTaken: state.stats.damageTaken, turns: state.turns,
+    ...(state.throwableKill && { throwableKill: state.throwableKill }),
     ...(state.boss?.finish && { finish: state.boss.finish }),
     ...(isD(run) && { attacks: state.stats.attacks, impacts: state.stats.impacts }),
     ...(state.collapse && { collapse: true }),
@@ -416,6 +527,7 @@ export function finishFight(run: RunState, encounterId: string, inputs: readonly
   return record(run, { type: 'fight', encounterId, kind: encounter.kind, volleys, result, settlement, ...(reward && { reward }) }, {
     ...(reward && run.progression && { progression: { ...run.progression, reward: [...reward] } }),
     ...(manual && { manual: true }),
+    ...(state.throwables && { throwables: state.throwables, entryItems: undefined, draft: undefined }),
     ...(isD(run) && { inFlight: undefined, ...(!won && { manual: false }) }),
     ...(encounter.finalBoss && { inFlight: undefined, manual: false }),
     ...(isEleven(run) && final && won && { manual: false }),
@@ -440,8 +552,32 @@ export function acknowledgeResults(run: RunState, revision: number): RunState {
   return isFloorRun(run) && currentEncounter(run).kind === 'boss' ? openShop(next, runEra(run)) : next;
 }
 
+export function throwableSupply(seed: string, depth: number): Throwable | undefined {
+  const index = dShops.findIndex(d => d === depth);
+  if (index < 0) return;
+  const key = JSON.stringify([D, seed, 'throwables', Math.floor(index / 5)]);
+  const kinds = shuffle(Object.keys(THROWABLES) as ThrowableKind[], seededRandom(key));
+  return { id: 'supply-' + depth, kind: kinds[index % 5]! };
+}
+
+export function buyThrowable(run: RunState, offerId: string, revision: number, replaceId?: string): RunState {
+  const cost = run.experiments?.price ?? 2;
+  const item = run.throwableOffer;
+  if (run.phase !== 'shop' || run.version !== RUN_VERSION || run.pending || run.revision !== revision ||
+      !item || item.id !== offerId || !run.throwables || !validInventory(run.throwables) || run.credits < cost ||
+      run.throwables.some(t => t?.id === offerId)) return run;
+  const empty = run.throwables.indexOf(null);
+  if ((empty < 0) !== (replaceId !== undefined)) return run;
+  const slot = empty >= 0 ? empty : run.throwables.findIndex(t => t?.id === replaceId);
+  if (slot < 0) return run;
+  const throwables = [...run.throwables];
+  throwables[slot] = item;
+  return record(run, { type: 'buyThrowable', offerId, ...(replaceId && { replaceId }), cost },
+    { throwables, credits: run.credits - cost, throwableOffer: undefined });
+}
+
 function openShop(run: RunState, era: BalanceEra): RunState {
-  return { ...run, phase: 'shop', rerolls: 0, ...(isFloorRun(run) && { upgradesUsed: 0 }),
+  return { ...run, phase: 'shop', ...(run.throwables && { throwableOffer: throwableSupply(run.seed, run.depth) }), rerolls: 0, ...(isFloorRun(run) && { upgradesUsed: 0 }),
     ...(run.progression && { progression: { ...run.progression, reward: [], duplications: 0 } }),
     offers: shopOffers(run.seed, currentEncounter(run).id, 0, run, era), purchased: [] };
 }
@@ -451,7 +587,7 @@ function nextEncounter(run: RunState): RunState {
   if (!depth) return run;
   const visited = positionAt(depth, run.version) === 1 ? [] : run.schedule;
   const routes = routeOptions(run.seed, depth, visited, run.distanceRule ?? 'meters', run.version);
-  const empty = { ...run, depth, rerolls: 0, offers: [], purchased: [], ...(isSix(run) && !visited.length && { manual: false }) };
+  const empty = { ...run, depth, ...(run.throwables && { throwableOffer: undefined }), rerolls: 0, offers: [], purchased: [], ...(isSix(run) && !visited.length && { manual: false }) };
   return routes.length > 1 ? { ...empty, phase: 'route', routes }
     : { ...empty, phase: 'entry', schedule: [...visited, routes[0]!] };
 }
@@ -590,10 +726,11 @@ export function takeOffer(run: RunState, offerId: string, revision: number, disc
 
 export function removeOwnedAmmo(run: RunState, revision: number, mode: AmmoRemovalMode, round: Round, quantity: number, era: BalanceEra = runEra(run), copyId?: number): RunState {
   if (revision !== run.revision || !Number.isSafeInteger(revision) || revision < 0 || !Number.isSafeInteger(revision + 1)) return run;
-  const preview = ammoRemovalPreview(run, mode, round, quantity, era);
+  const preview = ammoRemovalPreview(run, mode, round, quantity, era, copyId);
   if (!preview.valid) return run;
   if (run.copies) {
     if (round !== 'standard' || !run.copies.some(c => c.id === copyId && c.round === round)) return run;
+    if (run.version === RUN_VERSION && !run.copies.some(c => c.id !== copyId && reusable(c))) return run;
     return record(run, { type: 'remove', round, quantity, copyId, cost: preview.cost }, {
       credits: preview.creditsAfter, standardCount: preview.remaining, copies: run.copies.filter(c => c.id !== copyId),
     });
@@ -619,7 +756,7 @@ export function setEquipment(run: RunState, revision: number, slot: AttachmentSl
   return record(run, { type: 'equipment', slot, item }, { attachments });
 }
 export function chooseRoute(run: RunState, encounterId: string, revision: number) {
-  if (isD(run) || run.version === RUN_VERSION) {
+  if (isD(run) || dVersion(run.version)) {
     if (!validDescent(run) || run.schedule.length !== positionAt(run.depth, run.version) - 1) return run;
     const expected = routeOptions(run.seed, run.depth, run.schedule, run.distanceRule, run.version);
     if (expected.length !== 2 || JSON.stringify(run.routes) !== JSON.stringify(expected)) return run;
@@ -630,15 +767,20 @@ export function chooseRoute(run: RunState, encounterId: string, revision: number
 }
 
 export function remainingPerks(run: RunState) {
-  return perkIds.filter(p => !run.perks?.includes(p));
+  return perkIds.filter(p => (p !== 'chamber' || run.version === RUN_VERSION) && !run.perks?.includes(p));
 }
 
 function offerKey(run: RunState, type: string) {
   return isD(run) ? JSON.stringify([D,run.seed,currentEncounter(run).id,type]) : run.seed + ':' + type + ':' + run.depth;
 }
 
+export function canModifyCopy(run: RunState, mod: Mod, copy: NonNullable<RunState['copies']>[number]) {
+  return canModify(mod, copy, runEra(run)) && (mod !== 'overcharge' ||
+    (run.version === RUN_VERSION && !!run.experiments?.overcharge && !!run.copies?.some(c => c.id !== copy.id && reusable(c))));
+}
+
 function openModification(run: RunState): RunState {
-  const compatible = modIds.filter(mod => run.copies!.some(c => canModify(mod, c, runEra(run))));
+  const compatible = modIds.filter(mod => run.copies!.some(c => canModifyCopy(run, mod, c)));
   const modOffers = shuffle(compatible, seededRandom(offerKey(run, 'mod'))).slice(0, 3);
   return { ...run, phase: 'mod', manual: false, perkOffers: undefined, selectedCopy: null, selectedMod: null, modOffers };
 }
@@ -657,7 +799,7 @@ export function selectMod(run: RunState, mod: Mod | null, revision: number) {
 
 export function selectCopy(run: RunState, copyId: number | null, revision: number) {
   if (run.phase !== 'mod' || revision !== run.revision || !run.selectedMod || copyId === run.selectedCopy ||
-    (copyId !== null && (run.selectedCopy !== null || !run.copies?.some(c => c.id === copyId && canModify(run.selectedMod!, c, runEra(run)))))) return run;
+    (copyId !== null && (run.selectedCopy !== null || !run.copies?.some(c => c.id === copyId && canModifyCopy(run, run.selectedMod!, c))))) return run;
   return record(run, { type: 'selectCopy', copyId }, { selectedCopy: copyId });
 }
 
@@ -669,7 +811,7 @@ export function resolveModification(run: RunState, revision: number, skip = fals
   let copies = run.copies;
   let action: Action = { type: 'skipMod' };
   if (!skip) {
-    if (!mod || !run.modOffers?.includes(mod) || copyId == null || !copies.some(c => c.id === copyId && canModify(mod, c, runEra(run)))) return run;
+    if (!mod || !run.modOffers?.includes(mod) || copyId == null || !copies.some(c => c.id === copyId && canModifyCopy(run, mod, c))) return run;
     action = { type: 'modify', copyId, mod };
     copies = copies.map(c => c.id === copyId ? { ...c, mod } : c);
   }

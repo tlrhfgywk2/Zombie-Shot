@@ -125,7 +125,11 @@ function isShockRound(round: Round): round is ShockRound {
 }
 
 export type LegacyRound = keyof typeof v11Ammo;
-export type Round = LegacyRound | ShockRound;
+export const controlAmmo = {
+  stop: { role: 'attack', name: '저지탄', family: 'HEALTH', base: 4, heat: 5, detail: '표적을 2칸 밀어냅니다. 소진 · 발사하면 이번 교전에서 제외됩니다.' },
+  lure: { role: 'attack', name: '유인탄', family: 'HEALTH', base: 5, heat: 5, detail: '표적 뒤 가장 가까운 적 1기를 표적 쪽으로 최대 2칸 당깁니다.' },
+} as const;
+export type Round = LegacyRound | ShockRound | keyof typeof controlAmmo;
 export const DEFERRED_ROUNDS = [
   'stickyCharge', 'bequest_round', 'linked_round', 'conduit_round', 'pulse_round', 'convergence_round', 'conduct_round',
 ] as const;
@@ -134,7 +138,8 @@ export const RETIRED_ROUNDS = [...retiredBeforeV12, ...DEFERRED_ROUNDS, ...retir
 type V12Round = Exclude<LegacyRound, (typeof retiredBeforeV12)[number]>;
 export type V17Round = Exclude<V12Round, (typeof DEFERRED_ROUNDS)[number]> | ShockRound;
 type V23Round = Exclude<V17Round, (typeof retiredAfterV17)[number]>;
-export type CurrentRound = Exclude<V23Round, 'amplify_round'>;
+type V26Round = Exclude<V23Round, 'amplify_round'>;
+export type CurrentRound = V26Round | keyof typeof controlAmmo;
 export const v12Ammo = {
   standard: v11Ammo.standard,
   reinforced: v11Ammo.reinforced,
@@ -197,17 +202,17 @@ const v23Ammo = {
   highExplosive: { ...recoveryAmmo.highExplosive, stack: 6 },
   dispersal: { ...recoveryAmmo.dispersal, stack: 3 },
 } as const;
-const retainedAmmo = Object.fromEntries(Object.entries(v23Ammo).filter(([id]) => id !== 'amplify_round')) as Pick<typeof v23Ammo, CurrentRound>;
+const retainedAmmo = Object.fromEntries(Object.entries(v23Ammo).filter(([id]) => id !== 'amplify_round')) as Pick<typeof v23Ammo, V26Round>;
 export const ammo = {
-  ...retainedAmmo, ...shockAmmo,
+  ...retainedAmmo, ...shockAmmo, ...controlAmmo,
   finisher: { ...retainedAmmo.finisher, lastBonus: 1.25 },
   mixed: { ...retainedAmmo.mixed, distinctThreshold: 4, distinctBonus: 4 },
   pain: { ...retainedAmmo.pain, vulnerableBaseBonus: 6 },
   overheat_round: overheat(20),
 } as const;
 // 실탄 덱과 도감의 표시 순서. 판정용 전체 사전의 퇴역 탄종은 노출하지 않는다.
-export function deckRounds(era: BalanceEra) {
-  return Object.keys(era === 'current' ? ammo : v23Ammo).filter(id => isRoundForEra(id, era));
+export function deckRounds(era: BalanceEra, version = 27) {
+  return Object.keys(era === 'current' ? ammo : v23Ammo).filter((id): id is Round => isRoundForEra(id, era) && (version >= 27 || !Object.hasOwn(controlAmmo, id)));
 }
 // 기존 시험장과 v19 이하 원장은 표준탄 발열 14를 유지한다.
 export const operationAmmo = { ...ammo, standard: { ...ammo.standard, heat: 10 } } as const;
@@ -229,7 +234,7 @@ export const ammoForEra = (era: BalanceEra, grants?: HistoricalGrants) => {
   const catalog = isV19OrLater(era) ? current : isV17OrLater(era) ? knownV17Ammo : isV16OrLater(era) ? knownV16Ammo
     : isV15OrLater(era) ? knownV15Ammo : isV12OrLater(era) ? historicalAmmo : era === 'v11' ? v11Ammo : previousAmmo;
   // 조회하는 탄종은 isRoundForEra로 확인한다. 이전 판본의 목록에는 신규 탄종이 없다.
-  return catalog as typeof catalog & (typeof shockAmmo | typeof v23ShockAmmo | typeof legacyShockAmmo);
+  return catalog as typeof catalog & typeof controlAmmo & (typeof shockAmmo | typeof v23ShockAmmo | typeof legacyShockAmmo);
 };
 export function isRoundForEra(value: unknown, era: BalanceEra): value is Round {
   if (era === 'current') return isRound(value);

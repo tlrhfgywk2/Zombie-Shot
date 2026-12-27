@@ -100,6 +100,7 @@ export function supplyAction(r:RunState,plan:Plan,mode:SupplyMode) {
 type Row = ReturnType<typeof fight>['row'];
 type Display = {d:number; reroll:number; credits:number; light:boolean; affordable:boolean; bought:boolean; auto:boolean};
 export function simulateLoadout(seed:string, plan:Plan, mode:SupplyMode, verify=false) {
+  plan = {...plan,edition:26};
   const shops: Display[] = [];
   const purchases = {ammo:0,gear:0,upgrade:0,remove:0,reroll:0,heal:0};
   const switches: {d:number; from:string; to:string}[] = [];

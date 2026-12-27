@@ -4,6 +4,7 @@ import { drainThreshold, FORM_TUNING as F, isNewEnemy, randomAdult, type Adult }
 import { D } from '../run/dPlan';
 import { summonGrid } from '../run/gridSpawns';
 import { gridMovement, playerDistance, RUPTURE_TILES } from './combatGrid';
+import { controlImmune, displace, type Decoy } from './throwables';
 import { isV19OrLater, isV16OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { floorHp, operationHp } from './floorHealth';
 import { movementDistance, MUTATION_TUNING as T, onRealDeath, rangedDamage, regenerate, restoreShield, spawnVitals, type MutationId } from './mutations';
@@ -13,6 +14,8 @@ import { resolveDamage, type DamageInstance, type DamageTarget } from './shotImp
 import { BOSS_PHASE_TWO_HP_RATIO, BURST_SAC, LEGACY_RANGED_DAMAGE, RUN_MELEE_DAMAGE, RUN_RANGED_DAMAGE, RUN_SUMMON_LIMIT } from './runEnemyTuning';
 
 export interface LabEnemy extends EnemySetup, DamageTarget {
+  flash?: true;
+  slow?: number;
   era: BalanceEra;
   maxHp: number;
   aiStep: number;
@@ -136,6 +139,8 @@ export function settleDeaths(field: Battlefield, onDeath?: (living: LabEnemy[]) 
     const dead = enemies.find(e => !e.hp && e.settledLife < e.life);
     if (!dead) break;
     dead.settledLife = dead.life;
+    delete dead.flash;
+    delete dead.slow;
     deaths.push(dead);
     events.push({ type: 'death', enemyId: dead.id });
     if (dead.archetype !== 'burstSac') continue;
@@ -190,7 +195,7 @@ export function beginPlanning(field: Battlefield) {
   return events;
 }
 
-export type EnemyAction = 'move' | 'prepare' | 'leap' | 'brace' | 'charge' | 'aim' | 'ranged'
+export type EnemyAction = 'flash' | 'decoy' | 'move' | 'prepare' | 'leap' | 'brace' | 'charge' | 'aim' | 'ranged'
   | 'root' | 'burrow' | 'track' | 'slam'
   | 'incubate' | 'transform' | 'scales' | 'counter' | 'prepareDrain' | 'drain' | 'interrupted'
   | 'takeoff' | 'dive' | 'wingbeat' | 'armSpikes' | 'fireSpikes'
@@ -249,6 +254,7 @@ export function enemyIntent(enemy: LabEnemy, movementPercent = 100, action = nex
   if (enemy.bossPhase === 2) return action === 'windup' ? '2단계 · 충격파 준비' : '2단계 · 충격파';
   const preparation = enemyStats(enemy).preparation + Number(enemy.zone === 'fog' && enemy.archetype === 'artillery');
   const labels: Record<EnemyAction, string> = {
+    flash: '섬광 · 행동 취소', decoy: '접근 → 디코이',
     root: '뿌리 관통', burrow: '뿌리 침투', track: '총성 추적', slam: '지면 강타',
     incubate: `변태까지 ${enemy.cocoon?.remaining}턴`, transform: '이번 턴 종료 시 변태',
     scales: '인분 살포', counter: '반격', prepareDrain: '흡혈 준비', drain: '흡혈', interrupted: '흡혈 차단',
@@ -350,17 +356,64 @@ function transform(enemy: LabEnemy, enemies: LabEnemy[]): LabEvent {
   return { type: 'transform', enemyId: enemy.id, form, tile: enemy.grid?.tile };
 }
 
-/** Each survivor gets exactly one action. A blocked summon still advances the scheduled cycle. */
-export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = false, movementPercent = 100, loadout?: LoadoutSnapshot) {
-  let action = nextAction(enemy, enemies);
+export type DecoyResult = 'flash' | 'outside' | 'threat' | 'special' | 'lured' | 'immune';
+const retry = new Set<EnemyAction>(['prepare', 'brace', 'aim', 'takeoff', 'armSpikes', 'prepareDrain', 'incubate', 'transform']);
+
+/** 선행 행동(날갯짓 등)이 바꾼 위치에서 다시 판정한다. 접촉 피해가 포함된 접근도 공격이다. */
+export function actionPlan(enemy: LabEnemy, enemies: readonly LabEnemy[], movementPercent = 100, decoys: readonly Decoy[] = []) {
+  const original = nextAction(enemy, enemies);
+  const threat = enemyThreat(enemy, original, movementPercent);
+  let action: EnemyAction = original;
+  let center: number | undefined;
+  let decoyResult: DecoyResult | undefined;
+  if (enemy.flash && !controlImmune(enemy)) {
+    action = 'flash';
+    if (decoys.length) decoyResult = 'flash';
+  } else if (decoys.length && enemy.grid) {
+    const distance = (d: Decoy) => Math.abs(enemy.grid!.tile - d.center);
+    const nearest = [...decoys].sort((a,b) => distance(a) - distance(b) || a.order - b.order)[0]!;
+    if (controlImmune(enemy)) decoyResult = 'immune';
+    else if (distance(nearest) > 1) decoyResult = 'outside';
+    else if (original !== 'move') decoyResult = 'special';
+    else if (threat || !enemy.grid.tile) decoyResult = 'threat';
+    else {
+      action = 'decoy';
+      center = nearest.center;
+      decoyResult = 'lured';
+    }
+  }
+  return { original, action, center, decoyResult, threat: action === original ? threat : undefined };
+}
+
+export function tickSlow(enemy: LabEnemy) {
+  if (enemy.slow && --enemy.slow === 0) delete enemy.slow;
+}
+
+/** 생존자마다 정규 행동 기회를 한 번만 쓴다. 반격은 이 함수 밖에서 별도로 처리한다. */
+export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = false, movementPercent = 100,
+  loadout?: LoadoutSnapshot, decoys?: readonly Decoy[]) {
+  const plan = actionPlan(enemy, enemies, movementPercent, decoys);
+  const { original, threat, decoyResult } = plan;
+  let { action } = plan;
   const events: LabEvent[] = [];
   const stats = enemyStats(enemy);
-  const threat = enemyThreat(enemy, action, movementPercent);
-  if (!enemy.hp || enemy.revivalPending || enemy.awaitingPlanning) return { action, events, threat: undefined };
-  enemy.aiStep++;
+  if (!enemy.hp || enemy.revivalPending || enemy.awaitingPlanning) return { action, events, threat: undefined, decoyResult: undefined };
+  if (action !== 'flash' || !retry.has(original)) enemy.aiStep++;
+  // 착지 직후의 추가 피해는 한 턴만 받는다. 섬광·디코이도 원래 접근 기회를 소모한다.
+  if (original === 'move' && enemy.archetype === 'skydancer') enemy.flight = 'ground';
   if (enemy.flower) enemy.flower = nextFlower(enemy.flower);
   if (enemy.hearing) enemy.hearing = nextHearing(enemy.hearing, loadout);
   switch (action) {
+    case 'flash':
+      delete enemy.flash;
+      if (original === 'ranged') enemy.aiStep = 0;
+      if (original === 'dive') enemy.flight = 'landed';
+      if (original === 'fireSpikes') delete enemy.spikes;
+      if (original === 'drain' || original === 'interrupted') delete enemy.drainLoss;
+      break;
+    case 'decoy':
+      displace(enemy, plan.center!);
+      break;
     case 'incubate': enemy.cocoon!.remaining--; break;
     case 'transform': events.push(transform(enemy, enemies)); break;
     case 'prepareDrain': enemy.drainLoss = 0; break;
@@ -413,7 +466,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
     case 'charge':
     case 'heavyAdvance': {
       if (enemy.archetype === 'bloodsucker') delete enemy.drainLoss;
-      if (enemy.archetype === 'skydancer') enemy.flight = action === 'dive' ? 'landed' : 'ground';
+      if (action === 'dive') enemy.flight = 'landed';
       if (enemy.grid) enemy.grid = gridMovement(enemy, action, movementPercent) ?? enemy.grid;
       // 감염체끼리의 근접 판정과 소환 공간은 기존 논리 좌표로만 계산한다.
       const distance = radius(enemy);
@@ -424,7 +477,7 @@ export function act(arena: Arena, enemies: LabEnemy[], enemy: LabEnemy, run = fa
       break;
     }
   }
-  return { action, threat, events };
+  return { action, threat, events, decoyResult };
 }
 
 interface ProjectedAction {
@@ -437,7 +490,7 @@ interface ProjectedAction {
 
 /** 사격 후 생존 대형의 복제본에서만 다음 두 행동을 실행한다. */
 export function forecastActions(arena: Arena, enemies: readonly LabEnemy[], movementPercent = 100, hp = Infinity,
-  poison = false, divisionQueue: readonly DivisionSpawn[] = []) {
+  poison = false, divisionQueue: readonly DivisionSpawn[] = [], decoys?: readonly Decoy[]) {
   const threats = new Map<string, { inTurns: 1 | 2; threat: AttackThreat }>();
   const steps = new Map<string, ProjectedAction[]>();
   const fatal = new Set<string>();
@@ -449,7 +502,7 @@ export function forecastActions(arena: Arena, enemies: readonly LabEnemy[], move
     for (const enemy of formation.filter(e => e.hp > 0 && !e.awaitingPlanning)) {
       if (hp <= 0) break;
       const before = { ...enemy };
-      if (enemy.cocoon?.remaining === 1 && !enemy.cocoon.forced) {
+      if (enemy.cocoon?.remaining === 1 && !enemy.cocoon.forced && !enemy.flash) {
         const actions = steps.get(enemy.id) ?? [];
         actions.push({ intent: enemyIntent(enemy), tile: playerDistance(enemy), danger: false, unknown: true });
         steps.set(enemy.id, actions);
@@ -458,7 +511,8 @@ export function forecastActions(arena: Arena, enemies: readonly LabEnemy[], move
       }
       // 행동 전 고치의 남은 턴은 행동 후와 다르다.
       const intent = enemyIntent(enemy, movementPercent, nextAction(enemy, formation));
-      const { action, threat, events } = act(arena, formation, enemy, true, movementPercent);
+      const { action, threat, events, decoyResult } = act(arena, formation, enemy, true, movementPercent,
+        undefined, inTurns === 1 ? decoys : undefined);
       for (const event of events) if (event.type === 'pull') {
         for (const id of event.targets) pulls.set(id, event.tile);
       }
@@ -472,7 +526,11 @@ export function forecastActions(arena: Arena, enemies: readonly LabEnemy[], move
       // 다음 행동 단계에만 참여하는 새끼·부활체에 이번 행동의 도착선을 만들지 않는다.
       if (enemy.grid && (inTurns === 1 || steps.has(enemy.id))) {
         const actions = steps.get(enemy.id) ?? [];
-        actions.push({ intent: action === 'skipSummon' ? enemyIntent(before, movementPercent, action) : intent, tile: enemy.grid.tile, danger: burstSacDanger(enemy) });
+        const label = action === 'skipSummon' || action === 'flash' || action === 'decoy'
+          ? enemyIntent(before, movementPercent, action)
+          : decoyResult === 'threat' ? '근접 공격 유지' : decoyResult === 'special' ? intent + ' 유지'
+          : decoyResult === 'outside' ? intent + ' · 범위 밖' : intent;
+        actions.push({ intent: label, tile: enemy.grid.tile, danger: burstSacDanger(enemy) });
         steps.set(enemy.id, actions);
       }
     }
@@ -486,6 +544,7 @@ export function forecastActions(arena: Arena, enemies: readonly LabEnemy[], move
     if (inTurns === 1) {
       if (poison) hp--;
       if (hp <= 0) break;
+      formation.forEach(tickSlow);
       if (grid) beginPlanning({ arena, enemies: formation, divisionQueue: structuredClone([...divisionQueue]) });
       else formation.forEach(regenerate);
     }

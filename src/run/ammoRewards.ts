@@ -10,7 +10,7 @@ import { shuffle } from './random';
 
 export function rewardPool(bag: CarriedGear, era: BalanceEra = 'current') {
   const scores = synergyScores(bag, era);
-  return roundsForEra(era).filter(r => !isSupport(r) || usableSupport(r, bag.ownedAmmo, false, era))
+  return roundsForEra(era, bag.version).filter(r => !isSupport(r) || usableSupport(r, bag.ownedAmmo, false, era))
     .map(round => ({ round, score: scores.get(round) ?? 0 }));
 }
 

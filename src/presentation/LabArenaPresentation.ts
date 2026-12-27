@@ -6,6 +6,7 @@ import { RangeLines, baseLines, floorY, floorDepth, floorFront, floorHalfWidth, 
 import { FinalScene } from './FinalScene';
 import type { BossState } from '../prototype/finalBoss';
 import { createLabMonster } from './LabMonsters';
+import { MAX_TILE, type Decoy, type ThrowableKind } from '../prototype/throwables';
 
 export interface LabEnemyVisual {
   id: string;
@@ -85,6 +86,8 @@ export class LabArenaPresentation {
   final?: FinalScene;
   private readonly actors = new Map<string, Actor>();
   private readonly effects: Effect[] = [];
+  private readonly markers: THREE.Mesh[] = [];
+  private markerKey = '';
   private bounds: Pick<Arena, 'halfWidth' | 'depth'> = { halfWidth: 8, depth: 16 };
   private selected: string | null = null;
   private fresh = true;
@@ -415,6 +418,76 @@ export class LabArenaPresentation {
     return selected;
   }
 
+  pickTile(ray: THREE.Raycaster) {
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -floorY);
+    const hit = ray.ray.intersectPlane(floor, new THREE.Vector3());
+    if (!hit) return;
+    const { x, z } = this.arena.worldToLocal(hit);
+    const tile = Math.round((z - tileDepth(0)) / (tileDepth(1) - tileDepth(0)));
+    if (Math.abs(x) <= floorHalfWidth && tile >= 0 && tile <= MAX_TILE) return tile;
+  }
+
+  markThrows(range: { min: number; max: number } | undefined, id: string | undefined, decoys: readonly Decoy[]) {
+    const actor = id && this.actors.get(id);
+    const key = JSON.stringify([range, id, decoys, actor && actor.destination]);
+    if (this.markerKey === key) return;
+    this.markerKey = key;
+    for (const marker of this.markers) removeEffect(marker);
+    this.markers.length = 0;
+    const mark = (geometry: THREE.BufferGeometry, color: number, opacity: number, x: number, z: number) => {
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, toneMapped: false }));
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(x, floorY + .042, z);
+      this.arena.add(mesh);
+      this.markers.push(mesh);
+    };
+    if (range) {
+      const depth = tileDepth(0) - tileDepth(1);
+      const size = depth * (1 + range.max - range.min);
+      const z = tileDepth((range.min + range.max) / 2);
+      mark(new THREE.PlaneGeometry(floorHalfWidth * 2, size), 0xffb031, .3, 0, z);
+      for (const sign of [-1, 1]) mark(new THREE.PlaneGeometry(floorHalfWidth * 2, .06), 0xffdc83, .94, 0, z + sign * size / 2);
+    }
+    if (actor) {
+      const r = actor.model.radius * 1.6;
+      mark(new THREE.RingGeometry(r, r + .14, 4), 0xffc04b, 1, actor.destination.x, actor.destination.z);
+    }
+    for (const { center } of decoys) {
+      mark(new THREE.RingGeometry(.36, .46, 32), 0x61f9ff, 1, 0, tileDepth(center));
+      mark(new THREE.CircleGeometry(.16, 20), 0xb7ffff, 1, 0, tileDepth(center));
+    }
+  }
+
+  toss(kind: ThrowableKind, from: THREE.Vector3, tile?: number, id?: string) {
+    const color = { flash: 0xffffaa, frag: 0xff9154, decoy: 0x7cffff, pressure: 0xa8b9ff, sticky: 0xc6ff79 }[kind];
+    const to = id ? this.target(id) : this.arena.localToWorld(new THREE.Vector3(0, floorY + .2, tileDepth(tile!)));
+    const start = from.clone().add(new THREE.Vector3(-.7, -.85, -1.8));
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(.1, .17, 4, 8),
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: .65, roughness: .62 }));
+    this.addEffect(body, .24, t => {
+      body.position.lerpVectors(start, to, t);
+      body.position.y += 3.8 * t * (1 - t);
+      body.rotation.x = t * 8;
+      body.rotation.z = 1 + t * 3;
+    });
+    if (kind !== 'decoy') this.flash(to, kind === 'flash' ? 1.1 : kind === 'frag' ? 2 : 1.6, color, .21);
+  }
+
+  pulse(tile: number) {
+    for (const delay of [0, .16, .32]) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(.91, 1, 40),
+        new THREE.MeshBasicMaterial({ color: 0x79ffff, transparent: true, depthWrite: false, toneMapped: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.copy(this.arena.localToWorld(new THREE.Vector3(0, floorY + .05, tileDepth(tile))));
+      const duration = .5 + delay;
+      this.addEffect(ring, duration, t => {
+        const u = Math.max(0, (t * duration - delay) / .5);
+        ring.scale.setScalar(2.2 * u);
+        ring.material.opacity = 1 - u;
+      });
+    }
+  }
+
   private addEffect(mesh: THREE.Mesh, duration: number, update: Effect['update']) {
     this.root.add(mesh);
     this.effects.push({ mesh, age: 0, duration, update });
@@ -441,11 +514,13 @@ export class LabArenaPresentation {
     this.flash(this.target(id), 1.35, 0xff9355);
   }
 
-  private flash(center: THREE.Vector3, radius: number, color: number) {
+  private flash(center: THREE.Vector3, radius: number, color: number, delay = 0) {
     const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 1),
       new THREE.MeshBasicMaterial({ color, transparent: true, wireframe: true, depthWrite: false }));
     mesh.position.copy(center);
-    this.addEffect(mesh, .32, t => {
+    this.addEffect(mesh, .32 + delay, progress => {
+      const t = Math.max(0, (progress * (.32 + delay) - delay) / .32);
+      mesh.visible = t > 0;
       mesh.scale.setScalar(.08 + radius * (1 - (1 - t) ** 2));
       mesh.material.opacity = .92 * (1 - t);
     });
@@ -578,6 +653,7 @@ export class LabArenaPresentation {
   }
 
   reset() {
+    this.markThrows(undefined, undefined, []);
     this.perimeter.children.forEach(object => { object.visible = true; });
     this.final?.dispose();
     this.final = undefined;

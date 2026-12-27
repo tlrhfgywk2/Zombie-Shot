@@ -18,11 +18,12 @@ const source = [
 const readBundle = async code => import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 
 async function worker() {
-  const {code,config,bank,lean,flight,supply} = workerData;
+  const {code,config,bank,lean,flight,supply,edition,kit,experiments,noBuy} = workerData;
   const api = await readBundle(code);
   Object.assign(api.dTuning,config);
   parentPort.on('message', job => {
     const {seed,id,plan,verify,checkpoint,n,trace,capture} = job;
+    const decisions = {...plan,edition,experiments,noBuy};
     const snapshots = {};
     try {
       let fixture;
@@ -30,10 +31,10 @@ async function worker() {
         const group = bank[plan.build]?.[checkpoint.depth];
         if (!group?.length) throw Error('고정 진입 덱 없음');
         const {snapshot,donor} = group[(n-1)%group.length];
-        fixture = {...checkpoint,snapshot,donor};
+        fixture = {...checkpoint,snapshot,donor,edition,kit,experiments};
       }
-      const {record,run} = supply ? api.simulateLoadout(seed,plan,supply,verify)
-        : (flight ? api.flightFirst : lean ? api.supplyDiagnostic : api.simulate)(seed,plan,fixture,verify,r=>{
+      const {record,run} = supply ? api.simulateLoadout(seed,decisions,supply,verify)
+        : (flight ? api.flightFirst : lean ? api.supplyDiagnostic : api.simulate)(seed,decisions,fixture,verify,r=>{
           if (capture) snapshots[r.depth] = api.inventory(r);
         });
       parentPort.postMessage({record:{id,n,...record,verify,donor:fixture?.donor},snapshots,
@@ -44,8 +45,8 @@ async function worker() {
   });
 }
 const optionNames = ['out','count','start','prefix','route','build','policy','budget','workers','config','replay','bank',
-  'depth','zone','capacity','hp','compare','capture','seed','supply'];
-const flags = ['matrix','fixtures','trace','summarize','lean','flight','help'];
+  'depth','zone','capacity','hp','compare','capture','seed','supply','edition','kit','price'];
+const flags = ['matrix','fixtures','trace','summarize','lean','flight','help','no-flash','overcharge','corrosion','no-buy'];
 function positive(value, name) {
   const n = Number(value);
   if (!Number.isSafeInteger(n) || n<1) throw Error('양의 정수 필요 ' + name);
@@ -106,6 +107,9 @@ async function main() {
       '  --matrix | --fixtures | --depth 번호 [--capacity 3..6] [--zone toxic] [--hp 3]',
       '  --route safe|danger|mixed|both|manual --build mixed|direct|wound|blast|shock|standard',
       '  --policy search|simple --budget 10 --workers 3 --config baseline|default|JSON',
+      '  --edition 26|27 (기본 27, 기존 조달·선제 진단은 26)',
+      '  --price 1|2|3 --no-flash --no-buy --overcharge --corrosion',
+      '  --depth 번호 --kit plain|chamber|stop|lure|flash|sticky|pressure|frag|decoy|overcharge|corrosion',
       '  --supply original|lean|limit|neutral|adaptive|store|light|switch (직접·혼합 자연 진행)',
       '  --prefix D-cal- --start 1 --count 100 | --seed 개별시드',
       '  --out 경로 [--compare 기준선경로] [--trace] [--summarize] | --replay 재생파일',
@@ -135,7 +139,7 @@ async function main() {
     const raw = JSON.stringify(save);
     let run;
     if (fixture) {
-      const entry = api.atCheckpoint(seed,fixture);
+      const entry = api.atCheckpoint(seed,{...fixture,edition:save.version});
       const id = api.currentEncounter(entry).id;
       const active = api.enterEncounter(entry,id,0,entry.revision);
       run = api.finishFight(active,id,api.parseRun(raw).log.at(-1).volleys,active.revision);
@@ -145,13 +149,32 @@ async function main() {
     return;
   }
   const start = positive(o.start ?? 1,'start');
+  const classic = o.supply || o.lean || o.flight;
+  const edition = Number(o.edition ?? (classic ? 26 : 27));
+  const kit = o.kit;
+  const noBuy = o['no-buy'];
+  if (![26,27].includes(edition) || (classic && edition!==26)) throw Error('판본 오류 또는 26판 전용 진단입니다');
+  if (kit && (!o.depth || !api.kits.includes(kit))) throw Error('고정 진입 교전과 올바른 장비 조건을 지정하세요');
+  if (o.price && !['1','2','3'].includes(o.price)) throw Error('투척 가격 범위 오류');
+  if (edition===26 && (o.price || kit || noBuy || o['no-flash'] || o.overcharge || o.corrosion))
+    throw Error('신규 전술 실험은 27판에서만 가능합니다');
+  if (kit && (o.price || noBuy || o['no-flash'] || o.overcharge || o.corrosion))
+    throw Error('고정 장비 실험에서는 단일 조건만 변경합니다');
+  const options = {
+    ...(o.price && {price:Number(o.price)}),
+    ...(o['no-flash'] && {startingFlash:false}),
+    ...((o.overcharge || kit==='overcharge') && {overcharge:true}),
+    ...((o.corrosion || kit==='corrosion') && {corrosion:true}),
+  };
+  const experiments = Object.keys(options).length ? options : undefined;
   const count = positive(o.count ?? 1,'count');
   const prefix = o.prefix ?? 'D-cal-';
   if (o.seed && count!==1) throw Error('단일 시드는 1회만 지정 가능');
   const config = configure(o.config,api);
   const list = conditions(o,api);
   const bank = list.some(c=>c.checkpoint) ? load(o.bank ?? 'simulation/expedition/decks.json') : {};
-  const descriptor = {version:api.POLICY, config, prefix, seed:o.seed, start, count, routes:api.routes,
+  const version = edition===26 ? api.POLICY : api.CURRENT_POLICY;
+  const descriptor = {version,edition,kit,experiments,noBuy,config, prefix, seed:o.seed, start, count, routes:api.routes,
     hash:hash(code), supply:o.supply, supplyVersion:api.SUPPLY_VERSION, lean:o.lean, flight:o.flight, bank:hash(json(bank)), list,trace:o.trace,capture:o.capture};
   mkdirSync(out,{recursive:true});
   const meta = resolve(out,'experiment.json');
@@ -178,9 +201,10 @@ async function main() {
   let errors = 0;
   const captured = Object.fromEntries(list.map(c=>[c.plan.build,{}]));
   if (o.capture && done.size) throw Error('덱 추출은 빈 경로에서 실행하세요');
-  console.log('실험',out,api.POLICY,'시작',total,'이미 완료',done.size);
+  console.log('실험',out,version,'시작',total,'이미 완료',done.size);
   const launch = () => new Promise((accept,reject)=>{
-    const child = new Worker(new URL(import.meta.url),{workerData:{code,config,bank,supply:o.supply,lean:o.lean,flight:o.flight}});
+    const child = new Worker(new URL(import.meta.url),{workerData:{code,config,bank,supply:o.supply,lean:o.lean,flight:o.flight,
+      edition,kit,experiments,noBuy}});
     child.on('error',reject);
     function assign() {
       const job = jobs.shift();

@@ -1,0 +1,247 @@
+/* 원정 D 판본 27의 장전판과 전장. 잠금 약실은 정규 칸이 넘칠 때에도 왼쪽에 남는다. */
+.tactical.lab-columns {
+  /* 손패의 보조 라벨이 바깥 문서의 스크롤 범위를 늘리지 않게 한다. */
+  position: relative;
+  --amber: #ffce7e;
+  --cyan: #98ecf3;
+  grid-template-columns: minmax(0,1.24fr) minmax(435px,1fr);
+  gap: 14px;
+}
+.tactical :is(.battle-tabs, .battle-summary) { display: none; }
+.tactical .lab-planner.deck-planner { padding: 12px; column-gap: 6px; }
+.tactical .deck-planner .lab-edit { grid-column: 1; justify-content: start; }
+.tactical .lab-edit button { padding-inline: 9px; }
+.tactical .deck-planner [data-pass]:not([hidden]) { grid-column: 2; }
+.tactical .deck-planner:has([data-pass]:not([hidden])) { grid-template-columns: auto auto minmax(0, 1fr); }
+.tactical .deck-planner:has([data-pass]:not([hidden])) .lab-fire { grid-column: 3; }
+.tactical .deck-planner .lab-fire { grid-column: 2; margin: 0; min-height: 44px; }
+.tactical .deck-planner .playback-actions:not([hidden]) {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+.tactical .playback-actions button { min-height: 44px; flex: 1; }
+.tactical .deck-planner:has(.playback-actions:not([hidden])) :is(.lab-edit,.lab-fire) { display: none; }
+.tactical .deck-planner .plan-summary:not(:empty) {
+  font-size: var(--combat-value-size);
+  color: #fff2ca;
+  padding: 7px 9px;
+  border-left: 3px solid var(--amber);
+  background: #272a20;
+  margin-bottom: 7px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+.tactical .lab-planner.deck-planner .lab-slots {
+  --carry: 0px;
+  --release: 0px;
+  grid-template-columns: repeat(var(--cells), minmax(0,1fr));
+  grid-auto-flow: column;
+  scrollbar-color: #78775a #171d19;
+  gap: 5px;
+  margin: 7px 0;
+  padding: 2px;
+  overflow-x: auto;
+}
+.tactical .lab-slots:has([data-carry]) { --carry: 36px !important; }
+.tactical .lab-slots:has([data-discharge]) { --release: 36px !important; }
+.tactical .lab-planner .lab-slots .magazine-cell {
+  grid-template-rows: var(--carry) var(--release) 1fr auto;
+  min-width: 0;
+}
+.tactical .lab-planner .lab-slots .magazine-cell [data-carry] {
+  grid-row: 1;
+  display: block;
+  text-align: center;
+  white-space: nowrap;
+  font-size: .9rem;
+  padding: 0;
+  font-weight: 700;
+  color: var(--amber);
+  border-color: #b6884f;
+  background: #382e21;
+  margin-block: 1px;
+}
+.tactical .lab-planner .lab-slots .magazine-cell [data-carry][aria-pressed=true] {
+  background: var(--amber);
+  color: #282313;
+  border-color: #ffefbb;
+}
+.tactical .lab-planner .lab-slots .magazine-cell [data-discharge] { grid-row: 2; }
+.tactical .lab-planner .lab-slots .magazine-cell [data-round-id] {
+  grid-row: 3;
+  display: grid;
+  grid-template-rows: 1.25em 19px minmax(2.5em, auto) 1fr auto auto;
+  padding: 6px;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--combat-value-size);
+  line-height: 1.22;
+}
+.tactical .lab-planner .magazine-cell [data-round-id] > small { white-space: nowrap; }
+.tactical .lab-planner .magazine-cell [data-round-id] > b { line-height: 1.22; }
+.tactical .lab-planner .lab-slots .fixed-chamber {
+  position: sticky;
+  left: -1px;
+  z-index: 2;
+  padding-right: 4px;
+  border-right: 1px dashed #aa8b5f;
+  background: #171d19;
+}
+.tactical .lab-planner .magazine-cell :is([data-chamber],[data-held]) {
+  background: #352f23;
+  color: var(--amber);
+  border-color: #c39350;
+}
+.tactical .lab-planner .magazine-cell [data-held][aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--acid); }
+.tactical .lab-planner .magazine-cell [data-chamber][data-round-id=""] { background: #1f201b; border-color: #66563d; }
+.tactical .lab-planner .magazine-cell :is([data-chamber],[data-held]) > small { color: var(--amber); }
+.tactical .lab-planner .lab-slots [data-round-id] .slot-value { align-items: start; }
+.tactical .lab-planner .physical-label { grid-row: 4; text-align: center; color: #c5cec0; padding-block: 4px; font-size: .86rem; }
+.tactical .lab-planner .magazine-cell :is(.grip-badge, .grip-cue) { top: 25px; right: 4px; }
+.tactical .lab-planner .lab-slots [data-held] > .slot-value { color: var(--amber); word-break: keep-all; }
+.tactical .lab-planner .fixed-chamber .physical-label { color: var(--amber); }
+.tactical .lab-planner .lab-slots [data-slot]:focus-visible { outline-offset: -2px; }
+.tactical .lab-planner .lab-slots [data-slot][data-unfired] { border-style: dashed; }
+.tactical .lab-planner :is([data-round-id="stop"],[data-round="stop"]) { --ammo-tint: #ff8879; }
+.tactical .lab-planner :is([data-round-id="lure"],[data-round="lure"]) { --ammo-tint: #7ad7d2; }
+.tactical .lab-planner .ammo-hand { margin-top: 9px; }
+.tactical .lab-planner .ammo-hand .hand-head summary { padding-block: 7px; }
+.tactical .lab-planner .ammo-hand .hand-head li { gap: 4px; flex-wrap: wrap; }
+.tactical .lab-planner .lab-choices button { min-width: 0; }
+.tactical .lab-planner .ammo-hand .lab-choices button {
+  grid-template-rows: 20px minmax(2.5em,auto) 1fr auto auto;
+  padding-block: 5px;
+  row-gap: 2px;
+}
+.tactical .lab-planner .ammo-hand .lab-choices .ammo-stats-row { display: flex; flex-wrap: wrap; gap: 3px 8px; }
+.tactical .lab-planner .ammo-hand .lab-choices:has(> :nth-child(9)) { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.tactical .lab-planner .exhaust-mark {
+  grid-row: 6;
+  font-size: .86rem;
+  font-weight: 700;
+  color: #ffac92;
+  border-bottom: 2px dashed #dc957a;
+  width: max-content;
+  max-width: 100%;
+}
+.tactical .lab-planner .ammo-hand .exhaust-mark { grid-row: 5; }
+.tactical .lab-planner .ammo-hand li .exhaust-mark { border: none; }
+.tactical .lab-field .target-card[data-aimed] { outline: 2px dashed var(--amber); outline-offset: -4px; }
+.tactical .lab-field .target-card[aria-pressed=true] > strong { color: var(--acid); }
+.tactical .lab-field .target-card .immune { color: var(--cyan); }
+.tactical .lab-field .field-head { padding: 10px 13px; }
+.tactical .lab-field .lab-targets { padding: 8px; }
+.tactical .lab-field .throw-panel { padding: 8px; background: #141b17; border-top: 1px solid var(--border); }
+.throw-panel .throw-slots { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; }
+.throw-panel .throw-slots button {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 7px 10px;
+  min-height: 52px;
+  font-weight: 700;
+  line-height: 1.3;
+  word-break: keep-all;
+}
+.throw-panel .throw-slots button[aria-pressed=true] { background: #372d1b; border-color: var(--amber); color: var(--amber); }
+.throw-panel .throw-slots button.throw-empty { border-style: dashed; justify-content: center; }
+.throw-slots .throw-icon { color: var(--amber); width: 26px; height: 36px; flex: none; }
+.throw-slots [data-kind="decoy"] .throw-icon, .tactical .decoy-mark { color: var(--cyan); }
+.throw-slots [data-kind="frag"] .throw-icon { color: #ff9a80; }
+.throw-slots [data-kind="pressure"] .throw-icon { color: #a7bdff; }
+.throw-slots [data-kind="sticky"] .throw-icon { color: #b9f691; }
+.throw-slots small { display: block; font-size: var(--combat-value-size); color: var(--dim); font-weight: 500; }
+.throw-ruler { display: grid; grid-template-columns: repeat(17, minmax(0, 1fr)); margin-block: 7px; }
+.throw-panel .throw-ruler button { font-variant-numeric: tabular-nums; padding: 4px 0; min-height: 35px; border-radius: 0; }
+.throw-panel .throw-ruler [data-band] { background: #534329; border-block-color: #b7874a; }
+.throw-panel .throw-ruler button[aria-pressed=true] { color: #251f13; font-weight: 800; background: var(--amber); }
+.throw-panel .throw-ruler [data-decoy] { box-shadow: inset 0 -3px var(--cyan); opacity: 1; }
+.throw-panel .throw-ruler [data-center] { color: var(--cyan); font-weight: 850; border-color: var(--cyan); }
+.throw-panel .throw-command { display: flex; align-items: center; gap: 5px; }
+.throw-panel .throw-command strong { text-align: center; min-width: 62px; }
+.throw-panel .throw-command button { min-width: 44px; min-height: 44px; }
+.throw-panel [data-cancel] { margin-left: auto; }
+.throw-panel [data-confirm] { background: var(--amber); color: #251f13; font-weight: 800; }
+.tactical .throw-aiming { color: var(--amber); font-weight: 700; padding: 6px 0; }
+@media (min-width: 901px) {
+  .campaign .tactical .lab-field .run-scene-dock .lab-scene {
+    height: clamp(235px, 30dvh, 330px);
+  }
+}
+@media (max-width: 900px) {
+  .tactical.lab-columns { display: block; }
+  .tactical .battle-tabs { position: sticky; top: 0; z-index: 4; display: flex; gap: 6px; padding: 3px 0; background: #101612; }
+  .tactical .battle-tabs button { flex: 1; padding: 5px; min-height: 44px; font-weight: 700; }
+  .tactical .battle-tabs span { font-size: .9rem; }
+  .tactical[data-view="field"] .lab-planner, .tactical[data-view="load"] .lab-field { display: none; }
+  .tactical[data-view="load"] .battle-summary {
+    position: sticky;
+    top: 50px;
+    z-index: 3;
+    background: #101612;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 4px 0 7px;
+    font-size: .88rem;
+    color: var(--acid);
+  }
+  .tactical .battle-summary .fatal-intent { color: #ff998b; }
+  .tactical .lab-field { position: static; }
+  .tactical .lab-planner.deck-planner { padding: 6px; }
+  .tactical .deck-planner .planner-head { gap: 6px; }
+  .tactical .lab-planner .lab-edit { grid-column: 1 / -1; justify-content: space-between; }
+  .tactical .lab-planner .lab-edit button { min-width: 44px; min-height: 44px; padding: 4px 6px; }
+  .tactical .lab-planner.deck-planner .lab-fire { grid-column: 1 / -1; margin-top: 5px; }
+  .tactical .deck-planner:has([data-pass]:not([hidden])) { grid-template-columns: minmax(0,1fr) minmax(0,2fr); }
+  .tactical .lab-planner.deck-planner [data-pass]:not([hidden]) { grid-column: 1; margin-top: 5px; }
+  .tactical .lab-planner.deck-planner:has([data-pass]:not([hidden])) .lab-fire { grid-column: 2; }
+  .tactical .lab-planner .plan-summary:not(:empty) { font-size: .89rem; }
+  .campaign .tactical .lab-planner.deck-planner .lab-slots {
+    grid-template-columns: repeat(var(--cells), minmax(65px, 1fr));
+    gap: 3px;
+    margin: 4px 0;
+    scroll-padding-left: 70px;
+  }
+  .tactical .lab-slots:has([data-carry]) { --carry: 46px !important; }
+  .tactical .lab-slots:has([data-discharge]) { --release: 44px !important; }
+  .tactical .lab-planner .lab-slots .magazine-cell [data-carry] { font-size: .8rem; }
+  .tactical .lab-planner .lab-slots .magazine-cell [data-round-id] {
+    font-size: .85rem;
+    grid-template-rows: 1.25em minmax(2.5em,auto) 1fr auto auto;
+    padding: 4px 2px;
+    touch-action: pan-x pan-y;
+  }
+  .tactical .lab-planner .lab-slots .magazine-cell [data-round-id] > b { font-size: .85rem; line-height: 1.2; }
+  .tactical .lab-planner .lab-slots .magazine-cell [data-round-id] > small { font-size: .73rem; }
+  .tactical .lab-planner .magazine-cell :is(.grip-badge, .grip-cue) { position: static; grid-row: 6; justify-self: start; }
+  .tactical .lab-planner .lab-slots .slot-recipient { position: static; }
+  .tactical .lab-planner .lab-slots .slot-recipient .combat-icon { width: 12px; height: 12px; }
+  .tactical .lab-planner .lab-slots [data-held] > .slot-value { font-size: .77rem; }
+  .tactical .lab-planner .lab-slots .magazine-cell .round-mark { position: absolute; top: 5px; right: 4px; width: 4px; height: 12px; }
+  .tactical .lab-planner .lab-slots .physical-label { font-size: .77rem; }
+  .tactical .lab-planner .lab-slots .exhaust-mark { grid-row: 5; }
+  .tactical .lab-planner .ammo-hand .hand-head { gap: 5px; justify-content: space-between; }
+  .tactical .lab-planner .ammo-hand .hand-head summary { font-size: .8rem; }
+  .tactical .lab-planner .ammo-hand .hand-head summary b { font-size: .95rem; }
+  .tactical .lab-planner .ammo-hand .lab-choices:has(> :nth-child(9)) { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .tactical .lab-planner .ammo-hand .lab-choices button { grid-template-rows: 18px minmax(2.5em,auto) 1fr auto auto; }
+  .tactical .lab-planner .ammo-hand .exhaust-mark { font-size: .75rem; }
+  .tactical .throw-slots button { gap: 5px; padding: 6px; font-size: .94rem; }
+  .tactical .throw-slots small { font-size: .82rem; }
+  .throw-slots .throw-icon { width: 21px; height: 29px; }
+  .throw-panel .throw-ruler button { font-size: .74rem; min-height: 41px; }
+  .throw-panel .throw-command { gap: 3px; }
+  .throw-panel .throw-command button { padding: 4px 7px; }
+  .tactical .throw-aiming, .throw-panel .decoy-mark, .throw-panel .throw-command { font-size: .92rem; }
+}
+@media (max-width: 360px) {
+  .campaign .tactical .lab-planner.deck-planner .lab-slots { grid-template-columns: repeat(var(--cells),minmax(53px,1fr)); }
+  .tactical .lab-planner .lab-slots .magazine-cell [data-carry] { font-size: .73rem; }
+  .throw-panel .throw-command button { padding-inline: 4px; }
+}

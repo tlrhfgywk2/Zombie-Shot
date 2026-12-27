@@ -1,3 +1,4 @@
+import { reusable } from '../prototype/tactics';
 import { D, descentCredits, routeCredits, SIX } from './operation';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { attachmentDefinition, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
@@ -76,7 +77,7 @@ export function combatCredits(encounter: RunEncounter, won: boolean, recovery = 
 export function shopOffers(seed: string, encounterId: string, rerolls: number, bag: Inventory, era: BalanceEra = 'current'): RunOffer[] {
   const setId = encounterId + '/shop/' + rerolls;
   const key = 'generation' in bag && bag.generation === D ? JSON.stringify([D,seed,setId]) : seed + ':' + setId;
-  const rounds = sampleRounds(key + ':ammo', roundsForEra(era)).slice(0, bag.copies ? 3 : 2);
+  const rounds = sampleRounds(key + ':ammo', roundsForEra(era, bag.version)).slice(0, bag.copies ? 3 : 2);
   // v11~23 원장 전용. 기존 진열의 조합 보정과 난수 순서를 보존한다.
   if (era !== 'current' && (isV12OrLater(era) || era === 'v11') && rounds.includes('amplify_round') && !usableSupport('amplify_round', bag.ownedAmmo, false, era)) {
     const slot = rounds[0] === 'amplify_round' ? 1 : 0;
@@ -104,7 +105,7 @@ export function paidRemoval(run: AmmoInventory) {
 }
 
 export function ammoRemovalPreview(run: AmmoInventory & { phase: string; pending: unknown }, mode: AmmoRemovalMode,
-  round: Round, quantity: number, era: BalanceEra = 'current') {
+  round: Round, quantity: number, era: BalanceEra = 'current', copyId?: number) {
   const paid = paidRemoval(run);
   const standard = round === 'standard';
   const owned = standard ? (paid ? run.standardCount ?? 0 : 0) : isRoundForEra(round, era) ? run.ownedAmmo[round] ?? 0 : 0;
@@ -116,6 +117,8 @@ export function ammoRemovalPreview(run: AmmoInventory & { phase: string; pending
     : run.pending ? '교환 진행 중'
     : !Number.isSafeInteger(owned) || owned < quantity ? '보유량 부족'
     : !Number.isSafeInteger(run.credits) || run.credits < cost ? '보급권 부족'
+    : run.version === 27 && run.copies && !run.copies.some(c => reusable(c) &&
+      (copyId !== undefined ? c.id !== copyId : c.round !== round || owned > 1)) ? '마지막 순환 공격탄'
     : paid && !canSpareRound(run, round) ? '마지막 공격탄' : '';
   const removed = reason ? 0 : quantity;
   const creditsGain = !paid ? unitPrice * removed : 0;
