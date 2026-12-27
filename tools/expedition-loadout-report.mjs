@@ -39,6 +39,7 @@ function readCondition(root, name) {
       throw Error('시드 범위 또는 조건 오류 · ' + key);
     if (r.error || !['victory','death'].includes(r.status) || r.supply?.mode !== d.supply)
       throw Error('미완료 또는 실행 오류 · ' + key + ' · ' + (r.error ?? r.status));
+    if (d.arm!==undefined && (r.arm!==d.arm || r.edition!==d.edition)) throw Error('판본·추첨기 불일치 · '+key);
     const { fights, supply } = r;
     if (!fights.length || fights.length > 21 || (r.status === 'victory' && fights.length !== 21) ||
         fights.some((f,j) => f.d !== j+1 || f.win !== (j+1 < fights.length || r.status === 'victory') ||
@@ -64,7 +65,7 @@ function readCondition(root, name) {
   const { version, supplyVersion, prefix, start, seed, config, routes, bank } = d;
   const { budget, route, policy } = plan;
   return { runs, base, build:plan.build, mode:d.supply,
-    common:{ hash:d.hash, version, supplyVersion, prefix, start, ...(seed !== undefined && { seed }), config, routes, bank, budget, route, policy } };
+    common:{ hash:d.hash, version, edition:d.edition??26, arm:d.arm, supplyVersion, prefix, start, ...(seed !== undefined && { seed }), config, routes, bank, budget, route, policy } };
 }
 
 // 19 진입 장착 수와 보유 장비의 전체 강화 수는 별개다. 피해 채널은 초과 피해를 포함한다.
@@ -135,7 +136,7 @@ function condition(runs) {
       return { ...combat(rows), fatalTurns:frequency(losses.map(f => f.turns)), causes:frequency(losses.map(f => f.cause)),
         ...keyed(['armChecks','armStops','beats','beatSuccess'], key => sum(rows, f => f.metrics[key] ?? 0)) };
     }), at19:build19(at(19)),
-    spending:keyed(['ammo','gear','upgrade','remove','reroll','heal'], key => mean(runs, r => r.supply.purchases[key] ?? 0)),
+    spending:keyed(['ammo','gear','upgrade','remove','reroll','heal','throwable'], key => mean(runs, r => r.supply.purchases[key] ?? 0)),
     light:exposure(runs),
     magazines:keyed(depths, d => ({ n:at(d).length, owned:count(runs, r => r.supply.owned.includes(d)), ...frequency(at(d).map(magazine)) })),
     at18:{ ...combat(at(18)), zones:byZone(at(18),combat) },

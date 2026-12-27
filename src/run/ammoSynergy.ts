@@ -1,4 +1,4 @@
-import { isV17OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV24OrLater, isV17OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { getEnabledAttachmentIds } from '../combat/AttachmentLoadout';
 import type { AttachmentId } from '../data/attachmentDefinitions';
 import { controlAmmo, v11Ammo, shockAmmo, isRoundForEra, isSupport, type Round } from '../prototype/ammoCatalog';
@@ -88,7 +88,7 @@ export function synergyScores({ ownedAmmo, attachments }: Pick<CarriedGear, 'own
   }
   const owned = roundsForEra(era).filter(r => (ownedAmmo[r] ?? 0) > 0);
   // 퇴역 전 원장은 재료와 지원탄 중 어느 쪽을 먼저 보유했어도 가중치가 같았다.
-  if (era !== 'current') {
+  if (!isV24OrLater(era)) {
     const grants = [...wound, ...charge];
     if (owned.includes('amplify_round')) for (const r of grants) boost(r, 1);
     if (owned.some(r => grants.includes(r))) boost('amplify_round', 1);

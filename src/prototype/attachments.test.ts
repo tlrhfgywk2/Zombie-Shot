@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
-import { ATTACHMENT_DEFINITIONS as catalog, ATTACHMENT_ORDER, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { V27_ATTACHMENTS as catalog, V27_ATTACHMENT_ORDER as ATTACHMENT_ORDER, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { AttachmentEffects, highestDirectHit } from './attachmentEffects';
 import { labTestSetup } from './labTestSetup';
 import { CombatController } from './CombatController';

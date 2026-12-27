@@ -26,7 +26,7 @@ it.each(['original', 'lean'] as const)('%s 조달 통계를 켜도 기존 작전
 // 보관군의 실제 입력만 재생한다. 진열은 상점 개장·갱신 직후, 지출은 원장의 단가로 독립 집계한다.
 function checkStore({ run, record }: ReturnType<typeof simulateLoadout>) {
   const { supply, fights } = record;
-  const prices = { ammo: 0, gear: 0, upgrade: 0, remove: 0, reroll: 0, heal: 0 };
+  const prices = { ammo: 0, gear: 0, upgrade: 0, remove: 0, reroll: 0, heal: 0, throwable: 0 };
   const displays = [];
   const paired: number[] = [];
   let state = createV26Operation(run.seed, run.buildId, run.instanceId);
@@ -122,3 +122,11 @@ it('개선한 직접 화력 정책은 실제 구매·장비·사격을 포함한
   expect(record.status).toBe('victory');
   expect(JSON.parse(serializeRun(run))).toEqual(direct.save);
 }, 30000);
+
+it.each(['V27','A32','C32'] as const)('조달 관측 중에도 %s 실험군과 원장 판본을 유지한다', arm => {
+  const {run,record} = simulateLoadout('D-chamber-1',{ ...plan,edition:arm==='V27'?27:28,arm },'adaptive',true);
+  expect(record.arm).toBe(arm);
+  expect(record.pool).toBe(arm==='V27'?27:32);
+  expect(run.version).toBe(arm==='V27'?27:28);
+  expect(run.sampler).toBe(arm==='V27'?undefined:arm);
+},30000);

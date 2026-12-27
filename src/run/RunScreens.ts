@@ -19,7 +19,7 @@ import { elevenVersion, usesTileBlast, mutationOrder, floorSize, RUN_VERSION, po
 import { combatCredits, paidRemoval, ammoOptions, isCurrentOffer, rerollCost, type RunOffer } from './economy';
 import { combatIcon } from '../prototype/CombatIcons';
 import { combatStats, damageReport } from './CombatResults';
-import { stockSize } from './inventory';
+import { stockSize, supportsAttachment } from './inventory';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { ammoStock, ammoStats } from '../prototype/AmmoStats';
 import { html } from '../prototype/labDom';
@@ -57,7 +57,7 @@ export function titleScreen(save: RunState | null, best = 0, mode: AmmoMode = 'd
       <p>${d ? '동굴을 따라 진원지로 내려가 감염원을 제거하세요.' : six ? '5층의 수문을 돌파하고 동굴 깊은 곳의 감염원을 제거하세요.' : eleven ? '층마다 돌연변이가 하나씩 늘어납니다. 11층 성채수를 쓰러뜨리고 살아남으세요.' : '층마다 성채수를 쓰러뜨리고 더 깊이 내려가세요.'}</p>
       ${best && (!d || best < D_DEPTH || save?.depth === D_DEPTH) ? `<p class="sector-label">최고 도달 ${positionLabel(best, mode === 'deck' ? version : undefined)}</p>` : ''}
       <div class="cover-actions">${save ? `<button class="primary" data-continue>이어하기 <span>→</span></button>
-        <small>${progressLabel(save)} · 체력 ${save.hp}/${save.maxHp}${save.phase === 'combat' ? save.version === RUN_VERSION ? ' · 전투 계획부터 재개' : save.inFlight ? ' · 다음 턴부터 재개' : ' · 조우 진입부터 재개' : ''}</small>` : ''}
+        <small>${progressLabel(save)} · 체력 ${save.hp}/${save.maxHp}${save.phase === 'combat' ? save.version >= 27 ? ' · 전투 계획부터 재개' : save.inFlight ? ' · 다음 턴부터 재개' : ' · 조우 진입부터 재개' : ''}</small>` : ''}
         <button class="${save ? '' : 'primary'}" data-new>새 작전${d ? ' · 심부 탐사' : six ? ' · 6층 돌파' : eleven ? ' · 11층 돌파' : ''} <span>↗</span></button>
         ${otherSave ? `<button data-resume-other>${mode === 'deck' ? '기존 재고 방식' : `${HAND_SIZE}발 뽑기`} 이어하기 <span>→</span></button>` : ''}
         <div class="guide-buttons"><button data-guide="ammo">탄약</button><button data-guide="gear">부착물</button></div>
@@ -143,7 +143,7 @@ export function kit(run: RunState) {
   const displaySize = run.phase !== 'combat' && size(0) !== size(1) ? size(0) + '→' + size(1) : size(0);
   return `<details class="run-kit" data-inventory-revision="${run.revision}"><summary>휴대 장비 <span>P220 · <span data-mag-capacity>${displaySize}</span>칸</span><span>${deckCount(run)}특수탄 ${capacityCount(run)}</span></summary>
     <div class="kit-grid"><section><h3>휴대 탄약 <span>${capacityCount(run)}</span></h3>
-    <ul><li data-ammo-info><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard', false, effects, { physical: isFour(run) })}</span>${run.ammoMode ? ammoStock(run.standardCount ?? PREVIOUS_STANDARDS, { unit: '발' }) : ammoStock(Infinity)}</li>
+    <ul><li data-ammo-info><span class="kit-ammo">${ammo.standard.name}${ammoStats('standard', false, effects, { physical: isFour(run), standardCount: run.standardCount })}</span>${run.ammoMode ? ammoStock(run.standardCount ?? PREVIOUS_STANDARDS, { unit: '발' }) : ammoStock(Infinity)}</li>
     ${stock.map(r => `<li data-ammo-info><span class="kit-ammo">${ammo[r].name}${ammoStats(r, false, effects, { deckMode: !!run.ammoMode, ...encounterBalance(run), tileBlast: usesTileBlast(run.version) })}</span><span class="kit-quantity">${ammoStock(run.ownedAmmo[r] ?? 0, { unit: '발' })}
       ${ammoRemovalPreview(run, 'discard', r, 1, runEra(run)).valid ? `<button data-open-discard="${r}" aria-label="${ammo[r].name} 폐기">폐기</button>` : ''}</span></li>`).join('')}</ul></section>
     <section>${isFour(run) ? `${run.perks?.length ? '<h3>전술 특성</h3>' : ''}
@@ -161,7 +161,10 @@ function removalList(run: RunState) {
   if (run.copies) {
     const p = ammoRemovalPreview(run, 'remove', 'standard', 1, runEra(run));
     const standards = run.copies.filter(c => c.round === 'standard');
-    return `<p>표준탄 1발 · 보급권 ${p.cost}장 ${p.reason}</p>
+    const n = standards.length;
+    const threshold = n && run.ownedAttachments.includes('standardBarrel')
+      ? ` · 제식 총열 +${Math.floor(n / 3)} · ${Math.floor(n / 3) * 3}발 미만이면 감소` : '';
+    return `<p>표준탄 1발 · 보급권 ${p.cost}장 ${p.reason}${n >= 3 ? threshold : ''}</p>
       <div class="copy-picker">${standards.map(c => `<button data-open-remove="standard" data-physical="${c.id}" ${ammoRemovalPreview(run, 'remove', 'standard', 1, runEra(run), c.id).valid ? '' : 'disabled'}>
         <b>표준탄 #${c.id + 1}</b>${modBadge(c.mod)}</button>`).join('')}</div>`;
   }
@@ -189,9 +192,17 @@ function saleList(run: RunState) {
 }
 
 function offerCard(run: RunState, o: RunOffer) {
-  const p = offerPreview(run, o, runEra(run));
+  const era = runEra(run);
+  const p = offerPreview(run, o, era);
   const effect = o.effect;
-  const item = effect.kind === 'attachment' ? ATTACHMENT_DEFINITIONS[effect.item] : undefined;
+  const bought = run.version >= 27 && effect.kind === 'attachment' && run.purchased.includes(o.id);
+  const item = effect.kind === 'attachment' ? resolvedAttachment(effect.item, bought ? run.attachmentLevels : undefined, era, !!run.distanceRule) : undefined;
+  const current = item && run.attachments[item.slot];
+  const name = bought && item ? equipmentName(item.id, run.attachmentLevels, era) : o.name;
+  const detail = bought && item ? item.summary + (current === item.id ? ' · 장착 중' : ' · 보관')
+    + (supportsAttachment(run.ownedAmmo, item.id, era, run) ? '' : ' · 현재 덱에 발동 조건 없음') : p.detail;
+  const comparison = run.version === 28 && !bought && current
+    ? `<small>장착 중 · ${html(equipmentName(current, run.attachmentLevels, era))}</small>` : '';
   const exchanging = run.pending?.offerId === o.id;
   const blocked = p.disabled || !!run.pending && !exchanging;
   const r = effect.kind === 'ammo' && effect.round;
@@ -209,13 +220,13 @@ function offerCard(run: RunState, o: RunOffer) {
         ? `조우당 보유량 ${owned}발${done ? '' : ` → ${owned + 1}발`}` : reward ? '' : `조우당 보유량 +${effect.amount}발`}</small>`
       : `${item ? `<span class="sector-label">${ATTACHMENT_SLOT_NAMES[item.slot]} · ${ATTACHMENT_RARITY_NAMES[item.rarity]}</span>` : effect.kind === 'catalyst'
         ? `<span class="sector-label">${combatIcon('mutation')} 방문당 1개 · 보유 ${run.catalysts}개</span>` : ''}
-        <h2>${html(o.name)}</h2><p>${html(p.detail)}${!run.distanceRule && run.ammoMode && effect.kind === 'attachment' && effect.item === 'openingExtendedMagazine' ? ` · 첫 턴 뽑기 +${OPENING_DRAW_BONUS}발` : ''}</p>`}
+        <h2>${html(name)}</h2>${comparison}<p>${html(detail)}${!run.distanceRule && run.ammoMode && effect.kind === 'attachment' && effect.item === 'openingExtendedMagazine' ? ` · 첫 턴 뽑기 +${OPENING_DRAW_BONUS}발` : ''}</p>`}
     ${effect.kind === 'unavailable' ? '' : `<div class="offer-control">
       ${exchanging ? `<label>보유 한도 초과 · ${run.ammoMode ? '덱에서 제거할' : '폐기할'} 탄약 1발<select data-exchange><option value="">탄종 선택</option>
         ${p.discardOptions.map(r => `<option value="${r}">${ammo[r].name} (${run.ownedAmmo[r]}발) −1발</option>`).join('')}</select></label>
         <button data-cancel-exchange>취소</button>` : ''}
       <small>${reward ? '무료 · 1발' : `보급권 ${o.price}장`}</small>
-      <button class="primary" data-offer="${html(o.id)}" aria-label="${html(o.name)} ${label}" ${blocked || exchanging ? 'disabled' : ''}>${label}</button></div>`}</article>`;
+      <button class="primary" data-offer="${html(o.id)}" aria-label="${html(name)} ${label}" ${blocked || exchanging ? 'disabled' : ''}>${label}</button></div>`}</article>`;
 }
 
 function encounterFight(run: RunState) {
@@ -369,7 +380,7 @@ function campaignSummary(run: RunState, best: number) {
       : a.type === 'fight' && a.result.healing !== undefined ? `<p>${label(a.encounterId)} ${encounterLabel[a.kind]} · 체력 +${a.result.healing} → ${a.result.hp} · 보급권 ${isFour(run) ? a.settlement.totalCredits + '장' : creditText(a.settlement)}</p>` : '').join('')}
     ${isFiniteRun(run) ? mutationPanel(run) : isFour(run) ? '' : `<p>선택 변이 · ${[...mutations].map(id => MUTATIONS[id].name).join(' · ') || '없음'}</p>`}
     <p>${stock.join(' · ') || '표준탄'}</p>
-    <p>${run.ownedAttachments.map(id => equipmentName(id, run.attachmentLevels)
+    <p>${run.ownedAttachments.map(id => equipmentName(id, run.attachmentLevels, runEra(run))
       + (Object.values(run.attachments).includes(id) ? '' : ' (보관)')).join(' · ') || '기본 장비'}</p></details>`;
 }
 

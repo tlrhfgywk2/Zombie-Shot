@@ -1,0 +1,69 @@
+{
+  "variant": {
+    "id": "dev-E21-base3",
+    "arm": "C32",
+    "split": "dev",
+    "profiles": [
+      "standard",
+      "retain",
+      "resonance",
+      "mixed"
+    ],
+    "settings": {
+      "policy": "search",
+      "route": "mixed",
+      "budget": 10
+    },
+    "baseline": "75a7dd9c8c30c1acbbc3c07402f9c51963d1824b226407dbedcfbb1d192f9265",
+    "field": "texturedGrip.modifiers[0].value",
+    "from": 2,
+    "to": 3
+  },
+  "id": "0e752c2c7934aea0b491365f696f4a22df36f428f62ca72c729e238348487daa",
+  "summary": {
+    "standard": {
+      "pairs": 100,
+      "gained": 9,
+      "lost": 0,
+      "both": 13,
+      "neither": 78,
+      "active": 84,
+      "joint": 69,
+      "before": 13,
+      "after": 22
+    },
+    "retain": {
+      "pairs": 100,
+      "gained": 7,
+      "lost": 0,
+      "both": 2,
+      "neither": 91,
+      "active": 77,
+      "joint": 56,
+      "before": 2,
+      "after": 9
+    },
+    "resonance": {
+      "pairs": 100,
+      "gained": 0,
+      "lost": 0,
+      "both": 1,
+      "neither": 99,
+      "active": 65,
+      "joint": 31,
+      "before": 1,
+      "after": 1
+    },
+    "mixed": {
+      "pairs": 100,
+      "gained": 4,
+      "lost": 1,
+      "both": 38,
+      "neither": 57,
+      "active": 41,
+      "joint": 18,
+      "before": 39,
+      "after": 42
+    }
+  }
+}

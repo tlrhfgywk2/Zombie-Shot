@@ -26,7 +26,9 @@ export function chainBadge(shot: Shot | undefined, planning: boolean) {
 }
 
 export function slotValue(round: Round, effects: AttachmentEffects, shot: Shot | undefined, planning: boolean, deckMode = false) {
-  const charge = shot?.chargeGrant ? `<span class="slot-shock">충격 ${formatGrant(shot.chargeGrant, shot.chargeEvents)}</span>`
+  const charge = shot?.chargeRateGrant !== undefined && shot.chargeRateGrant !== shot.chargeEvents?.length
+    ? `<span class="slot-shock">충격 +${shot.chargeGrant} · 턴당 +${shot.chargeRateGrant}</span>`
+    : shot?.chargeGrant ? `<span class="slot-shock">충격 ${formatGrant(shot.chargeGrant, shot.chargeEvents)}</span>`
     : shot?.chargeSpent !== undefined ? `<span class="slot-shock">충격 ${formatCharge(shot.chargeBefore)}→${formatCharge(shot.chargeAfter)}<br>충격 피해 ${formatCharge(shot.shockDamage)}</span>` : '';
   return ammoDamage(round, effects, shot, deckMode) + chainBadge(shot, planning) + charge;
 }
@@ -93,7 +95,7 @@ export function placementFeedback(root: HTMLElement, game: CombatController, sel
       const index = order.indexOf(cell);
       const shown = candidate ? placementBonuses(candidate.frames, order, rule.id) : bonuses;
       const conflicts = rule.condition === 'distinct' ? duplicateCells(order.map(i => at(i, slots) ?? null)).map(i => order[i]!) : [];
-      const linked = rule.condition === 'afterSupport' || rule.condition === 'consecutive';
+      const linked = rule.condition === 'afterSupport' || rule.condition === 'consecutive' || rule.condition === 'streak';
       const lines: string[] = [];
       const restore: (() => void)[] = [];
       const label = candidate ? ammo[candidate.slots[cell]!].name + ' 배치 시 · ' : '';

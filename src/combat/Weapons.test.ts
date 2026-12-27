@@ -4,7 +4,7 @@ import { weaponPayload, spinCylinder } from './WeaponTraits';
 import { createPlayerCombatState, getEnabledAttachmentIds, getMagazineCapacity } from './AttachmentLoadout';
 import { AMMO_DEFINITIONS, AMMO_ORDER } from '../data/ammoDefinitions';
 import { WEAPON_DEFINITIONS, WEAPON_ORDER, type WeaponId } from '../data/weaponDefinitions';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER } from '../data/attachmentDefinitions';
+import { V27_ATTACHMENTS as ATTACHMENT_DEFINITIONS, V27_ATTACHMENT_ORDER as ATTACHMENT_ORDER } from '../data/attachmentDefinitions';
 import { createEnemyState } from '../data/enemyDefinitions';
 import { Player } from '../entities/Player';
 import type { AmmoType } from './types';

@@ -43,6 +43,9 @@ export function validDArsenal({ copies, perks = [], throwables, overcharge }: De
 }
 
 export interface AmmoDeck {
+  /** 작전 시작이 아닌 이번 교전 진입 시점의 영구 덱. 재셔플·소진은 이 값을 바꾸지 않는다. */
+  standardCount?: number;
+  incinerated?: number[];
   chamber?: Cartridge;
   exhausted?: Cartridge[];
   arsenalIds?: number[];
@@ -86,6 +89,7 @@ export function startDeck(owned: AmmoStock, { seed, depth, encounterId, stageId,
   if (throwables) {
     deck.exhausted = [];
     deck.arsenalIds = copies.map(c => c.id);
+    if (era === 'v28') deck.standardCount = copies.filter(c => c.round === 'standard').length;
   }
   const heat = dealHand(deck, openingMagazine && !legacyOpeningHand ? OPENING_DRAW_BONUS : 0);
   if (throwables && corrosion) deck.corrosion = true;
@@ -172,7 +176,8 @@ export function discardHand(deck: AmmoDeck, keep: ReadonlySet<number> = new Set(
 }
 
 export function exhausts(deck: AmmoDeck, copy: Cartridge) {
-  return copy.round === 'stop' || copy.mod === 'overcharge' || !!deck.corroded?.includes(copy.id);
+  return copy.round === 'stop' || copy.mod === 'overcharge' || !!deck.corroded?.includes(copy.id)
+    || !!deck.incinerated?.includes(copy.id);
 }
 
 function circulating(deck: AmmoDeck) {
@@ -186,6 +191,7 @@ export function assertOwnership(deck: AmmoDeck) {
   const ids = new Set(owned.map(c => c.id));
   if (owned.length !== deck.arsenalIds.length || ids.size !== owned.length ||
       deck.arsenalIds.some(id => !ids.has(id)) || deck.retained < 0 || deck.retained > deck.hand.length ||
+      deck.incinerated?.some(id => !deck.exhausted!.some(c => c.id === id && c.round === 'standard')) ||
       deck.corroded?.some(id => !ids.has(id)) || deck.exhausted!.some(c => !exhausts(deck, c))) {
     throw new Error('교전 실탄 소유권 불일치');
   }
@@ -208,7 +214,7 @@ export function applyCorrosion(deck: AmmoDeck) {
 }
 
 export function settleHand(deck: AmmoDeck, fired: Set<number>, keep: Set<number>, reserve: boolean, turn: number,
-  carriedId?: number, forecast = false) {
+  carriedId?: number, forecast = false, burnId?: number) {
   delete deck.randomRetention;
   const previous = deck.chamber;
   if (previous && fired.has(previous.id)) {
@@ -220,6 +226,7 @@ export function settleHand(deck: AmmoDeck, fired: Set<number>, keep: Set<number>
     if (index < 0 || deck.chamber || fired.has(carriedId)) throw Error('이월 실탄 오류');
     deck.chamber = deck.hand.splice(index, 1)[0]!;
   }
+  if (burnId !== undefined && fired.has(burnId)) (deck.incinerated ??= []).push(burnId);
   deck.hand = deck.hand.filter(c => {
     if (!fired.has(c.id) || !exhausts(deck, c)) return true;
     (deck.exhausted ??= []).push(c);
@@ -246,6 +253,7 @@ export function clearCombatDeck(deck: AmmoDeck) {
   delete deck.chamber;
   delete deck.corrosion;
   delete deck.corroded;
+  delete deck.incinerated;
   delete deck.randomRetention;
   discardHand(deck);
   assertOwnership(deck);

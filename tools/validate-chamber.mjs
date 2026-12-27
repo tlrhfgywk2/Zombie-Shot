@@ -51,7 +51,7 @@ async function setup(mobile, url) {
     p.evaluate(() =>
       JSON.parse(
         sessionStorage.getItem(Object.keys(sessionStorage).find((k) => k.startsWith('six.practice'))) ||
-          localStorage.getItem('zombie-shot.expedition-d.v27') ||
+          localStorage.getItem('zombie-shot.expedition-d.v28') ||
           'null'
       )
     );
@@ -201,7 +201,7 @@ try {
             r = c.chooseRoute(r, r.routes[0].id, r.revision);
           }
         }
-        localStorage.setItem('zombie-shot.expedition-d.v27', JSON.stringify(r));
+        localStorage.setItem('zombie-shot.expedition-d.v28', JSON.stringify(r));
         return r;
       });
       assert.equal(shop.phase, 'shop');

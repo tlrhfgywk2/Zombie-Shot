@@ -4,7 +4,7 @@ import { ELEVEN, FINAL_DEPTH } from '../eleven';
 import { getMagazineCapacity } from '../../combat/AttachmentLoadout';
 import { BASE_STANDARDS, PREVIOUS_STANDARDS, matchesHand } from '../../prototype/ammoDeck';
 import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../../prototype/labEncounter';
-import { replayFight, createV26Operation, createV25Operation, createV24Operation, createV23Operation, createV22Operation, createV21Operation, createV20Operation, isFiniteRun, mutationLimit, combatLoadout, createV19Operation, createOperation, createRun, currentEncounter, encounterDeckSeed, historicalGrants, finishFight, runEra } from '../campaign';
+import { replayFight, createV27Operation, createV26Operation, createV25Operation, createV24Operation, createV23Operation, createV22Operation, createV21Operation, createV20Operation, isFiniteRun, mutationLimit, combatLoadout, createV19Operation, createOperation, createRun, currentEncounter, encounterDeckSeed, historicalGrants, finishFight, runEra } from '../campaign';
 import { isRoundForEra } from '../../prototype/ammoCatalog';
 import { countRounds } from '../../prototype/ammoDeck';
 import { compatible, perkIds } from '../../prototype/tactics';
@@ -39,7 +39,8 @@ export function verifyFailure(report: Report) {
   if (report.distanceRule !== undefined && (!fourVersion(report.version) || report.distanceRule !== 'grid-v1')) throw Error('지원하지 않는 거리 규칙');
   if ((report.version >= SIX_VERSION || elevenVersion(report.version)) && (report.distanceRule !== 'grid-v1' || !Number.isSafeInteger(e.depth) ||
       e.depth < 1 || e.depth > (dVersion(report.version) ? D_DEPTH : report.version === SIX_VERSION ? SIX_DEPTH : FINAL_DEPTH) || e.catalysts !== undefined)) throw Error(dVersion(report.version) ? '심부 탐사 규칙 오류' : report.version === SIX_VERSION ? '6층 작전 규칙 오류' : '11층 작전 규칙 오류');
-  const run = report.version === RUN_VERSION ? createOperation(report.seed, report.build, report.runId, 'deck', e.experiments)
+  const run = report.version === RUN_VERSION ? createOperation(report.seed, report.build, report.runId, 'deck', e.experiments, e.sampler)
+    : report.version === 27 ? createV27Operation(report.seed, report.build, report.runId, 'deck', e.experiments)
     : report.version === 26 ? createV26Operation(report.seed, report.build, report.runId)
     : report.version === 25 ? createV25Operation(report.seed, report.build, report.runId)
     : report.version === 24 ? createV24Operation(report.seed, report.build, report.runId)
@@ -50,6 +51,7 @@ export function verifyFailure(report: Report) {
     : report.ammoMode === 'deck' ? createV19Operation(report.seed, report.build, report.runId)
     : createRun(report.seed, report.build, report.runId, RUN_GENERATION, report.version);
   const era = runEra(run);
+  check('부착물 추첨', run.sampler, e.sampler);
   check('판본', run.version, report.version);
   check('체력 상한', run.maxHp, e.maxHp);
   check('층', floorAt(e.depth, report.version), e.floor);
@@ -84,7 +86,7 @@ export function verifyFailure(report: Report) {
     const { standard, ...counts } = countRounds(e.copies);
     check('탄약', counts, ownedAmmo);
     check('표준탄', standard ?? 0, e.standard);
-    if (run.version === RUN_VERSION) {
+    if (run.version >= 27) {
       if (!e.throwables) throw Error('투척물 기록 누락');
       run.throwables = e.throwables;
     }

@@ -10,7 +10,7 @@ import { loadoutReport } from './expedition-loadout-report.mjs';
 it('탄창 구매 이전의 진열과 원장, 판정 코드, 같은 시드의 대조군을 검증한다', () => {
   const root = mkdtempSync(join(tmpdir(),'expedition-loadout-'));
   try {
-    const plan = { build:'mixed', route:'mixed', policy:'search', budget:BUDGET };
+    const plan = { edition:26, build:'mixed', route:'mixed', policy:'search', budget:BUDGET };
     const id = 'mixed-mixed-search', prefix = 'D-kit-pre-', n = 3;
     const descriptor = { list:[{ id,plan }], config:dTuning, version:POLICY, supplyVersion:SUPPLY_VERSION,
       routes, prefix, start:n, count:1, hash:'동일한 판정 코드' };

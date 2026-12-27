@@ -42,7 +42,7 @@ it('도감·장비 툴팁·상점 진열은 거리 판본에 맞고 추첨·가�
     run.attachments = { magazine: 'lightweightMagazine' };
     const label = run.distanceRule ? '감염체 기동력 −20% (성채수 강습 제외)' : '적 이동 −20%';
     expect(kit(run)).toContain(label);
-    expect(guideMarkup('gear', 'deck', !!run.distanceRule)).toContain(label);
+    expect(guideMarkup('gear', 'deck', !!run.distanceRule, undefined, false, run.version)).toContain(label);
   }
 });
 

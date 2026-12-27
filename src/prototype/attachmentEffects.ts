@@ -20,6 +20,7 @@ interface HitShape {
   hit: number;
   hits: number;
   originalBase: number;
+  printedBase?: number;
   highestHit: number;
 }
 
@@ -34,6 +35,9 @@ interface HitContext extends HitShape {
   setupBefore: boolean;
   previousRound?: Round;
   firedDirectHitThisTurn: boolean;
+  standardCount?: number;
+  exhausting?: boolean;
+  distance?: number;
   afterKill: boolean;
   threatens?: (target: DamageTarget) => boolean;
   target: DamageTarget;
@@ -41,6 +45,14 @@ interface HitContext extends HitShape {
 const first = (c: HitShape) => c.hit === 0;
 const lastSlot = (c: HitContext) => c.slot === c.magazine.length - 1;
 const previousSame = (c: HitContext) => c.magazine[c.slot] === c.magazine[c.slot - 1];
+export const executionRange = (target: DamageTarget, threshold = 30) =>
+  Number.isFinite(target.maxHp) && target.hp > 0 && target.hp * 100 <= target.maxHp * threshold;
+
+function previousStreak({ magazine, slot }: HitContext) {
+  let start = slot;
+  while (start && magazine[start - 1] === magazine[slot]) start--;
+  return slot - start;
+}
 
 const hitConditions: Partial<Record<HitCondition, (c: HitShape) => boolean>> = {
   first,
@@ -53,6 +65,9 @@ const hitConditions: Partial<Record<HitCondition, (c: HitShape) => boolean>> = {
 };
 
 const conditions: Partial<Record<HitCondition, (c: HitContext, threshold: number) => boolean>> = {
+  execution: (c, threshold) => first(c) && executionRange(c.target, threshold),
+  distant: (c, threshold) => first(c) && (c.distance ?? 0) >= threshold,
+  streak: c => first(c) && previousSame(c),
   afterKill: c => first(c) && c.afterKill,
   matchingEnds: c => first(c) && lastSlot(c) && c.magazine[0] === c.magazine[c.slot],
   edge: c => first(c) && (c.slot === 0 || lastSlot(c)),
@@ -111,17 +126,33 @@ export class AttachmentEffects {
       if (mod.kind === 'highestBaseDamagePercent' && context.hit === context.highestHit) {
         bonus = Math.ceil(context.originalBase * mod.value / 100);
       } else if (mod.kind === 'soloAttackPercent') {
-        if (!first(context) || !('magazine' in context) || context.magazine.filter(r => !isSupport(r)).length !== 1) continue;
-        bonus = context.originalBase * mod.value / 100;
+        if (!first(context) || !('magazine' in context) || context.firedDirectHitThisTurn) continue;
+        const attacks = context.magazine.filter(r => !isSupport(r)).length;
+        const percent = attacks === 1 ? mod.value
+          : attacks === 2 && this.era === 'v28' ? 25 + (mod.value - 100) / 2 : 0;
+        if (!percent) continue;
+        bonus = context.originalBase * percent / 100;
+      } else if (mod.kind === 'standardBonus') {
+        if (!first(context) || !('magazine' in context) || context.magazine[context.slot] !== 'standard') continue;
+        bonus = Math.floor((context.standardCount ?? 0) / 3) * mod.value;
+        if (!bonus) continue;
+      } else if (mod.kind === 'exhaustBonus') {
+        if (!first(context) || !('magazine' in context) || !context.exhausting) continue;
+        bonus = mod.value;
       } else if (mod.kind === 'baseDamage') {
         if (mod.condition === 'matchingEnds' && this.era === 'v11' && 'magazine' in context && context.magazine.length < 2) continue;
-        const applies = mod.condition === 'minimumBase' ? context.originalBase >= mod.threshold!
+        const applies = mod.condition === 'printedBase' ? (context.printedBase ?? context.originalBase) >= mod.threshold!
+          : mod.condition === 'minimumBase' ? context.originalBase >= mod.threshold!
           : isV12OrLater(this.era) && Object.hasOwn(placementReasons, mod.condition) && 'magazine' in context
           ? first(context) && placementMatches(mod.condition as Placement, context.slot, context.magazine.length, context.previousRound, context.magazine)
           : hitConditions[mod.condition]?.(context)
           ?? ('target' in context && conditions[mod.condition]?.(context, mod.threshold ?? 0));
         if (!applies) continue;
         bonus = mod.value;
+        if ('magazine' in context) {
+          if (mod.condition === 'streak') bonus *= previousStreak(context);
+          if (mod.condition === 'distant' && context.target.pushedThisTurn) bonus += mod.value + 1;
+        }
       } else continue;
       const after = Math.max(0, power + bonus);
       log.push({ id, kind: 'baseDamage', before: power, after, hit: context.hit,
@@ -129,6 +160,21 @@ export class AttachmentEffects {
       power = after;
     }
     return power;
+  }
+
+  // 즉시 충전과 턴당 증가량은 각각 원본 사건에서 계산한다. 복제는 변환 전 배열을 다시 읽는다.
+  charge(events: readonly number[], log: Activation[] = []) {
+    const rapid = this.adjust('rapidCharge', 0, log);
+    const coil = this.adjust('chargeRate', 0, log);
+    return {
+      chargeEvents: rapid || coil ? events.map(n => n * rapid) : events,
+      chargeRateGrant: rapid ? 0 : events.length * (coil || 1),
+    };
+  }
+
+  partialFlash(target: DamageTarget, log: Activation[]) {
+    const percent = this.adjust('partialFlashPercent', 0, log);
+    if (percent) target.vulnerable = this.vulnerability(target.vulnerable, 1, log, percent);
   }
 
   vulnerability(previous: Vulnerability | null, turns: number, log: Activation[] = [], flash?: number): Vulnerability {

@@ -352,7 +352,7 @@
 .upgrade-panel p { margin:8px 0; line-height:1.55; word-break:keep-all; overflow-wrap:anywhere; font-size:var(--combat-value-prominent); }
 .upgrade-panel strong { color:var(--acid); }
 .upgrade-panel button { min-height:44px; margin-top:auto; }
-.equipment-slots button,.kit-grid li b { overflow-wrap:anywhere; }
+.equipment-slots button,.kit-grid li b { word-break:keep-all; overflow-wrap:anywhere; }
 @media (max-width:760px) {
   .operation-status { justify-content:space-between; gap:6px; }
   .operation-status b { font-size:1rem; }

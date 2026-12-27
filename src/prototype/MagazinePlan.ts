@@ -26,7 +26,7 @@ export class MagazinePlan {
   }
 
   setLevel(id: AttachmentId, level: number) {
-    if (!isV14OrLater(this.era) || !canUpgrade(id) || !Number.isSafeInteger(level) || level < 0) return false;
+    if (!isV14OrLater(this.era) || !canUpgrade(id, this.era) || !Number.isSafeInteger(level) || level < 0) return false;
     const levels = { ...this.loadout.levels, [id]: level };
     this.loadout = Object.freeze({ ...this.loadout, levels });
     return true;

@@ -1,4 +1,5 @@
 import type { LabEncounter, LabFrame } from '../../prototype/labEncounter';
+import { KNOWN_ATTACHMENTS, type AttachmentId } from '../../data/attachmentDefinitions';
 import { strikes } from '../../prototype/finalBoss';
 import { MONSTERS } from '../../prototype/labArena';
 import { knownAmmo } from '../../prototype/ammoCatalog';
@@ -27,6 +28,7 @@ function entry(run: RunState) {
   const { depth, revision, hp, maxHp, credits, ownedAmmo, ownedAttachments, attachments, attachmentLevels, capacity, catalysts } = run;
   return { depth, floor: floorAt(depth, run.version), slot: positionAt(depth, run.version),
     ...(run.throwables && { throwables: run.entryItems ?? run.throwables }),
+    ...(run.sampler && { sampler: run.sampler }),
     ...(run.experiments && { experiments: run.experiments }),
     ...(run.inFlight && { resumedTurns: run.inFlight.length }),
     ...(run.copies && { copies: run.copies, perks: run.perks, branches: run.schedule.map(e => e.branch ?? 0) }), revision, encounter: currentEncounter(run),
@@ -36,6 +38,7 @@ function entry(run: RunState) {
 
 function snapshot(state: LabEncounter) {
   return { ...(state.throwables && { throwables: state.throwables, decoys: state.decoys, chamber: state.deck?.chamber,
+    ...(state.deck?.standardCount !== undefined && { retained: state.deck.hand.slice(0, state.deck.retained).map(c => c.id) }),
     exhausted: state.deck?.exhausted, corroded: state.deck?.corroded }), ...(state.boss && { boss: state.boss }), ...(state.rules && { waves: state.stats.waves ?? 0, pending: state.divisionQueue.map(e => e.id) }),
     hp: state.playerHp, targetId: state.targetId, heat: state.weaponHeat, charge: state.weaponCharge, ...(state.weaponChargeRate && { chargeRate: state.weaponChargeRate }), phase: state.phase,
     enemies: state.enemies.map(({ id, archetype, position, grid, hp, maxHp, shield, revivalSpent, splitSpent, wound, explosionStack, vulnerable, origin,
@@ -93,11 +96,16 @@ export function observedTurn(start: LabEncounter, choice: VolleyInput, frames: L
     if (f.kind === 'fixed') events.push({ frame, ...f.hit });
     if (f.kind === 'shot' || f.kind === 'support') {
       const shot = f.kind === 'shot' ? f.shot : f.support;
+      const gear: AttachmentId[] = 'activations' in shot && Array.isArray(shot.activations) ? shot.activations.map(a => a.id) : [];
       fired.push({ frame, cell: f.entry ? f.entry.cell : cells[shot.index], round: shot.round, copyId: f.entry?.copy.id ?? copyIds?.[shot.index],
         targetId: f.kind === 'shot' ? f.targetId : null, damage: f.kind === 'shot' ? f.shot.damage : 0,
         heat: f.state.weaponHeat, charge: f.state.weaponCharge,
         ...(f.state.weaponChargeRate && { chargeRate: f.state.weaponChargeRate }),
         ...(f.kind === 'shot' && f.shot.chargeEvents && { chargeEvents: f.shot.chargeEvents }),
+        ...(start.deck?.standardCount !== undefined && {
+          gear, exhausts: f.entry?.exhausts, returned: f.entry?.returned,
+          redDotDraws: f.state.redDotDraws,
+        }),
         spent: f.kind === 'shot' ? f.shot.chargeSpent : 0 });
     }
     for (const event of f.events) {
@@ -274,6 +282,13 @@ function turnText(t: Turn) {
     : event.type === 'resonance' ? ['메아리 '+event.power+' · 체력 −'+event.removed]
     : event.type === 'heartbreak' ? ['심장 파열 · 체력 −'+event.removed]
     : event.type === 'pull' && event.targets.length ? ['날갯짓 · ' + event.targets.length + '기 → ' + event.tile + '칸'] : []);
+  const active = [...new Set(t.fired.flatMap(f => f.gear ?? []))];
+  if (active.length) changes.push('발동 ' + active.map(id => KNOWN_ATTACHMENTS[id].name).join(' · '));
+  const expended = t.fired.filter(f => f.exhausts).map(f => '#' + f.copyId);
+  if (expended.length) changes.push('소진 ' + expended.join(' · '));
+  if (t.after.retained?.length && !tactical) changes.push('보존 #' + t.after.retained.join(' · #'));
+  const draw = t.fired.at(-1)?.redDotDraws;
+  if (draw && t.after.phase === 'planning') changes.push('레드닷 뽑기 +' + draw);
   const damage = t.incoming.map(hit => `
 ${source(hit)} · ${hit.before} → ${hit.after} (원피해 ${hit.raw})`).join('');
   return `${t.number}턴 · 표적 ${targetId}${tactical ? '' : ' · 방출 ' + discharge}

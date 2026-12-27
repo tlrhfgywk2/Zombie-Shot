@@ -2,8 +2,8 @@ import type { FinalBoss } from '../prototype/finalParts';
 import type { EncounterKind } from './operation';
 
 export const D = 'expedition-d-v1';
-export const D_VERSION = 27;
-export const dVersion = (v: unknown): v is 26 | typeof D_VERSION => v === 26 || v === D_VERSION;
+export const D_VERSION = 28;
+export const dVersion = (v: unknown): v is 26 | 27 | typeof D_VERSION => v === 26 || v === 27 || v === D_VERSION;
 export const D_DEPTH = 21;
 
 const regions = ['진입로', '감염 지대', '심층부', '진원지'];

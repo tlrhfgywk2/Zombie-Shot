@@ -22,7 +22,7 @@ describe('원정 D 정책의 관찰 범위와 원장',()=>{
     const initial = createOperation('가림');
     const r = enterEncounter(initial,currentEncounter(initial).id,0,initial.revision);
     const kit = combatLoadout(r);
-    const before = startLabEncounter(currentEncounter(r).stage,r.ownedAmmo,undefined,r.hp,[],'current',kit,encounterDeckSeed(r));
+    const before = startLabEncounter(currentEncounter(r).stage,r.ownedAmmo,undefined,r.hp,[],'v28',kit,encounterDeckSeed(r));
     const changed = structuredClone(before);
     changed.deck!.draw.reverse();
     changed.deck!.key = '미래 숨김';
@@ -39,7 +39,7 @@ describe('원정 D 정책의 관찰 범위와 원장',()=>{
     const {run,record} = simulate(seed,plan,undefined,true);
     expect(record.fights.length).toBeGreaterThan(0);
     expect(record.fights.every((f,i)=>f.d===i+1)).toBe(true);
-    expect(run.version).toBe(27);
+    expect(run.version).toBe(28);
     expect(record.fights.some(f=>f.metrics.chamberFired)).toBe(true);
     expect(record.fights.some(f=>f.metrics.splitTargets)).toBe(true);
     expect(record.fights.every(f=>f.metrics.ownershipChecks && f.metrics.rngChecks && f.metrics.previewFrames)).toBe(true);
@@ -63,7 +63,7 @@ describe('원정 D 정책의 관찰 범위와 원장',()=>{
     for (const round of ['stop','lure'] as const) {
       const fixture = {depth:15,kit:round,snapshot:inventory(createOperation('계측'))};
       const run = atCheckpoint('계측',fixture);
-      const s = startLabEncounter(currentEncounter(run).stage,run.ownedAmmo,undefined,5,[],'current',{},encounterDeckSeed(run));
+      const s = startLabEncounter(currentEncounter(run).stage,run.ownedAmmo,undefined,5,[],'v28',{},encounterDeckSeed(run));
       const [first,second,third] = s.deck!.hand;
       s.deck!.hand.splice(0,3,{id:first!.id,round},{id:second!.id,round:round==='lure'?'highExplosive':'reinforced'},
         {id:third!.id,round:'standard'});
@@ -76,7 +76,7 @@ describe('원정 D 정책의 관찰 범위와 원장',()=>{
       const input={turn:0,targetId:target.id,magazine:slots.map(c=>c.round),copyIds:slots.map(c=>c.id)};
       const metrics:Record<string,number>={};
       const audit=expeditionAudit(metrics,{}).volley(s,input,4);
-      const frames=[...resolveLabVolley(selectStartingTarget(s,target.id),input.magazine,{},'current',input)];
+      const frames=[...resolveLabVolley(selectStartingTarget(s,target.id),input.magazine,{},'v28',input)];
       frames.forEach(audit.observe);
       audit.finish(frames.at(-1)!.state);
       if (round==='stop') expect(metrics).toMatchObject({stopMoves:1,rupturePrevented:1});

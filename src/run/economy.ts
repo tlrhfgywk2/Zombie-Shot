@@ -2,14 +2,15 @@ import { reusable } from '../prototype/tactics';
 import { D, descentCredits, routeCredits, SIX } from './operation';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { attachmentDefinition, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
-import { isV19OrLater, PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV24OrLater, isV19OrLater, PREVIOUS_ATTACHMENT_BALANCE, EXPANDED_ATTACHMENT_BALANCE, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { seededRandom } from '../exploration/ExplorationRun';
 import { ammoForEra, isRoundForEra, type Round } from '../prototype/rules';
 import { roundsForEra, sampleRounds, usableSupport } from './ammoGeneration';
 import { RUN_TUNING as T, type RunEncounter } from './content';
-import { canSpareRound, ammoOverflow, rollRunAttachment, stockSize, supportsAttachment, type CarriedGear } from './inventory';
+import { drawAttachment, type ShopGear } from './attachmentBags';
+import { canSpareRound, ammoOverflow, rollRunAttachment, stockSize, supportsAttachment, gearEra, eligibleRunAttachment } from './inventory';
 
-export interface Inventory extends CarriedGear {
+export interface Inventory extends ShopGear {
   distanceRule?: 'grid-v1';
   credits: number;
   catalysts?: number;
@@ -74,23 +75,30 @@ export function combatCredits(encounter: RunEncounter, won: boolean, recovery = 
     totalCredits: baseVictoryCredits + mutationBonus + (dangerBonus ?? 0) };
 }
 
-export function shopOffers(seed: string, encounterId: string, rerolls: number, bag: Inventory, era: BalanceEra = 'current'): RunOffer[] {
+export function shopOffers(seed: string, encounterId: string, rerolls: number, bag: Inventory, era = gearEra(bag)) {
+  return shopTransition(seed, encounterId, rerolls, bag, era).offers;
+}
+
+export function shopTransition(seed: string, encounterId: string, rerolls: number, bag: Inventory, era = gearEra(bag)) {
+  if (bag.version === 28 && era !== 'v28') throw Error('상점 판본 불일치');
   const setId = encounterId + '/shop/' + rerolls;
   const key = 'generation' in bag && bag.generation === D ? JSON.stringify([D,seed,setId]) : seed + ':' + setId;
   const rounds = sampleRounds(key + ':ammo', roundsForEra(era, bag.version)).slice(0, bag.copies ? 3 : 2);
   // v11~23 원장 전용. 기존 진열의 조합 보정과 난수 순서를 보존한다.
-  if (era !== 'current' && (isV12OrLater(era) || era === 'v11') && rounds.includes('amplify_round') && !usableSupport('amplify_round', bag.ownedAmmo, false, era)) {
+  if (!isV24OrLater(era) && (isV12OrLater(era) || era === 'v11') && rounds.includes('amplify_round') && !usableSupport('amplify_round', bag.ownedAmmo, false, era)) {
     const slot = rounds[0] === 'amplify_round' ? 1 : 0;
     const pool = roundsForEra(era).filter(id => usableSupport('amplify_round', { [id]: 1 }, false, era));
     if (!rounds.some(r => pool.includes(r))) rounds[slot] = pool[Math.floor(seededRandom(key + ':pair')() * pool.length)]!;
   }
-  const gear = rollRunAttachment(bag, seededRandom(key + ':gear'), [], era);
+  const random = seededRandom(key + ':gear');
+  const { item: gear, attachmentBags } = era === 'v28' ? drawAttachment(seed, bag, random)
+    : { item: rollRunAttachment(bag, random, [], era), attachmentBags: undefined };
   const offers: RunOffer[] = [...rounds.map(r => ammoOffer(setId + '/' + r, r, T.prices.ammo, era)), gear
     ? gearOffer(setId + '/' + gear, gear, era, bag.distanceRule === 'grid-v1')
     : { id: setId + '/empty', name: '부착물', detail: '제공 가능한 부착물 없음', effect: { kind: 'unavailable' }, price: 0 }];
-  if (bag.copies) return offers;
-  return [...offers, { id: encounterId + '/shop/catalyst', name: '변이 촉진제', detail: '이번 작전 동안 변이 한도 +1 · 소모되지 않음',
-      effect: { kind: 'catalyst', visit: encounterId }, price: T.prices.catalyst }];
+  if (!bag.copies) offers.push({ id: encounterId + '/shop/catalyst', name: '변이 촉진제', detail: '이번 작전 동안 변이 한도 +1 · 소모되지 않음',
+    effect: { kind: 'catalyst', visit: encounterId }, price: T.prices.catalyst });
+  return { offers, ...(attachmentBags && { attachmentBags }) };
 }
 
 export const paidRerollCost = (rerolls: number) => T.rerollBase + T.rerollStep * rerolls;
@@ -117,7 +125,7 @@ export function ammoRemovalPreview(run: AmmoInventory & { phase: string; pending
     : run.pending ? '교환 진행 중'
     : !Number.isSafeInteger(owned) || owned < quantity ? '보유량 부족'
     : !Number.isSafeInteger(run.credits) || run.credits < cost ? '보급권 부족'
-    : run.version === 27 && run.copies && !run.copies.some(c => reusable(c) &&
+    : (run.version ?? 0) >= 27 && run.copies && !run.copies.some(c => reusable(c) &&
       (copyId !== undefined ? c.id !== copyId : c.round !== round || owned > 1)) ? '마지막 순환 공격탄'
     : paid && !canSpareRound(run, round) ? '마지막 공격탄' : '';
   const removed = reason ? 0 : quantity;
@@ -130,8 +138,8 @@ export const isCurrentOffer = (offer: RunOffer, era: BalanceEra = 'current') =>
   (offer.effect.kind !== 'ammo' || (offer.effect.round !== 'standard' && isRoundForEra(offer.effect.round, era)))
   && (offer.effect.kind !== 'attachment' || !!attachmentDefinition(offer.effect.item, era));
 
-export function offerPreview(run: AmmoInventory & { purchased: string[]; progression?: Progression }, o: RunOffer, era: BalanceEra = 'current') {
-  if (!isCurrentOffer(o, era)) {
+export function offerPreview(run: AmmoInventory & { purchased: string[]; progression?: Progression }, o: RunOffer, era: BalanceEra = gearEra(run)) {
+  if ((run.version === 28 && era !== 'v28') || !isCurrentOffer(o, era)) {
     return { reason: '이전 판본의 진열', disabled: true, detail: '', overflow: 0, discardOptions: [] };
   }
   let reason = '';
@@ -156,12 +164,14 @@ export function offerPreview(run: AmmoInventory & { purchased: string[]; progres
   if (effect.kind === 'attachment') {
     const item = attachmentDefinition(effect.item, era)!;
     if (!isAttachmentCompatible(effect.item, 'p220', undefined, era) || run.ownedAttachments.includes(effect.item)) reason ||= '장착 또는 보유 중';
+    if (era === 'v28' && !eligibleRunAttachment(run, effect.item, era)) reason ||= '진열 조건 미충족';
     detail += run.attachments[item.slot] ? ' · 보관' : ' · 빈 슬롯에 장착';
     if (item.slot === 'magazine') {
       const size = (turn: number) => getMagazineCapacity({ ...run.attachments, magazine: effect.item }, undefined, 'p220', era, turn);
       detail += effect.item === 'openingExtendedMagazine' ? ` · 첫 턴 ${size(0)}칸 → 이후 ${size(1)}칸` : ` · 장착 시 ${size(0)}칸`;
     }
-    if (!supportsAttachment(run.ownedAmmo, effect.item, era)) detail += ' · 현재 보유탄으로 발동 불가';
+    if (!supportsAttachment(run.ownedAmmo, effect.item, era, run)) detail += era === 'v28'
+      ? ' · 현재 덱에 발동 조건 없음' : ' · 현재 보유탄으로 발동 불가';
   }
   return { reason, disabled: !!reason, detail, overflow, discardOptions };
 }

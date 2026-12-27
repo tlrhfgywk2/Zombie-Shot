@@ -11,7 +11,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: fileURLToPath(new URL('../src/', import.meta.url)),
     contents: `
-      export { createOperation, isD, runEra, encounterDeckSeed, remainingPerks, canModifyCopy,
+      export { createV27Operation, isD, runEra, encounterDeckSeed, remainingPerks, canModifyCopy,
         throwableSupply, buyThrowable } from './run/campaign';
       export { dShops } from './run/dPlan';
       export { deckRounds, operationAmmo, deckPreserve } from './prototype/ammoCatalog';
@@ -22,7 +22,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm',
 });
 const game = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'));
-const operation = options => game.createOperation('원정 도감', 'LOCAL', '도감', 'deck', options);
+const operation = options => game.createV27Operation('원정 도감', 'LOCAL', '도감', 'deck', options);
 const run = operation();
 assert.ok(game.isD(run) && run.version === 27);
 const rounds = game.deckRounds(game.runEra(run), run.version);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ATTACHMENT_ORDER, canUpgrade, resolvedAttachment, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { V27_ATTACHMENT_ORDER as ATTACHMENT_ORDER, canUpgrade, resolvedAttachment, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { AttachmentEffects } from './attachmentEffects';
 import { CombatController } from './CombatController';
@@ -49,10 +49,10 @@ function gear(id: AttachmentId, level = 5): LoadoutSnapshot {
   return { [resolvedAttachment(id)!.slot]: id, levels: { [id]: level } };
 }
 
-describe('부착물 강화 판정', () => {
+describe('판본 27 부착물 강화 판정', () => {
   it('강화 대상과 예외를 구분한다', () => {
-    expect(ATTACHMENT_ORDER.filter(canUpgrade)).toEqual(cases.map(([id]) => id));
-    expect(ATTACHMENT_ORDER.filter(id => !canUpgrade(id))).toHaveLength(4);
+    expect(ATTACHMENT_ORDER.filter(id => canUpgrade(id, 'current'))).toEqual(cases.map(([id]) => id));
+    expect(ATTACHMENT_ORDER.filter(id => !canUpgrade(id, 'current'))).toHaveLength(4);
   });
   it.each(cases)('%s 수치는 항상 원본에서 계산한다', (id, ...expected) => {
     const values = [0, 1, 5, 10, 11].map(n => resolvedAttachment(id, { [id]: n })!.modifiers[0]!.value);

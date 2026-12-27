@@ -1,4 +1,5 @@
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { isSupport } from '../prototype/ammoCatalog';
 import { assertOwnership, exhausts } from '../prototype/ammoDeck';
 import { RUPTURE_TILES } from '../prototype/combatGrid';
 import { firingPlan } from '../prototype/firingPlan';
@@ -10,11 +11,13 @@ import { publicBattle } from './ExpeditionPolicy';
 
 // 다음 손패와 그 손패의 예열은 예고 대상에서 제외한다.
 function visibleState(s:LabEncounter) {
-  return [s.playerHp,s.stats.hpRemoved,s.targetId,s.decoys,s.throwables,s.weaponCharge,
+  return [s.playerHp,s.stats.hpRemoved,s.targetId,s.decoys,s.throwables,s.weaponCharge,s.weaponChargeRate,
     s.enemies.map(e=>[e.id,e.hp,e.shield,e.grid?.tile,e.grid?.credit,e.slow,e.flash,e.wound,e.explosionStack,e.vulnerable])];
 }
 function visibleFrame(f:LabFrame) {
   return JSON.stringify([f.kind,...visibleState(f.state),f.kind==='cleanup' ? null : f.state.weaponHeat,
+    // 뽑기 전까지 예약량을 대조한다. 정산 후 실제 덱만 뽑기를 마친다.
+    f.entry?.exhausts,f.entry?.returned,f.kind==='cleanup' ? null : f.state.redDotDraws,
     f.kind==='shot' ? [f.shot.index,f.shot.round,f.shot.damage,f.shot.movement] :
       f.kind==='approach' ? [f.actorId,f.action,f.damage] : null,
   ]);
@@ -53,10 +56,16 @@ export function expeditionAudit(metrics:Record<string,number>,kit:LoadoutSnapsho
   function volley(s:LabEncounter,input:VolleyInput,capacity:number) {
     const entries = firingPlan(s,capacity,input.magazine,input)?.entries;
     if (!entries) throw Error('검증 대상 장전 거부');
-    if (input.reserveId!==undefined) add('carryAttempt');
+    const attacks = entries.filter(e=>!isSupport(e.copy.round)).length;
+    if (attacks===1) add(entries.length>1 ? 'supportedSolo':'bareSolo');
+    if (attacks===2) add('twoAttack');
+    if (input.reserveId!==undefined) {
+      add('carryAttempt');
+      if (kit.grip==='returnGrip') add('returnReservations');
+    }
     const chamber = s.deck!.chamber;
     const publicStart = selectStartingTarget(publicBattle(s),input.targetId);
-    const expected = Array.from(resolveLabVolley(publicStart,input.magazine,kit,'current',{...input,forecast:true},true),visibleFrame);
+    const expected = Array.from(resolveLabVolley(publicStart,input.magazine,kit,undefined,{...input,forecast:true},true),visibleFrame);
     const seals = new Set<string>();
     const initialTiles = new Map(s.enemies.map(e=>[e.id,e.grid!.tile]));
     const pulled = new Map<string,number>();
@@ -77,7 +86,12 @@ export function expeditionAudit(metrics:Record<string,number>,kit:LoadoutSnapsho
       if (frame.kind==='shot' || frame.kind==='support') {
         const current = frame.entry!;
         if (entries![current.ordinal-1]?.eventId!==current.eventId) throw Error('발사 순서 불일치');
-        if (exhausts(s.deck!,current.copy)) exhausted.push(current.copy.id);
+        if (current.exhausts || exhausts(s.deck!,current.copy)) {
+          if (exhausted.includes(current.copy.id)) throw Error('중복 소진');
+          exhausted.push(current.copy.id);
+          if (current.copy.round==='standard') add('standardExhausted');
+        }
+        if (current.returned) add('returned');
         if (first && chamber) {
           add('chamberFired');
           if (['copy','follow_up'].includes(chamber.round) || entries!.some(e=>e.cell!==null && e.copy.round==='lead_round'))
@@ -91,6 +105,10 @@ export function expeditionAudit(metrics:Record<string,number>,kit:LoadoutSnapsho
         (direct[copy.id]??=[]).push(hits.reduce((n,h)=>n+h.removed,0));
         // 같은 사격의 피해가 모두 끝난 뒤에만 기준점을 바꾼다.
         if (explosion) {
+          if (copy.mod==='sustain') {
+            add('sustainBlasts');
+            if (frame.entry!.ordinal===entries!.length) add('sustainLast');
+          }
           const center = initialTiles.get(frame.targetId)!;
           for (const {lane} of explosion.hits) {
             const target = frame.state.enemies[lane];
@@ -119,8 +137,25 @@ export function expeditionAudit(metrics:Record<string,number>,kit:LoadoutSnapsho
           add('rupturePrevented',BURST_SAC.damage);
     }
     function finish(end:LabEncounter) {
+      if (end.redDotDraws !== undefined) throw Error('레드닷 뽑기 예약 미정산');
       if (expected.length!==cursor) throw Error('예고 프레임 수 불일치');
-      if (input.reserveId!==undefined && end.deck!.chamber?.id===input.reserveId) add('carried');
+      if (input.reserveId!==undefined && end.deck!.chamber?.id===input.reserveId) {
+        add('carried');
+        add('carry.'+end.deck!.chamber.round);
+        if (kit.grip==='returnGrip') add('returnCarry.'+end.deck!.chamber.round);
+      }
+      if (end.phase==='planning') {
+        const deck = end.deck!;
+        if (exhausted.length!==deck.exhausted!.length || deck.exhausted!.some(c=>!exhausted.includes(c.id)))
+          throw Error('실제 소진과 사용한 실탄 ID 불일치');
+        if (kit.grip==='burnGrip' && metrics.standardExhausted && deck.shuffleIndex>s.deck!.shuffleIndex)
+          add('burnReshuffles',deck.shuffleIndex-s.deck!.shuffleIndex);
+        if (kit.grip==='burnGrip' && metrics.standardExhausted) {
+          add('burnNextHand');
+          const ids = new Set(deck.hand.map(c=>c.id));
+          if (ids.size===s.deck!.hand.length && s.deck!.hand.every(c=>ids.has(c.id))) add('burnSameHand');
+        }
+      }
       if (s.decoys?.length) {
         add('decoyHits',lured.size);
         add('decoyMisses',s.decoys.length-lured.size);

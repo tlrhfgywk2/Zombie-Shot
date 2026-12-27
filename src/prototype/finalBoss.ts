@@ -99,7 +99,7 @@ function expose(state: LabEncounter) {
   const b = state.boss!;
   if (b.id !== 'abyss' || b.exposed || alive(state, 'sac') || alive(state, 'tongue')) return;
   b.exposed = true;
-  const core = createLabEnemy(partSetup('core', 3), true);
+  const core = createLabEnemy(partSetup('core', 3), true, [], 'initial', state.enemies[0]?.era);
   core.rules = state.rules;
   core.part = 'core';
   state.enemies.push(core);

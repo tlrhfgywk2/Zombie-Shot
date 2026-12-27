@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, isAttachmentCompatible, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { V27_ATTACHMENTS as ATTACHMENT_DEFINITIONS, V27_ATTACHMENT_ORDER as ATTACHMENT_ORDER, isAttachmentCompatible, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { WEAPON_ORDER } from '../data/weaponDefinitions';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import { currentRounds, roundsForEra } from '../run/ammoGeneration';
@@ -29,7 +29,7 @@ function volley(rounds: Round[], gear: LoadoutSnapshot = {}, state = start(), er
 const gear5 = { magazine: 'extendedMagazine' } as const;
 const bases = (result: ReturnType<typeof volley>) => result.shots.map(s => s.directBases.map(h => h.adjusted));
 
-describe('현행 탄약·부착물 목록', () => {
+describe('판본 27 탄약·부착물 목록', () => {
   it('탄약 ID, 한글 명칭, 기본 타격, 고유 발열, 공격·지원 역할을 고정한다', () => {
     expect(Object.entries(ammo).map(([id, d]) => [id, d.name, d.base, 'hits' in d ? d.hits : d.base ? 1 : 0, d.heat, d.role])).toEqual([
       ['standard', '표준탄', 6, 1, 14, 'attack'],

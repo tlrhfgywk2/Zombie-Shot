@@ -59,8 +59,8 @@ function resourceNote(shot: Shot, labels: string[], showDamageEffects = true, ph
     const { lane, wound, explosionStack } = shot.inheritance;
     parts.push(labels[lane] + ' 상태 전파 · 상처 +' + wound + ' · 폭발치 +' + explosionStack);
   }
-  if (showDamageEffects && shot.chargeGrant) parts.push('충격 ' + formatGrant(shot.chargeGrant, shot.chargeEvents)
-    + (shot.chargeEvents ? ' · 턴당 충격 +' + shot.chargeEvents.length : ''));
+  if (showDamageEffects && (shot.chargeGrant || shot.chargeEvents?.length)) parts.push('충격 ' + formatGrant(shot.chargeGrant ?? 0, shot.chargeEvents)
+    + (shot.chargeEvents ? ' · 턴당 충격 +' + (shot.chargeRateGrant ?? shot.chargeEvents.length) : ''));
   if (showDamageEffects && shot.chargeSpent !== undefined) parts.push(`방출 ${formatCharge(shot.chargeSpent)} · 충격 ${formatCharge(shot.chargeBefore)} → ${formatCharge(shot.chargeAfter)} · 충격 피해 ${formatCharge(shot.shockDamage)}`);
   if (shot.preserved) parts.push(shot.retainedCopyId === undefined ? physical ? '+10 · 소진으로 복귀 없음' : '재고 보존' : '다음 턴 손패 유지');
   if (shot.movement) parts.push(shot.movement.from + ' → ' + shot.movement.to + '칸');
@@ -86,6 +86,9 @@ function damageIndicator(hit: DamageInstance, label: string): string {
 }
 
 const eventNames: Record<Activation['kind'], string> = {
+  standardBonus: '표준탄', fractureStacks: '파쇄 폭발치', compressStacks: '중심 기폭 배율',
+  rapidCharge: '즉시 충전 배율', chargeRate: '충전당 증가량', markStacks: '표적 폭발치',
+  exhaustBonus: '소진 직격', returnChamber: '약실 보존', partialFlashPercent: '부분 장전 취약',
   baseDamage: '기본 피해',
   capacity: '탄창 용량', openingCapacity: '첫 턴 용량', soloAttackPercent: '단일 공격탄',
   openingFlashPercent: '교전 시작 취약', turnFlashPercent: '턴 시작 취약', deathFlashPercent: '사망 시 취약', reapplyPercent: '취약 재부여',
@@ -460,6 +463,11 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
     if (planning && selectedIndex >= 0) {
       notices.push(forecasts.get(selectedIndex)?.text ?? '');
       const f = predicted[selectedIndex];
+      if (game.era === 'v28' && f?.kind === 'shot') {
+        const compression = f.shot.activations.some(a => a.kind === 'compressStacks');
+        if (compression) notices.push(`중심 기폭 ×2 · 폭발치 ${f.shot.explosion!.power} → 0`);
+        if (f.shot.stackGrants.length) notices.push('폭발치 ' + f.shot.stackGrants.map(g => '+' + g.amount).join('·'));
+      }
       if (f?.kind === 'shot' && f.shot.movement) {
         const { id, from, to } = f.shot.movement;
         const enemy = state.enemies.find(e => e.id === id);
@@ -501,7 +509,7 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const echo = echoes.find(f => f.kind === 'echo' && f.echo.shotIndex === shotIndex);
         const supportDetail = (planning ? forecasts : records).get(shotIndex)?.text;
         const detail = r ? ammoStats(r, true, effects, {
-          legacyFixedWounds: state.legacyFixedWounds, legacyShockCharge: state.legacyShockCharge, tileBlast: state.tileBlast, mod: game.copyAt(i)?.mod, physical: state.deck?.physical, deckMode, shot, labels: frame?.state.enemies.map(e => targetName(e.id)), supportDetail, chargeForecast: forecast,
+          legacyFixedWounds: state.legacyFixedWounds, legacyShockCharge: state.legacyShockCharge, tileBlast: state.tileBlast, mod: game.copyAt(i)?.mod, physical: state.deck?.physical, standardCount: state.deck?.standardCount, deckMode, shot, labels: frame?.state.enemies.map(e => targetName(e.id)), supportDetail, chargeForecast: forecast,
           modifiers: shot?.activations.filter(a => a.kind === 'baseDamage' && a.id !== game.loadout.grip)
             .map(a => a.afterKill ? `경량 총열 · 처치 후 첫 타격 +${chainBonus(shot)} ${planning ? '예상' : '적용'}` : activationText(a)),
           echo: echo?.kind === 'echo' ? echo.echo.hit : undefined,
@@ -536,9 +544,14 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const carry = r && i === lastCell ? `<button type="button" data-carry="${i}" aria-pressed="${held}"
           aria-label="${label} ${ammo[r].name} ${held ? '이월 취소' : '이월'}" ${game.canEdit ? '' : 'disabled'}
           title="마지막 장전탄을 남겨 다음 사격에서 가장 먼저 쏩니다.">${held ? '이월 취소' : '↷ 이월'}</button>` : '';
-        const number = chamber ? '🔒 약실' : held ? '↷ 이월' :
+        const final = game.era === 'v28' && !held && !!r && mapping.at(-1) === i;
+        const number = final && !chamber ? '끝 발' : chamber ? '🔒 약실' : held ? '↷ 이월' :
           tactical && (showOrder || game.hasChamber) ? (shotIndex < 0 || (!showOrder && shotIndex === i) ? '' : '발사 ' + (shotIndex + 1))
             : (i + 1) + '<span class="sr-only">번 칸</span>';
+        const destination = game.era === 'v28'
+          ? frame?.entry?.exhausts ? '<span class="exhaust-mark">소진</span>'
+          : frame?.entry?.returned && outcome?.phase === 'planning' ? '<span class="exhaust-mark">회송</span>' : ''
+          : exhaustBadge(state.deck, game.copyAt(i));
         const blockedMove = shot && (shot.source === 'stop' || shot.source === 'lure') &&
           (!shot.movement || shot.movement.from === shot.movement.to);
         const value = held ? '다음 사격' : blocked ? '열 차단' : unfired ? (deckMode ? '미발사' : '') :
@@ -548,13 +561,13 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
           `data-slot="${i}" aria-pressed="${i === selected}"`;
         const markText = mark ? `<strong class="beat-mark" data-beat="${mark}">${mark}</strong> ` : '';
         return `<div class="magazine-cell${chamber ? ' fixed-chamber' : ''}">${carry}${release}<button ${recipient && r ? 'data-recipient' : ''} ${activating && r ? 'data-activating' : ''}
-          ${cell} ${held ? 'data-held' : ''} data-round-id="${r ?? ''}" data-family="${r ? ammo[r].family : ''}"
+          ${cell} ${final ? 'data-final-round' : ''} ${held ? 'data-held' : ''} data-round-id="${r ?? ''}" data-family="${r ? ammo[r].family : ''}"
           ${game.canEdit || chamber ? '' : 'disabled'} ${r || possible ? 'data-ammo-info' : ''} ${badge ? 'data-grip-bonus' : ''}
           ${blocked ? 'data-blocked' : ''} ${unfired ? 'data-unfired' : ''} ${possible ? 'data-grip-possible' : ''}>
           <small>${tactical ? '' : markText}${number}${relationship}</small>
           <i class="round-mark"></i><b>${r ? ammo[r].name : '빈 칸'}</b>
           <span class="slot-value">${value}</span>
-          ${modBadge(game.copyAt(i)?.mod)}${exhaustBadge(state.deck, game.copyAt(i))}${badge || ''}${possible ? '<em class="grip-cue">' + combatIcon('grip') + '</em>' : ''}
+          ${modBadge(game.copyAt(i)?.mod)}${destination}${badge || ''}${possible ? '<em class="grip-cue">' + combatIcon('grip') + '</em>' : ''}
           ${r ? `<template data-ammo-details>${unfired && !tactical ? '' : detail}</template>` : ''}</button>
           ${tactical && (showOrder || game.hasChamber) ? `<span class="physical-label">${markText}${chamber ? '첫 발 고정' : label}</span>` : ''}</div>`;
       })

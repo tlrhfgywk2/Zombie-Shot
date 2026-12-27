@@ -1,4 +1,4 @@
-import { isV19OrLater, isV18OrLater, isV17OrLater, isV16OrLater, isV15OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV24OrLater, isV19OrLater, isV18OrLater, isV17OrLater, isV16OrLater, isV15OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { AmmoFamily } from '../combat/types';
 
 export const classicAmmo = {
@@ -212,7 +212,7 @@ export const ammo = {
 } as const;
 // 실탄 덱과 도감의 표시 순서. 판정용 전체 사전의 퇴역 탄종은 노출하지 않는다.
 export function deckRounds(era: BalanceEra, version = 27) {
-  return Object.keys(era === 'current' ? ammo : v23Ammo).filter((id): id is Round => isRoundForEra(id, era) && (version >= 27 || !Object.hasOwn(controlAmmo, id)));
+  return Object.keys(isV24OrLater(era) ? ammo : v23Ammo).filter((id): id is Round => isRoundForEra(id, era) && (version >= 27 || !Object.hasOwn(controlAmmo, id)));
 }
 // 기존 시험장과 v19 이하 원장은 표준탄 발열 14를 유지한다.
 export const operationAmmo = { ...ammo, standard: { ...ammo.standard, heat: 10 } } as const;
@@ -237,7 +237,7 @@ export const ammoForEra = (era: BalanceEra, grants?: HistoricalGrants) => {
   return catalog as typeof catalog & typeof controlAmmo & (typeof shockAmmo | typeof v23ShockAmmo | typeof legacyShockAmmo);
 };
 export function isRoundForEra(value: unknown, era: BalanceEra): value is Round {
-  if (era === 'current') return isRound(value);
+  if (isV24OrLater(era)) return isRound(value);
   if (isV18OrLater(era)) return isKnownRound(value) && Object.hasOwn(v23Ammo, value);
   if (era === 'v17') return isKnownRound(value) && Object.hasOwn(v17ActiveAmmo, value);
   if (isV13OrLater(era)) return isLegacyRound(value) && Object.hasOwn(v16ActiveAmmo, value);

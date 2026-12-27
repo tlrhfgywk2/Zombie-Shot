@@ -3,7 +3,7 @@ import { hearingPair } from '../prototype/descentBoss';
 import { MONSTERS, validPlacement } from '../prototype/labArena';
 import { PARTS, type Part } from '../prototype/finalParts';
 import { perkIds, zoneIds } from '../prototype/tactics';
-import { acknowledgeResults, advanceRun, chooseRoute, commitVolley, combatLoadout, createOperation, currentEncounter, enterEncounter,
+import { runEra, acknowledgeResults, advanceRun, chooseRoute, commitVolley, combatLoadout, createOperation, currentEncounter, enterEncounter,
   finishFight, mutationLimit, replayFight, resolveModification, type RunState, type VolleyInput } from './campaign';
 import { routeOptions, RUN_VERSION } from './content';
 import { D, operationAt, SIX } from './operation';
@@ -28,8 +28,8 @@ const restore = (r: RunState) => readRun({getItem: () => JSON.stringify(r)}, tru
 const plan = { policy:'search', build:'mixed', route:'mixed', budget:BUDGET } as const;
 
 it('68be88a에서 캡처한 24·25판의 전투, 경로와 상점 원장을 그대로 재생한다', () => {
-  expect(createOperation('탐사')).toMatchObject({version:27,generation:D});
-  expect(new Set([24,25,26,27].map(v=>storageKeys('deck',v).save)).size).toBe(4);
+  expect(createOperation('탐사')).toMatchObject({version:28,generation:D,sampler:'C32'});
+  expect(new Set([24,25,26,27,28].map(v=>storageKeys('deck',v).save)).size).toBe(5);
   for (const fixture of [v24,v25]) {
     const raw = JSON.stringify(fixture);
     const run = readRun({ getItem:key=>key === storageKeys('deck',fixture.version).save ? raw : null },true,'deck')!;
@@ -225,7 +225,7 @@ it('청음수 사망 보고서 재생과 대기 중 패배는 보상·회복을 
   const inputs=Array.from({length:currentEncounter(run).zone==='toxic'?5:8},(_,turn)=>({turn,targetId:id+'-e1',magazine:[],copyIds:[]}));
   const report=newReport(run,'LOCAL',true);
   beginAttempt(report,run);
-  const replay=replayFight(run,id,inputs,run.revision,'current',(s,v,frames)=>addTurn(report.attempts[0]!,observedTurn(s,v,frames,[])));
+  const replay=replayFight(run,id,inputs,run.revision,runEra(run),(s,v,frames)=>addTurn(report.attempts[0]!,observedTurn(s,v,frames,[])));
   expect(replay?.state.phase).toBe('defeat');
   const loss=finishFight(run,id,inputs,run.revision);
   expect(loss).toMatchObject({phase:'death',hp:0,credits:0,manual:false});

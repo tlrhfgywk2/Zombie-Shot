@@ -1,5 +1,5 @@
 import { seededRandom } from '../exploration/ExplorationRun';
-import { isV18OrLater, isV17OrLater, isV13OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV24OrLater, isV18OrLater, isV17OrLater, isV13OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { knownAmmo, shockAmmo, isRoundForEra, isRound, isSupport, type Round, type SupportRound } from '../prototype/ammoCatalog';
 import type { AmmoStock } from '../prototype/labStock';
 import { shuffle } from './random';
@@ -24,12 +24,12 @@ const v23Rounds = Object.freeze(v17Rounds.filter(r => isRoundForEra(r, 'v23')));
 const v26Rounds = Object.freeze(v23Rounds.filter(isRound));
 export const currentRounds: readonly Round[] = Object.freeze([...v26Rounds, 'stop', 'lure']);
 const v12Rounds = expandedRounds.filter(r => isRoundForEra(r, 'v12'));
-export const roundsForEra = (era: BalanceEra, version = 27) => era === 'current' ? (version >= 27 ? currentRounds : v26Rounds) : isV18OrLater(era) ? v23Rounds : isV17OrLater(era) ? v17Rounds : isV13OrLater(era) ? v16Rounds : era === 'v12' ? v12Rounds : expandedRounds;
+export const roundsForEra = (era: BalanceEra, version = 28) => isV24OrLater(era) ? (version >= 27 ? currentRounds : v26Rounds) : isV18OrLater(era) ? v23Rounds : isV17OrLater(era) ? v17Rounds : isV13OrLater(era) ? v16Rounds : era === 'v12' ? v12Rounds : expandedRounds;
 export const catalogFor = (version: Generation) => version === 4 ? classicRounds : expandedRounds;
 
 export function usableSupport(round: SupportRound, owned: AmmoStock, historical = false, era: BalanceEra = 'current') {
   switch (round) {
-    case 'amplify_round': return era !== 'current' && roundsForEra(era).some(id => {
+    case 'amplify_round': return !isV24OrLater(era) && roundsForEra(era).some(id => {
       const d = knownAmmo[id];
       return !!owned[id] && ('wound' in d || ('stack' in d && d.stack > 0));
     });
