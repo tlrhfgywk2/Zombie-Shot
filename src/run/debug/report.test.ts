@@ -4,7 +4,7 @@ import { playFourStep, playFourFight } from '../../simulation/FourEncounterPolic
 import { quickExchange, resolveLabVolley, selectStartingTarget, startLabEncounter } from '../../prototype/labEncounter';
 import { labTestSetup } from '../../prototype/labTestSetup';
 import type { EnemySetup } from '../../prototype/labArena';
-import { runEra, acknowledgeResults, advanceRun, combatLoadout, commitVolley, createOperation, replayFight, createV20Operation, createV19Operation, createRun, currentEncounter, encounterDeckSeed,
+import { runEra, acknowledgeResults, advanceRun, combatLoadout, commitVolley, createOperation, createV27Operation, replayFight, createV20Operation, createV19Operation, createRun, currentEncounter, encounterDeckSeed,
   enterEncounter, finishFight, firstAid, type RunState } from '../campaign';
 import { readPlayableRun, readRun } from '../save';
 import { serializeRun } from '../saveLog';
@@ -66,7 +66,7 @@ describe('개발자 실전 기록', () => {
       { ...empty, swapId: c!.id, loadedIds: [a!.id, b!.id] },
       { ...empty, magazine: [a!.round, b!.round], copyIds: [a!.id, b!.id], cells: [1, 3], reserveId: b!.id },
       { ...empty, turn: 1 },
-    ], active.revision, 'current', (before, input, frames) =>
+    ], active.revision, runEra(active), (before, input, frames) =>
       addTurn(report.attempts[0]!, observedTurn(before, input, frames, input.cells ?? [])));
     expect(replay?.state.turns).toBe(2);
     const summary = describeReport(report);
@@ -77,10 +77,37 @@ describe('개발자 실전 기록', () => {
     expect(summary).not.toContain('턴 넘기기');
   });
 
-  it.each([false, true])('판본 27에서 섬광탄을 던진 뒤 이어한 사망 교전을 첫 행동부터 한 번만 재생한다 (부식 %s)', async corrosion => {
+  it('이전 약실의 지원탄도 집광과 회송 발동을 기록한다', () => {
+    const run = createOperation('보고서 회송');
+    run.perks = ['chamber'];
+    run.standardCount = 1;
+    run.ownedAmmo = { lead_round: 1 };
+    run.copies = [{ id: 0, round: 'standard' }, { id: 1, round: 'lead_round' }];
+    run.attachments = { grip: 'returnGrip', rail: 'focusedFlashlight' };
+    run.ownedAttachments = ['returnGrip', 'focusedFlashlight'];
+    const id = currentEncounter(run).id;
+    const active = enterEncounter(run, id, 0, 0);
+    const { targetId } = replayFight(active, id, [], active.revision)!.state;
+    const report = newReport(active, 'LOCAL', false);
+    beginAttempt(report, active);
+    const attempt = report.attempts[0]!;
+    const replay = replayFight(active, id, [
+      { turn: 0, targetId, magazine: ['standard', 'lead_round'], copyIds: [0, 1], cells: [0, 1], reserveId: 1 },
+      { turn: 1, targetId, magazine: ['standard'], copyIds: [0], cells: [1] },
+    ], active.revision, runEra(active), (before, input, frames) =>
+      addTurn(attempt, observedTurn(before, input, frames, input.cells ?? [])));
+    expect(replay?.state.turns).toBe(2);
+    expect(attempt.turns[1]!.fired[0]).toMatchObject({ copyId: 1, cell: null, returned: true,
+      gear: expect.arrayContaining(['focusedFlashlight', 'returnGrip']) });
+    expect(attempt.turns[1]!.after.retained).toEqual([1]);
+    expect(describeReport(report)).toContain('회송 그립');
+  });
+
+  it.each([[27,false],[27,true],[28,false],[28,true]] as const)(
+    '판본 %d에서 섬광탄을 던진 뒤 이어한 사망 교전을 첫 행동부터 한 번만 재생한다 (부식 %s)', async (version, corrosion) => {
     const store = memory();
     const opening = new Recorder('LOCAL', 'deck', Promise.resolve(store));
-    const initial = createOperation('사망 기록', 'LOCAL', '투척 재개', 'deck', corrosion ? { corrosion } : undefined);
+    const initial = (version === 27 ? createV27Operation : createOperation)('사망 기록', 'LOCAL', '투척 재개', 'deck', corrosion ? { corrosion } : undefined);
     const id = currentEncounter(initial).id;
     const entered = enterEncounter(initial, id, 0, initial.revision);
     opening.attach(initial, false);
@@ -94,7 +121,7 @@ describe('개발자 실전 기록', () => {
     await opening.ready();
     expect(thrown.throwables).toEqual([null, null]);
     const saved = serializeRun(thrown);
-    let run = readPlayableRun({ getItem: () => saved }, false, 'deck', 27)!;
+    let run = readPlayableRun({ getItem: () => saved }, false, 'deck', version)!;
     expect(run).toEqual(thrown);
     const resumed = new Recorder('LOCAL', 'deck', Promise.resolve(store));
     resumed.attach(run, true);
@@ -115,7 +142,7 @@ describe('개발자 실전 기록', () => {
     const restored = new Recorder('LOCAL', 'deck', Promise.resolve(store));
     await restored.ready();
     const report = restored.failed!;
-    expect(report).toMatchObject({ version: 27, resumed: true, partial: false, totals: { lost: initial.hp } });
+    expect(report).toMatchObject({ version, resumed: true, partial: false, totals: { lost: initial.hp } });
     expect(report.attempts.map(a => a.status)).toEqual(['abandoned', 'death']);
     const last = report.attempts.at(-1)!;
     expect(last.entry).toMatchObject({ resumedTurns: 1, throwables: initial.throwables });

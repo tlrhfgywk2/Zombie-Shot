@@ -28,7 +28,7 @@ function outcome(state:LabEncounter,kit:LoadoutSnapshot,input:VolleyInput) {
   let control = 0;
   if (state.phase==='planning' && !canAdvance(state)) {
     const start = selectStartingTarget(state,input.targetId);
-    for (const f of resolveLabVolley(start,input.magazine,kit,'current',{...input,forecast:true},true)) {
+    for (const f of resolveLabVolley(start,input.magazine,kit,undefined,{...input,forecast:true},true)) {
       end = f.state;
       if (f.kind!=='approach') continue;
       if (f.action==='decoy') control+=9;

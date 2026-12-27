@@ -1,6 +1,6 @@
 import { mobilityHelp } from './mobilityHelp';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
-import { ATTACHMENT_DEFINITIONS, KNOWN_ATTACHMENTS, ATTACHMENT_ORDER, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES,
+import { attachmentOrder, attachmentDefinition, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES,
   ATTACHMENT_SLOT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { ammoStats } from '../prototype/AmmoStats';
 import { MODS, modIds, modBadge } from '../prototype/tactics';
@@ -10,7 +10,7 @@ import { HAND_SIZE, OPENING_DRAW_BONUS } from '../prototype/ammoDeck';
 import type { AmmoMode } from './content';
 
 function ammoGroups(mode: AmmoMode, physical: boolean, tileBlast: boolean, historical: boolean, version: number) {
-  const effects = new AttachmentEffects({}, historical ? 'v23' : 'current');
+  const effects = new AttachmentEffects({}, historical ? 'v23' : version >= 28 ? 'v28' : 'current');
   const rounds = deckRounds(effects.era, version);
   return (['attack', 'support'] as const).map(role => ({
     title: role === 'attack' ? '공격탄' : '지원탄',
@@ -21,15 +21,20 @@ function ammoGroups(mode: AmmoMode, physical: boolean, tileBlast: boolean, histo
   }));
 }
 
-function gearGroups(mode: AmmoMode, grid: boolean) {
+function gearGroups(mode: AmmoMode, grid: boolean, version: number) {
+  const era = version >= 28 && mode === 'deck' ? 'v28' : 'current';
   return ATTACHMENT_SLOT_ORDER.map(slot => ({
     title: ATTACHMENT_SLOT_NAMES[slot],
-    cards: ATTACHMENT_ORDER.filter(id => isAttachmentCompatible(id, 'p220', slot)).map(id => {
-      const item = grid ? ATTACHMENT_DEFINITIONS[id] : KNOWN_ATTACHMENTS[id];
+    cards: attachmentOrder(era).filter(id => isAttachmentCompatible(id, 'p220', slot, era)).map(id => {
+      const item = attachmentDefinition(id, era, grid)!;
       let extra: string;
       if ('step' in item) {
         const percent = item.modifiers[0]!.kind.endsWith('Percent');
         extra = `강화 1회당 효과 +${Math.abs(item.step)}${percent ? '%p' : ''}`;
+        if (era === 'v28' && id === 'heavyBarrel') extra = '강화 시 1발 +10%p · 2발 +5%p';
+        if (era === 'v28' && id === 'pistolScope') extra = '강화 시 기본·밀기 각각 +1';
+      } else if (slot !== 'magazine') {
+        extra = id === 'returnGrip' ? '고정형 · 약실 이월 필요' : '고정형';
       } else {
         const size = (turn: number) => getMagazineCapacity({ magazine: id }, undefined, 'p220', 'current', turn);
         const draw = (extra: number) => mode === 'deck' ? `${HAND_SIZE + extra}발 뽑기 · ` : '';
@@ -44,8 +49,8 @@ function gearGroups(mode: AmmoMode, grid: boolean) {
   })).filter(group => group.cards.length);
 }
 
-export function guideMarkup(kind: 'ammo' | 'gear', mode: AmmoMode, physical = mode === 'deck', tileBlast = physical, historical = false, version = 27) {
-  const groups = kind === 'ammo' ? ammoGroups(mode, physical, tileBlast, historical, version) : gearGroups(mode, physical);
+export function guideMarkup(kind: 'ammo' | 'gear', mode: AmmoMode, physical = mode === 'deck', tileBlast = physical, historical = false, version = 28) {
+  const groups = kind === 'ammo' ? ammoGroups(mode, physical, tileBlast, historical, version) : gearGroups(mode, physical, version);
   if (physical && kind === 'ammo') groups.push({ title: '탄약 개조', cards: modIds.filter(mod => mod !== 'overcharge').map(mod =>
     `<article class="offer-card"><h3>${modBadge(mod)}</h3><p>${MODS[mod].detail}</p></article>`) });
   return `<header><div><h2 id="guide-title">${kind === 'ammo' ? '탄약' : '부착물'}</h2>
@@ -57,7 +62,7 @@ export function guideMarkup(kind: 'ammo' | 'gear', mode: AmmoMode, physical = mo
 }
 
 /** 읽기 전용 도감. 작전 상태나 저장소에 접근하지 않는다. */
-export function showFieldGuide(host: HTMLElement, kind: 'ammo' | 'gear', mode: AmmoMode, physical = mode === 'deck', tileBlast = physical, historical = false, version = 27) {
+export function showFieldGuide(host: HTMLElement, kind: 'ammo' | 'gear', mode: AmmoMode, physical = mode === 'deck', tileBlast = physical, historical = false, version = 28) {
   const dialog = document.createElement('dialog');
   dialog.className = 'ammo-transaction field-guide';
   dialog.setAttribute('aria-labelledby', 'guide-title');

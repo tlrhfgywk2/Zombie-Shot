@@ -16,6 +16,9 @@ type PlanInput = {
 };
 
 export interface FiringEntry {
+  /** 판정기가 실제 사용한 실탄에만 표시한다. */
+  exhausts?: true;
+  returned?: true;
   copy: Cartridge;
   /** 약실에는 정규 칸이 없다. 정규 칸은 0부터, 발사 순번은 1부터 센다. */
   cell: number | null;

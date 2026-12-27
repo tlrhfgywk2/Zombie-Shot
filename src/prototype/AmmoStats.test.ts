@@ -141,3 +141,15 @@ describe('탄약 능력치', () => {
   });
 
 });
+
+it('작전 덱 수와 충격 변환을 장전 전 손패에도 반영한다', () => {
+  const effects = new AttachmentEffects({ barrel: 'standardBarrel', muzzle: 'capacitorCoil' }, 'v28');
+  expect(ammoStats('standard', true, effects, { standardCount: 10, mod: 'rapid' })).toContain('9→2');
+  expect(ammoStats('standard', true, effects, { standardCount: 8 })).toContain('<b>8</b>');
+  expect(ammoStats('copy', true, effects, { standardCount: 10 })).not.toContain('<b>9</b>');
+  const shock = ammoStats('pulse_shock_round', true, effects, { mod: 'rapid' });
+  expect(shock).toContain('턴당 +6');
+  expect(shock).not.toContain('0×3');
+  const fast = new AttachmentEffects({ muzzle: 'rapidCharger' }, 'v28');
+  expect(ammoStats('reserve_shock_round', true, fast)).toContain('충격 +6 · 끝 발 +22 · 턴당 충격 +0');
+});

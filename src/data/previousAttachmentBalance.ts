@@ -1,9 +1,10 @@
 import type { AttachmentId, AttachmentModifier, AttachmentRarity } from './attachmentDefinitions';
 
-export type BalanceEra = 'original' | 'expanded' | 'v11' | 'v12' | 'v13' | 'v14' | 'v15' | 'v16' | 'v17' | 'v18' | 'v23' | 'current';
+export type BalanceEra = 'original' | 'expanded' | 'v11' | 'v12' | 'v13' | 'v14' | 'v15' | 'v16' | 'v17' | 'v18' | 'v23' | 'current' | 'v28';
 
 // v19~23은 저장된 세부 규칙 경계와 함께 같은 탄약 목록을 사용한다.
-export const isV19OrLater = (era: BalanceEra) => era === 'current' || era === 'v23';
+export const isV24OrLater = (era: BalanceEra) => era === 'v28' || era === 'current';
+export const isV19OrLater = (era: BalanceEra) => isV24OrLater(era) || era === 'v23';
 export const isV18OrLater = (era: BalanceEra) => isV19OrLater(era) || era === 'v18';
 export const isV17OrLater = (era: BalanceEra) => isV18OrLater(era) || era === 'v17';
 export const isV16OrLater = (era: BalanceEra) => isV17OrLater(era) || era === 'v16';

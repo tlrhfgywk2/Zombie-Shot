@@ -118,7 +118,9 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       if (i !== origin) secondary.add(state.enemies[i]!.id);
     }
   }
-  const blastHelp = isV19OrLater(game.era)
+  const blastHelp = game.loadout.muzzle === 'compressionDetonator'
+    ? '끝 발 기폭은 중심 2배 · 기존 폭발치 전부 소모 · 기폭 개조 제외'
+    : isV19OrLater(game.era)
     ? blastRange(state.tileBlast) + '에 기존 폭발치만큼 피해 · 중심 폭발치 1 소모' + (state.deck?.physical ? ' · 기폭 개조 시 소모 없음' : '')
     : '기존 폭발치만큼 기폭';
   scene.setLabEnemies(
@@ -139,7 +141,9 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
   el('[data-shock-hud]').hidden = !isV17OrLater(game.era);
   const rate = state.weaponChargeRate ? ` (+${formatCharge(state.weaponChargeRate)}/턴)` : '';
   el('[data-weapon-charge]').textContent = formatCharge(state.weaponCharge) + rate;
-  el('[data-shock-hud]').title = isV19OrLater(game.era) ? shockHelp : '';
+  el('[data-shock-hud]').title = game.loadout.muzzle === 'rapidCharger' ? '즉시 충전 2배 · 턴당 증가 없음'
+    : game.loadout.muzzle === 'capacitorCoil' ? '즉시 충전 없음 · 충전당 턴당 획득량 +2'
+    : isV19OrLater(game.era) ? shockHelp : '';
   el('[data-heat-multiplier]').textContent = heatMultiplierLabel(state.weaponHeat);
   el('[data-turns]').textContent = String(state.turns);
   const restoredShields = new Map(last?.events.flatMap(event =>
@@ -189,7 +193,7 @@ export function renderCombatField(root: HTMLElement, scene: GamePresentation, ga
       const status = formStatus(e, progress, attacks, game.slots.length, !!counter);
       const survivor = turn?.enemies.find(enemy => enemy.id === e.id && enemy.hp > 0 && enemy.life === e.life);
       const predictWound = planning && survivor && survivor.wound !== e.wound;
-      const woundTip = game.era === 'current' && !state.legacyFixedWounds
+      const woundTip = (game.era === 'current' || game.era === 'v28') && !state.legacyFixedWounds
         ? `data-ammo-stat="wound" data-ammo-description="${woundHelp}${predictWound ? ' · 턴 종료 예상 ' + survivor.wound : ''}"` : '';
       const statuses = [
         game.tactical && controlImmune(e) ? '<span class="immune">⬡ 제어 면역</span>' : '',

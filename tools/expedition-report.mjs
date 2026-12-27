@@ -82,12 +82,19 @@ export function summarize(out,compare) {
   const {list,start,count:expected} = meta.descriptor;
   const records = readRuns(out);
   const reference = compare && readRuns(compare);
+  if (meta.descriptor.arm && records.some(r=>ended(r) &&
+      (r.arm!==meta.descriptor.arm || r.edition!==meta.descriptor.edition))) throw Error('원정 판본·실험군 불일치');
   if (compare) {
     const previous = load(resolve(compare,'experiment.json')).descriptor;
     const current = meta.descriptor;
+    if (previous.arm && reference.some(r=>ended(r) && (r.arm!==previous.arm || r.edition!==previous.edition)))
+      throw Error('비교 원정 판본·실험군 불일치');
     if (previous.version!==current.version || previous.bank!==current.bank ||
         JSON.stringify(previous.routes)!==JSON.stringify(current.routes))
       throw Error('비교할 정책·고정 덱·경로가 다릅니다');
+    if (previous.arm && current.arm && previous.arm!==current.arm &&
+        (previous.hash!==current.hash || ['config','experiments','kit','noBuy','supply','flight','lean'].some(k=>
+          JSON.stringify(previous[k])!==JSON.stringify(current[k])))) throw Error('추첨기 비교의 판정기·조달 설정 불일치');
     for (const condition of list) {
       const other = previous.list.find(c=>c.id===condition.id);
       if (!other || JSON.stringify(other.plan)!==JSON.stringify(condition.plan))

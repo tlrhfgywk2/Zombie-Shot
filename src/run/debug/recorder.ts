@@ -1,4 +1,4 @@
-import { replayFight, type RunState } from '../campaign';
+import { replayFight, runEra, type RunState } from '../campaign';
 import type { AmmoMode } from '../content';
 import { observedTurn, boundaries, addTurn, beginAttempt, boundReport, committed, describeReport, LIMIT_BYTES, newReport, SCHEMA, type Report, type Turn } from './report';
 
@@ -85,7 +85,7 @@ export class Recorder {
 
   attach(run: RunState, resumed: boolean) {
     this.update(() => {
-      if (!resumed || this.current?.runId !== run.instanceId || this.current.revision !== run.revision) {
+      if (!resumed || this.current?.runId !== run.instanceId || this.current.version !== run.version || this.current.revision !== run.revision) {
         this.current = newReport(run, this.build, resumed);
       } else {
         this.current.resumed = true;
@@ -97,7 +97,7 @@ export class Recorder {
 
   attempt(run: RunState) {
     this.update(() => {
-      if (this.current?.runId !== run.instanceId || this.current.revision !== run.revision) {
+      if (this.current?.runId !== run.instanceId || this.current.version !== run.version || this.current.revision !== run.revision) {
         this.current = newReport(run, this.build, true);
       }
       beginAttempt(this.current, run);
@@ -106,7 +106,7 @@ export class Recorder {
 
   turn(run: RunState, turn: Turn) {
     this.update(() => {
-      if (this.current?.runId !== run.instanceId) {
+      if (this.current?.runId !== run.instanceId || this.current.version !== run.version) {
         this.current = newReport(run, this.build, true);
         beginAttempt(this.current, run);
       }
@@ -118,14 +118,14 @@ export class Recorder {
     // 사망 화면에서 장비를 살펴봐도 실패 보고서는 사망 정산 시점에 고정한다.
     if (previous.phase === 'death' || previous.phase === 'victory') return;
     this.update(() => {
-      if (this.current?.runId !== previous.instanceId || this.current.revision !== previous.revision) {
+      if (this.current?.runId !== previous.instanceId || this.current.version !== previous.version || this.current.revision !== previous.revision) {
         this.current = newReport(previous, this.build, true);
         if (previous.phase === 'combat') beginAttempt(this.current, previous);
       }
       const action = next.log.at(-1);
       if (previous.throwables && action?.type === 'fight') {
         const attempt = this.current.attempts.at(-1)!;
-        replayFight(previous, action.encounterId, action.volleys, previous.revision, 'current', (start, input, frames) =>
+        replayFight(previous, action.encounterId, action.volleys, previous.revision, runEra(previous), (start, input, frames) =>
           addTurn(attempt, observedTurn(start, input, frames, input.cells ?? input.magazine.map((_, i) => i))));
       }
       committed(this.current, next);

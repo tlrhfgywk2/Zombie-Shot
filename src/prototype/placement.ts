@@ -4,7 +4,7 @@ import type { LabFrame } from './labEncounter';
 import { isSupport, type Round } from './ammoCatalog';
 
 export const placementReasons = {
-  consecutive: '직전과 같은 탄종', second: '두 번째 탄약', last: '마지막 탄약',
+  streak: '앞선 같은 탄종 1발당', consecutive: '직전과 같은 탄종', second: '두 번째 탄약', last: '마지막 탄약',
   odd: '홀수 번째', even: '짝수 번째', afterSupport: '지원탄 직후', distinct: '모두 다름',
 };
 export type Placement = keyof typeof placementReasons;
@@ -25,6 +25,7 @@ export function placementMatches(condition: Placement, slot: number, length: num
     case 'odd': return slot % 2 === 0;
     case 'even': return slot % 2 === 1;
     case 'afterSupport': return !!previous && isSupport(previous);
+    case 'streak':
     case 'consecutive': return !!previous && magazine?.[slot] === previous;
     case 'distinct': return !!magazine && new Set(magazine).size === length;
   }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CombatResolver, getActionShockThreshold, isVulnerable } from './CombatResolver';
 import { createEnemyState, ENEMY_DEFINITIONS } from '../data/enemyDefinitions';
 import { AMMO_DEFINITIONS, AMMO_ORDER } from '../data/ammoDefinitions';
-import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER } from '../data/attachmentDefinitions';
+import { V27_ATTACHMENTS as ATTACHMENT_DEFINITIONS, V27_ATTACHMENT_ORDER as ATTACHMENT_ORDER } from '../data/attachmentDefinitions';
 import { generateAmmoRewards } from '../progression/AmmoRewards';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import { Player } from '../entities/Player';

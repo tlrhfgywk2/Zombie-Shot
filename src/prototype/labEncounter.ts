@@ -13,7 +13,7 @@ import { overheated, type Perk, type Zone } from './tactics';
 import { assertOwnership, clearCombatDeck, exchangeCard, exhausts, retainUnused, settleHand, validDArsenal } from './ammoDeck';
 import { firingPlan, type FiringEntry } from './firingPlan';
 import { displace, lureTarget, movable, throwTargets, validInventory, type Decoy, type Throwable, type ThrowAim } from './throwables';
-import { isV19OrLater, isV17OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV24OrLater, isV19OrLater, isV17OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { EXPLOSION_BALANCE } from './combatBalance';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentId, LoadoutSnapshot } from '../data/attachmentDefinitions';
@@ -23,7 +23,7 @@ import { act, beginPlanning, enemyIntent, enemyThreat, entersSecondPhase, hasOpp
 import { canReserve, restoreStock, spendRound, type AmmoStock } from './labStock';
 import type { SupportActivation } from './supportEffects';
 import { isSupport, lockMagazine, magazineResolution, tickVulnerability, type EchoHit, type ReplayRules, type Round, type Shot } from './rules';
-import { AttachmentEffects, type Activation } from './attachmentEffects';
+import { AttachmentEffects, executionRange, type Activation } from './attachmentEffects';
 import { mutationCooling, nearestLiving, type MutationId } from './mutations';
 import { resolveDamage, type CombatPhase, type DamageInstance } from './shotImpact';
 import { BURST_SAC, playerMaxHp } from './runEnemyTuning';
@@ -53,6 +53,7 @@ export interface LabStats {
 }
 
 export interface LabEncounter extends WeaponShock {
+  redDotDraws?: number;
   throwables?: (Throwable | null)[];
   decoys?: Decoy[];
   throwableKill?: 'frag';
@@ -125,7 +126,7 @@ export function startLabEncounter(stage: StagePreset, ownedAmmo: AmmoStock, star
   if (stage.enemies.length > MAX_LIVING) throw new RangeError('최대 네 마리까지 배치할 수 있습니다.');
   if (playerHp !== undefined && (!Number.isSafeInteger(playerHp) || playerHp <= 0 || playerHp > playerMaxHp(era))) throw new RangeError('진입 체력이 올바르지 않습니다.');
   if (deckSeed?.rules === D) {
-    if (era !== 'current' || !matchesDStage(stage, deckSeed) || !validDArsenal(deckSeed) ||
+    if (!isV24OrLater(era) || !matchesDStage(stage, deckSeed) || !validDArsenal(deckSeed) ||
         playerHp === undefined || (deckSeed.finalBoss && playerHp !== playerMaxHp(era)) ||
         mutations.length || !deckSeed.tileBlast || deckSeed.bossFloor !== undefined || deckSeed.hpGroup !== undefined ||
         deckSeed.legacyDraw || deckSeed.legacyOpeningHand || deckSeed.legacyShockCharge || deckSeed.legacyFixedWounds ||
@@ -250,7 +251,10 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
   const origin = state.enemies.indexOf(target);
   const revised = isV12OrLater(era);
   const radius = revised ? EXPLOSION_BALANCE.radiusMeters : state.arena.neighborRadius;
-  const neighbors = state.boss ? tileBlastIndices(state.enemies, origin).filter(i => i !== origin).map(i => state.enemies[i]!) : arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, radius);
+  // 유산탄·분기탄이 없는 D에서는 타일 피격 범위 외의 거리 탐색이 필요 없다.
+  const neighbors = state.rules === D ? [] : state.boss
+    ? tileBlastIndices(state.enemies, origin).filter(i => i !== origin).map(i => state.enemies[i]!)
+    : arenaNeighbors(state.enemies.filter(e => e.hp > 0), target, radius);
   const affected = state.tileBlast ? tileBlastIndices(state.enemies, origin)
     : magazine.usesMeterRadius ? state.enemies.flatMap((enemy, lane) => enemy === target || neighbors.includes(enemy) ? [lane] : [])
     : undefined;
@@ -260,7 +264,7 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
   const result = magazine.fire(state.enemies, origin, index, state, affected, secondary && state.enemies.indexOf(secondary),
     state.mutations.includes('symbiosis') ? nearestLiving : undefined,
     enemy => state.boss ? threatensPart(state, enemy) : !enemy.flash && !enemy.awaitingPlanning && !(isV14OrLater(era) && entersSecondPhase(enemy))
-      && !!enemyThreat(enemy, nextAction(enemy, state.enemies), magazine.movementPercent));
+      && !!enemyThreat(enemy, nextAction(enemy, state.enemies), magazine.movementPercent), tile);
   state.enemies = result.formation;
   const events = settleDeaths(state, living => magazine.flash(living, result.shot.activations),
     () => damagePlayer(state, 'rupture', BURST_SAC.damage));
@@ -275,9 +279,19 @@ function fireCartridge(state: LabEncounter, magazine: Magazine, index: number, e
     const primary = state.enemies[origin]!;
     if (result.shot.source === 'stop' && movable(primary)) {
       result.shot.movement = displace(primary, tile + 2);
+      if (era === 'v28' && result.shot.movement.to > tile) primary.pushedThisTurn = true;
     } else if (result.shot.source === 'lure' && candidate) {
       const survivor = state.enemies.find(e => e.id === candidate.id);
       if (survivor && movable(survivor)) result.shot.movement = displace(survivor, Math.max(tile, candidate.grid!.tile - 2));
+    }
+    if (era === 'v28' && primary.hp > 0 && (result.shot.source === 'stop' || result.shot.source === 'lure')) {
+      const { movement, activations, stackGrants } = result.shot;
+      const stacks = magazine.equipment.adjust('markStacks', 0, activations, { lane: origin });
+      if (stacks) {
+        const amount = stacks + (movement && Math.abs(movement.to - movement.from) >= 1 ? 2 : 0);
+        primary.explosionStack += amount;
+        stackGrants.push({ lane: origin, amount });
+      }
     }
   }
   return { ...result, events };
@@ -340,6 +354,7 @@ function endEncounter(state: LabEncounter, start: LabEncounter, outcome: 'victor
     state.targetId = '';
   }
   delete state.bank;
+  delete state.redDotDraws;
   delete state.effects;
   if (state.throwables) {
     delete state.decoys;
@@ -381,7 +396,10 @@ export function resolveThrow(start: LabEncounter, aim: ThrowAim, loadout: Loadou
       for (const enemy of victims) enemy.slow = Math.max(2, enemy.slow ?? 0);
       break;
     case 'pressure':
-      for (const enemy of victims) displace(enemy, enemy.grid!.tile + 2);
+      for (const enemy of victims) {
+        const { from, to } = displace(enemy, enemy.grid!.tile + 2);
+        if (enemy.era === 'v28' && to > from) enemy.pushedThisTurn = true;
+      }
       break;
     case 'decoy': {
       const markers = state.decoys ??= [];
@@ -397,7 +415,8 @@ export function resolveThrow(start: LabEncounter, aim: ThrowAim, loadout: Loadou
         recordDamage(state.stats, result.hit);
       }
       // 사격의 처치 보너스는 열지 않는다. 일반 사망·파열·부위 판정은 실탄과 공유한다.
-      const effects = new AttachmentEffects(loadout, 'current');
+      const era = state.enemies[0]!.era;
+      const effects = new AttachmentEffects(loadout, era);
       const activations: Activation[] = [];
       const events = settleDeaths(state, living => effects.applyDeathFlash(living, activations),
         () => damagePlayer(state, 'rupture', BURST_SAC.damage));
@@ -408,7 +427,7 @@ export function resolveThrow(start: LabEncounter, aim: ThrowAim, loadout: Loadou
       onEvents?.(events);
       retarget(state);
       if (cleared) state.throwableKill = kind;
-      if (!state.playerHp || cleared) endEncounter(state, start, state.playerHp ? 'victory' : 'defeat', 'current');
+      if (!state.playerHp || cleared) endEncounter(state, start, state.playerHp ? 'victory' : 'defeat', era);
       break;
     }
   }
@@ -454,6 +473,29 @@ function commitMagazine(start: LabEncounter, slots: readonly Round[], capacity: 
   return { plan: undefined, locked, copyIds };
 }
 
+// D의 탐색 중에는 실탄 정의·배치 조건 등 읽기 전용 자료를 공유하고 이번 턴 갱신되는 영역만 복제한다.
+// 실제 재생용 프레임은 이후 턴에도 독립적으로 남아야 하므로 이 경로를 쓰지 않는다.
+function searchState(start: LabEncounter): LabEncounter {
+  const { deck, boss, stats } = start;
+  const state = { ...start, divisionQueue: [...start.divisionQueue], arena: { ...start.arena },
+    stats: { ...stats, usedAmmo: { ...stats.usedAmmo }, damage: { ...stats.damage }, activations: { ...stats.activations } },
+    enemies: start.enemies.map(enemy => {
+      const copy = { ...enemy, position: { ...enemy.position } };
+      if (enemy.grid) copy.grid = { ...enemy.grid };
+      if (enemy.cocoon) copy.cocoon = { ...enemy.cocoon };
+      if (enemy.hearing) copy.hearing = { ...enemy.hearing };
+      if (enemy.summonTiles) copy.summonTiles = [...enemy.summonTiles];
+      return copy;
+    }) };
+  if (boss) state.boss = { ...boss, records: [...boss.records], interrupted: { ...boss.interrupted } };
+  if (deck) {
+    state.deck = { ...deck, hand: [...deck.hand], draw: [...deck.draw], discard: [...deck.discard] };
+    if (deck.exhausted) state.deck.exhausted = [...deck.exhausted];
+    if (deck.incinerated) state.deck.incinerated = [...deck.incinerated];
+  }
+  return state;
+}
+
 /** 원본과 각 프레임은 독립적이다. 검색 중 다음 단계 전에 소비하는 임시 프레임만 복사를 생략한다. */
 export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], loadout: LoadoutSnapshot = {},
   era: BalanceEra = start.enemies[0]?.era ?? 'current', replayRules?: VolleyRules,
@@ -474,6 +516,9 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   const mods = plan ? plan.entries.map(e => e.copy.mod)
     : start.deck?.physical ? copyIds!.map(id => start.deck!.hand.find(c => c.id === id)?.mod) : undefined;
   const loaded = plan?.loaded ?? locked.length;
+  const last = plan?.entries.at(-1)?.copy;
+  const burnId = era === 'v28' && loadout.grip === 'burnGrip' && last?.round === 'standard' ? last.id : undefined;
+  const exhausting = era === 'v28' ? plan?.entries.map(({ copy }) => copy.id === burnId || exhausts(start.deck!, copy)) : undefined;
   let confirmed = false;
   function confirmKill(index: number, events: LabEvent[]) {
     if (!confirmed && copyIds && start.perks?.includes('confirm') && events.some(e => e.type === 'death')) {
@@ -481,7 +526,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
       confirmed = true;
     }
   }
-  const state = structuredClone(start);
+  const state = transient && start.rules === D ? searchState(start) : structuredClone(start);
   if (replayRules?.formChoice) {
     const { enemyId, form } = replayRules.formChoice;
     const cocoon = state.enemies.find(e => e.id === enemyId)!.cocoon!;
@@ -493,7 +538,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   retarget(state);
   const magazine = magazineResolution(locked, loadout, start.bank, era, {
     legacyFixedWounds: start.legacyFixedWounds, legacyShockCharge: start.legacyShockCharge, ...replayRules, mods, zone: start.zone,
-    ...(plan && { dischargeIndex: plan.dischargeIndex }),
+    ...(plan && { dischargeIndex: plan.dischargeIndex }), standardCount: start.deck?.standardCount, exhausting,
   }, start.weaponCharge, !!state.deck);
   if (!magazine.validSelection) return;
   const echoes: { shotIndex: number; targetId: string; power: number; heat: number; record?: BossImpact }[] = [];
@@ -511,11 +556,23 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     state.stats.cartridges++;
     state.stats.usedAmmo[round] = (state.stats.usedAmmo[round] ?? 0) + 1;
     const entry = plan?.entries[index];
+    const initial: Activation[] = [];
+    if (era === 'v28' && entry) {
+      if (!index && loaded > 0 && loaded < capacity) {
+        magazine.equipment.partialFlash(state.enemies.find(e => e.id === state.targetId)!, initial);
+      }
+      if (exhausting?.[index]) entry.exhausts = true;
+      else if (entry.cell === null && magazine.equipment.adjust('returnChamber', 0, initial)) {
+        entry.returned = true;
+        keep.add(entry.copy.id);
+      }
+    }
     const cell = entry ? entry.cell : cells?.[index] ?? index;
     const record = state.boss && { ...(cell !== null && { cell }), round, copyId: copyIds![index]!, target: state.targetId as Part, removed: 0 };
     if (isSupport(round)) {
       if (record && cell !== null) state.boss!.records.push({ ...record, cell });
       const support = magazine.activate(round, index, state);
+      if (initial.length) support.activations.unshift(...initial);
       recordActivations(state.stats, support.activations);
       state.hasFired = true;
       state.weaponHeat = support.heatAfter;
@@ -528,8 +585,14 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     const listener = state.enemies[0]?.hearing;
     if (listener) listener.shots++;
     const targetId = state.targetId;
+    const execution = era === 'v28' && loadout.optic === 'microRedDot' &&
+      executionRange(state.enemies.find(e => e.id === targetId)!);
     const before = state.boss && state.enemies.map(e => e.hp);
     const { shot, echoPower, events } = fireCartridge(state, magazine, index, era);
+    if (initial.length) shot.activations.unshift(...initial);
+    if (execution && shot.after === 0 && events.some(e => e.type === 'death' && e.enemyId === targetId)) {
+      state.redDotDraws = (state.redDotDraws ?? 0) + 1;
+    }
     if (state.rules === D) {
       state.stats.attacks!++;
       state.stats.impacts! += shot.hits.length;
@@ -593,7 +656,7 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
     const spare = !!state.perks?.includes('reserve');
     if (plan) {
       const complete = fired.size === locked.length && !!state.playerHp && !state.boss?.finish && hasOpposition(state);
-      settleHand(state.deck, fired, keep, spare, state.turns, complete ? plan.reserved?.id : undefined, replayRules?.forecast);
+      settleHand(state.deck, fired, keep, spare, state.turns, complete ? plan.reserved?.id : undefined, replayRules?.forecast, burnId);
     } else {
       retainUnused(state.deck, fired, keep, spare, state.turns);
       discardHand(state.deck, keep);
@@ -699,7 +762,8 @@ export function* resolveLabVolley(start: LabEncounter, slots: readonly Round[], 
   magazine.beginNextTurn(state);
   if (state.deck && !(plan && replayRules?.forecast)) {
     const bonus = fired.size ? extraDraws(start, loaded, capacity) : 0;
-    state.weaponHeat += dealHand(state.deck, bonus, scales);
+    state.weaponHeat += dealHand(state.deck, bonus + (state.redDotDraws ?? 0), scales);
+    delete state.redDotDraws;
     state.remainingAmmo = countRounds(state.deck.hand);
   }
   yield frame({ kind: 'cleanup' }, events);

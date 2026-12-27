@@ -39,16 +39,24 @@ export function tacticalForecast(game: CombatController, preview: LabFrame[]) {
       !events.some(next => next.kind === 'shot' && next.shot.supportUses.some(use => use.index === f.support.index && use.useful))) {
       warnings.push('이번 보존 대상 없음');
     }
-    if (f.kind === 'shot' && f.entry && f.shot.preserved && exhausts(state.deck!, f.entry.copy)) {
+    if (f.kind === 'shot' && f.entry && f.shot.preserved && (f.entry.exhausts || exhausts(state.deck!, f.entry.copy))) {
       warnings.push(ammo[f.entry.copy.round].name + ' +10 · 소진으로 복귀 없음');
     }
   }
   const parts = ['이번 ' + count + '발'];
+  if (game.era === 'v28' && count) {
+    const filled = game.slots.filter(Boolean).length;
+    const partial = filled > 0 && filled < game.slots.length;
+    parts.unshift(`${partial ? '부분' : '정규'} ${filled}/${game.slots.length}`);
+    if (partial && events.length && game.loadout.rail === 'focusedFlashlight') parts.push('첫 표적 취약');
+    const exhausted = events.filter(f => f.entry?.exhausts).length;
+    if (exhausted) parts.push('소진 ' + exhausted);
+  }
   if (fatal || won) parts.push(won ? '교전 승리 예상' : '교전 종료 예상');
   else if (deck) {
     if (game.hasChamber) parts.push('다음 약실 ' + (deck.chamber ? ammo[deck.chamber.round].name : '없음'));
     const bonus = extraDraws(state, waiting ? 0 : game.slots.filter(Boolean).length, game.slots.length);
-    const { scheduled, reduction } = drawSchedule(deck, bonus, preview.some(f => f.kind === 'approach' && f.action === 'scales'));
+    const { scheduled, reduction } = drawSchedule(deck, bonus + (turn?.redDotDraws ?? 0), preview.some(f => f.kind === 'approach' && f.action === 'scales'));
     const available = deck.draw.length + deck.discard.length;
     const fresh = Math.min(available, scheduled - reduction);
     const uncertain = end.phase !== 'planning';
@@ -60,6 +68,7 @@ export function tacticalForecast(game: CombatController, preview: LabFrame[]) {
       '새 ' + fresh + ' + 보존 ' + deck.retained + (names.length ? ' (' + names.join(' · ') + ')' : ''));
     if (reduction) parts.push('인분 −' + reduction);
     if (light) parts.push('경량 추가 가능');
+    if (turn?.redDotDraws) parts.push('레드닷 +' + turn.redDotDraws);
     if (bonus) parts.push('전술적 재장전 +2');
   }
   return { summary: parts.join(' · '), warnings: [...new Set(warnings)] };

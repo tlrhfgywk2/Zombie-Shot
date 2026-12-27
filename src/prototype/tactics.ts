@@ -1,4 +1,4 @@
-import type { BalanceEra } from '../data/previousAttachmentBalance';
+import { isV24OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import { isRoundForEra, isSupport, knownAmmo, type Round } from './ammoCatalog';
 
 export const ZONES = {
@@ -43,7 +43,7 @@ export type PhysicalRound = { readonly id: number; readonly round: Round; readon
 
 export function compatible(mod: Mod, round: Round, era: BalanceEra = 'current') {
   if (!isRoundForEra(round, era)) return false;
-  if (mod === 'overcharge') return era === 'current' && round !== 'stop' && knownAmmo[round].base > 0;
+  if (mod === 'overcharge') return isV24OrLater(era) && round !== 'stop' && knownAmmo[round].base > 0;
   if (mod === 'sustain') return !isSupport(round);
   if (mod === 'rapid') return round === 'copy' || knownAmmo[round].base > 0;
   return Object.hasOwn(MODS, mod);

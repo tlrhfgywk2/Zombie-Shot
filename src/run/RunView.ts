@@ -27,7 +27,7 @@ import { mountEquipment } from './RunEquipment';
 import { mountRunBattle } from './RunBattle';
 import { mountAmmoTransaction } from './AmmoTransaction';
 import { entryCredits, entryScreen, kit, newOperationScreen, offersScreen, settlementScreen, statusStrip, summaryScreen, titleScreen, type ShopTab } from './RunScreens';
-import { type AttachmentId, KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS } from '../data/attachmentDefinitions';
+import { type AttachmentId, attachmentDefinition } from '../data/attachmentDefinitions';
 import { bestPosition, V18_SAVE_KEY, V17_SAVE_KEY, V16_SAVE_KEY, V15_SAVE_KEY, V14_SAVE_KEY, V13_SAVE_KEY, hasLegacyRun, PREVIOUS_AMMO_SAVE_KEY, PREVIOUS_LINEAR_SAVE_KEY, PREVIOUS_MUTATION_SAVE_KEY, V7_SAVE_KEY, V11_SAVE_KEY, V12_SAVE_KEY, readPlayableRun, readRunHistory, storageKeys, writeRun } from './save';
 import '../prototype/combat.css';
 import '../prototype/laboratory.css';
@@ -233,7 +233,7 @@ export function mountRun(root: HTMLElement) {
           if (old === version || !readPlayableRun(localStorage, false, mode, old)) continue;
           const button = document.createElement('button');
           button.dataset.resumeOld = 'v' + old;
-          button.textContent = old === 26 ? '이전 심부 탐사 이어하기 · v26 →' : old === SIX_VERSION ? '이전 6층 작전 이어하기 · v25 →' : old >= 21 ? '이전 11층 작전 이어하기 · v' + old + ' →' : old === 20 ? '이전 4교전 무한 작전 이어하기 →' : '이전 8교전 작전 이어하기 →';
+          button.textContent = old >= 26 ? '이전 심부 탐사 이어하기 · v' + old + ' →' : old === SIX_VERSION ? '이전 6층 작전 이어하기 · v25 →' : old >= 21 ? '이전 11층 작전 이어하기 · v' + old + ' →' : old === 20 ? '이전 4교전 무한 작전 이어하기 →' : '이전 8교전 작전 이어하기 →';
           el('.cover-actions').append(button);
         }
       }
@@ -286,7 +286,7 @@ export function mountRun(root: HTMLElement) {
           } else if (!menu && save) commit(finishFight(save, id, volleys, run.revision));
         }, recorder, input => {
           if (menu || save?.instanceId !== run.instanceId || save.depth !== run.depth || save.phase !== 'combat') return false;
-          if (run.version !== RUN_VERSION) {
+          if (run.version < 27) {
             commit(commitVolley(save, id, input, save.revision), true);
             return;
           }
@@ -302,7 +302,7 @@ export function mountRun(root: HTMLElement) {
           else recorder?.commit(previous, next);
           return true;
         }, draft => {
-          if (!persist || menu || run.version !== RUN_VERSION || save?.instanceId !== run.instanceId ||
+          if (!persist || menu || run.version < 27 || save?.instanceId !== run.instanceId ||
               save.phase !== 'combat' || expected !== save.revision || !checkpointUnchanged() ||
               JSON.stringify(save.draft) === JSON.stringify(draft)) return;
           store({ ...save, draft });
@@ -338,7 +338,7 @@ export function mountRun(root: HTMLElement) {
     const last = run.log.at(-1);
     const acquired = last?.type === 'take' && run.ownedAttachments.find(id => last.offerId.endsWith('/' + id));
     if (acquired) {
-      const item = ATTACHMENT_DEFINITIONS[acquired];
+      const item = attachmentDefinition(acquired, runEra(run))!;
       const receipt = document.createElement('div');
       receipt.className = 'gear-receipt';
       receipt.setAttribute('role', 'status');

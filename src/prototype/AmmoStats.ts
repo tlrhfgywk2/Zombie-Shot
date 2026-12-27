@@ -1,6 +1,6 @@
 import { MODS, type Mod } from './tactics';
 import { blastRange, deckPreserve, operationAmmo, shockProfile } from './ammoCatalog';
-import { isV19OrLater, isV16OrLater } from '../data/previousAttachmentBalance';
+import { isV24OrLater, isV19OrLater, isV16OrLater } from '../data/previousAttachmentBalance';
 import { combatIcon, combatIconLabel, type CombatIcon } from './CombatIcons';
 import { heatMultiplierLabel, html } from './labDom';
 import { AttachmentEffects, highestDirectHit } from './attachmentEffects';
@@ -30,7 +30,7 @@ function damageHits(bases: readonly number[], label: string, detail?: string) {
   return ammoStat('damage', value, [label, ...bases.map((base, i) => `${i + 1}타 ${number(base)}`), detail].filter(Boolean).join(' · '));
 }
 
-export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot?: Shot, deckMode = false, mod?: Mod) {
+export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot?: Shot, deckMode = false, mod?: Mod, standardCount = 0) {
   const d = ammoForEra(effects.era)[shot?.source ?? round];
   const detail = d === ammo.relay_round ? d.detail.replace('75%', effects.adjust('inheritancePercent', 75, []) + '%')
     : 'detail' in d ? d.detail : undefined;
@@ -44,11 +44,13 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
   if (round === 'copy') return copy(effects);
   if (d.role === 'support') return ammoStat('support', d.scope, deckMode && round === 'preserve_round' ? deckPreserve.detail : d.detail);
   const bases = 'secondHit' in d ? [d.base, d.secondHit] : Array<number>('hits' in d ? d.hits : 1).fill(d.base);
+  const printed = [...bases];
   if (mod === 'overcharge' && bases[0]) bases[0] += MODS.overcharge.value;
   if (d.base && mod === 'rapid') bases.push(MODS.rapid.value);
   if (d.base) {
     const highestHit = highestDirectHit(bases);
-    const adjusted = bases.map((base, hit) => effects.direct(base, { hit, hits: bases.length, originalBase: base, highestHit }));
+    const adjusted = bases.map((base, hit) => effects.direct(base, { hit, hits: bases.length, originalBase: base, printedBase: printed[hit] ?? base, highestHit }));
+    if (round === 'standard') adjusted[0]! += effects.adjust('standardBonus', 0, []) * Math.floor(standardCount / 3);
     if (mod === 'rapid' || mod === 'overcharge' || adjusted.some((base, i) => base !== bases[i])) return damageHits(adjusted, '장착 효과 반영 기본 피해', detail);
   }
   if ('secondHit' in d) return ammoStat('damage', `${d.base}→${d.secondHit}`, `기본 피해 · 첫 타격 ${d.base}, 두 번째 타격 ${d.secondHit}`);
@@ -58,14 +60,14 @@ export function ammoDamage(round: Round, effects = new AttachmentEffects(), shot
 
 // Interactive cards provide their own focus target. Static rows get one stop for the entire stat group.
 export function ammoStats(round: Round, insideButton = false, effects = new AttachmentEffects(),
-  context?: { legacyFixedWounds?: boolean; legacyShockCharge?: boolean; tileBlast?: boolean; mod?: Mod; physical?: boolean; deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
+  context?: { standardCount?: number; legacyFixedWounds?: boolean; legacyShockCharge?: boolean; tileBlast?: boolean; mod?: Mod; physical?: boolean; deckMode?: boolean; hand?: boolean; shot?: Shot; labels?: string[]; modifiers?: string[]; supportDetail?: string; resourceDetail?: string; chargeForecast?: string; echo?: DamageInstance }) {
   const shot = context?.shot;
   const d = context?.deckMode && round === 'preserve_round' ? deckPreserve : ammoForEra(effects.era)[shot?.source ?? round];
   const stats: string[] = [];
   if (d.role === 'support') stats.push(ammoStat('support', context?.hand ? d.summary : d.scope + ' · ' + d.summary,
     context?.supportDetail ? `${context.supportDetail} · ${d.detail}` : d.detail));
   else {
-    if (round !== 'copy' || shot?.directBases.length) stats.push(ammoDamage(round, effects, shot, context?.deckMode, context?.mod));
+    if (round !== 'copy' || shot?.directBases.length) stats.push(ammoDamage(round, effects, shot, context?.deckMode, context?.mod, context?.standardCount));
     const intrinsic = context?.physical && round === 'standard' ? operationAmmo.standard.heat : ammo[round].heat;
     const heat = shot ? shot.heatAfter - shot.heatBefore : intrinsic + (context?.mod === 'incendiary' ? MODS.incendiary.value : 0);
     stats.push(ammoStat('heat', '+' + number(heat), shot
@@ -76,18 +78,20 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
     const condition = effects.killChain.name + ' · ' + effects.killChain.summary;
     stats.push(`<span hidden data-ammo-stat="damage" data-ammo-description="${html(condition)}"></span>`);
   }
-  if (shot?.chargeGrant) {
-    const grant = formatGrant(shot.chargeGrant, shot.chargeEvents);
-    const rate = shot.chargeEvents ? ` · 턴당 충격 +${shot.chargeEvents.length}` : '';
+  if (shot && (shot.chargeGrant || shot.chargeEvents?.length)) {
+    const grant = shot.chargeGrant ? formatGrant(shot.chargeGrant, shot.chargeEvents) : '+0';
+    const rate = shot.chargeEvents ? ` · 턴당 충격 +${shot.chargeRateGrant ?? shot.chargeEvents.length}` : '';
     stats.push(ammoStat('shock', grant, `충격 ${grant}${rate} · 발사 후 충격 ${formatCharge(shot.chargeAfter)} 저장`));
   } else if (!shot && 'charge' in d) {
-    const profile = effects.era === 'current'
+    const profile = isV24OrLater(effects.era)
       ? shockProfile(round, context?.legacyShockCharge ? 'v24' : 'encounter', context?.mod === 'rapid')! : d;
     const count = 'chargeCount' in profile ? profile.chargeCount : 1;
-    const grant = '+' + profile.charge + (count > 1 ? '×' + count : '');
-    const last = 'lastCharge' in d ? ` · 마지막 장전 위치 +${d.lastCharge}` : '';
-    const help = isV19OrLater(effects.era) ? `턴당 충격 +${count} · ${shockHelp}` : '다른 공격탄에서 자동으로 전량 방출합니다.';
-    stats.push(ammoStat('shock', 'lastCharge' in d ? grant + '/' + d.lastCharge : grant, `충격 ${grant}${last} · ${help}`));
+    const { chargeEvents, chargeRateGrant } = effects.charge(Array(count).fill(profile.charge));
+    const grant = chargeEvents[0] ? formatGrant(chargeEvents[0], chargeEvents) : '+0';
+    const end = 'lastCharge' in profile && chargeEvents[0] ? effects.charge([profile.lastCharge]).chargeEvents[0] : undefined;
+    const last = end !== undefined ? ` · 끝 발 +${end}` : '';
+    const help = isV19OrLater(effects.era) ? `턴당 충격 +${chargeRateGrant} · ${count === chargeRateGrant ? shockHelp : '턴 시작 시 충격이 있으면 비충격 공격탄에 전량 방출 예약 가능'}` : '다른 공격탄에서 자동으로 전량 방출합니다.';
+    stats.push(ammoStat('shock', !chargeEvents[0] ? '턴당 +' + chargeRateGrant : end !== undefined ? grant + '/' + end : grant, `충격 ${grant}${last} · ${help}`));
   }
   if (shot?.chargeSpent !== undefined) {
     const before = formatCharge(shot.chargeBefore), after = formatCharge(shot.chargeAfter);
@@ -116,7 +120,9 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   if (d.role === 'attack' && (round !== 'copy' || shot?.source)) {
     if (isV16OrLater(effects.era)) {
       const retained = context?.mod === 'sustain' || ('stackCost' in d && d.stackCost === 0);
-      if (retained || shot?.explosion) stats.push(ammoStat('consumption', retained ? '0' : '1',
+      if (shot?.activations.some(a => a.kind === 'compressStacks')) {
+        stats.push(ammoStat('consumption', '전부', '압축 기폭 · 기존 폭발치를 모두 써서 중심만 2배 피해'));
+      } else if (retained || shot?.explosion) stats.push(ammoStat('consumption', retained ? '0' : '1',
         `기폭 시 중심 폭발치 ${retained ? '유지' : '1 소모'} · ${isV19OrLater(effects.era) ? blastRange(context?.tileBlast) + '에' : '3 m 이내에'} 기존 폭발치만큼 피해 · 상처 피해 없음`));
     } else {
       const base = explosionConsumptionPercent('consumptionMultiplier' in d || 'consumption' in d ? d : undefined);
@@ -127,7 +133,7 @@ export function ammoStats(round: Round, insideButton = false, effects = new Atta
   }
   if ('wound' in d) {
     const wound = shot?.woundApplied ?? d.wound;
-    const help = effects.era === 'current' && !context?.legacyFixedWounds ? ' · ' + woundHelp
+    const help = isV24OrLater(effects.era) && !context?.legacyFixedWounds ? ' · ' + woundHelp
       : (isV16OrLater(effects.era) ? ' · 직접 타격마다 상처만큼 추가 피해' : '')
         + (isV19OrLater(effects.era) ? ' · 턴 종료 시 상처 2 감소' : '');
     stats.push(ammoStat('wound', '+' + wound, (shot ? `표적에 적용된 상처 +${wound}` : `생존한 표적에 상처 +${wound}`) + help));

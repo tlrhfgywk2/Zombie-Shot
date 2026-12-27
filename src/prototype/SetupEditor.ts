@@ -4,9 +4,9 @@ import { AttachmentEffects } from './attachmentEffects';
 import { ammoStock, ammoStats } from './AmmoStats';
 import { DEFAULT_ARENA } from './labArena';
 import {
-  ATTACHMENT_DEFINITIONS,
-  canUpgrade,
-  ATTACHMENT_ORDER,
+  V27_ATTACHMENTS as ATTACHMENT_DEFINITIONS,
+  canUpgrade, isCurrentAttachment,
+  V27_ATTACHMENT_ORDER as ATTACHMENT_ORDER,
   ATTACHMENT_SLOT_NAMES,
   ATTACHMENT_SLOT_ORDER,
   type AttachmentId,
@@ -101,11 +101,11 @@ export function mountSetupEditor(root: HTMLElement, initial: LabSetup, start: (s
     el('.editor-equipment').innerHTML = ATTACHMENT_SLOT_ORDER.map(
       (s) => {
         const item = plan.loadout[s];
-        const level = canUpgrade(item) ? `<div class="lab-level"><span>강화 +</span><input type="number"
+        const level = canUpgrade(item, 'current') ? `<div class="lab-level"><span>강화 +</span><input type="number"
           min="0" step="1" inputmode="numeric" data-editor-level="${item}" aria-label="${ATTACHMENT_SLOT_NAMES[s]} 강화 단계"
           value="${plan.loadout.levels?.[item] ?? 0}"><button data-clear-level="${item}">초기화</button></div>` : '';
         return `<div><label>${ATTACHMENT_SLOT_NAMES[s]}<select data-gear="${s}"><option value="">미장착</option>${ATTACHMENT_ORDER.filter(
-          (a) => ATTACHMENT_DEFINITIONS[a].slot === s,
+          (a) => ATTACHMENT_DEFINITIONS[a].slot === s && (isCurrentAttachment(a) || item === a),
         )
           .map(
             (a) =>

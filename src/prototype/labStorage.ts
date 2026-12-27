@@ -74,7 +74,7 @@ function checkBuild(value: unknown, manualEntry: boolean, era: BalanceEra = 'cur
     || !header(value) || value.weapon !== 'p220' || !record(value.ownedAmmo) || !record(value.attachments)) return false;
   if (!Object.entries(value.ownedAmmo).every(([id, qty]) => isRoundForEra(id, era) && id !== 'standard' && integer(qty))
     || !Object.entries(value.attachments).every(([slot, id]) => slot === 'levels'
-      ? isV14OrLater(era) && record(id) && Object.entries(id).every(([item, level]) => canUpgrade(item) && integer(level))
+      ? isV14OrLater(era) && record(id) && Object.entries(id).every(([item, level]) => canUpgrade(item, era) && integer(level))
       : ATTACHMENT_SLOT_ORDER.includes(slot as AttachmentSlot)
       && typeof id === 'string' && isAttachmentCompatible(id as AttachmentId, 'p220', slot as AttachmentSlot, era))) return false;
   const capacity = getMagazineCapacity(value.attachments as LoadoutSnapshot, undefined, 'p220', era);

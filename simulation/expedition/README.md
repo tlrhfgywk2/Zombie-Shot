@@ -2,30 +2,44 @@
 
 Node 24에서 저장소 루트의 `npm ci` 후 실행한다. 전투·경로·경제는 배포 코드와 공유한다. 정책, 탐색, 덱 표본, 통계와 재생 파일은 개발 도구에서만 불러온다. 결전 정보가 포함돼 있다.
 
+## 부착물 1차
+
+기본값은 28판 `C32`와 정책 `d-3`이다. `--arm A32`는 동일한 32종을 독립 추첨하며, `--arm V27`은 원래 27판의 진열 조건·장비·전투에 동일한 개선 정책을 적용한다. 판본이나 추첨 방식이 요청과 다르면 중단한다. [경로별 선호와 대안](phase1/profiles.md) 및 [실험 시드](phase1/manifest.json)를 확인할 수 있다.
+
+```sh
+for arm in V27 A32 C32; do
+  node tools/expedition.mjs --arm "$arm" --build chamber --route mixed --budget 10 --seed D-chamber-1 --trace --out "simulation/$arm.local"
+  node tools/expedition.mjs --replay "simulation/$arm.local/mixed-chamber-search-1.json"
+done
+node tools/expedition.mjs --summarize --out simulation/C32.local --compare simulation/A32.local
+```
+
+한 시드의 추적은 개별 진단이다. 22개 프로필과 개발·검증 전체 짝비교는 `tools/phase1/study.mjs`에서 실행한다. 같은 프로필을 서로 다른 군에서 실행할 때는 결과 폴더를 나눈다. 28판에서 과거의 고정 덱에 은퇴한 장비가 들어 있으면 중단된다. 이 경우 `--arm C32 --out simulation/current.local --capture simulation/current.local/decks.json`으로 새 표본을 만들고 고정 교전 양쪽에 `--bank simulation/current.local/decks.json`을 지정한다. 결과물은 `*.local` 디렉터리에 둔다.
+
 ## 약실·투척 비교
 
-새 기본값은 27판 정책 `d-2`다. [비교 결과와 집계 기준](../../docs/expedition-chamber-balance.md)에 26판 재현과 고정 교전·자연 진행을 분리했다. 26판의 기본 설정을 재현할 때는 `--edition 26 --config default`를 쓴다. `--config baseline`은 장전 개편 전의 배포 설정과도 다른 초기 설계값이다.
+기존 결과의 27판 정책은 `d-2`였다. 27판에서 새 정책으로 재실험하려면 `--edition 27`을 지정한다. [비교 결과와 집계 기준](../../docs/expedition-chamber-balance.md)에 26판 재현과 고정 교전·자연 진행을 분리했다. 26판의 기본 설정을 재현할 때는 `--edition 26 --config default`를 쓴다. `--config baseline`은 장전 개편 전의 배포 설정과도 다른 초기 설계값이다.
 
 ```sh
 npm run simulate:expedition -- --edition 27 --seed D-chamber-1 --trace --out simulation/turn.local
 npm run simulate:expedition -- --replay simulation/turn.local/mixed-mixed-search-1.json
-npm run simulate:expedition -- --depth 15 --build blast --kit lure --prefix D-fixed- --count 100 --out simulation/lure.local
+npm run simulate:expedition -- --edition 27 --depth 15 --build blast --kit lure --prefix D-fixed- --count 100 --out simulation/lure.local
 node tools/expedition-chamber-report.mjs --run --workers 6 --out simulation/chamber.local > simulation/chamber-summary.local
 ```
 
 - 마지막 명령은 조건별 100개 시드, 총 3,300개 기록을 생성하고 짝비교한다. 동일 경로에서 `--run`을 빼면 기존 원장을 다시 집계한다. 판정기 번들, 시드, 덱 표본, 조건, 오류·미완료 여부를 검사한다.
 - 자연 진행은 `--no-flash`로 시작 섬광탄을 빼거나 `--price 1|2|3`으로 보급권 단가를 바꿀 수 있다. `--no-buy`는 투척 구매만 금지한다. `--overcharge`는 개조 후보를 추가하고 `--corrosion`은 각 교전의 두 번째 손에 한 차례 부식을 부여한다. 둘 다 기본값은 꺼짐이다.
 - 단일 교전 `--depth`의 `--kit plain`은 고정 표본에 투척물이 없는 조건이다. `chamber`는 이월 교범, `flash|sticky|pressure|frag|decoy`는 해당 품목 하나만 추가한다. `stop|lure`는 첫 무개조 표준탄 한 발을 같은 ID의 시험탄으로 대체한다. `overcharge`는 첫 무개조 강화탄에 과충전, `corrosion`은 부식 1회를 적용한다. 이 설정은 고정 교전 측정에만 쓴다.
-- `--supply`, `--lean`, `--flight`는 과거 실험 재현용 26판 진단이다. 아래의 과거 행렬과 고정 시나리오 결과를 재현할 때도 `--edition 26`을 지정한다. 과거 재생 파일은 저장된 판본으로 자동 실행된다.
+- `--supply`와 `--lean`은 선택한 판본에서 실행한다. `--flight`는 26판 전용이다. 아래의 과거 행렬과 고정 시나리오 결과를 재현할 때도 `--edition 26`을 지정한다. 과거 재생 파일은 저장된 판본으로 자동 실행된다.
 
 ## 자연 진행
 
 ```sh
 npm run simulate:expedition -- --help
-npm run simulate:expedition -- --matrix --count 100 --prefix D-cal- --config baseline --workers 4 --out simulation/base.local
-npm run simulate:expedition -- --matrix --count 100 --prefix D-cal- --config default --workers 4 --out simulation/selected.local --compare simulation/base.local
-npm run simulate:expedition -- --matrix --count 100 --prefix D-val- --config baseline --workers 4 --out simulation/hold-base.local
-npm run simulate:expedition -- --matrix --count 100 --prefix D-val- --config default --workers 4 --out simulation/hold-selected.local --compare simulation/hold-base.local
+npm run simulate:expedition -- --edition 26 --matrix --count 100 --prefix D-cal- --config baseline --workers 4 --out simulation/base.local
+npm run simulate:expedition -- --edition 26 --matrix --count 100 --prefix D-cal- --config default --workers 4 --out simulation/selected.local --compare simulation/base.local
+npm run simulate:expedition -- --edition 26 --matrix --count 100 --prefix D-val- --config baseline --workers 4 --out simulation/hold-base.local
+npm run simulate:expedition -- --edition 26 --matrix --count 100 --prefix D-val- --config default --workers 4 --out simulation/hold-selected.local --compare simulation/hold-base.local
 ```
 
 `--start 1 --count 100`은 접두어 뒤에 1부터 100까지 붙인다. `--seed`로 문자열 하나를 정확히 지정할 수도 있다. `--config baseline`은 설계 1.0, `default`는 배포 설정이다. 예를 들어 `--config '{"tightPair":4}'`는 기준선에서 청음수의 최종 감산을 적용하기 시작하는 쌍만 4번째로 바꾼다. 각 작업 스레드가 자체 설정을 사용한다.
@@ -40,11 +54,11 @@ npm run simulate:expedition -- --matrix --count 100 --prefix D-val- --config def
 | both | 2222222 | 3 | 4 |
 | manual | 1212212 | 0 | 4 |
 
-`--matrix`는 혼합 빌드의 위 다섯 경로와, 혼합 경로의 직접(direct)·상처(wound)·폭발(blast)·충격(shock) 네 선호를 실행한다. 두 진단 조건은 혼합 경로의 표준탄 중심(standard)과 혼합 조건의 단순 사격(simple)이다. 표준탄 중심은 초기 특수탄과 실제 장비를 쓰되 추가 탄약을 고르거나 표준탄을 제거하지 않는다. 한 조건만 고르려면 `--route manual --build wound --policy search --budget 10`처럼 지정한다. 무기·덱·실탄·개조·특성은 작전 도중 합법적으로 얻은 것만 쓴다.
+26판 `--matrix`는 혼합 빌드의 위 다섯 경로와, 혼합 경로의 직접(direct)·상처(wound)·폭발(blast)·충격(shock) 네 선호를 실행한다. 두 진단 조건은 혼합 경로의 표준탄 중심(standard)과 혼합 조건의 단순 사격(simple)이다. 표준탄 중심은 초기 특수탄과 실제 장비를 쓰되 추가 탄약을 고르거나 표준탄을 제거하지 않는다. 한 조건만 고르려면 `--route manual --build wound --policy search --budget 10`처럼 지정한다. 무기·덱·실탄·개조·특성은 작전 도중 합법적으로 얻은 것만 쓴다.
 
 ## 조달과 탄창 교체 비교
 
-개선한 기본 조달로 한 작전을 실행하려면 `npm run simulate:loadout -- --build direct --seed D-kit-test-1 --trace --out simulation/new.local`을 사용한다. 기존 `simulate:expedition`의 기본 조달은 이전 결과 재현용으로 유지한다.
+개선한 기본 조달로 한 작전을 실행하려면 `npm run simulate:loadout -- --build direct --seed D-kit-test-1 --trace --out simulation/new.local`을 사용한다. 과거 조달 실험은 `--edition 26`을 추가한다.
 
 [후속 실험 보고서](../../docs/expedition-d-loadout.md)와 [축약 결과](loadout/)를 함께 본다. 아래 Bash 명령은 새 실험 경로에서 실행하거나 동일 구성으로 재개할 수 있다. Node 24.22.1에서 검증했다. 마지막 두 명령은 한 묶음의 모든 조건이 끝난 뒤 실행한다.
 
@@ -55,7 +69,7 @@ for batch in cal test; do
   for cond in direct-original direct-limit direct-lean direct-neutral direct-adaptive mixed-original mixed-adaptive mixed-store mixed-light mixed-switch direct-store direct-light direct-switch; do
     n=100
     if [[ $batch = test && $cond =~ -(store|light|switch)$ ]]; then n=300; fi
-    node tools/expedition.mjs --supply "${cond#*-}" --build "${cond%-*}" --count "$n" \
+    node tools/expedition.mjs --edition 26 --supply "${cond#*-}" --build "${cond%-*}" --count "$n" \
       --prefix "D-kit-$batch-" --out "$root/$cond" --workers 4
   done
   node tools/expedition-loadout-report.mjs "$root" > "$root/report.json"
@@ -63,12 +77,12 @@ for batch in cal test; do
 done
 ```
 
-- `--supply`는 혼합·직접 선호의 단일 자연 작전에만 쓴다. 생략하면 과거 `d-1` 실험이 유지된다. `original`은 그 결정을 기록하고 `limit`은 16발부터 상점의 유료 탄약만 제외한다. `lean`은 과거 장비 우선 진단이다.
+- `--supply`는 혼합·직접 선호의 단일 자연 작전에만 쓴다. 26판에서 생략하면 과거 `d-1` 실험이 유지된다. `original`은 그 결정을 기록하고 `limit`은 16발부터 상점의 유료 탄약만 제외한다. `lean`은 과거 장비 우선 진단이다.
 - `adaptive`는 강화가 반영된 현재 장비와의 차이, 탄종 중복, 발열, 잔액을 고려한다. `neutral`은 직접 빌드의 후속탄 구매 가중치만 강화탄과 같게 둔다. 상세 수치와 분기는 [조달 정책](../../src/simulation/ExpeditionLoadout.ts)에 있다.
 - `store`·`light`·`switch`는 경량 탄창을 살 수 있는 첫 진열에서 구입하고 다른 탄창은 사지 않는다. 각각 기본 유지, 경량 유지, 고온과 18·19에서만 기본으로 교체한다. 장비를 지급하지 않는다. 미구매도 모두 완주율 분모에 남긴다.
 - `supply.shops`는 진열당 최초 잔액·경량 노출·당시 구매 가능 여부·실구매·자동 장착을, `purchases`는 비용을, `owned`는 보유한 채 진입한 교전 번호를 기록한다. `pairs`는 보관군의 11·15~21에서만 생성한다. 입장 직전에 보유한 경량을 장착한 별도 전투를 실행하고 본 작전은 기본 탄창으로 계속한다.
 - `report.json`의 `comparisons`는 공통 시작 구간의 시드 쌍 전체를 사용한다. `buyers`는 탄창 실험 세 조건에서 구매 시점까지 진열과 잔액이 같음을 검증한 뒤 구매자끼리 비교한다. `owners`는 한 전투의 동일 입구 대조다. `order.json`은 두 빌드의 개선군 패배 전체와 상시 착용군 중 3칸 패배에 한해 마지막 탄창의 실탄 순서만 바꾼 진단이다. 대체 입력의 생존에는 전투 승리가 포함된다.
-- 개별 원장은 `node tools/expedition.mjs --build direct --supply adaptive --seed D-kit-test-1 --trace --out simulation/replay.local`로 생성하고 `node tools/expedition.mjs --replay simulation/replay.local/mixed-direct-search-1.json`으로 검증한다.
+- 개별 원장은 `node tools/expedition.mjs --edition 26 --build direct --supply adaptive --seed D-kit-test-1 --trace --out simulation/replay.local`로 생성하고 `node tools/expedition.mjs --replay simulation/replay.local/mixed-direct-search-1.json`으로 검증한다.
 
 ## 정책과 검증
 

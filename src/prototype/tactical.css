@@ -245,3 +245,9 @@
   .tactical .lab-planner .lab-slots .magazine-cell [data-carry] { font-size: .73rem; }
   .throw-panel .throw-command button { padding-inline: 4px; }
 }
+
+.tactical .lab-planner .lab-slots [data-final-round]:not([data-unfired]) {
+  border-bottom: 3px solid var(--amber);
+}
+.tactical .lab-planner .lab-slots [data-final-round] > small { color: var(--amber); }
+.tactical .lab-slots .slot-shock { white-space: normal; word-break: keep-all; }

@@ -47,6 +47,8 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
     if (mode === 'remove') {
       confirm.disabled = !p.valid;
       find('dl').innerHTML = line('남는 수량', `${p.owned}발 → ${p.remaining}발`)
+        + (round === 'standard' && run.ownedAttachments.includes('standardBarrel') && p.valid
+          ? line('제식 총열', `+${Math.floor(p.owned / 3)} → +${Math.floor(p.remaining / 3)}`) : '')
         + (run.copies ? '' : line('특수탄 소지', `${p.usedAfter}/${run.capacity}발`))
         + line('비용', `보급권 ${p.cost}장`) + line('보급권 잔액', `${run.credits}장 → ${p.creditsAfter}장`);
       confirm.textContent = '1발 제거 확정';
@@ -100,7 +102,7 @@ export function mountAmmoTransaction(host: HTMLElement, current: () => RunState 
       confirm.setAttribute('data-confirm-ammo', '');
       find('[data-operation]').textContent = mode === 'remove' ? '이번 작전의 덱에서 영구 제거' : mode === 'sell' ? '상점 판매' : '휴대 탄약 폐기';
       find('h2').textContent = ammo[round].name + (copy ? ' #' + (copy.id + 1) : '');
-      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)), { ...encounterBalance(run), tileBlast: usesTileBlast(run.version), deckMode: !!run.ammoMode, physical: !!run.copies, mod: copy?.mod });
+      find('[data-transaction-stats]').innerHTML = ammoStats(round, false, new AttachmentEffects(combatLoadout(run), runEra(run)), { ...encounterBalance(run), tileBlast: usesTileBlast(run.version), deckMode: !!run.ammoMode, physical: !!run.copies, standardCount: run.standardCount, mod: copy?.mod });
       const terms = find('[data-terms]');
       terms.hidden = mode !== 'sell' && !copy?.mod;
       terms.textContent = copy?.mod ? MODS[copy.mod].name + ' 개조도 함께 사라집니다.' : `1발당 보급권 ${preview.unitPrice}장`;

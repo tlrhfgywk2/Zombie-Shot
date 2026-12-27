@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER } from '../data/attachmentDefinitions';
 import { ammo, deckPreserve } from '../prototype/ammoCatalog';
-import { createV19Operation } from './campaign';
+import { createOperation, createV19Operation, setEquipment, takeOffer, upgradeAttachment } from './campaign';
 import { guideMarkup } from './FieldGuide';
 import { kit, offersScreen, titleScreen } from './RunScreens';
 
@@ -41,4 +41,27 @@ it('덱 방식은 보상·상점에서 폐기가 없고 재고 방식은 판매�
   const legacy = { ...createV19Operation('도감', 'LOCAL', '재고', 'legacy'), phase: 'shop' as const };
   expect(kit(legacy)).toContain('data-open-discard');
   expect(offersScreen(legacy, 'sell')).toContain('data-open-sell');
+});
+
+it('같은 자리에 보관·교체·강화해도 진열 카드는 현재 장착과 수치를 표시한다', () => {
+  const shop = createOperation('상점 카드');
+  shop.phase = 'shop';
+  shop.credits = 7;
+  shop.ownedAttachments = ['openingSight'];
+  shop.attachments = { optic: 'openingSight' };
+  shop.attachmentLevels = { openingSight: 2 };
+  const id = 'encounter-1/shop/0/pistolScope';
+  const scope = ATTACHMENT_DEFINITIONS.pistolScope;
+  shop.offers = [{ id, name: scope.name, detail: scope.summary, price: 4, effect: { kind: 'attachment', item: scope.id } }];
+  expect(offersScreen(shop)).toContain('장착 중 · 선제 조준기 +2');
+  const bought = takeOffer(shop, id, shop.revision);
+  expect(offersScreen(bought)).toContain(scope.summary + ' · 보관');
+  const swapped = setEquipment(bought, bought.revision, 'optic', scope.id);
+  expect(offersScreen(swapped)).toContain(scope.summary + ' · 장착 중');
+  const upgraded = upgradeAttachment(swapped, scope.id, swapped.revision);
+  const screen = offersScreen(upgraded);
+  expect(screen).toContain(scope.name + ' +1');
+  expect(screen).toContain('밀어낸 적은 추가 +4 · 장착 중');
+  expect(screen).toContain('구매 완료');
+  expect(screen).not.toContain(' · 보관');
 });

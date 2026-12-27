@@ -4,7 +4,7 @@ import { floorHp } from '../prototype/floorHealth';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
 import { validStage } from '../prototype/labStorage';
 import { currentRounds } from './ammoGeneration';
-import { ATTACHMENT_ORDER, type AttachmentId } from '../data/attachmentDefinitions';
+import { V27_ATTACHMENT_ORDER as ATTACHMENT_ORDER, type AttachmentId } from '../data/attachmentDefinitions';
 import { decisionMagazine, decisionTarget } from '../simulation/DecisionPolicy';
 import { runEra, acknowledgeResults, advanceRun, combatLoadout, createRun, currentEncounter, enterEncounter, finishFight,
   removeOwnedAmmo, rerollShop, setEquipment, takeOffer, upgradeAttachment, upgradePreview, type RunState, type VolleyInput } from './campaign';

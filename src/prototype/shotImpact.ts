@@ -18,6 +18,7 @@ export interface Vulnerability extends VulnerabilityGrant {
 }
 
 export interface DamageTarget {
+  pushedThisTurn?: true;
   bloom?: true;
   flower?: Flower;
   flight?: Flight;
@@ -168,6 +169,7 @@ export function resolveDamage<T extends DamageTarget>(state: T, source: Exclude<
 }
 
 interface ExplosionPayload {
+  lastRound?: boolean;
   stack: number;
   stackCost?: number;
   adjacentStack?: number;
@@ -268,18 +270,22 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
   let remainingAtOrigin = power;
   // 개편 전 일부 원장은 양의 직접 피해가 있어야 기폭했다.
   if (power > 0 && (rule !== 'v11' || hits.some(hit => hit.lane === origin))) {
+    const compression = payload?.lastRound && payload.stackCost !== 0 && formation[origin]!.hp > 0
+      ? effects?.adjust('compressStacks', 0, log, { lane: origin }) : 0;
     explosion = { origin, power, hits: [] };
     for (const lane of area) {
       const enemy = formation[lane]!;
       if (enemy.hp <= 0 || enemy.revivalPending) continue;
+      const base = lane === origin && compression ? power * compression : power;
       const result = resolveDamage(enemy, 'explosion', payload?.vulnerabilityFactor
-        ? { base: power, heatPercent: 100, vulnerabilityPercent: (enemy.vulnerable?.percent ?? 0) * payload.vulnerabilityFactor }
-        : power, 0, undefined, [], undefined, undefined, !fixedCost);
+        ? { base, heatPercent: 100, vulnerabilityPercent: (enemy.vulnerable?.percent ?? 0) * payload.vulnerabilityFactor }
+        : base, 0, undefined, [], undefined, undefined, !fixedCost);
       if (!result) continue;
       explosion.hits.push({ lane, hit: result.hit });
       formation[lane] = result.state;
     }
-    if (fixedCost) remainingAtOrigin = Math.max(0, power - (payload?.stackCost ?? EXPLOSION_BALANCE.stackCost));
+    if (compression) remainingAtOrigin = 0;
+    else if (fixedCost) remainingAtOrigin = Math.max(0, power - (payload?.stackCost ?? EXPLOSION_BALANCE.stackCost));
     else {
       const baseConsumption = explosionConsumptionPercent(payload);
       const consumption = effects?.adjust('explosionConsumptionPercent', baseConsumption, log, { max: 100 }) ?? baseConsumption;
@@ -297,6 +303,15 @@ export function resolveShotImpact<T extends DamageTarget>(start: readonly T[], o
     if (amount) stackGrants.push({ lane, amount });
     const explosionStack = remaining + amount;
     if (explosionStack !== enemy.explosionStack) formation[lane] = { ...enemy, explosionStack };
+  }
+  // 기존 폭발을 버틴 실탄별·대상별 상처 비용만 사용한다. 새 폭발치는 다음 기폭부터 읽는다.
+  for (const lane of woundCosts) {
+    const enemy = formation[lane]!;
+    if (!enemy.hp) continue;
+    const amount = effects?.adjust('fractureStacks', 0, log, { lane });
+    if (!amount) continue;
+    formation[lane] = { ...enemy, explosionStack: enemy.explosionStack + amount };
+    stackGrants.push({ lane, amount });
   }
   return { formation, hits, woundCosts, attemptedHits, explosion, stackGrants, remainingAtOrigin, shockAllocation,
     ...discharge, chargeRemaining: exactAmount(rawCharge(charged) - rawCharge(discharge.chargeSpent)) };

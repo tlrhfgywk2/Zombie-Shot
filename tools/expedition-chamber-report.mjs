@@ -53,13 +53,18 @@ for (const [name,flags,control] of suite) {
   const fixed = flags.includes('--depth');
   const prefix = fixed ? 'D-fixed-' : 'D-chamber-';
   if (args.run) execFileSync(process.execPath,['tools/expedition.mjs','--config','default','--trace','--workers',
-    args.workers,'--prefix',prefix,'--count','100',...flags,'--out',path],{stdio:['ignore',2,2]});
+    args.workers,'--prefix',prefix,'--count','100',...flags,...(flags.includes('--edition')?[]:['--edition','27']),'--out',path],{stdio:['ignore',2,2]});
   const {descriptor:d} = read(join(path,'experiment.json'));
   const records = runs(path);
   report.hash ??= d.hash;
   assert.equal(d.hash,report.hash,'판정기 변경 · '+name);
   assert.equal(d.edition,name.startsWith('v26-') ? 26 : 27);
-  assert.equal(d.version,d.edition===26 ? 'd-1' : 'd-2');
+  if (d.edition===26) assert.equal(d.version,'d-1');
+  else {
+    assert.ok(['d-2','d-3'].includes(d.version),'27판 정책 불일치');
+    report.policy ??= d.version;
+    assert.equal(d.version,report.policy,'정책 혼합');
+  }
   const shared = {bank:d.bank,routes:d.routes,config:d.config};
   if (descriptors.has(fixed)) assert.deepEqual(shared,descriptors.get(fixed),'덱 표본·경로·설정 변경 · '+name);
   else descriptors.set(fixed,shared);
@@ -88,8 +93,18 @@ for (const [name,flags,control] of suite) {
     assert.deepEqual(shared,{bank:original.bank,routes:original.routes,config:original.config});
     const baseline = runs(before);
     assert.equal(baseline.length,records.length);
-    for (const [index,record] of records.entries())
-      assert.deepEqual(record,baseline[index],'26판 원본 실행 결과 불일치 · '+record.seed);
+    for (const [index,record] of records.entries()) {
+      const actual = structuredClone(record);
+      // 옛 도구가 기록하지 않았던 관측 열만 제외한다. 기존 행동·실손·지표·저장 값은 그대로 비교한다.
+      if (baseline[index].edition===undefined) {
+        for (const key of ['edition','arm','sampler','eligibility','pool','counts']) delete actual[key];
+        for (const f of actual.fights) for (const key of Object.keys(f.metrics))
+          if (key.startsWith('gear.') || ['hitsTaken','instantEcho','instantDamage','clawChecks','hammerChecks',
+            'clawStops','hammerStops','beatPresent','beatWeak','beatStrong','abyssChecks','abyssLoss'].includes(key))
+            delete f.metrics[key];
+      }
+      assert.deepEqual(actual,baseline[index],'26판 원본 실행 결과 불일치 · '+record.seed);
+    }
     for (const r of records) {
       const file = r.id+'-'+r.n+'.json';
       assert.deepEqual(read(join(before,file)).save,read(join(path,file)).save,'26판 저장 불일치 · '+file);

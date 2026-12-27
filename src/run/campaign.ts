@@ -19,8 +19,9 @@ import type { HistoricalGrants } from '../prototype/ammoCatalog';
 import type { Round } from '../prototype/rules';
 import { elevenVersion, usesTileBlast, encounterGroup, routeOptions, FOUR_GENERATION, positionAt, floorAt, generateFloor, LINEAR_GENERATION, generateEncounters, mutationOrder, RUN_GENERATION, RUN_VERSION, RUN_TUNING as T, type DistanceRule, type AmmoMode, type RunEncounter, type ScheduleGeneration } from './content';
 import { ammoReward } from './ammoRewards';
-import { ammoOptions, ammoRemovalPreview, combatCredits, offerPreview, paidRerollCost, rerollCost, type Progression, safePhase, shopOffers,
+import { ammoOptions, ammoRemovalPreview, combatCredits, offerPreview, paidRerollCost, rerollCost, type Progression, safePhase, shopTransition,
   type AmmoRemovalMode, type Inventory, type RunOffer } from './economy';
+import { initialAttachmentBags, type AttachmentSampler } from './attachmentBags';
 import { afterRounds, stockSize } from './inventory';
 import { playerMaxHp } from '../prototype/runEnemyTuning';
 
@@ -120,7 +121,7 @@ export interface RunState extends Inventory {
   selectedCopy?: number | null;
   nextId?: number;
   inFlight?: VolleyInput[];
-  version: typeof RUN_VERSION | 26 | 25 | 24 | 23 | 22 | 21 | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13;
+  version: typeof RUN_VERSION | 27 | 26 | 25 | 24 | 23 | 22 | 21 | 20 | 19 | 18 | 17 | 16 | 15 | 14 | 13;
   generation: typeof SIX | typeof D | typeof ELEVEN | typeof FOUR_GENERATION | typeof RUN_GENERATION | typeof LINEAR_GENERATION;
   attachmentLevels?: AttachmentLevels;
   upgradesUsed?: number;
@@ -168,7 +169,7 @@ export const isFiniteRun = (run: RunState) => isEleven(run) || isSix(run) || isD
 export const isFour = (run: RunState) => isFiniteRun(run) || run.scheduleGeneration === FOUR_GENERATION;
 export const isEndless = (run: RunState) => run.scheduleGeneration === FOUR_GENERATION || run.scheduleGeneration === RUN_GENERATION;
 export const isFloorRun = (run: RunState) => isFiniteRun(run) || isEndless(run);
-export const runEra = (run: RunState): BalanceEra => !isFloorRun(run) ? 'v13' : run.version === 14 ? 'v14' : run.version === 15 ? 'v15' : run.version === 16 ? 'v16' : run.version === 17 ? 'v17' : run.version === 18 ? 'v18' : run.version <= 23 ? 'v23' : 'current';
+export const runEra = (run: RunState): BalanceEra => !isFloorRun(run) ? 'v13' : run.version === 14 ? 'v14' : run.version === 15 ? 'v15' : run.version === 16 ? 'v16' : run.version === 17 ? 'v17' : run.version === 18 ? 'v18' : run.version <= 23 ? 'v23' : run.version === RUN_VERSION ? 'v28' : 'current';
 export const hasRecovery = (run: RunState) => isFloorRun(run) && run.recoverySince !== undefined && run.revision >= run.recoverySince;
 // 최초 한도 지급은 개편 전 확정 원장에서만 재현한다.
 const historicalBossBonus = 3;
@@ -180,7 +181,7 @@ export function combatLoadout(run: RunState): LoadoutSnapshot {
   const levels: AttachmentLevels = {};
   for (const slot of ATTACHMENT_SLOT_ORDER) {
     const id = run.attachments[slot];
-    if (canUpgrade(id)) levels[id] = run.attachmentLevels?.[id] ?? 0;
+    if (canUpgrade(id, runEra(run))) levels[id] = run.attachmentLevels?.[id] ?? 0;
   }
   return { ...run.attachments, levels };
 }
@@ -192,8 +193,23 @@ export function createV19Operation(seed: string, buildId = 'LOCAL', instanceId =
 }
 
 export function createOperation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck',
+  experiments?: ExperimentOptions, sampler: AttachmentSampler = 'C32'): RunState {
+  const run = tacticalOperation(seed, buildId, instanceId, mode, RUN_VERSION, experiments);
+  if (mode !== 'deck') return run;
+  if (sampler !== 'A32' && sampler !== 'C32') throw Error('부착물 추첨 방식 오류');
+  run.sampler = sampler;
+  if (sampler === 'C32') run.attachmentBags = initialAttachmentBags(seed);
+  return run;
+}
+
+export function createV27Operation(seed: string, buildId = 'LOCAL', instanceId = seed, mode: AmmoMode = 'deck',
   experiments?: ExperimentOptions): RunState {
-  const run = createDeckOperation(seed, buildId, instanceId, mode, 'grid-v1', RUN_VERSION);
+  return tacticalOperation(seed, buildId, instanceId, mode, 27, experiments);
+}
+
+function tacticalOperation(seed: string, buildId: string, instanceId: string, mode: AmmoMode,
+  version: 27 | typeof RUN_VERSION, experiments?: ExperimentOptions): RunState {
+  const run = createDeckOperation(seed, buildId, instanceId, mode, 'grid-v1', version);
   if (mode !== 'deck') return run;
   if (experiments) {
     if (Object.entries(experiments).some(([key, value]) => key === 'price' ? (typeof value !== 'number' || ![1,2,3].includes(value))
@@ -234,7 +250,7 @@ export function createV20Operation(seed: string, buildId = 'LOCAL', instanceId =
 }
 
 function createDeckOperation(seed: string, buildId: string, instanceId: string, mode: AmmoMode,
-  distanceRule: DistanceRule, version: 20 | 21 | 22 | 23 | 24 | 25 | 26 | typeof RUN_VERSION): RunState {
+  distanceRule: DistanceRule, version: 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | typeof RUN_VERSION): RunState {
   const run = createV19Operation(seed, buildId, instanceId, mode);
   if (mode === 'legacy') return run;
   delete run.capacity;
@@ -266,7 +282,7 @@ export function encounterDeckSeed(run: RunState): DeckSeed | undefined {
   return { seed: run.seed, depth: run.depth, encounterId: encounter.id, stageId: encounter.stage.id,
     ...(isEleven(run) && { rules: ELEVEN }),
     ...encounterBalance(run),
-    ...(run.version === RUN_VERSION && { throwables: run.entryItems ?? run.throwables,
+    ...(run.version >= 27 && { throwables: run.entryItems ?? run.throwables,
       overcharge: run.experiments?.overcharge, corrosion: run.experiments?.corrosion }),
     ...(isD(run) && { rules: D, branch: encounter.branch, finalBoss: encounter.finalBoss }),
     ...(isSix(run) && { rules: SIX, finalBoss: encounter.finalBoss }),
@@ -380,7 +396,7 @@ export function replayFight(run: RunState, encounterId: string, inputs: readonly
     if (!input || typeof input !== 'object') return;
     const { targetId, magazine, dischargeIndex } = input;
     if (state.phase !== 'planning' || !Array.isArray(magazine)) return;
-    const tactical = run.version === RUN_VERSION;
+    const tactical = run.version >= 27;
     const { throwAim, swapId, loadedIds, pass, advance, reserveId, dischargeId } = input;
     if (tactical) {
       if (['chamberId', 'exchangeId', 'dischargeIndex', 'formChoice'].some(k => Object.hasOwn(input, k)) ||
@@ -441,10 +457,10 @@ export function replayFight(run: RunState, encounterId: string, inputs: readonly
 
 // 미확정 참조만 걸러낸다. 편집 오류 때문에 이미 소비한 아이템을 복구하지 않는다.
 export function restoreDraft(run: RunState, draft: CombatDraft | undefined, state?: LabEncounter): CombatDraft | undefined {
-  if (run.version !== RUN_VERSION || run.phase !== 'combat' || !Array.isArray(draft?.slots)) return;
+  if (run.version < 27 || run.phase !== 'combat' || !Array.isArray(draft?.slots)) return;
   const start = state ?? replayFight(run, currentEncounter(run).id, run.inFlight ?? [], run.revision)?.state;
   if (!start?.deck || start.phase !== 'planning') return;
-  const capacity = getMagazineCapacity(combatLoadout(run), undefined, 'p220', 'current', start.turns);
+  const capacity = getMagazineCapacity(combatLoadout(run), undefined, 'p220', runEra(run), start.turns);
   const copyIds: number[] = [];
   const cells: number[] = [];
   const magazine: Round[] = [];
@@ -563,7 +579,7 @@ export function throwableSupply(seed: string, depth: number): Throwable | undefi
 export function buyThrowable(run: RunState, offerId: string, revision: number, replaceId?: string): RunState {
   const cost = run.experiments?.price ?? 2;
   const item = run.throwableOffer;
-  if (run.phase !== 'shop' || run.version !== RUN_VERSION || run.pending || run.revision !== revision ||
+  if (run.phase !== 'shop' || run.version < 27 || run.pending || run.revision !== revision ||
       !item || item.id !== offerId || !run.throwables || !validInventory(run.throwables) || run.credits < cost ||
       run.throwables.some(t => t?.id === offerId)) return run;
   const empty = run.throwables.indexOf(null);
@@ -579,7 +595,7 @@ export function buyThrowable(run: RunState, offerId: string, revision: number, r
 function openShop(run: RunState, era: BalanceEra): RunState {
   return { ...run, phase: 'shop', ...(run.throwables && { throwableOffer: throwableSupply(run.seed, run.depth) }), rerolls: 0, ...(isFloorRun(run) && { upgradesUsed: 0 }),
     ...(run.progression && { progression: { ...run.progression, reward: [], duplications: 0 } }),
-    offers: shopOffers(run.seed, currentEncounter(run).id, 0, run, era), purchased: [] };
+    ...shopTransition(run.seed, currentEncounter(run).id, 0, run, era), purchased: [] };
 }
 
 function nextEncounter(run: RunState): RunState {
@@ -648,7 +664,7 @@ export function upgradePreview(run: RunState, item: AttachmentId) {
   const level = run.attachmentLevels?.[item] ?? 0;
   const cost = T.prices.upgrade + (isFour(run) ? level : 0);
   const remaining = T.upgradesPerShop - (run.upgradesUsed ?? 0);
-  const reason = !isFloorRun(run) || run.phase !== 'shop' || !run.ownedAttachments.includes(item) || !canUpgrade(item)
+  const reason = !isFloorRun(run) || run.phase !== 'shop' || !run.ownedAttachments.includes(item) || !canUpgrade(item, runEra(run))
     || !Number.isSafeInteger(level + 1) || level < 0 ? '강화 불가'
     : run.pending ? '교환 진행 중' : remaining <= 0 ? '이번 상점 강화 완료'
     : run.credits < cost ? '보급권 부족' : '';
@@ -670,7 +686,7 @@ export function rerollShop(run: RunState, revision: number, era: BalanceEra = ru
   if (revision !== run.revision || run.phase !== 'shop' || run.pending || run.credits < cost) return run;
   const rerolls = run.rerolls + 1;
   return record(run, { type: 'reroll', ...(run.progression && { cost }) }, { credits: run.credits - cost, rerolls, purchased: [],
-    offers: shopOffers(run.seed, currentEncounter(run).id, rerolls, run, era) });
+    ...shopTransition(run.seed, currentEncounter(run).id, rerolls, run, era) });
 }
 
 export function cancelExchange(run: RunState, offerId: string, revision: number): RunState {
@@ -713,7 +729,7 @@ export function takeOffer(run: RunState, offerId: string, revision: number, disc
     }
   } else {
     next.ownedAttachments = [...next.ownedAttachments, effect.item];
-    if (isFloorRun(run) && canUpgrade(effect.item)) next.attachmentLevels = { ...run.attachmentLevels, [effect.item]: 0 };
+    if (isFloorRun(run) && canUpgrade(effect.item, era)) next.attachmentLevels = { ...run.attachmentLevels, [effect.item]: 0 };
     const slot = attachmentDefinition(effect.item, era)!.slot;
     if (!next.attachments[slot]) next.attachments = { ...next.attachments, [slot]: effect.item };
   }
@@ -730,7 +746,7 @@ export function removeOwnedAmmo(run: RunState, revision: number, mode: AmmoRemov
   if (!preview.valid) return run;
   if (run.copies) {
     if (round !== 'standard' || !run.copies.some(c => c.id === copyId && c.round === round)) return run;
-    if (run.version === RUN_VERSION && !run.copies.some(c => c.id !== copyId && reusable(c))) return run;
+    if (run.version >= 27 && !run.copies.some(c => c.id !== copyId && reusable(c))) return run;
     return record(run, { type: 'remove', round, quantity, copyId, cost: preview.cost }, {
       credits: preview.creditsAfter, standardCount: preview.remaining, copies: run.copies.filter(c => c.id !== copyId),
     });
@@ -745,7 +761,7 @@ export function removeOwnedAmmo(run: RunState, revision: number, mode: AmmoRemov
 }
 
 export function setEquipment(run: RunState, revision: number, slot: AttachmentSlot, item: AttachmentId | null, era: BalanceEra = runEra(run)): RunState {
-  if (run.revision !== revision || (isFiniteRun(run) && (run.phase === 'death' || run.phase === 'victory')) || !canManageAttachments(run.phase) || !ATTACHMENT_SLOT_ORDER.includes(slot)
+  if ((run.version === 28 && era !== 'v28') || run.revision !== revision || (isFiniteRun(run) && (run.phase === 'death' || run.phase === 'victory')) || !canManageAttachments(run.phase) || !ATTACHMENT_SLOT_ORDER.includes(slot)
     || (run.attachments[slot] ?? null) === item) return run;
   const attachments = { ...run.attachments };
   if (item === null) delete attachments[slot];
@@ -767,7 +783,7 @@ export function chooseRoute(run: RunState, encounterId: string, revision: number
 }
 
 export function remainingPerks(run: RunState) {
-  return perkIds.filter(p => (p !== 'chamber' || run.version === RUN_VERSION) && !run.perks?.includes(p));
+  return perkIds.filter(p => (p !== 'chamber' || run.version >= 27) && !run.perks?.includes(p));
 }
 
 function offerKey(run: RunState, type: string) {
@@ -776,7 +792,7 @@ function offerKey(run: RunState, type: string) {
 
 export function canModifyCopy(run: RunState, mod: Mod, copy: NonNullable<RunState['copies']>[number]) {
   return canModify(mod, copy, runEra(run)) && (mod !== 'overcharge' ||
-    (run.version === RUN_VERSION && !!run.experiments?.overcharge && !!run.copies?.some(c => c.id !== copy.id && reusable(c))));
+    (run.version >= 27 && !!run.experiments?.overcharge && !!run.copies?.some(c => c.id !== copy.id && reusable(c))));
 }
 
 function openModification(run: RunState): RunState {

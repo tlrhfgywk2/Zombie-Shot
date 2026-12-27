@@ -3,7 +3,7 @@ import { hearingPair } from '../prototype/descentBoss';
 import { MONSTERS } from '../prototype/labArena';
 import { act, initialEnemies } from '../prototype/labMonsters';
 import { ZONES } from '../prototype/tactics';
-import { combatLoadout, isD, remainingPerks, type RunState } from './campaign';
+import { combatLoadout, runEra, isD, remainingPerks, type RunState } from './campaign';
 import { routeOptions, type RunEncounter } from './content';
 import { dLabel, dPosition, D } from './dPlan';
 import { dTuning } from './dTuning';
@@ -25,8 +25,8 @@ export function dPrize(run: RunState, kind: RunEncounter['kind']) {
 
 // 실제 행동을 초기 대형의 사본에 적용한다. 공격하지 않은 경우의 첫 피격 시점을 알려 준다.
 function firstThreat(run: RunState, e: RunEncounter) {
-  const formation = initialEnemies(e.stage.enemies, true, [], 'current');
-  const speed = magazineMovementPercent(combatLoadout(run), 'current');
+  const formation = initialEnemies(e.stage.enemies, true, [], runEra(run));
+  const speed = magazineMovementPercent(combatLoadout(run), runEra(run));
   for (const enemy of formation) { enemy.rules = D; enemy.zone = e.zone; }
   for (let turn = 1; turn <= 30; turn++) {
     for (const enemy of formation) {

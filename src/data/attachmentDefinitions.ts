@@ -17,6 +17,7 @@ export const ATTACHMENT_SLOT_NAMES: Record<AttachmentSlot, string> = {
 export type HitCondition = 'first' | 'every' | 'single' | 'afterFirst' | 'firstMulti' | 'lastMulti' | 'matchingEnds'
   | 'edge' | 'firstAgainst' | 'repeatedTarget' | 'lowHealth' | 'highHealth' | 'consecutive'
   | 'alternating' | 'afterStatus' | 'copy' | 'firstInEncounter' | 'firstInTurn' | 'threatening' | 'lowHealthEachHit'
+  | 'printedBase' | 'execution' | 'distant' | 'streak'
   | 'afterKill' | 'minimumBase' | 'multi' | 'second' | 'last' | 'odd' | 'even' | 'afterSupport' | 'distinct';
 
 export type AttachmentModifier =
@@ -24,7 +25,9 @@ export type AttachmentModifier =
   | { kind: 'highestBaseDamagePercent'; value: number }
   | { kind: 'heatOnShot'; positions: readonly number[]; value: number }
   | { kind: 'heatOnAttack'; from: number; value: number }
-  | { kind: 'capacity' | 'openingCapacity' | 'soloAttackPercent' | 'reapplyPercent'
+  | { kind: 'standardBonus' | 'fractureStacks' | 'compressStacks' | 'rapidCharge' | 'chargeRate'
+      | 'markStacks' | 'exhaustBonus' | 'returnChamber' | 'partialFlashPercent'
+      | 'capacity' | 'openingCapacity' | 'soloAttackPercent' | 'reapplyPercent'
       | 'openingFlashPercent' | 'deathFlashPercent' | 'turnFlashPercent' | 'cooling' | 'openingHeat' | 'vulnerabilityPercent'
       | 'coolingRateBps' | 'woundLossRateBps' | 'movementPercent' | 'vulnerabilityTurns'
       | 'openingVulnerability' | 'turnVulnerability' | 'preventWoundDecay' | 'vulnerableStacks'
@@ -174,7 +177,7 @@ function scalable<I extends string, R extends AttachmentRarity>(source: { id: I;
 const prior = V13_ATTACHMENTS;
 const v14LightweightBarrel = scalable(prior.lightweightBarrel, { kind: 'baseDamage', condition: 'single', value: 2 }, 1,
   n => `단일 타격 피해 +${n}`);
-export const ATTACHMENT_DEFINITIONS = {
+export const V27_ATTACHMENTS = {
   lightweightBarrel: scalable(prior.lightweightBarrel, { kind: 'baseDamage', condition: 'afterKill', value: 6 }, 3,
     n => `공격탄으로 감염체 처치 시(한 발당 1회) 같은 턴의 다음 공격탄 첫 타격 피해 +${n}`),
   extendedBarrel: scalable(prior.extendedBarrel, { kind: 'baseDamage', condition: 'minimumBase', threshold: 10, value: 4 }, 2,
@@ -230,27 +233,78 @@ export const ATTACHMENT_DEFINITIONS = {
 
 // 기존 작전의 상점 진열은 설명까지 원장과 일치해야 한다. 수치·추첨 순서는 공유한다.
 const meterAttachments = {
-  ...ATTACHMENT_DEFINITIONS,
-  tacticalMagazine: { ...ATTACHMENT_DEFINITIONS.tacticalMagazine, summary: '냉각률 35% · 적 이동 −10% · 강화 불가' },
-  extendedMagazine: { ...ATTACHMENT_DEFINITIONS.extendedMagazine, summary: '용량 +1 · 냉각률 80% · 적 이동 +15% · 강화 불가' },
-  lightweightMagazine: { ...ATTACHMENT_DEFINITIONS.lightweightMagazine, summary: '용량 −1 · 냉각률 15% · 적 이동 −20% · 강화 불가' },
-  openingExtendedMagazine: { ...ATTACHMENT_DEFINITIONS.openingExtendedMagazine, summary: '교전 첫 턴만 용량 +2 · 냉각률 50% · 적 이동 기본 · 강화 불가' },
+  ...V27_ATTACHMENTS,
+  tacticalMagazine: { ...V27_ATTACHMENTS.tacticalMagazine, summary: '냉각률 35% · 적 이동 −10% · 강화 불가' },
+  extendedMagazine: { ...V27_ATTACHMENTS.extendedMagazine, summary: '용량 +1 · 냉각률 80% · 적 이동 +15% · 강화 불가' },
+  lightweightMagazine: { ...V27_ATTACHMENTS.lightweightMagazine, summary: '용량 −1 · 냉각률 15% · 적 이동 −20% · 강화 불가' },
+  openingExtendedMagazine: { ...V27_ATTACHMENTS.openingExtendedMagazine, summary: '교전 첫 턴만 용량 +2 · 냉각률 50% · 적 이동 기본 · 강화 불가' },
 };
 
-export function canUpgrade(id: unknown): id is CurrentAttachmentId {
-  return isCurrentAttachment(id) && 'step' in ATTACHMENT_DEFINITIONS[id];
+
+// 판본 14~27의 키 순서·설명·강화 규칙을 그대로 보존한다.
+export type V27AttachmentId = keyof typeof V27_ATTACHMENTS;
+export const V27_ATTACHMENT_ORDER = Object.keys(V27_ATTACHMENTS) as V27AttachmentId[];
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- 세 그립을 제외한 기존 순서와 나머지 키의 정확한 타입을 유지한다.
+const retained = (({ secondRoundGrip, lightweightGrip, heavyGrip, ...rest }) => rest)(V27_ATTACHMENTS);
+export const ATTACHMENT_DEFINITIONS = {
+  ...retained,
+  extendedBarrel: scalable(prior.extendedBarrel, { kind: 'baseDamage', condition: 'printedBase', threshold: 10, value: 5 }, 2,
+    n => `보정 전 기본 직격이 10 이상인 타격마다 +${n}`),
+  matchBarrel: scalable(prior.matchBarrel, { kind: 'baseDamage', condition: 'multi', value: 2 }, 1,
+    n => `다단 직격의 각 타격 +${n} · 속사 포함`),
+  heavyBarrel: scalable({ ...prior.heavyBarrel, rarity: 'advanced' }, { kind: 'soloAttackPercent', value: 100 }, 10,
+    n => `공격탄 1발이면 첫 직격 +${n}%, 2발이면 첫 직격 한 번만 +${n / 2 - 25}%`),
+  microRedDot: scalable(prior.microRedDot, { kind: 'baseDamage', condition: 'execution', threshold: 30, value: 2 }, 1,
+    n => `격발 전 체력 30% 이하인 주 표적에 첫 직격 +${n} · 그 발로 처치 시 다음 손 뽑기 +1`),
+  pistolScope: scalable(prior.pistolScope, { kind: 'baseDamage', condition: 'distant', threshold: 6, value: 2 }, 1,
+    n => `6칸 이상 첫 직격 +${n} · 그중 이번 턴에 밀어낸 적은 추가 +${n + 1}`),
+  highPowerLaserSight: scalable(prior.highPowerLaserSight, { kind: 'reapplyPercent', value: 15 }, 5,
+    n => `취약이 끝날 때까지 재부여마다 증폭률 +${n}%p`),
+  focusedFlashlight: scalable(prior.focusedFlashlight, { kind: 'partialFlashPercent', value: 25 }, 4,
+    n => `정규 탄창을 일부만 채워 사격 시 첫 표적에게 발사 전 취약 ${n}% 1턴`),
+  texturedGrip: scalable(prior.texturedGrip, { kind: 'baseDamage', condition: 'streak', value: 2 }, 1,
+    n => `같은 탄종이 이어지면 앞선 연속 1발당 첫 직격 +${n}`),
+  standardBarrel: item('standardBarrel', 'Service Barrel', '제식 총열', 'barrel', 'common',
+    '작전 덱 표준탄 3발당 표준탄 첫 직격 +1 · 복제 제외', { kind: 'standardBonus', value: 1 }),
+  fractureBarrel: scalable({ id: 'fractureBarrel', englishName: 'Fracture Barrel', name: '파쇄 총열', slot: 'barrel', rarity: 'advanced' },
+    { kind: 'fractureStacks', value: 2 }, 1, n => `다단으로 상처 1 소모 시 기폭 후 생존한 적에게 폭발치 +${n}`),
+  compressionDetonator: item('compressionDetonator', 'Compression Detonator', '압축 기폭기', 'muzzle', 'advanced',
+    '끝 발 기폭 시 기존 폭발치 전부 소모 · 중심 피해 2배 · 기폭 개조 제외', { kind: 'compressStacks', value: 2 }),
+  rapidCharger: item('rapidCharger', 'Rapid Charger', '급속 충전기', 'muzzle', 'advanced',
+    '즉시 충격 충전량 2배 · 이 충전으로는 턴당 획득량 증가 없음', { kind: 'rapidCharge', value: 2 }),
+  capacitorCoil: item('capacitorCoil', 'Capacitor Coil', '축전 코일', 'muzzle', 'advanced',
+    '즉시 충전 대신 충전 1회마다 턴당 충격 획득량 +2', { kind: 'chargeRate', value: 2 }),
+  targetDesignator: scalable({ id: 'targetDesignator', englishName: 'Target Designator', name: '표적 지시기', slot: 'rail', rarity: 'advanced' },
+    { kind: 'markStacks', value: 3 }, 1, n => `저지탄·유인탄의 주 표적에 폭발치 +${n} · 그 발로 적 이동 시 추가 +2`),
+  burnGrip: scalable({ id: 'burnGrip', englishName: 'Burn Grip', name: '소각 그립', slot: 'grip', rarity: 'advanced' },
+    { kind: 'exhaustBonus', value: 6 }, 2, n => `끝 발 표준탄은 이번 교전에서 소진 · 소진되는 실탄 첫 직격 +${n}`),
+  returnGrip: item('returnGrip', 'Return Grip', '회송 그립', 'grip', 'advanced',
+    '약실에서 발사·사용한 실탄을 다음 손에 보존 · 소진 우선', { kind: 'returnChamber', value: 1 }),
+};
+
+export type CurrentAttachmentId = keyof typeof ATTACHMENT_DEFINITIONS;
+export const isCurrentAttachment = (id: unknown): id is CurrentAttachmentId =>
+  typeof id === 'string' && Object.hasOwn(ATTACHMENT_DEFINITIONS, id);
+export const isV27Attachment = (id: unknown): id is V27AttachmentId =>
+  typeof id === 'string' && Object.hasOwn(V27_ATTACHMENTS, id);
+
+export function canUpgrade(id: unknown, era: BalanceEra = 'v28'): id is CurrentAttachmentId | V27AttachmentId {
+  if (era === 'v28') return isCurrentAttachment(id) && 'step' in ATTACHMENT_DEFINITIONS[id];
+  return isV14OrLater(era) && isV27Attachment(id) && 'step' in V27_ATTACHMENTS[id];
 }
 
-function endlessAttachment(id: CurrentAttachmentId, era: BalanceEra, grid: boolean) {
-  if (grid) return ATTACHMENT_DEFINITIONS[id];
+function endlessAttachment(id: AttachmentId, era: BalanceEra, grid: boolean) {
+  if (era === 'v28') return isCurrentAttachment(id) ? ATTACHMENT_DEFINITIONS[id] : undefined;
+  if (!isV27Attachment(id)) return;
+  if (grid) return V27_ATTACHMENTS[id];
   return era === 'v14' && id === 'lightweightBarrel' ? v14LightweightBarrel : meterAttachments[id];
 }
 
 export function resolvedAttachment(id: AttachmentId, levels?: AttachmentLevels, era: BalanceEra = 'current', grid = false) {
-  if (!isV14OrLater(era) || !isCurrentAttachment(id)) return attachmentDefinition(id, era);
+  if (!isV14OrLater(era)) return attachmentDefinition(id, era);
   const base = endlessAttachment(id, era, grid);
   const level = levels?.[id] ?? 0;
-  if (!('step' in base) || !Number.isSafeInteger(level) || level <= 0) return base;
+  if (!base || !('step' in base) || !Number.isSafeInteger(level) || level <= 0) return base;
   const mod = base.modifiers[0]!;
   const value = mod.value + base.step * level;
   return { ...base, modifiers: [{ ...mod, value }], summary: base.describe(value) };
@@ -258,9 +312,9 @@ export function resolvedAttachment(id: AttachmentId, levels?: AttachmentLevels, 
 
 export function equipmentName(id: AttachmentId, levels?: AttachmentLevels, era: BalanceEra = 'current') {
   const name = attachmentDefinition(id, era)!.name;
-  return isV14OrLater(era) && canUpgrade(id) ? name + ' +' + (levels?.[id] ?? 0) : name;
+  return isV14OrLater(era) && canUpgrade(id, era) ? name + ' +' + (levels?.[id] ?? 0) : name;
 }
-export type CurrentAttachmentId = keyof typeof ATTACHMENT_DEFINITIONS;
+
 export type V11AttachmentId = keyof typeof V11_ATTACHMENTS;
 export type AttachmentId = CurrentAttachmentId | keyof typeof V13_ATTACHMENTS | V11AttachmentId;
 export function v11Attachment(id: AttachmentId) {
@@ -272,12 +326,10 @@ export const V11_ATTACHMENT_ORDER = Object.keys(V11_ATTACHMENTS) as (keyof typeo
 const v13Order = Object.keys(V13_ATTACHMENTS) as (keyof typeof V13_ATTACHMENTS)[];
 const v12Order = Object.keys(V12_ATTACHMENTS) as (keyof typeof V12_ATTACHMENTS)[];
 export const attachmentOrder = (era: BalanceEra): readonly AttachmentId[] =>
-  isV14OrLater(era) ? ATTACHMENT_ORDER : era === 'v13' ? v13Order : era === 'v12' ? v12Order : V11_ATTACHMENT_ORDER;
-export const KNOWN_ATTACHMENTS = { ...V11_ATTACHMENTS, ...V12_ATTACHMENTS, ...V13_ATTACHMENTS, ...meterAttachments };
-export const isCurrentAttachment = (id: unknown): id is CurrentAttachmentId =>
-  typeof id === 'string' && Object.hasOwn(ATTACHMENT_DEFINITIONS, id);
+  era === 'v28' ? ATTACHMENT_ORDER : isV14OrLater(era) ? V27_ATTACHMENT_ORDER : era === 'v13' ? v13Order : era === 'v12' ? v12Order : V11_ATTACHMENT_ORDER;
+export const KNOWN_ATTACHMENTS = { ...V11_ATTACHMENTS, ...V12_ATTACHMENTS, ...V13_ATTACHMENTS, ...meterAttachments, ...ATTACHMENT_DEFINITIONS };
 export function attachmentDefinition(id: AttachmentId, era: BalanceEra = 'current', grid = false) {
-  if (isV14OrLater(era)) return isCurrentAttachment(id) ? endlessAttachment(id, era, grid) : undefined;
+  if (isV14OrLater(era)) return endlessAttachment(id, era, grid);
   if (era === 'v13') return Object.hasOwn(V13_ATTACHMENTS, id) ? V13_ATTACHMENTS[id as keyof typeof V13_ATTACHMENTS] : undefined;
   if (era === 'v12') return Object.hasOwn(V12_ATTACHMENTS, id) ? V12_ATTACHMENTS[id as keyof typeof V12_ATTACHMENTS] : undefined;
   return Object.hasOwn(V11_ATTACHMENTS, id) ? V11_ATTACHMENTS[id as keyof typeof V11_ATTACHMENTS] : undefined;

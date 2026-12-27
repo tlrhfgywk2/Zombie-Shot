@@ -2,12 +2,15 @@ import { isV17OrLater, isV14OrLater, isV13OrLater, type BalanceEra } from '../da
 import { attachmentOrder, isAttachmentCompatible, type AttachmentId, type AttachmentSlots } from '../data/attachmentDefinitions';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import { knownAmmo as ammo, isSupport, isKnownRound, type Round } from '../prototype/rules';
+import type { Perk, PhysicalRound } from '../prototype/tactics';
 import type { AmmoStock } from '../prototype/labStock';
 import { expandedRounds, roundsForEra } from './ammoGeneration';
 
 export interface CarriedGear {
   version?: number;
   ownedAmmo: AmmoStock;
+  perks?: Perk[];
+  copies?: PhysicalRound[];
   /** 특수탄 재고와 독립적이다. 재고 방식에서는 표준탄이 무제한이다. */
   standardCount?: number;
   attachments: AttachmentSlots;
@@ -26,7 +29,34 @@ function hasMultiHit(owned: AmmoStock) {
   return !!(owned.fork_round || owned.repeat_round || (owned.linked_round && expandedRounds.some(r => isSupport(r) && owned[r])) || owned.split_round || owned.pulse_round || owned.wedge_round || (owned.pursuit_round &&
     Object.entries(owned).some(([r, n]) => n && isKnownRound(r) && !isSupport(r) && ammo[r].family !== 'HEALTH')));
 }
-export function supportsAttachment(stock: AmmoStock, id: AttachmentId, era: BalanceEra = 'current') {
+function phaseOneMulti(stock: AmmoStock, bag?: CarriedGear) {
+  if (stock.split_round || stock.pulse_shock_round) return true;
+  const copies = bag?.copies;
+  return !!copies?.some(c => c.mod === 'rapid' && (ammo[c.round].base > 0 ||
+    (c.round === 'copy' && copies.some(source => ammo[source.round].base > 0))));
+}
+
+// 이 덱으로 효과를 쓸 수 있는지 표시한다. 판본 28에서는 진열·구매 자격과 독립적이다.
+export function supportsAttachment(stock: AmmoStock, id: AttachmentId, era: BalanceEra = 'current', bag?: CarriedGear) {
+  if (era === 'v28') {
+    const wounds = !!(stock.serrated_round || stock.wounding_round);
+    const control = !!(stock.stop || stock.lure);
+    switch (id) {
+      case 'matchBarrel': return phaseOneMulti(stock, bag);
+      case 'extendedBarrel': return roundsForEra(era).some(r => stock[r] && ammo[r].base >= 10);
+      case 'standardBarrel': return (bag?.standardCount ?? stock.standard ?? 0) >= 3;
+      case 'fractureBarrel': return wounds && phaseOneMulti(stock, bag);
+      case 'compressionDetonator':
+        return !!(stock.explosive || stock.highExplosive || stock.dispersal || (wounds && stock.transmute_round) ||
+          (control && bag?.attachments.rail === 'targetDesignator') ||
+          (wounds && bag?.attachments.barrel === 'fractureBarrel' && phaseOneMulti(stock, bag)));
+      case 'rapidCharger': case 'capacitorCoil':
+        return !!(stock.shock_round || stock.pulse_shock_round || stock.reserve_shock_round);
+      case 'targetDesignator': return control;
+      case 'burnGrip': return !!(bag?.standardCount || stock.standard || stock.stop || bag?.copies?.some(c => c.mod === 'overcharge'));
+      case 'returnGrip': return !!bag?.perks?.includes('chamber');
+    }
+  }
   if (isV14OrLater(era) && id === 'matchBarrel') return !!(stock.split_round || (isV17OrLater(era) && stock.pulse_shock_round));
   if (isV13OrLater(era)) {
     const wound = !!(stock.wounding_round || stock.serrated_round);
@@ -46,11 +76,16 @@ export function supportsAttachment(stock: AmmoStock, id: AttachmentId, era: Bala
   if (era === 'original' && (id === 'matchBarrel' || id === 'heavyBarrel')) return hasMultiHit(stock);
   return needsAmmo[id]?.(stock) !== false;
 }
-export function eligibleRunAttachment(bag: CarriedGear, id: AttachmentId, era: BalanceEra = 'current') {
-  return isAttachmentCompatible(id, 'p220', undefined, era) && !Object.values(bag.attachments).includes(id)
-    && !bag.ownedAttachments.includes(id) && supportsAttachment(bag.ownedAmmo, id, era);
+export function gearEra(bag: CarriedGear): BalanceEra {
+  return bag.version === 28 ? 'v28' : 'current';
 }
-export function rollRunAttachment(bag: CarriedGear, random: () => number, shown: AttachmentId[] = [], era: BalanceEra = 'current') {
+export function eligibleRunAttachment(bag: CarriedGear, id: AttachmentId, era: BalanceEra = gearEra(bag)) {
+  return isAttachmentCompatible(id, 'p220', undefined, era) && !Object.values(bag.attachments).includes(id)
+    && !bag.ownedAttachments.includes(id) && (era === 'v28'
+      ? id !== 'returnGrip' || !!bag.perks?.includes('chamber')
+      : supportsAttachment(bag.ownedAmmo, id, era));
+}
+export function rollRunAttachment(bag: CarriedGear, random: () => number, shown: AttachmentId[] = [], era: BalanceEra = gearEra(bag)) {
   const order = attachmentOrder(era);
   const excluded = order.filter(id => shown.includes(id) || !eligibleRunAttachment(bag, id, era));
   return generateAttachmentReward(excluded, 'p220', random, undefined, era === 'original', era);

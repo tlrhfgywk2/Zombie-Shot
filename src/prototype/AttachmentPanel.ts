@@ -1,4 +1,4 @@
-import { resolvedAttachment, canUpgrade, KNOWN_ATTACHMENTS as catalog, ATTACHMENT_ORDER, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
+import { resolvedAttachment, canUpgrade, isCurrentAttachment, KNOWN_ATTACHMENTS as catalog, attachmentOrder, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER } from '../data/attachmentDefinitions';
 import type { AttachmentId } from '../data/attachmentDefinitions';
 import type { CombatController } from './CombatController';
 
@@ -10,7 +10,7 @@ export function mountAttachmentPanel(root: HTMLElement, game: CombatController) 
     const label = document.createElement('div');
     label.className = 'lab-gear';
     label.innerHTML = `<b>${ATTACHMENT_SLOT_NAMES[slot]}</b><select aria-label="${ATTACHMENT_SLOT_NAMES[slot]}" data-equipment="${slot}"><option value="">미장착</option>
-      ${ATTACHMENT_ORDER.filter(id => catalog[id].slot === slot).map(id =>
+      ${attachmentOrder(game.era).filter(id => catalog[id].slot === slot && (isCurrentAttachment(id) || game.loadout[slot] === id)).map(id =>
         `<option value="${id}">${catalog[id].name}</option>`).join('')}</select>
       <div class="lab-level" hidden><span>강화 +</span><input aria-label="${ATTACHMENT_SLOT_NAMES[slot]} 강화 단계" min="0" step="1" type="number" inputmode="numeric">
       <button type="button" data-reset-level>초기화</button></div>
@@ -41,7 +41,7 @@ export function mountAttachmentPanel(root: HTMLElement, game: CombatController) 
       const id = game.loadout[slot];
       select.value = id ?? '';
       select.disabled = locked;
-      input.parentElement!.hidden = !canUpgrade(id);
+      input.parentElement!.hidden = !canUpgrade(id, game.era);
       input.disabled = reset.disabled = locked;
       input.value = String(id && game.loadout.levels?.[id] || 0);
       detail.hidden = !id;

@@ -8,9 +8,13 @@ async function verifyDeck(page, historical = false) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
   assert.match(await loc('.cover-brief').innerText(), historical ? /6층 작전/ : /동굴 심부 탐사/);
-  for (const [guide, selector, count] of [['ammo', '[data-guide-round]', historical ? 25 : 27], ['gear', '[data-guide-item]', 27]]) {
+  for (const [guide, selector, count] of [['ammo', '[data-guide-round]', historical ? 25 : 27], ['gear', '[data-guide-item]', historical ? 27 : 32]]) {
     await click('[data-guide="' + guide + '"]');
     assert.equal(await loc(selector).count(), count);
+    if (guide === 'gear') {
+      assert.equal(await loc('[data-guide-item=returnGrip]').count(), historical ? 0 : 1);
+      assert.equal(await loc('[data-guide-item=heavyGrip]').count(), historical ? 1 : 0);
+    }
     await click('[data-close-guide]');
   }
   if (historical) await click('[data-continue]');
@@ -19,6 +23,12 @@ async function verifyDeck(page, historical = false) {
     await click('[data-confirm-new]');
   }
   await click('[data-enter]');
+  if (!historical) {
+    const { version, sampler, attachmentBags } = await page.evaluate(() => JSON.parse(localStorage.getItem('zombie-shot.expedition-d.v28')));
+    assert.equal(version, 28);
+    assert.equal(sampler, 'C32');
+    assert.deepEqual(['common', 'advanced', 'rare'].map(t => attachmentBags[t].remaining.length), [10, 19, 3]);
+  }
   const cards = loc('.lab-choices [data-copy]');
   assert.match(await loc('.run-hud').innerText(), historical ? /1\/6층\s*·\s*1\s*\/\s*4/ : /01교전 · 진입로 · 정비 통로 · 18m/);
   assert.equal(await loc('[data-count]').count(), 0);
@@ -91,7 +101,7 @@ async function verifyDeck(page, historical = false) {
 async function verifyMutationEntry(page) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
-  // d98caea에서 생성한 재고 모드 입구다. 새 작전은 v27 덱으로만 시작한다.
+  // d98caea에서 생성한 재고 모드 입구다. 새 작전은 v28 덱으로만 시작한다.
   const saved = await readFile(new URL('../src/run/fixtures/v19-stock-entry.json', import.meta.url), 'utf8');
   await page.evaluate(raw => localStorage.setItem('zombie-shot.extraction.linear.v19', raw), saved);
   await page.reload();
@@ -172,6 +182,18 @@ try {
       assert.equal(await marker.innerText(), expected);
       await verifyDeck(page);
       assert.equal(await marker.innerText(), expected);
+      // 판본 27에서 구매한 퇴역 장비가 마지막 행동 영수증과 상점에 남아 있다.
+      const shop = await readFile(new URL('../src/run/fixtures/v27-heavyGrip.json', import.meta.url), 'utf8');
+      await page.evaluate(raw => localStorage.setItem('zombie-shot.expedition-d.v27', raw), shop);
+      url.searchParams.set('rules', 'v27');
+      await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      await page.locator('[data-guide="gear"]').click();
+      assert.equal(await page.locator('[data-guide-item]').count(), 27);
+      await page.locator('[data-close-guide]').click();
+      await page.locator('[data-continue]').click();
+      assert.match(await page.locator('.gear-receipt').innerText(), /중량 그립 장착/);
+      assert.equal(await marker.innerText(), expected);
+      console.log('원정 27판 · 중량 그립 구매 직후 이어하기 확인');
       // 변경 전 원정 도중의 26판 저장을 그대로 이어간다.
       const { flight } = JSON.parse(await readFile(new URL('../src/run/fixtures/v26-before-chamber.json', import.meta.url), 'utf8'));
       await page.evaluate(run => localStorage.setItem('zombie-shot.expedition-d.v26', JSON.stringify(run)), flight);

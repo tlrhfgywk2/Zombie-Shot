@@ -11,7 +11,7 @@ import { enemyActionPreviewText, enemyActionResultText } from './EnemyActionView
 import type { AmmoFamily, AmmoType, AttachmentSlot, EnemyActionPreview, EnemyActionResult, EnemyState, FirepowerBreakdown, PlayerCombatState, RoundPreview, SequenceResult, ShotResult } from '../combat/types';
 import { BUILD_LABEL } from '../buildInfo';
 import type { GamePhase } from '../core/GameStateMachine';
-import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
+import { KNOWN_ATTACHMENTS, V27_ATTACHMENTS, V27_ATTACHMENT_ORDER, isCurrentAttachment, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER, type AttachmentId, type LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { AMMO_DEFINITIONS, AMMO_ORDER, AMMO_BUILD_BALANCE, createAmmoBuild, createStageStock, type AmmoBuild, type SpecialAmmoType, BUILD_TAG_NAMES, COMBAT_BALANCE, RANGE_NAMES, RARITY_NAMES, type AmmoStock } from '../data/ammoDefinitions';
 import type { RouteKind, RouteOption } from '../data/encounterDefinitions';
 import { ENEMY_DEFINITIONS } from '../data/enemyDefinitions';
@@ -22,6 +22,10 @@ import type { ExplorationScreen } from './ExplorationView';
 import type { Encounter } from '../combat/Encounter';
 
 import type { FiringStance } from '../presentation/PresentationPreferences';
+
+// 구 전투 화면은 해당 판본의 효과를 보여주고, 퇴역품은 과거 장착 기록에서만 해석한다.
+const ATTACHMENT_DEFINITIONS = { ...KNOWN_ATTACHMENTS, ...V27_ATTACHMENTS };
+const ATTACHMENT_ORDER = V27_ATTACHMENT_ORDER.filter(id => isCurrentAttachment(id));
 
 export interface GameUICallbacks {
   onStanceChange: (stance: FiringStance) => void;

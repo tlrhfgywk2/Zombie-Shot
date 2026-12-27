@@ -1,7 +1,8 @@
+import { supportsAttachment } from './inventory';
 import { OPENING_DRAW_BONUS } from '../prototype/ammoDeck';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import type { AttachmentSlot } from '../combat/types';
-import { equipmentName, resolvedAttachment, canUpgrade, KNOWN_ATTACHMENTS as items, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
+import { equipmentName, resolvedAttachment, canUpgrade, ATTACHMENT_RARITY_NAMES, ATTACHMENT_SLOT_NAMES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible, type AttachmentId } from '../data/attachmentDefinitions';
 import { isFiniteRun, canManageAttachments, isFloorRun, runEra, type RunState } from './campaign';
 
 export function mountEquipment(host: HTMLElement, apply: (revision: number, slot: AttachmentSlot, item: AttachmentId | null) => void,
@@ -32,11 +33,13 @@ export function mountEquipment(host: HTMLElement, apply: (revision: number, slot
         const equipped = run.attachments[slot];
         return `<button data-equipment-slot="${slot}" aria-pressed="${selected === slot}"><small>${ATTACHMENT_SLOT_NAMES[slot]}</small>${equipped ? name(equipped) : '빈 슬롯'}</button>`;
       }).join('')}</div>
-      <h3>${ATTACHMENT_SLOT_NAMES[selected]}</h3><ul>${owned.map(id =>
-        `<li><strong>${name(id)}</strong>
-        <small><span class="attachment-rarity" data-rarity="${items[id].rarity}">${ATTACHMENT_RARITY_NAMES[items[id].rarity]}</span> · ${current === id ? '장착 중' : '보관'}</small>
-        <p>${resolvedAttachment(id, run.attachmentLevels, runEra(run), !!run.distanceRule)!.summary}</p>${locked ? '' : `<button data-item="${id}">${current === id ? '해제' + capacity() : '장착' + capacity(id)}</button>`}
-        ${isFloorRun(run) && canUpgrade(id) && run.phase === 'shop' && !run.pending ? `<button data-preview-upgrade="${id}">강화 보기</button>` : ''}</li>`).join('')}</ul>
+      <h3>${ATTACHMENT_SLOT_NAMES[selected]}</h3><ul>${owned.map(id => {
+        const item = resolvedAttachment(id, run.attachmentLevels, runEra(run), !!run.distanceRule)!;
+        return `<li><strong>${name(id)}</strong>
+        <small><span class="attachment-rarity" data-rarity="${item.rarity}">${ATTACHMENT_RARITY_NAMES[item.rarity]}</span> · ${current === id ? '장착 중' : '보관'}</small>
+        <p>${item.summary}${run.version === 28 && !supportsAttachment(run.ownedAmmo, id, 'v28', run) ? ' · 현재 덱에서 미발동' : ''}</p>${locked ? '' : `<button data-item="${id}">${current === id ? '해제' + capacity() : '장착' + capacity(id)}</button>`}
+        ${isFloorRun(run) && canUpgrade(id, runEra(run)) && run.phase === 'shop' && !run.pending ? `<button data-preview-upgrade="${id}">강화 보기</button>` : ''}</li>`;
+      }).join('')}</ul>
       ${owned.length ? '' : '<p>보유 부착물 없음</p>'}`;
     dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close();
     for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-equipment-slot]')) button.onclick = () => {

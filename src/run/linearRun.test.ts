@@ -1,6 +1,6 @@
 import type { BalanceEra } from '../data/previousAttachmentBalance';
 import { describe, expect, it } from 'vitest';
-import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, ATTACHMENT_ORDER, ATTACHMENT_RARITIES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
+import { KNOWN_ATTACHMENTS as ATTACHMENT_DEFINITIONS, V27_ATTACHMENT_ORDER as ATTACHMENT_ORDER, V27_ATTACHMENTS, attachmentDefinition, ATTACHMENT_RARITIES, ATTACHMENT_SLOT_ORDER, isAttachmentCompatible } from '../data/attachmentDefinitions';
 import { getMagazineCapacity } from '../combat/AttachmentLoadout';
 import { generateAttachmentReward } from '../progression/AttachmentRewards';
 import { resolveLabVolley, selectStartingTarget, startLabEncounter } from '../prototype/labEncounter';
@@ -244,14 +244,14 @@ describe('진열과 안전 지점 거래', () => {
   });
 
   it('27종의 슬롯·등급 분포를 검증하고 공용 보상이 빈 등급을 건너뛴다', () => {
-    const pool = ATTACHMENT_ORDER.map(id => ATTACHMENT_DEFINITIONS[id]);
+    const pool = ATTACHMENT_ORDER.map(id => V27_ATTACHMENTS[id]);
     expect(ATTACHMENT_RARITIES.map(rarity => pool.filter(item => item.rarity === rarity).length)).toEqual([10, 13, 4, 0]);
     expect(ATTACHMENT_SLOT_ORDER.map(slot => pool.filter(item => item.slot === slot).length)).toEqual([4, 3, 4, 4, 5, 7]);
     const rolls = (rarityRoll: number) => [rarityRoll, 0];
     for (const [value, rarity] of [[0, 'common'], [.7, 'advanced'], [.99, 'rare']] as const) {
       const values = rolls(value);
       const item = generateAttachmentReward([], 'p220', () => values.shift()!);
-      expect(ATTACHMENT_DEFINITIONS[item!].rarity).toBe(rarity);
+      expect(attachmentDefinition(item!, 'current')!.rarity).toBe(rarity);
     }
     const weights = { common: 65, advanced: 35, rare: 5, epic: 100 };
     expect(generateAttachmentReward([], 'p220', () => .99, weights)).toBe('customGrip');

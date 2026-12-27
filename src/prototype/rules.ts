@@ -1,6 +1,6 @@
 import { operationAmmo } from './ammoCatalog';
 import { MODS, ZONES, type Mod, type Zone } from './tactics';
-import { isV19OrLater, isV17OrLater, isV16OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
+import { isV24OrLater, isV19OrLater, isV17OrLater, isV16OrLater, isV14OrLater, isV13OrLater, isV12OrLater, type BalanceEra } from '../data/previousAttachmentBalance';
 import type { LoadoutSnapshot } from '../data/attachmentDefinitions';
 import { AttachmentEffects, decayVulnerability, highestDirectHit, type Activation } from './attachmentEffects';
 import type { AmmoFamily } from '../combat/types';
@@ -76,6 +76,7 @@ export interface Shot extends ShotEffect {
   heatBefore: number;
   heatAfter: number;
   chargeGrant?: number;
+  chargeRateGrant?: number;
   chargeRateAfter?: Charge;
   chargeBefore?: Charge;
   chargeAfter?: Charge;
@@ -139,13 +140,15 @@ export interface ReplayRules {
 /** Per-magazine state follows actual cartridges across target changes. */
 export function magazineResolution(locked: readonly Round[], loadout: LoadoutSnapshot, bank = 0, era: BalanceEra = 'current',
   { legacyDetonation, legacyShockHeat, legacyCarryoverWounds, legacyFixedWounds, legacyShockCharge, legacyAutoDischarge, legacyDoublingShock, legacyVulnerability,
-    legacyGrants, legacyPreserve, dischargeIndex, mods, zone }: ReplayRules & { mods?: (Mod | undefined)[]; zone?: Zone } = {},
+    legacyGrants, legacyPreserve, dischargeIndex, mods, zone, standardCount, exhausting }: ReplayRules & {
+      mods?: (Mod | undefined)[]; zone?: Zone; standardCount?: number; exhausting?: boolean[];
+    } = {},
   startCharge: Charge = 0, deckMode = false) {
   if (locked.some(round => !isRoundForEra(round, era))) throw new RangeError('해당 판본에서 사용할 수 없는 탄약입니다.');
   const revised = isV12OrLater(era);
   const historical = era === 'original' || era === 'expanded';
   const carryoverWounds = isV19OrLater(era) && !legacyCarryoverWounds;
-  const useF2 = era === 'current' && carryoverWounds && !legacyFixedWounds;
+  const useF2 = isV24OrLater(era) && carryoverWounds && !legacyFixedWounds;
   const manual = isV19OrLater(era) && !legacyAutoDischarge;
   const validSelection = dischargeIndex === undefined ||
     (manual && rawCharge(startCharge) > 0n && dischargeEligible(locked, dischargeIndex));
@@ -187,7 +190,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
 
   function fire<T extends DamageTarget>(formation: readonly T[], origin: number, index: number,
     weapon: WeaponShock & { weaponHeat: number; hasFired: boolean }, affectedIndices?: readonly number[], secondary?: number,
-    shareWith?: (formation: readonly T[], target: T) => T | undefined, threatens?: (target: T) => boolean) {
+    shareWith?: (formation: readonly T[], target: T) => T | undefined, threatens?: (target: T) => boolean, distance?: number) {
     const round = locked[index]!;
     const mod = mods?.[index];
     if (isSupport(round)) throw new Error('지원탄에는 공격 표적을 지정할 수 없습니다.');
@@ -265,7 +268,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const preserved = pending.has('preserve_round') && round !== 'standard' && (historical || !!source);
     const flat = vent + terminal + (preserved && !historical ? 10 : 0) + support.bank + (pending.get('heat_charge_round')?.value ?? 0)
       + (pending.has('lead_round') ? 6 : 0) + (mod === 'overcharge' ? MODS.overcharge.value : 0);
-    const amplified = era !== 'current' && pending.has('amplify_round') ? 2 : 1;
+    const amplified = !isV24OrLater(era) && pending.has('amplify_round') ? 2 : 1;
     const intrinsicTransfer = definition && 'transferBps' in definition ? definition.transferBps : 0;
     const conduct = pending.has('conduct_round');
     const transferBps = conduct && !historical ? Math.max(5000, intrinsicTransfer) : intrinsicTransfer;
@@ -278,6 +281,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const powers = baseHits.map((baseHit, hit) => (target: T) => {
       const adjusted = equipment.direct(rawBases[hit]!, {
         magazine: locked, slot: index, hit, hits: baseHits.length, originalBase: equipmentBases[hit]!, highestHit, setupBefore, target,
+        printedBase: baseHit, standardCount, exhausting: exhausting?.[index], distance,
         afterKill, previousRound, firedDirectHitThisTurn: firedDirectHitThisTurn || hit > 0, threatens: threatens && (() => threatens(target)),
       }, activations);
       directBases.push({ original: baseHit, adjusted });
@@ -288,18 +292,22 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const payload = definition && 'stack' in definition ? { ...definition, stack: definition.stack * amplified,
       adjacentStack: ('adjacentStack' in definition ? definition.adjacentStack : 0) * amplified }
       : isV13OrLater(era) && source === 'pain' ? { stack: 0, vulnerabilityFactor: ammo.pain.bonusFactor } : undefined;
+    const detonation = mod === 'sustain' ? { stack: 0, ...payload, stackCost: 0 }
+      : era === 'v28' && index === locked.length - 1 ? { stack: 0, ...payload, lastRound: true } : payload;
     const impact = resolveShotImpact(formation, origin, source ? round : null, powers, transferBps,
-      mod === 'sustain' ? { stack: 0, ...payload, stackCost: 0 } : payload, equipment, activations, affectedIndices, lanes,
+      detonation, equipment, activations, affectedIndices, lanes,
       conduct && historical ? Math.max(3000, transferBps) : transferBps, shareWith,
       manual ? 'current' : isV16OrLater(era) ? 'v16' : revised ? 'v15' : legacyDetonation ? 'pre-detonation-fix' : 'v11',
       releasing ? { charge: chargeBefore, percent, legacyFullDamage, legacyPartial: !encounterShock } : undefined, useF2);
     state = impact.formation[origin]!;
     const { hits, explosion, attemptedHits, shockAllocation, chargeSpent, shockDamage } = impact;
     // 발사한 탄의 고유 충전만 처리한다. 명중 수, 사망, 보호막과 무관하다.
-    const chargeEvents = effect.chargeEvents;
+    const { chargeEvents, chargeRateGrant } = effect.chargeEvents && era === 'v28'
+      ? equipment.charge(effect.chargeEvents, activations)
+      : { chargeEvents: effect.chargeEvents, chargeRateGrant: effect.chargeEvents?.length ?? 0 };
     const chargeGrant = chargeEvents?.reduce((sum, amount) => sum + amount, 0) ?? 0;
     const chargeAfter = releasing ? impact.chargeRemaining : addAmount(chargeBefore, chargeGrant);
-    const chargeRateAfter = encounterShock ? addAmount(weapon.weaponChargeRate ?? 0, chargeEvents?.length ?? 0) : undefined;
+    const chargeRateAfter = encounterShock ? addAmount(weapon.weaponChargeRate ?? 0, chargeRateGrant) : undefined;
     const baseDamage = baseHits.slice(0, attemptedHits).reduce((sum, value) => sum + value, 0);
     const damage = hits.reduce<ExactAmount>((sum, hit) => addAmount(sum, hit.damage),
       addAmount(shockAllocation?.damage ?? 0, explosion?.hits.find(entry => entry.lane === origin)?.hit.damage ?? 0));
@@ -343,6 +351,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
       index, round, stackGrants: impact.stackGrants, supportUses, preserved: preserved && (!deckMode || retainSpecial), bankUsed, spentHeat: vent, convertedWound: converted, convertedStack, before, after, removed, baseDamage, preHeatDamage, damage, percent, applied, heatBefore, heatAfter,
       hits, woundApplied, woundCosts: impact.woundCosts, source, bonus, explosion, ...(isV17OrLater(era) && { chargeBefore, chargeAfter, chargeGrant, shockDamage,
         ...(encounterShock && { chargeRateAfter, chargeEvents }),
+        ...(era === 'v28' && chargeEvents && { chargeRateGrant }),
         ...(releasing && { chargeSpent }), ...(shockAllocation && { shockAllocation }) }), appliedVulnerability, ...(revised && { vulnerabilityTurns }), activations, directBases,
     };
     // 사망 처리로 지워지기 전의 상처와 이번 기폭에서 소모하고 남은 양만 복사한다.
@@ -383,7 +392,9 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
   const movementPercent = equipment.adjust('movementPercent', 100, []);
   const preserveWound = equipment.adjust('preventWoundDecay', 0, []) > 0;
   function endTurn<T extends DamageTarget>(target: T) {
-    return endTargetTurn(target, target.vulnerable && preserveWound ? 0 : woundDecay);
+    const result = endTargetTurn(target, target.vulnerable && preserveWound ? 0 : woundDecay);
+    delete result.pushedThisTurn;
+    return result;
   }
   const flash = (living: DamageTarget[], log: Activation[]) => equipment.applyDeathFlash(living, log);
   // 모든 적의 행동이 끝나 실제 다음 준비 단계에 들어갈 때 무기당 한 번만 호출한다.
@@ -392,7 +403,7 @@ export function magazineResolution(locked: readonly Round[], loadout: LoadoutSna
     const stored = weapon.weaponCharge ?? 0;
     weapon.weaponCharge = addAmount(stored, encounterShock ? weapon.weaponChargeRate ?? 0 : stored);
   }
-  return { fire, echo, cool, flash, activate, support, inherit, endTurn, movementPercent, validSelection, beginNextTurn,
+  return { fire, echo, cool, flash, activate, support, inherit, endTurn, movementPercent, validSelection, beginNextTurn, equipment,
     usesMeterRadius: !manual };
 }
 
@@ -437,7 +448,7 @@ export function* resolveVolley(start: Encounter, locked: readonly Round[], loado
     }
     const formation = state.adjacentTarget ? [state, state.adjacentTarget] : [state];
     const { formation: next, shot, echoPower, inheritance } = magazine.fire(formation, 0, index, state, undefined, state.adjacentTarget && state.adjacentTarget.hp > 0 ? 1 : undefined,
-      undefined, target => target.distance <= target.approach * magazine.movementPercent / 100);
+      undefined, target => target.distance <= target.approach * magazine.movementPercent / 100, state.distance);
     if (isV14OrLater(era) && loadout.rail === 'highIntensityFlashlight') {
       const deaths = next.filter((enemy, lane) => !enemy.hp && formation[lane]!.hp).length;
       if (deaths) next.forEach((enemy, lane) => {

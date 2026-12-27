@@ -3,7 +3,7 @@ import { ELEVEN, FINAL_DEPTH } from './eleven';
 import { BASE_STANDARDS, PREVIOUS_STANDARDS } from '../prototype/ammoDeck';
 import { parseRun, serializeRun } from './saveLog';
 import { dVersion } from './dPlan';
-import { buyThrowable, createV26Operation, restoreDraft, isD, createV25Operation, isSix, commitVolley, createV24Operation, isEleven, createV23Operation, createV22Operation, createV21Operation, createV20Operation, isFloorRun, chooseRoute, choosePerk, selectMod, selectCopy, resolveModification, createV19Operation, firstAid, runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
+import { buyThrowable, createV27Operation, createV26Operation, restoreDraft, isD, createV25Operation, isSix, commitVolley, createV24Operation, isEleven, createV23Operation, createV22Operation, createV21Operation, createV20Operation, isFloorRun, chooseRoute, choosePerk, selectMod, selectCopy, resolveModification, createV19Operation, firstAid, runEra, expandCapacity, upgradeAttachment, acknowledgeResults, advanceRun, cancelExchange, createOperation, createRun, enterEncounter, finishFight, removeOwnedAmmo, rerollShop, setEquipment, takeOffer, type RunState } from './campaign';
 import { ammoOptions, isCurrentOffer } from './economy';
 import { DECK_VERSIONS, elevenVersion, fourVersion, FOUR_GENERATION, tuneFirstFloor, floorAt, generateFloor, shiftStartingPositions, isEndlessVersion, LINEAR_GENERATION, RUN_GENERATION, RUN_VERSION, type AmmoMode } from './content';
 import { EXPANDED_ATTACHMENT_BALANCE, type BalanceEra } from '../data/previousAttachmentBalance';
@@ -22,8 +22,8 @@ export const BEST_KEY = 'zombie-shot.endless.best';
 export const RUN_HISTORY_KEY = 'zombie-shot.endless.history';
 const RUN_HISTORY_LIMIT = 10;
 export function storageKeys(mode: AmmoMode = 'legacy', version: number = RUN_VERSION) {
-  if (mode === 'deck' && version === RUN_VERSION) return {
-    save: 'zombie-shot.expedition-d.v27', history: RUN_HISTORY_KEY + '.d27', best: BEST_KEY + '.d27',
+  if (mode === 'deck' && (version === RUN_VERSION || version === 27)) return {
+    save: 'zombie-shot.expedition-d.v' + version, history: RUN_HISTORY_KEY + '.d' + version, best: BEST_KEY + '.d' + version,
   };
   if (mode === 'deck' && version === 26) return {
     save: 'zombie-shot.expedition-d.v26', history: RUN_HISTORY_KEY + '.d', best: BEST_KEY + '.d',
@@ -180,7 +180,8 @@ function replaySavedRun(raw: string | null, includeFinished: boolean, mode: true
         : eleven ? createV24Operation(data.seed, data.buildId, data.instanceId)
         : six ? createV25Operation(data.seed, data.buildId, data.instanceId)
         : data.version === 26 ? createV26Operation(data.seed, data.buildId, data.instanceId)
-        : d ? createOperation(data.seed, data.buildId, data.instanceId, 'deck', data.experiments)
+        : data.version === 27 ? createV27Operation(data.seed, data.buildId, data.instanceId, 'deck', data.experiments)
+        : d ? createOperation(data.seed, data.buildId, data.instanceId, 'deck', data.experiments, data.sampler)
         : createV20Operation(data.seed, data.buildId, data.instanceId, 'deck', data.distanceRule ?? 'meters');
       run.vulnerabilityStackingSince = data.vulnerabilityStackingSince;
       return verifyDeckLog(run, data);
@@ -482,10 +483,10 @@ export function verifyDeckLog(initial: RunState, data: RunState & { blocksV1?: s
   run.activeMs = data.activeMs;
   delete data.blocksV1;
   // 저장된 파생 수량·실탄·경로·제안까지 재생 결과와 대조한다.
-  if (run.version === RUN_VERSION) {
+  if (run.version >= 27) {
     run.draft = restoreDraft(run, data.draft);
   }
   const keys = new Set([...Object.keys(data), ...Object.keys(run)]);
-  for (const key of keys) if (!(key === 'draft' && run.version === RUN_VERSION) && JSON.stringify(Reflect.get(data, key)) !== JSON.stringify(Reflect.get(run, key))) return null;
+  for (const key of keys) if (!(key === 'draft' && run.version >= 27) && JSON.stringify(Reflect.get(data, key)) !== JSON.stringify(Reflect.get(run, key))) return null;
   return run;
 }

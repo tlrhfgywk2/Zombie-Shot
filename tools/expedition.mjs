@@ -18,12 +18,12 @@ const source = [
 const readBundle = async code => import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 
 async function worker() {
-  const {code,config,bank,lean,flight,supply,edition,kit,experiments,noBuy} = workerData;
+  const {code,config,bank,lean,flight,supply,edition,arm,kit,experiments,noBuy} = workerData;
   const api = await readBundle(code);
   Object.assign(api.dTuning,config);
   parentPort.on('message', job => {
     const {seed,id,plan,verify,checkpoint,n,trace,capture} = job;
-    const decisions = {...plan,edition,experiments,noBuy};
+    const decisions = {...plan,edition,arm,experiments,noBuy};
     const snapshots = {};
     try {
       let fixture;
@@ -31,31 +31,34 @@ async function worker() {
         const group = bank[plan.build]?.[checkpoint.depth];
         if (!group?.length) throw Error('고정 진입 덱 없음');
         const {snapshot,donor} = group[(n-1)%group.length];
-        fixture = {...checkpoint,snapshot,donor,edition,kit,experiments};
+        fixture = {...checkpoint,snapshot,donor,edition,arm,kit,experiments};
       }
       const {record,run} = supply ? api.simulateLoadout(seed,decisions,supply,verify)
         : (flight ? api.flightFirst : lean ? api.supplyDiagnostic : api.simulate)(seed,decisions,fixture,verify,r=>{
           if (capture) snapshots[r.depth] = api.inventory(r);
         });
+      if (run.version!==edition || (run.sampler??'V'+run.version)!==(arm??'V26'))
+        throw Error('실제 실험군이 요청과 다릅니다');
       parentPort.postMessage({record:{id,n,...record,verify,donor:fixture?.donor},snapshots,
-        trace:trace ? {seed,plan,config,fixture,supply,save:JSON.parse(api.serializeRun(run))}:undefined});
+        trace:trace ? {seed,plan:decisions,config,fixture,supply,save:JSON.parse(api.serializeRun(run))}:undefined});
     } catch (error) {
       parentPort.postMessage({record:{id,n,seed,status:error.kind ?? 'engine',error:String(error.message),fights:[]}});
     }
   });
 }
 const optionNames = ['out','count','start','prefix','route','build','policy','budget','workers','config','replay','bank',
-  'depth','zone','capacity','hp','compare','capture','seed','supply','edition','kit','price'];
+  'depth','zone','capacity','hp','compare','capture','seed','supply','edition','arm','kit','price'];
 const flags = ['matrix','fixtures','trace','summarize','lean','flight','help','no-flash','overcharge','corrosion','no-buy'];
 function positive(value, name) {
   const n = Number(value);
   if (!Number.isSafeInteger(n) || n<1) throw Error('양의 정수 필요 ' + name);
   return n;
 }
-function conditions(o, api) {
+function conditions(o, api, edition) {
   const shared = {budget:positive(o.budget ?? api.BUDGET,'budget'),route:o.route ?? 'mixed',
     policy:o.policy ?? 'search',build:o.build ?? 'mixed'};
-  if (!Object.hasOwn(api.routes,shared.route) || !api.styles.includes(shared.build) ||
+  const builds = edition===26 ? ['mixed','direct','wound','blast','shock','standard'] : api.styles;
+  if (!Object.hasOwn(api.routes,shared.route) || !builds.includes(shared.build) ||
       !['simple','search'].includes(shared.policy)) throw Error('경로·빌드·정책 오류');
   const entry = (changes,checkpoint) => {
     const plan = {...shared,...changes};
@@ -66,7 +69,7 @@ function conditions(o, api) {
     if (o.capture) return ['mixed','blast','direct','standard'].map(build=>entry({build}));
     if (shared.route !== 'mixed' || shared.build !== 'mixed' || shared.policy !== 'search') throw Error('표준 행렬 조합 오류');
     return [...Object.keys(api.routes).map(route=>entry({route})),
-      ...api.styles.filter(b=>b!=='mixed').map(build=>entry({build})),entry({policy:'simple'})];
+      ...builds.filter(b=>b!=='mixed').map(build=>entry({build})),entry({policy:'simple'})];
   }
   const profiles = [3,4,5,6];
   const zones = ['cold','hot','toxic','fog'];
@@ -105,9 +108,10 @@ async function main() {
     console.log([
       '원정 D 실전 시뮬레이션',
       '  --matrix | --fixtures | --depth 번호 [--capacity 3..6] [--zone toxic] [--hp 3]',
-      '  --route safe|danger|mixed|both|manual --build mixed|direct|wound|blast|shock|standard',
+      '  --route safe|danger|mixed|both|manual --build mixed|direct|wound|blast|shock|standard 등',
+      '  --arm V27|A32|C32 (기본 C32, 기존 26판 진단은 --edition 26)',
       '  --policy search|simple --budget 10 --workers 3 --config baseline|default|JSON',
-      '  --edition 26|27 (기본 27, 기존 조달·선제 진단은 26)',
+      '  --edition 26|27|28 (선제 진단 전용 --flight는 26판)',
       '  --price 1|2|3 --no-flash --no-buy --overcharge --corrosion',
       '  --depth 번호 --kit plain|chamber|stop|lure|flash|sticky|pressure|frag|decoy|overcharge|corrosion',
       '  --supply original|lean|limit|neutral|adaptive|store|light|switch (직접·혼합 자연 진행)',
@@ -135,6 +139,9 @@ async function main() {
   if (o.supply !== undefined && !api.supplyModes.includes(o.supply)) throw Error('조달 정책 오류');
   if (o.replay) {
     const {config,save,fixture,seed} = load(o.replay);
+    if ((o.edition !== undefined && Number(o.edition)!==save.version) ||
+        (o.arm !== undefined && o.arm!==(save.sampler ?? 'V'+save.version)))
+      throw Error('원장의 판본·실험군과 요청이 다릅니다');
     Object.assign(api.dTuning,config);
     const raw = JSON.stringify(save);
     let run;
@@ -149,15 +156,17 @@ async function main() {
     return;
   }
   const start = positive(o.start ?? 1,'start');
-  const classic = o.supply || o.lean || o.flight;
-  const edition = Number(o.edition ?? (classic ? 26 : 27));
+  const edition = Number(o.edition ?? (o.flight ? 26 : o.arm==='V27' ? 27 : 28));
+  const arm = o.arm ?? (edition===27 ? 'V27' : edition===28 ? 'C32' : undefined);
   const kit = o.kit;
   const noBuy = o['no-buy'];
-  if (![26,27].includes(edition) || (classic && edition!==26)) throw Error('판본 오류 또는 26판 전용 진단입니다');
+  if (![26,27,28].includes(edition) || (o.flight && edition!==26) ||
+      (edition===26 ? arm!==undefined : edition===27 ? arm!=='V27' : !['A32','C32'].includes(arm)))
+    throw Error('판본·실험군 오류 또는 26판 전용 진단입니다');
   if (kit && (!o.depth || !api.kits.includes(kit))) throw Error('고정 진입 교전과 올바른 장비 조건을 지정하세요');
   if (o.price && !['1','2','3'].includes(o.price)) throw Error('투척 가격 범위 오류');
   if (edition===26 && (o.price || kit || noBuy || o['no-flash'] || o.overcharge || o.corrosion))
-    throw Error('신규 전술 실험은 27판에서만 가능합니다');
+    throw Error('신규 전술 실험은 27판부터 가능합니다');
   if (kit && (o.price || noBuy || o['no-flash'] || o.overcharge || o.corrosion))
     throw Error('고정 장비 실험에서는 단일 조건만 변경합니다');
   const options = {
@@ -171,10 +180,10 @@ async function main() {
   const prefix = o.prefix ?? 'D-cal-';
   if (o.seed && count!==1) throw Error('단일 시드는 1회만 지정 가능');
   const config = configure(o.config,api);
-  const list = conditions(o,api);
+  const list = conditions(o,api,edition);
   const bank = list.some(c=>c.checkpoint) ? load(o.bank ?? 'simulation/expedition/decks.json') : {};
   const version = edition===26 ? api.POLICY : api.CURRENT_POLICY;
-  const descriptor = {version,edition,kit,experiments,noBuy,config, prefix, seed:o.seed, start, count, routes:api.routes,
+  const descriptor = {version,edition,arm,kit,experiments,noBuy,config, prefix, seed:o.seed, start, count, routes:api.routes,
     hash:hash(code), supply:o.supply, supplyVersion:api.SUPPLY_VERSION, lean:o.lean, flight:o.flight, bank:hash(json(bank)), list,trace:o.trace,capture:o.capture};
   mkdirSync(out,{recursive:true});
   const meta = resolve(out,'experiment.json');
@@ -204,7 +213,7 @@ async function main() {
   console.log('실험',out,version,'시작',total,'이미 완료',done.size);
   const launch = () => new Promise((accept,reject)=>{
     const child = new Worker(new URL(import.meta.url),{workerData:{code,config,bank,supply:o.supply,lean:o.lean,flight:o.flight,
-      edition,kit,experiments,noBuy}});
+      edition,arm,kit,experiments,noBuy}});
     child.on('error',reject);
     function assign() {
       const job = jobs.shift();
