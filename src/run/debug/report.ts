@@ -6,6 +6,7 @@ import { PREVIOUS_STANDARDS } from '../../prototype/ammoDeck';
 import { BURST_SAC } from '../../prototype/runEnemyTuning';
 import { combatLoadout, currentEncounter, runEra, type RunState, type VolleyInput } from '../campaign';
 import { MODS } from '../../prototype/tactics';
+import { THROWABLES } from '../../prototype/throwables';
 import { floorAt, positionAt, branchLabel } from '../content';
 import { ammoOptions } from '../economy';
 
@@ -26,6 +27,7 @@ function entry(run: RunState) {
   const { depth, revision, hp, maxHp, credits, ownedAmmo, ownedAttachments, attachments, attachmentLevels, capacity, catalysts } = run;
   return { depth, floor: floorAt(depth, run.version), slot: positionAt(depth, run.version),
     ...(run.throwables && { throwables: run.entryItems ?? run.throwables }),
+    ...(run.experiments && { experiments: run.experiments }),
     ...(run.inFlight && { resumedTurns: run.inFlight.length }),
     ...(run.copies && { copies: run.copies, perks: run.perks, branches: run.schedule.map(e => e.branch ?? 0) }), revision, encounter: currentEncounter(run),
     hp, maxHp, credits, capacity, catalysts, ownedAmmo, standard: run.ammoMode ? run.standardCount ?? PREVIOUS_STANDARDS : null,
@@ -247,10 +249,25 @@ export function boundReport(report: Report, limit = LIMIT_BYTES) {
 }
 
 function turnText(t: Turn) {
-  const { magazine, targetId, dischargeIndex } = t.input;
+  const { magazine, targetId, dischargeIndex, dischargeId, reserveId, throwAim, swapId } = t.input;
   const hand = t.hand?.map(c => knownAmmo[c.round].name + '#' + c.id + (c.mod ? '·' + MODS[c.mod].name : '')).join(' · ') ?? '재고 방식';
-  const order = magazine.map((r, i) => knownAmmo[r].name + (t.input.copyIds ? '#' + t.input.copyIds[i] : '')
-    + (i >= t.fired.length ? '(미발사)' : '')).join(' → ');
+  const chamber = t.before.chamber;
+  const order = magazine.map((r, i) => {
+    const id = t.input.copyIds?.[i];
+    const fired = t.before.throwables ? t.fired.some(c => c.copyId === id) : i < t.fired.length;
+    const status = id !== undefined && id === reserveId ? t.after.chamber?.id === id ? '(이월)' : '(이월 취소)'
+      : fired ? '' : '(미발사)';
+    return knownAmmo[r].name + (id === undefined ? '' : '#' + id) + status;
+  });
+  const tactical = !!throwAim || swapId !== undefined;
+  if (!tactical && !t.input.forceCool && !t.input.pass && !t.input.advance && chamber) {
+    order.unshift('약실 ' + knownAmmo[chamber.round].name + '#' + chamber.id);
+  }
+  const planned = order.length - Number(reserveId !== undefined);
+  const item = throwAim && t.before.throwables?.find(v => v?.id === throwAim.itemId);
+  const action = throwAim ? (item ? THROWABLES[item.kind].name : throwAim.itemId) + ' 투척 → ' + (throwAim.targetId ?? throwAim.center + '칸')
+    : swapId !== undefined ? '빠른 손 #' + swapId : t.input.forceCool ? '강제 냉각' : order.join(' → ') || '턴 넘기기';
+  const discharge = dischargeId !== undefined ? '#' + dischargeId : dischargeIndex === undefined ? '없음' : dischargeIndex + 1 + '번째';
   const form = t.input.formChoice;
   const override = form ? ' · 변태 지정 ' + (form.form ? MONSTERS[form.form].name : '무작위') : '';
   const changes = t.events.flatMap(event => event.type === 'transform' ? ['변태 · ' + MONSTERS[event.form].name]
@@ -259,10 +276,10 @@ function turnText(t: Turn) {
     : event.type === 'pull' && event.targets.length ? ['날갯짓 · ' + event.targets.length + '기 → ' + event.tile + '칸'] : []);
   const damage = t.incoming.map(hit => `
 ${source(hit)} · ${hit.before} → ${hit.after} (원피해 ${hit.raw})`).join('');
-  return `${t.number}턴 · 표적 ${targetId} · 방출 ${dischargeIndex === undefined ? '없음' : dischargeIndex + 1 + '번째'}
+  return `${t.number}턴 · 표적 ${targetId}${tactical ? '' : ' · 방출 ' + discharge}
 손패  ${hand}
-순서  ${t.input.exchangeId === undefined ? '' : '빠른 손 #' + t.input.exchangeId + ' · '}${t.input.forceCool ? '강제 냉각' : order || '턴 넘기기'}${override}${changes.length ? '\n' + changes.join(' · ') : ''}
-체력 ${t.before.hp} → ${t.after.hp} · 발사 ${t.fired.length}/${magazine.length}${t.complete ? '' : ' · 진행 중'}${damage}`;
+순서  ${t.input.exchangeId === undefined ? '' : '빠른 손 #' + t.input.exchangeId + ' · '}${action}${override}${changes.length ? '\n' + changes.join(' · ') : ''}
+체력 ${t.before.hp} → ${t.after.hp}${tactical ? '' : ' · 발사 ' + t.fired.length + '/' + planned}${t.complete ? '' : ' · 진행 중'}${damage}`;
 }
 
 const groups = (values: Record<string, number>) => Object.entries(values).map(([k, v]) => k + ' ' + v).join(', ') || '없음';

@@ -539,10 +539,11 @@ export function mountCombatPlanner(root: HTMLElement, game: CombatController, ac
         const number = chamber ? '🔒 약실' : held ? '↷ 이월' :
           tactical && (showOrder || game.hasChamber) ? (shotIndex < 0 || (!showOrder && shotIndex === i) ? '' : '발사 ' + (shotIndex + 1))
             : (i + 1) + '<span class="sr-only">번 칸</span>';
+        const blockedMove = shot && (shot.source === 'stop' || shot.source === 'lure') &&
+          (!shot.movement || shot.movement.from === shot.movement.to);
         const value = held ? '다음 사격' : blocked ? '열 차단' : unfired ? (deckMode ? '미발사' : '') :
-          boss && damage !== undefined ? '피해 ' + damage : shot && (shot.source === 'stop' || shot.source === 'lure') &&
-            (!shot.movement || shot.movement.from === shot.movement.to) ? '타격만' :
-            r ? slotValue(r, effects, shot, planning, deckMode) : '—';
+          boss && damage !== undefined ? '피해 ' + damage : r ?
+            slotValue(r, effects, shot, planning, deckMode) + (blockedMove ? '<span>타격만</span>' : '') : '—';
         const cell = chamber ? 'data-chamber title="교체할 수 없습니다. 다음 사격에 먼저 발사합니다."' :
           `data-slot="${i}" aria-pressed="${i === selected}"`;
         const markText = mark ? `<strong class="beat-mark" data-beat="${mark}">${mark}</strong> ` : '';

@@ -39,7 +39,7 @@ export function verifyFailure(report: Report) {
   if (report.distanceRule !== undefined && (!fourVersion(report.version) || report.distanceRule !== 'grid-v1')) throw Error('지원하지 않는 거리 규칙');
   if ((report.version >= SIX_VERSION || elevenVersion(report.version)) && (report.distanceRule !== 'grid-v1' || !Number.isSafeInteger(e.depth) ||
       e.depth < 1 || e.depth > (dVersion(report.version) ? D_DEPTH : report.version === SIX_VERSION ? SIX_DEPTH : FINAL_DEPTH) || e.catalysts !== undefined)) throw Error(dVersion(report.version) ? '심부 탐사 규칙 오류' : report.version === SIX_VERSION ? '6층 작전 규칙 오류' : '11층 작전 규칙 오류');
-  const run = report.version === RUN_VERSION ? createOperation(report.seed, report.build, report.runId)
+  const run = report.version === RUN_VERSION ? createOperation(report.seed, report.build, report.runId, 'deck', e.experiments)
     : report.version === 26 ? createV26Operation(report.seed, report.build, report.runId)
     : report.version === 25 ? createV25Operation(report.seed, report.build, report.runId)
     : report.version === 24 ? createV24Operation(report.seed, report.build, report.runId)

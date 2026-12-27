@@ -1,5 +1,7 @@
 /* 원정 D 판본 27의 장전판과 전장. 잠금 약실은 정규 칸이 넘칠 때에도 왼쪽에 남는다. */
 .tactical.lab-columns {
+  /* 손패의 보조 라벨이 바깥 문서의 스크롤 범위를 늘리지 않게 한다. */
+  position: relative;
   --amber: #ffce7e;
   --cyan: #98ecf3;
   grid-template-columns: minmax(0,1.24fr) minmax(435px,1fr);

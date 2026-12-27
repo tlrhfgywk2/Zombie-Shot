@@ -8,7 +8,7 @@ async function verifyDeck(page, historical = false) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
   assert.match(await loc('.cover-brief').innerText(), historical ? /6층 작전/ : /동굴 심부 탐사/);
-  for (const [guide, selector, count] of [['ammo', '[data-guide-round]', 25], ['gear', '[data-guide-item]', 27]]) {
+  for (const [guide, selector, count] of [['ammo', '[data-guide-round]', historical ? 25 : 27], ['gear', '[data-guide-item]', 27]]) {
     await click('[data-guide="' + guide + '"]');
     assert.equal(await loc(selector).count(), count);
     await click('[data-close-guide]');
@@ -27,7 +27,11 @@ async function verifyDeck(page, historical = false) {
     await loc('.run-content[data-phase="planning"] [data-copy]').first().waitFor();
     assert.equal(await cards.count(), 6);
     assert.equal(await loc('[data-fill]').innerText(), '0/4');
-    assert.deepEqual(await loc('[data-pile] summary b').allInnerTexts(), turn === 1 ? ['1', '6'] : ['7', '0']);
+    const piles = turn === 1 ? ['1', '6'] : ['7', '0'];
+    if (!historical) piles.push('0');
+    assert.deepEqual(await loc('[data-pile] summary b').allInnerTexts(), piles);
+    assert.equal(await loc('[data-kind="flash"]').count(), historical ? 0 : 1);
+    assert.equal(await loc('[data-chamber]').count(), 0);
     if (turn === 2) assert.match(await loc('.deal-note').innerText(), /12발 섞음/);
     for (let i = 0; i < 4; i++) await cards.nth(i).click();
     assert.equal(await loc('[data-fill]').innerText(), '4/4');
@@ -87,7 +91,7 @@ async function verifyDeck(page, historical = false) {
 async function verifyMutationEntry(page) {
   const loc = selector => page.locator(selector);
   const click = selector => loc(selector).click();
-  // d98caea에서 생성한 재고 모드 입구다. 새 작전은 v26 덱으로만 시작한다.
+  // d98caea에서 생성한 재고 모드 입구다. 새 작전은 v27 덱으로만 시작한다.
   const saved = await readFile(new URL('../src/run/fixtures/v19-stock-entry.json', import.meta.url), 'utf8');
   await page.evaluate(raw => localStorage.setItem('zombie-shot.extraction.linear.v19', raw), saved);
   await page.reload();
@@ -168,6 +172,19 @@ try {
       assert.equal(await marker.innerText(), expected);
       await verifyDeck(page);
       assert.equal(await marker.innerText(), expected);
+      // 변경 전 원정 도중의 26판 저장을 그대로 이어간다.
+      const { flight } = JSON.parse(await readFile(new URL('../src/run/fixtures/v26-before-chamber.json', import.meta.url), 'utf8'));
+      await page.evaluate(run => localStorage.setItem('zombie-shot.expedition-d.v26', JSON.stringify(run)), flight);
+      url.searchParams.set('rules', 'v26');
+      await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 20000 });
+      await page.locator('[data-guide="ammo"]').click();
+      assert.equal(await page.locator('[data-guide-round]').count(), 25);
+      await page.locator('[data-close-guide]').click();
+      await page.locator('[data-continue]').click();
+      await page.locator('.run-content[data-phase="planning"] [data-copy]').first().waitFor();
+      assert.equal(await page.locator('[data-pile="exhausted"],[data-kind="flash"],[data-chamber]').count(), 0);
+      assert.equal(await marker.innerText(), expected);
+      console.log('원정 26판 · 기존 사격 이후 이어하기 확인');
       // 동결된 구판의 입구를 독립 키에 복원하여 변태 기능도 계속 확인한다.
       const saved = await readFile(new URL('../src/run/fixtures/v25-pages.json', import.meta.url), 'utf8');
       await page.evaluate(raw => localStorage.setItem('zombie-shot.extraction.v25.six', raw), saved);

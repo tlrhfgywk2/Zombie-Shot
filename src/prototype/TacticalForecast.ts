@@ -12,7 +12,7 @@ export function tacticalForecast(game: CombatController, preview: LabFrame[]) {
   const turn = preview.find(f => f.kind === 'turn')?.state;
   const deck = turn?.deck;
   const events = preview.filter(f => f.kind === 'shot' || f.kind === 'support');
-  const waiting = game.canCool || canAdvance(state);
+  const waiting = state.phase !== 'planning' || game.canCool || canAdvance(state);
   const count = waiting ? 0 : game.firingCells.length;
   const fatal = end.phase === 'defeat';
   const won = end.phase === 'victory';
