@@ -101,6 +101,12 @@ function collect(r) {
     gearSpend:sum(r.shops.filter(o=>o.bought).map(o=>o.price)),upgradeSpend:r.costs.upgrade??0,
     throwSpend:r.costs.buyThrowable??0,expense:sum(r.fights.map(f=>f.spent)),
     pivot:0,inactive:0,neverActive:0,affordable:0,missed:0,inactiveSkipped:0};
+  // 작전 단위로 두 효과를 따로 발동한 것과 한 교전에서 같이 쓴 것을 분리한다.
+  record.serviceStreak=+r.fights.some(f=>active(f,'standardBarrel')&&active(f,'texturedGrip'));
+  record.serviceStreakWins=record.serviceStreak*win;
+  record.streakActive=+r.fights.some(f=>active(f,'texturedGrip'));
+  record.neverUsable=new Set(r.shops.filter(o=>!o.active && !r.shops.some(t=>t.id===o.id&&t.active) &&
+    !r.fights.some(f=>active(f,o.id))).map(o=>o.id)).size;
   const metrics={},damage={},early={},final={},ammo={};
   for(const f of r.fights){
     merge(metrics,f.metrics);merge(damage,f.damage);merge(ammo,f.ammo);

@@ -34,17 +34,17 @@ const items=csv('items'), stages=csv('stages');
 const itemName=(id,arm)=>g.attachmentDefinition(id,arm==='V27'?'current':'v28').name;
 const lookup=(split,p,arm)=>totals[[split,p,arm].join('/')];
 const rates=['# 작전별 완주와 짝 비교',
-  '한 행은 같은 시드·경로의 두 작전을 짝지어 비교한다. 차이는 앞에 쓴 군에서 뒤의 군을 뺀 완주율 차이(%p)다. 획득은 비교 대상만 완주, 손실은 기준만 완주한 쌍이다. 양쪽 성공·양쪽 실패를 포함해 네 칸의 합이 쌍 수다.',
+  '한 행은 같은 시드·경로의 두 작전을 짝지어 비교한다. 차이는 절 제목의 첫 군에서 둘째 군을 뺀 완주율 차이(%p)다. 표에서는 오른쪽 군에서 왼쪽 군을 뺀다. 획득은 비교 대상만 완주, 손실은 기준만 완주한 쌍이다. 양쪽 성공·양쪽 실패를 포함해 네 칸의 합이 쌍 수다.',
   '각 표의 전체 행은 시드 하나의 22개 프로필을 한 묶음으로 복원 추출했다. 프로필별 행은 시드 쌍을 복원 추출했다. 10,000회 백분위 구간으로 다중 비교를 보정하지 않았다. 차이가 없다는 증명에 사용할 수 없다.',
   'C32−A32만 진열 주기의 차이다. A32−V27은 목록·진열 자격·전투 규칙의 변화, C32−V27은 전체 변화다. [선호·대체 행동과 보류 경로](profiles.md)에서 판본 27의 대체 전략을 확인할 수 있다.'];
 const exposure=['# 부착물별 진열과 실제 사용',
   '세 표의 수치는 해당 분할·실험군의 22개 프로필을 합산했다. 같은 시드의 프로필끼리 독립된 표본이라고 가정하지 않는다. 원자료는 [품목별](items.csv)과 [프로필·품목별](build-items.json.gz)로 나뉜다.',
-  '진열 가능은 방문 시 자격이 있는 미보유 장비였던 작전 수다. 공통 진열은 A32·C32에서 둘 다 도달한 교전과 갱신 차수에 한 번이라도 나온 작전 수다. 첫 방문은 그 장비를 처음 본 상점의 평균 순번이다. 첫 부족과 재등장은 한 번 이상 본 작전이 분모다. 재구매 기회는 첫 부족 중 추후 살 수 있었던 작전이다.',
-  '구매 가능은 개별 진열 직후의 잔액으로 가격을 낼 수 있던 횟수다. 치료 뒤 열은 응급처치를 우선하는 정책이 처음 장비를 비교하는 때를 기준으로 한다. 미구매는 그중 사지 않은 횟수다. 미가동은 당시 덱에 사용 조건이 부족했던 진열이다. 전환은 당시 조건이 안 맞아도 산 뒤 실제 발동한 작전이다. 실제로 구매했을 때의 잔액도 원장에 따로 남겼다.',
+  '진열 가능은 방문 시 자격이 있는 미보유 장비였던 작전 수다. 공통 진열은 A32·C32에서 둘 다 도달한 교전과 갱신 차수에서 해당 군이 그 품목을 한 번이라도 본 작전 수다. 첫 방문은 그 장비를 처음 본 상점의 평균 순번이다. 첫 부족과 재등장은 한 번 이상 본 작전이 분모다. 나중에 구매 가능은 첫 부족 중 추후 살 수 있었던 작전이다.',
+  '구매 가능은 개별 진열 직후의 잔액으로 가격을 낼 수 있던 횟수다. 치료 뒤 열은 응급처치를 우선하는 정책이 처음 장비를 비교하는 때를 기준으로 한다. 미구매는 진열 직후 가격을 낼 수 있었지만 사지 않은 횟수다. 미가동은 당시 덱에 사용 조건이 부족했던 진열이다. 전환은 당시 조건이 안 맞아도 산 뒤 실제 발동한 작전이다. 실제로 구매했을 때의 잔액도 원장에 따로 남겼다.',
   '구매·장착·발동·강화·교체는 해당 사건이 한 번 이상 있던 작전 수다. 장착은 그 장비로 교전에 진입한 경우, 교체는 장착 중 다른 장비로 바뀐 경우다. 미발동은 보관만 한 경우를 포함한다. 발동 합은 판정기가 기록한 횟수로 직접 타격별 발동과 탄창·턴별 발동의 단위가 다르다. 발동한 작전이 30개 미만이면 †로 표시했다.'];
 const fights=['# 교전과 조달',
- '모든 평균은 패배를 포함한다. 교전 수, 체력 손실, 피격, 투척, 구매와 장비는 작전당 평균이다. 피격은 체력이 실제로 감소한 사건 수다. 종료 체력은 작전 종료 시점이고 결전 진입 시 체력 회복을 적용한다. [단계별 원자료](stages.csv)에 진입과 종료 체력 합계가 있다.',
- '일반 구간은 중간 보스를 포함한 1~18전이다. 결전은 19~21전이다. 갈퀴와 망치는 공격 예정 턴 시작에 살아 있던 팔의 차단 기준 도달 수다. 팔 파괴와 본체 처치도 가능하므로 예방한 피격 수와 다르다. 박동은 두 정규 칸이 실제 발사됐을 때 각각 잃은 체력과 판정 성공 수를 센다. 심연은 정규 기록이 있는 턴의 마지막 정규 실탄 체력 손실과 즉시 메아리 적중을 센다. 약실은 정규 칸에서 제외한다.'];
+ '모든 평균은 패배를 포함한다. 교전 수, 체력 손실, 피격, 투척, 구매와 장비는 작전당 평균이다. 피격은 체력이 실제로 감소한 프레임 수다. 동시 피해는 한 번으로 세고 투척은 명령별로 확인한다. 종료 체력은 작전 종료 시점이고 결전 진입 시 체력 회복을 적용한다. [단계별 원자료](stages.csv)에 진입과 종료 체력 합계가 있다.',
+ '일반 구간은 중간 보스를 포함한 1~18전이다. 결전은 19~21전이다. 갈퀴와 망치는 공격 예정 턴 시작에 살아 있던 팔의 차단 기준 도달 수다. 팔 파괴와 본체 처치도 가능하므로 예방한 피격 수와 다르다. 박동 성공의 분모는 빈칸 실패를 포함한 전체 판정 수다. 약·강 평균은 두 정규 칸이 실제 발사된 경우에만 각각 잃은 체력을 집계한다. 심연은 정규 기록이 있는 턴의 마지막 정규 실탄 체력 손실과 즉시 메아리 적중을 센다. 약실은 정규 칸에서 제외한다.'];
 const where=(split,arm,p)=>[split,p,arm].join('/');
 for(const split of splits){
   const s=splitName[split];
@@ -68,7 +68,7 @@ for(const split of splits){
     const rows=items.filter(r=>r.split===split&&r.arm===a);
     const label=r=>itemName(r.item,a)+(r.activated<30?' †':'');
     exposure.push('### '+a+' · 첫 진열과 재등장',
-      table(['이름','가능/작전','노출/가능','공통 진열','첫 방문','첫 부족','재등장','재구매 기회/첫 부족','이후 구매'],rows.map(r=>[
+      table(['이름','가능/작전','노출/가능','공통 진열','첫 방문','첫 부족','재등장','나중에 구매 가능/첫 부족','이후 구매'],rows.map(r=>[
         label(r),fraction(r.eligible,r.runs),fraction(r.shown,r.eligible),a==='V27'?'—':r.commonAddress,avg(r.firstVisit,r.shown),
         r.firstShort,r.reshown,fraction(r.recovered,r.firstShort),r.recoveredBuy])),
       '### '+a+' · 가격과 활용',
@@ -104,6 +104,53 @@ for(const split of splits){
     })));
 }
 write('pairs',rates);
+const slots=csv('slots');
+const focus=['# 자연 획득 뒤 실제로 쓴 조합과 부위 경쟁',
+  '작전 합계에는 사망과 조기 종료도 포함한다. 특정 장비 장착과 교전 길이는 결과와 관련이 있으므로 조건별 승수가 장비의 효과 크기를 뜻하지 않는다. 같은 상황의 대조는 [통제 전투](control.md)를 본다.'];
+for(const split of splits) {
+  focus.push('## '+splitName[split]+' · 표준탄과 단발',
+    '동시 발동은 같은 교전에서 제식 총열과 연사 그립을 모두 발동한 작전이다. 같은 발에 적용될 필요는 없다. 지원 유무에 따른 단발 및 두 발은 공격탄 수로 구분한 계획 횟수다. 시작 덱은 탄종과 수량을 고정했지만 장비와 개조를 허용했다.',
+    table(['정책','군','완주/작전','연사 발동 작전','동시 발동 작전 중 완주','지원 없는 단발','지원 단발','두 발','발사 계획'],
+      ['all','standard','retain','resonance','solo','mixed'].flatMap(p=>arms.map(a=>{
+        const {run:r,n,metrics:m}=lookup(split,p,a);
+        return [name(p),a,fraction(r.win,n),r.streakActive,fraction(r.serviceStreakWins,r.serviceStreak),m.bareSolo??0,
+          m.supportedSolo??0,m.twoAttack??0,(m.full??0)+(m.partial??0)+(m.chamberOnly??0)];
+      }))),
+    '## '+splitName[split]+' · 구매하지 못한 기회와 선구매',
+    '첫 부족은 처음 봤을 때 돈이 부족한 작전·품목 쌍이다. 회복은 나중 진열 때 잔액이 충분했던 경우, 회복 구매는 나중에 실제 산 경우다. 선구매는 덱 사용 조건을 갖추기 전에 산 경우다. 미활용 종류는 진열될 때마다 덱 조건이 맞지 않았고 끝까지 발동 기록도 없는 품목의 작전당 평균이다. 나중에 쓸 수 있게 되었지만 재진열되지 않은 품목도 들어갈 수 있다.',
+    table(['군','15곳 방문/작전','첫 부족/첫 노출','회복/첫 부족','회복 구매','선구매 후 발동/선구매','미발동/구매','미활용 종류'],
+      arms.map(a=>{
+        const list=items.filter(r=>r.split===split&&r.arm===a);
+        const sum=k=>list.reduce((total,r)=>total+r[k],0);
+        const {run:r,n}=lookup(split,'all',a);
+        return [a,fraction(study.choices[split+'/'+a+'/15'],n),fraction(sum('firstShort'),sum('shown')),
+          fraction(sum('recovered'),sum('firstShort')),sum('recoveredBuy'),fraction(sum('pivot'),sum('earlyBought')),
+          fraction(r.neverActive,r.gear),avg(r.neverUsable,n)];
+      })),
+    '### 등급별 두 번째 기회',
+    '진열 횟수는 같은 작전 안에서도 여러 번 셀 수 있다. 그 외에는 작전과 품목을 묶어 한 번씩 센다. 첫 잔액은 치료 전 기준이다. 보유권을 얻으면 더 이상 진열되지 않는다.',
+    table(['군','등급','진열 횟수','첫 노출/자격','첫 부족','재등장/첫 노출','구매 가능해짐/첫 부족','부족 뒤 구매','총 구매'],
+      arms.flatMap(a=>['common','advanced','rare'].map((tier,i)=>{
+        const rows=items.filter(r=>r.arm===a && r.split===split &&
+          g.attachmentDefinition(r.item,a==='V27'?'current':'v28').rarity===tier);
+        const sum=k=>rows.reduce((v,r)=>v+r[k],0);
+        return [a,['일반','고급','희귀'][i],sum('displays'),fraction(sum('shown'),sum('eligible')),sum('firstShort'),
+          fraction(sum('reshown'),sum('shown')),fraction(sum('recovered'),sum('firstShort')),sum('recoveredBuy'),sum('owned')];
+      }))),
+    '## '+splitName[split]+' · 장착한 교전',
+    '일반은 1~18전, 결전은 19~21전이다. 단기는 3턴 이하, 장기는 4턴 이상이다. 각 값은 해당 부품을 장착한 교전 전체의 합이다. 충격 피해와 폭발 피해는 장비 자체의 추가분으로 분리할 수 없다. 이동은 저지·유인 이동 기록의 합이다. 발동이 30교전 미만인 행은 †로 표시한다.');
+  for(const a of ['A32','C32']) {
+    const rows=slots.filter(r=>r.split===split&&r.arm===a&&['matchBarrel','fractureBarrel','heavyBarrel','compressionDetonator',
+      'rapidCharger','capacitorCoil','targetDesignator','pistolScope','burnGrip','returnGrip'].includes(r.item));
+    const key=r=>[r.item,r.phase,r.duration].join('/');
+    rows.sort((x,y)=>key(x).localeCompare(key(y),'en'));
+    focus.push('### '+a,table(['부착물','구간','길이','발동 교전/장착','승리','턴','방출','충격 피해','기폭','기폭 개조','폭발 피해','이동','표준 소진','새 이월','회송'],
+      rows.map(r=>[itemName(r.item,a)+(r.activeFights<30?' †':''),r.phase==='boss'?'결전':'일반',r.duration==='short'?'단기':'장기',
+        fraction(r.activeFights,r.fights),r.won,r.turns,r.release,r.shock,r.blasts,r.keep,r.explosion,r.stops+r.lures,
+        r.standardExhausted,r.carried,r.returned])));
+  }
+}
+write('focus',focus);
 write('items',exposure);
 write('combat',fights);
 console.log('비교·품목·교전 표 생성 완료',dir);

@@ -33,6 +33,8 @@ export function upgradePanel(run: RunState, choice?: string) {
     if (run.version === 28 && selected === 'heavyBarrel') {
       const percent = (n: number) => n / 2 - 25;
       effect = `첫 직격 · 공격탄 1발 +${chain.value}% → +${value}% · 2발 +${percent(chain.value)}% → +${percent(value)}%`;
+    } else if (run.version === 28 && selected === 'microRedDot') {
+      effect = `격발 전 체력 30% 이하인 주 표적에 첫 직격 +${chain.value} → +${value} · 그 발로 처치 시 다음 손 뽑기 +1 유지`;
     } else if (run.version === 28 && selected === 'pistolScope') {
       effect = `6칸 이상 첫 직격 +${chain.value} → +${value} · 이번 턴 밀어낸 적은 추가 +${chain.value + 1} → +${value + 1}`;
     } else if (selected === 'targetDesignator') {

@@ -30,8 +30,9 @@ await server.listen();
 const base='http://127.0.0.1:'+server.httpServer.address().port+'/Zombie-Shot/';
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
 const errors=[];
+const emptyOnly=process.argv.includes('--desktop-empty');
 try {
-  for(const phone of [false,true]) {
+  for(const phone of emptyOnly?[false]:[false,true]) {
     const page=await browser.newPage({viewport:phone?{width:390,height:844}:{width:1440,height:900},hasTouch:phone,isMobile:phone});
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
     page.setDefaultTimeout(90000);
@@ -61,7 +62,14 @@ try {
       const early=test==='early';
       await page.goto(base+'?runDebug=1&operation=d&encounter='+(early?1:11)+'&chamber=1&case='+test+'&capacity='+(early?6:4)+'&seed=P1-'+test+'#continue');
       await begin();
-      if(test==='burn') await snap('empty');
+      if(test==='burn') {
+        // 첫 WebGL 프레임을 포함하도록 장전 입력이 실제로 처리된 뒤 비운다.
+        await pick(1);
+        await press(at('[data-empty]'));
+        assert.equal(await at('[data-copy][aria-pressed=true]').count(),0);
+        await snap('empty');
+        if(emptyOnly) break;
+      }
       await pick(early?6:3);
       if(early){
         assert.ok(await at('[data-unfired]').count());

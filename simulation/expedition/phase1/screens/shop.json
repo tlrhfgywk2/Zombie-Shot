@@ -1,0 +1,710 @@
+{
+  "seed": "저배율-13",
+  "plan": {
+    "policy": "search",
+    "route": "safe",
+    "build": "mixed",
+    "budget": 10,
+    "edition": 28,
+    "arm": "C32"
+  },
+  "config": {
+    "edition": 28,
+    "sampler": "C32",
+    "pool": 32,
+    "tiers": [
+      10,
+      19,
+      3
+    ],
+    "eligibility": "chamber-only-v28",
+    "rules": "675e638509223abc664ae6fccb395d5eed48410e8ae4e778b3668cb39cf7d666"
+  },
+  "results": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "snapshots": [
+        "d-shop.png",
+        "d-all-owned-fixture.png",
+        "d-rerolled.png",
+        "d-stored.png",
+        "d-upgrade.png",
+        "d-bought.png",
+        "d-equipped.png",
+        "d-loaded.png",
+        "d-combat-resumed.png",
+        "d-v27-grip.png",
+        "d-removal-threshold.png"
+      ],
+      "checkpoints": [
+        {
+          "name": "상점 입장",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 23,
+          "phase": "shop",
+          "credits": 8,
+          "ownedAttachments": [
+            "openingSight"
+          ],
+          "attachments": {
+            "optic": "openingSight"
+          },
+          "attachmentLevels": {
+            "openingSight": 0
+          },
+          "offer": "encounter-5/shop/0/tacticalGrip",
+          "bagHash": "53760e4d18ed5518689922bc38885a350aeace1b70308557cfe5265696d27542"
+        },
+        {
+          "name": "최초 진열 복원",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 23,
+          "phase": "shop",
+          "credits": 8,
+          "ownedAttachments": [
+            "openingSight"
+          ],
+          "attachments": {
+            "optic": "openingSight"
+          },
+          "attachmentLevels": {
+            "openingSight": 0
+          },
+          "offer": "encounter-5/shop/0/tacticalGrip",
+          "bagHash": "53760e4d18ed5518689922bc38885a350aeace1b70308557cfe5265696d27542"
+        },
+        {
+          "name": "첫 무료 교체",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 24,
+          "phase": "shop",
+          "credits": 8,
+          "ownedAttachments": [
+            "openingSight"
+          ],
+          "attachments": {
+            "optic": "openingSight"
+          },
+          "attachmentLevels": {
+            "openingSight": 0
+          },
+          "offer": "encounter-5/shop/1/pistolScope",
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2"
+        },
+        {
+          "name": "교체 후 이어하기",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 24,
+          "phase": "shop",
+          "credits": 8,
+          "ownedAttachments": [
+            "openingSight"
+          ],
+          "attachments": {
+            "optic": "openingSight"
+          },
+          "attachmentLevels": {
+            "openingSight": 0
+          },
+          "offer": "encounter-5/shop/1/pistolScope",
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2"
+        },
+        {
+          "name": "구매 후 보관",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 25,
+          "phase": "shop",
+          "credits": 4,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "openingSight"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 0
+          },
+          "offer": "encounter-5/shop/1/pistolScope",
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2"
+        },
+        {
+          "name": "조준경 교체",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 26,
+          "phase": "shop",
+          "credits": 4,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "pistolScope"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 0
+          },
+          "offer": "encounter-5/shop/1/pistolScope",
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2"
+        },
+        {
+          "name": "조준경 강화",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 27,
+          "phase": "shop",
+          "credits": 1,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "pistolScope"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 1
+          },
+          "offer": "encounter-5/shop/1/pistolScope",
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2"
+        },
+        {
+          "name": "다음 교전 진입",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 30,
+          "phase": "combat",
+          "credits": 1,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "pistolScope"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 1
+          },
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2"
+        },
+        {
+          "name": "한 발 발사",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 31,
+          "phase": "combat",
+          "credits": 1,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "pistolScope"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 1
+          },
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2",
+          "inFlight": [
+            {
+              "targetId": "encounter-6-1-e1",
+              "magazine": [
+                "standard"
+              ],
+              "cells": [
+                0
+              ],
+              "turn": 0,
+              "copyIds": [
+                3
+              ]
+            }
+          ]
+        },
+        {
+          "name": "전투 이어하기",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 31,
+          "phase": "combat",
+          "credits": 1,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "pistolScope"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 1
+          },
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2",
+          "inFlight": [
+            {
+              "targetId": "encounter-6-1-e1",
+              "magazine": [
+                "standard"
+              ],
+              "cells": [
+                0
+              ],
+              "turn": 0,
+              "copyIds": [
+                3
+              ]
+            }
+          ]
+        },
+        {
+          "name": "이전 판본 재개 후 v28 원본 유지",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 31,
+          "phase": "combat",
+          "credits": 1,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "pistolScope"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 1
+          },
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2",
+          "inFlight": [
+            {
+              "targetId": "encounter-6-1-e1",
+              "magazine": [
+                "standard"
+              ],
+              "cells": [
+                0
+              ],
+              "turn": 0,
+              "copyIds": [
+                3
+              ]
+            }
+          ]
+        },
+        {
+          "name": "제식 총열 구매",
+          "seed": "제식-55",
+          "standardCount": 10,
+          "revision": 23,
+          "phase": "shop",
+          "credits": 8,
+          "ownedAttachments": [
+            "standardBarrel"
+          ],
+          "attachments": {
+            "barrel": "standardBarrel"
+          },
+          "attachmentLevels": {},
+          "offer": "encounter-5/shop/0/standardBarrel",
+          "bagHash": "1a868535ae4affea6db7553fd077ca94d547df440050388c0736c2f6ddcf2168"
+        },
+        {
+          "name": "표준탄 9발",
+          "seed": "제식-55",
+          "standardCount": 9,
+          "revision": 24,
+          "phase": "shop",
+          "credits": 6,
+          "ownedAttachments": [
+            "standardBarrel"
+          ],
+          "attachments": {
+            "barrel": "standardBarrel"
+          },
+          "attachmentLevels": {},
+          "offer": "encounter-5/shop/0/standardBarrel",
+          "bagHash": "1a868535ae4affea6db7553fd077ca94d547df440050388c0736c2f6ddcf2168"
+        },
+        {
+          "name": "표준탄 8발",
+          "seed": "제식-55",
+          "standardCount": 8,
+          "revision": 25,
+          "phase": "shop",
+          "credits": 4,
+          "ownedAttachments": [
+            "standardBarrel"
+          ],
+          "attachments": {
+            "barrel": "standardBarrel"
+          },
+          "attachmentLevels": {},
+          "offer": "encounter-5/shop/0/standardBarrel",
+          "bagHash": "1a868535ae4affea6db7553fd077ca94d547df440050388c0736c2f6ddcf2168"
+        }
+      ],
+      "combat": {
+        "preview": "기본 피해\n9",
+        "targetId": "encounter-6-1-e1",
+        "maxHp": 169,
+        "hp": 160
+      }
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "snapshots": [
+        "m-shop.png",
+        "m-all-owned-fixture.png",
+        "m-rerolled.png",
+        "m-stored.png",
+        "m-upgrade.png",
+        "m-bought.png",
+        "m-equipped.png",
+        "m-loaded.png",
+        "m-combat-resumed.png",
+        "m-v27-grip.png",
+        "m-removal-threshold.png"
+      ],
+      "checkpoints": [
+        {
+          "name": "상점 입장",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 23,
+          "phase": "shop",
+          "credits": 8,
+          "ownedAttachments": [
+            "openingSight"
+          ],
+          "attachments": {
+            "optic": "openingSight"
+          },
+          "attachmentLevels": {
+            "openingSight": 0
+          },
+          "offer": "encounter-5/shop/0/tacticalGrip",
+          "bagHash": "53760e4d18ed5518689922bc38885a350aeace1b70308557cfe5265696d27542"
+        },
+        {
+          "name": "최초 진열 복원",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 23,
+          "phase": "shop",
+          "credits": 8,
+          "ownedAttachments": [
+            "openingSight"
+          ],
+          "attachments": {
+            "optic": "openingSight"
+          },
+          "attachmentLevels": {
+            "openingSight": 0
+          },
+          "offer": "encounter-5/shop/0/tacticalGrip",
+          "bagHash": "53760e4d18ed5518689922bc38885a350aeace1b70308557cfe5265696d27542"
+        },
+        {
+          "name": "첫 무료 교체",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 24,
+          "phase": "shop",
+          "credits": 8,
+          "ownedAttachments": [
+            "openingSight"
+          ],
+          "attachments": {
+            "optic": "openingSight"
+          },
+          "attachmentLevels": {
+            "openingSight": 0
+          },
+          "offer": "encounter-5/shop/1/pistolScope",
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2"
+        },
+        {
+          "name": "교체 후 이어하기",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 24,
+          "phase": "shop",
+          "credits": 8,
+          "ownedAttachments": [
+            "openingSight"
+          ],
+          "attachments": {
+            "optic": "openingSight"
+          },
+          "attachmentLevels": {
+            "openingSight": 0
+          },
+          "offer": "encounter-5/shop/1/pistolScope",
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2"
+        },
+        {
+          "name": "구매 후 보관",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 25,
+          "phase": "shop",
+          "credits": 4,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "openingSight"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 0
+          },
+          "offer": "encounter-5/shop/1/pistolScope",
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2"
+        },
+        {
+          "name": "조준경 교체",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 26,
+          "phase": "shop",
+          "credits": 4,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "pistolScope"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 0
+          },
+          "offer": "encounter-5/shop/1/pistolScope",
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2"
+        },
+        {
+          "name": "조준경 강화",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 27,
+          "phase": "shop",
+          "credits": 1,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "pistolScope"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 1
+          },
+          "offer": "encounter-5/shop/1/pistolScope",
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2"
+        },
+        {
+          "name": "다음 교전 진입",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 30,
+          "phase": "combat",
+          "credits": 1,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "pistolScope"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 1
+          },
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2"
+        },
+        {
+          "name": "한 발 발사",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 31,
+          "phase": "combat",
+          "credits": 1,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "pistolScope"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 1
+          },
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2",
+          "inFlight": [
+            {
+              "targetId": "encounter-6-1-e1",
+              "magazine": [
+                "standard"
+              ],
+              "cells": [
+                0
+              ],
+              "turn": 0,
+              "copyIds": [
+                3
+              ]
+            }
+          ]
+        },
+        {
+          "name": "전투 이어하기",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 31,
+          "phase": "combat",
+          "credits": 1,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "pistolScope"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 1
+          },
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2",
+          "inFlight": [
+            {
+              "targetId": "encounter-6-1-e1",
+              "magazine": [
+                "standard"
+              ],
+              "cells": [
+                0
+              ],
+              "turn": 0,
+              "copyIds": [
+                3
+              ]
+            }
+          ]
+        },
+        {
+          "name": "이전 판본 재개 후 v28 원본 유지",
+          "seed": "저배율-13",
+          "standardCount": 10,
+          "revision": 31,
+          "phase": "combat",
+          "credits": 1,
+          "ownedAttachments": [
+            "openingSight",
+            "pistolScope"
+          ],
+          "attachments": {
+            "optic": "pistolScope"
+          },
+          "attachmentLevels": {
+            "openingSight": 0,
+            "pistolScope": 1
+          },
+          "bagHash": "d13e8c295b31220402341936a7a2b4a92aee1e994497e31e76e6cd12d77c1aa2",
+          "inFlight": [
+            {
+              "targetId": "encounter-6-1-e1",
+              "magazine": [
+                "standard"
+              ],
+              "cells": [
+                0
+              ],
+              "turn": 0,
+              "copyIds": [
+                3
+              ]
+            }
+          ]
+        },
+        {
+          "name": "제식 총열 구매",
+          "seed": "제식-55",
+          "standardCount": 10,
+          "revision": 23,
+          "phase": "shop",
+          "credits": 8,
+          "ownedAttachments": [
+            "standardBarrel"
+          ],
+          "attachments": {
+            "barrel": "standardBarrel"
+          },
+          "attachmentLevels": {},
+          "offer": "encounter-5/shop/0/standardBarrel",
+          "bagHash": "1a868535ae4affea6db7553fd077ca94d547df440050388c0736c2f6ddcf2168"
+        },
+        {
+          "name": "표준탄 9발",
+          "seed": "제식-55",
+          "standardCount": 9,
+          "revision": 24,
+          "phase": "shop",
+          "credits": 6,
+          "ownedAttachments": [
+            "standardBarrel"
+          ],
+          "attachments": {
+            "barrel": "standardBarrel"
+          },
+          "attachmentLevels": {},
+          "offer": "encounter-5/shop/0/standardBarrel",
+          "bagHash": "1a868535ae4affea6db7553fd077ca94d547df440050388c0736c2f6ddcf2168"
+        },
+        {
+          "name": "표준탄 8발",
+          "seed": "제식-55",
+          "standardCount": 8,
+          "revision": 25,
+          "phase": "shop",
+          "credits": 4,
+          "ownedAttachments": [
+            "standardBarrel"
+          ],
+          "attachments": {
+            "barrel": "standardBarrel"
+          },
+          "attachmentLevels": {},
+          "offer": "encounter-5/shop/0/standardBarrel",
+          "bagHash": "1a868535ae4affea6db7553fd077ca94d547df440050388c0736c2f6ddcf2168"
+        }
+      ],
+      "combat": {
+        "preview": "기본 피해\n9",
+        "targetId": "encounter-6-1-e1",
+        "maxHp": 169,
+        "hp": 160
+      }
+    }
+  ],
+  "errors": []
+}

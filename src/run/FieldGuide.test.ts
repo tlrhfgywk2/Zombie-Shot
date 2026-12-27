@@ -71,9 +71,10 @@ it('강화 비교는 달라지는 수치와 고정 이동 보너스를 구분한
   const run = createOperation('강화 수치');
   run.phase = 'shop';
   run.credits = 20;
-  run.ownedAttachments = ['heavyBarrel','pistolScope','targetDesignator','standardBarrel'];
+  run.ownedAttachments = ['heavyBarrel','pistolScope','targetDesignator','standardBarrel','microRedDot'];
   run.attachmentLevels = { heavyBarrel: 2, pistolScope: 1, targetDesignator: 1 };
   expect(upgradePanel(run, 'heavyBarrel')).toContain('공격탄 1발 +120% → +130% · 2발 +35% → +40%');
+  expect(upgradePanel(run, 'microRedDot')).toContain('첫 직격 +2 → +3 · 그 발로 처치 시 다음 손 뽑기 +1 유지');
   expect(upgradePanel(run, 'pistolScope')).toContain('첫 직격 +3 → +4 · 이번 턴 밀어낸 적은 추가 +4 → +5');
   expect(upgradePanel(run, 'targetDesignator')).toContain('폭발치 +4 → +5 · 그 발로 적 이동 시 추가 +2 유지');
   expect(upgradePanel(run)).not.toContain('제식 총열');

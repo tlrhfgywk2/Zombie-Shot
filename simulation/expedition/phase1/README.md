@@ -1,6 +1,6 @@
 # 원정 D 부착물 1차 실험 재현
 
-[판정과 권고](../../../docs/expedition-attachments-phase1.md) · [전략과 대안](profiles.md) · [동일 전투와 동가 덱](control.md) · [상점 분포](distribution.md) · [완주 쌍](pairs.md) · [장비별 사용](items.md) · [교전·결전](combat.md) · [회송 대조](retention.md)
+[판정과 권고](../../../docs/expedition-attachments-phase1.md) · [전략과 대안](profiles.md) · [동일 전투와 동가 덱](control.md) · [상점 분포](distribution.md) · [완주 쌍](pairs.md) · [장비별 사용](items.md) · [교전·결전](combat.md) · [부위 경쟁과 재진열](focus.md) · [회송 대조](retention.md) · [두 해상도](screens/README.md) · [27판 복원 기록](v27.json)
 
 ## 실험 조건
 
@@ -87,7 +87,7 @@ npm run check:ammo-spec
 npm run verify:report -- src/run/fixtures/v21-furnace-report.json
 npm run lint
 npm run build
-npm install --prefix simulation/browser.local --no-save --ignore-scripts playwright-core@1.57.0
+npm install --prefix simulation/browser.local --no-save --ignore-scripts playwright-core@1.66.1
 export PLAYWRIGHT_MODULE="$PWD/simulation/browser.local/node_modules/playwright-core"
 export CHROMIUM_PATH="$(command -v chromium || command -v google-chrome)"
 node tools/phase1/screens.mjs

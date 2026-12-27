@@ -46,4 +46,32 @@ for(const [tier,weight] of Object.entries(rates)) {
   deltas.push(names[tier]+' '+z.toFixed(2));
 }
 blocks.push('무구매 등급 횟수의 이항 표준오차 기준 편차는 '+deltas.join(', ')+'였다. 장비별 30칸의 첫 노출 분포는 [원자료](distribution.json)의 first, 두 종류를 모두 본 시점은 pairAt에 있다.');
+
+
+// 관측한 희귀 빈도 편차가 독립된 두 번째 시드군에서도 나타나는지 첫 난수만 재확인한다.
+function rawTiers(start) {
+  const counts={common:0,advanced:0,rare:0};
+  for(let i=start;i<start+sample;i++){
+    const seed=measure.prefix+i;
+    for(const d of api.dShops){
+      const fork=api.forks.indexOf(d);
+      const enc=api.operationAt(api.D,d,seed).routes[fork<0?0:Number(api.routes.mixed[fork])-1];
+      for(const index of [0,1]){
+        const key=JSON.stringify([api.D,seed,enc.id+'/shop/'+index]);
+        const u=api.seededRandom(key+':gear')()*105;
+        counts[u<65?'common':u<100?'advanced':'rare']++;
+      }
+    }
+  }
+  return counts;
+}
+const original=rawTiers(1);
+const extra=rawTiers(1+sample);
+for(const [tier,value] of Object.entries(original)){
+  assert.equal(value,measure.open.C32.byTier[tier].n);
+  assert.equal(value,measure.open.A32.byTier[tier].n);
+}
+const sd=Math.sqrt(30*sample*rates.rare*(1-rates.rare));
+blocks.push('### 희귀 등급 편차 점검',
+  '양쪽에서 같은 희귀 횟수가 나와 원래 :gear의 첫 난수만 다시 읽었다. 최초 표본과 원래 난수의 등급별 횟수가 모두 같았다. 추가로 ZS-P1-shop-10001~20000에서 같은 주소의 첫 난수만 검사했다. 두 번째 300,000회 중 일반 '+extra.common+'회, 고급 '+extra.advanced+'회, 희귀 '+extra.rare+'회로 희귀 편차는 '+((extra.rare-30*sample*rates.rare)/sd).toFixed(2)+' 표준오차였다. 두 번째 표본은 진열·구매 실험에 합산하지 않았다.');
 save(root+'/distribution.md',blocks.join('\n\n')+'\n');
