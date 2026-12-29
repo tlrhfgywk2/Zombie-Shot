@@ -19,29 +19,11 @@ export function mountThrowablePanel(root: HTMLElement, game: CombatController) {
   const columns = root.querySelector<HTMLElement>('.lab-columns')!;
   const field = columns.querySelector<HTMLElement>('.lab-field')!;
   columns.classList.add('tactical');
-  columns.dataset.view = 'field';
-  columns.insertAdjacentHTML('afterbegin', `<nav class="battle-tabs" aria-label="교전 화면">
-    <button data-view="field" aria-pressed="true">전장 · 투척 <span></span></button>
-    <button data-view="load" aria-pressed="false">장전 · 발사 <span></span></button>
-  </nav><div class="battle-summary"></div>`);
+  field.querySelector('.run-scene-dock')!.insertAdjacentHTML('beforeend', '<div class="battle-summary"></div>');
   field.insertAdjacentHTML('beforeend', '<div class="throw-panel" aria-label="투척물"></div>');
   const panel = field.querySelector<HTMLElement>('.throw-panel')!;
-  const tabs = columns.querySelector<HTMLElement>('.battle-tabs')!;
-  const main = columns.closest<HTMLElement>('.combat-lab')!;
-  const offsets: Record<string, number> = {};
   const listeners = new AbortController();
   const { signal } = listeners;
-  function switchView(view: string) {
-    if (columns.dataset.view === view) return;
-    offsets[columns.dataset.view!] = main.scrollTop;
-    columns.dataset.view = view;
-    for (const b of tabs.querySelectorAll('button')) b.setAttribute('aria-pressed', String(view === b.dataset.view));
-    main.scrollTop = offsets[view] ?? 0;
-  }
-  tabs.addEventListener('click', event => {
-    const view = (event.target as Element).closest('button')?.dataset.view;
-    if (view) switchView(view);
-  }, { signal });
   panel.addEventListener('click', event => {
     const button = (event.target as Element).closest('button');
     if (!button || button.disabled) return;
@@ -56,11 +38,7 @@ export function mountThrowablePanel(root: HTMLElement, game: CombatController) {
 
   window.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || document.querySelector('dialog[open]') ||
-        game.state.phase !== 'planning') return;
-    if (!game.aim) {
-      if (/^[1-6]$/.test(event.key) && matchMedia('(max-width: 900px)').matches) switchView('load');
-      return;
-    }
+        game.state.phase !== 'planning' || !game.aim) return;
     const direction = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
     if (event.key === 'Escape') game.cancelThrow();
     else if (direction) game.adjustThrow(direction);
@@ -84,13 +62,11 @@ export function mountThrowablePanel(root: HTMLElement, game: CombatController) {
     const danger = end.phase === 'defeat' ? '사망 예상' : loss ? '피격 −' + loss :
       end.phase === 'victory' ? '승리 예상' : preview.length && end.phase === 'planning' ? '피격 없음' : '피격 미정';
     const beacons = pending.map(d => d.center + '칸').join(' · ');
-    tabs.querySelector(':scope > button[data-view="field"] span')!.textContent = slots.filter(Boolean).length + '/2';
-    tabs.querySelector(':scope > button[data-view="load"] span')!.textContent = game.firingCells.length + '발';
     columns.querySelector('.battle-summary')!.innerHTML = [
-      gun ? `<span>◎ ${name(gun)} · ${gun.grid!.tile}칸</span>` : '',
+      gun ? `<span>◎ ${name(gun)} · 체력 ${gun.hp} · ${gun.grid!.tile}칸</span>` : '',
       playing && `<b class="${loss > 0 ? 'fatal-intent' : ''}">${danger}</b>`,
       beacons && `<span class="decoy-mark">◎ 디코이 ${beacons}</span>`,
-      item && `<b class="throw-aiming">전장에서 ${THROWABLES[item.kind].name} 조준 중</b>`,
+      item && `<b class="throw-aiming">${THROWABLES[item.kind].name} 조준 중</b>`,
     ].filter(Boolean).join('');
     const buttons = slots.map((slot, i) => slot ? `
       <button data-item="${html(slot.id)}" data-kind="${slot.kind}" aria-pressed="${slot === item}"

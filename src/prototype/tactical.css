@@ -7,7 +7,7 @@
   grid-template-columns: minmax(0,1.24fr) minmax(435px,1fr);
   gap: 14px;
 }
-.tactical :is(.battle-tabs, .battle-summary) { display: none; }
+.tactical .battle-summary { display: none; }
 .tactical .lab-planner.deck-planner { padding: 12px; column-gap: 6px; }
 .tactical .deck-planner .lab-edit { grid-column: 1; justify-content: start; }
 .tactical .lab-edit button { padding-inline: 9px; }
@@ -172,27 +172,34 @@
   }
 }
 @media (max-width: 900px) {
-  .tactical.lab-columns { display: block; }
-  .tactical .battle-tabs { position: sticky; top: 0; z-index: 4; display: flex; gap: 6px; padding: 3px 0; background: #101612; }
-  .tactical .battle-tabs button { flex: 1; padding: 5px; min-height: 44px; font-weight: 700; }
-  .tactical .battle-tabs span { font-size: .9rem; }
-  .tactical[data-view="field"] .lab-planner, .tactical[data-view="load"] .lab-field { display: none; }
-  .tactical[data-view="load"] .battle-summary {
+  .tactical.lab-columns {
+    --scene-height: clamp(126px, 20dvh, 215px);
+    display: block;
+  }
+  /* 전장 고정 범위를 탄창과 손패까지 확장한다. */
+  .tactical .lab-field { display: contents; }
+  .tactical .lab-field > * { background: #171d19; }
+  .tactical .run-scene-dock {
     position: sticky;
-    top: 50px;
-    z-index: 3;
-    background: #101612;
+    top: 0;
+    z-index: 4;
+    border-bottom: 1px solid var(--border);
+  }
+  .campaign .tactical .lab-field .run-scene-dock .lab-scene { height: var(--scene-height); }
+  .tactical :is(button, summary, [tabindex]) { scroll-margin-top: calc(var(--scene-height) + 3rem); }
+  .tactical .battle-summary {
+    min-height: 28px;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 4px;
-    padding: 4px 0 7px;
+    gap: 2px 6px;
+    padding: 3px 6px;
     font-size: .88rem;
     color: var(--acid);
   }
   .tactical .battle-summary .fatal-intent { color: #ff998b; }
-  .tactical .lab-field { position: static; }
+  .tactical .lab-field .throw-panel { padding: 4px; }
   .tactical .lab-planner.deck-planner { padding: 6px; }
   .tactical .deck-planner .planner-head { gap: 6px; }
   .tactical .lab-planner .lab-edit { grid-column: 1 / -1; justify-content: space-between; }
@@ -201,7 +208,7 @@
   .tactical .deck-planner:has([data-pass]:not([hidden])) { grid-template-columns: minmax(0,1fr) minmax(0,2fr); }
   .tactical .lab-planner.deck-planner [data-pass]:not([hidden]) { grid-column: 1; margin-top: 5px; }
   .tactical .lab-planner.deck-planner:has([data-pass]:not([hidden])) .lab-fire { grid-column: 2; }
-  .tactical .lab-planner .plan-summary:not(:empty) { font-size: .89rem; }
+  .tactical .lab-planner .plan-summary:not(:empty) { font-size: .89rem; padding: 4px 6px; margin-bottom: 4px; }
   .campaign .tactical .lab-planner.deck-planner .lab-slots {
     grid-template-columns: repeat(var(--cells), minmax(65px, 1fr));
     gap: 3px;
@@ -226,8 +233,9 @@
   .tactical .lab-planner .lab-slots .magazine-cell .round-mark { position: absolute; top: 5px; right: 4px; width: 4px; height: 12px; }
   .tactical .lab-planner .lab-slots .physical-label { font-size: .77rem; }
   .tactical .lab-planner .lab-slots .exhaust-mark { grid-row: 5; }
+  .tactical .lab-planner .ammo-hand { margin-top: 4px; }
   .tactical .lab-planner .ammo-hand .hand-head { gap: 5px; justify-content: space-between; }
-  .tactical .lab-planner .ammo-hand .hand-head summary { font-size: .8rem; }
+  .tactical .lab-planner .ammo-hand .hand-head summary { font-size: .8rem; padding-block: 4px; }
   .tactical .lab-planner .ammo-hand .hand-head summary b { font-size: .95rem; }
   .tactical .lab-planner .ammo-hand .lab-choices:has(> :nth-child(9)) { grid-template-columns: repeat(4,minmax(0,1fr)); }
   .tactical .lab-planner .ammo-hand .lab-choices button { grid-template-rows: 18px minmax(2.5em,auto) 1fr auto auto; }
